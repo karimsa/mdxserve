@@ -2,8 +2,9 @@ import { useState, type ReactNode } from "react";
 import { ScrollView, Text as NativeText, useWindowDimensions, View } from "react-native";
 import { useDocumentBlockScope } from "../block-state/useBlockState";
 import { blockStateKey, type BlockStateScope } from "../block-state/storage";
-import { CELL_PADDING, columnWidths, fitColumnWidths } from "../data-table/layout";
-import { formatValue, type Column } from "../data-table/model";
+import { CellAlignContext } from "../data-table/cell-align";
+import { ALIGN, CELL_PADDING, columnWidths, fitColumnWidths, TABULAR } from "../data-table/layout";
+import { columnAlignment, formatValue } from "../data-table/model";
 import { validateTableProps, type DataTableViewProps } from "../data-table/props";
 import {
 	clearFilter,
@@ -16,21 +17,14 @@ import { useTableState } from "../data-table/useTableState";
 import { Pressable } from "../primitives/Pressable";
 import { Text, type TextProps } from "../primitives/Text";
 
-const ALIGN = { left: "text-left", center: "text-center", right: "text-right" } as const;
 /** A header's label, unit and sort indicator sit in a row, placed as the column's text is. */
 const JUSTIFY = { left: "justify-start", center: "justify-center", right: "justify-end" } as const;
 
-function alignment(column: Column) {
-	return column.align ?? (column.type === "text" ? "left" : "right");
-}
-
-/** Digits line up down a column, as `font-variant-numeric: tabular-nums` does on the web. */
-const TABULAR = { fontVariant: ["tabular-nums" as const] };
-
 /**
- * A cell's text, aligned as its column is. A renderer's own nodes (a Markdown cell's inline
- * runs) sit inside a paragraph that carries the alignment: nested text takes its paragraph's
- * alignment, so the inline runs, chips and links wrap together within the column.
+ * A cell's text, aligned as its column is. A renderer's node is not wrapped in a `Text`: it is a
+ * `Text` or a `View` of its own (a Markdown cell's `CellText`), which reads its column's
+ * alignment from `CellAlignContext`, so its inline runs, chips and links wrap together within
+ * the column.
  */
 function content(
 	node: ReactNode,
@@ -39,11 +33,7 @@ function content(
 	align: keyof typeof ALIGN,
 ) {
 	if (node !== undefined && node !== null && typeof node !== "string" && typeof node !== "number")
-		return (
-			<NativeText className={`shrink ${ALIGN[align]}`} style={TABULAR}>
-				{node}
-			</NativeText>
-		);
+		return <CellAlignContext value={align}>{node}</CellAlignContext>;
 	return (
 		<Text {...look} className={`shrink ${ALIGN[align]}`} style={TABULAR}>
 			{node ?? fallback}
@@ -192,14 +182,14 @@ function TableGrid({
 									testID={`data-table-${id}-header-${index}`}
 									aria-label={`${column.label} column header${sorted ? `, sorted ${direction}` : ""}`}
 									onPress={() => setState((previous) => cycleSort(previous, column.key))}
-									className={`min-h-11 flex-row items-end gap-1 px-4 py-2 ${JUSTIFY[alignment(column)]}`}
+									className={`min-h-11 flex-row items-end gap-1 px-4 py-2 ${JUSTIFY[columnAlignment(column)]}`}
 									style={cellBox(index)}
 								>
 									{content(
 										renderHeader?.(column.key),
 										column.label,
 										{ size: "xs", tone: "muted" },
-										alignment(column),
+										columnAlignment(column),
 									)}
 									{units[column.key] ? (
 										<Text size="xs" tone="subtle">
@@ -248,7 +238,7 @@ function TableGrid({
 											renderCell?.(index, column.key),
 											formatValue(value, column, units[column.key]),
 											{ size: "sm" },
-											alignment(column),
+											columnAlignment(column),
 										)}
 									</View>
 								);

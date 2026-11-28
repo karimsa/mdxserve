@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text, type TextStyle } from "react-native";
 import { Uniwind } from "uniwind";
 import "../src/global.css";
 import type { BlockNode, InlineNode } from "@mdxserve/client/document/tree-types";
@@ -183,5 +183,69 @@ describe.each(["light", "dark"] as const)("the app's table grid (%s)", (theme) =
 		expect(
 			[0, 1, 2].map((column) => styleOf(`data-table-narrow-header-${column}`).justifyContent),
 		).toEqual(["flex-start", "center", "flex-end"]);
+	});
+});
+
+/** The effective style a text host has once its ancestors' text styles are inherited under it. */
+function effectiveStyle(node: { props: { style?: unknown }; parent: unknown }) {
+	const chain: Record<string, unknown>[] = [];
+	for (
+		let current = node as { type?: unknown; props: { style?: unknown }; parent: unknown } | null;
+		current;
+	) {
+		if (current.type === "Text")
+			chain.unshift(StyleSheet.flatten(current.props.style as TextStyle) ?? {});
+		current = current.parent as typeof current;
+	}
+	return Object.assign({}, ...chain) as Record<string, unknown>;
+}
+
+const TEXT_CELL = "font-sans leading-normal text-[length:var(--size-sm)] text-text-body";
+const TEXT_HEADER =
+	"font-sans leading-normal text-[length:var(--size-xs)] font-semibold text-text-muted";
+
+describe.each(["light", "dark"] as const)("a Markdown table cell's text (%s)", (theme) => {
+	it("is one Text with its column's alignment, resolving as the nested pair did", async () => {
+		await act(async () => Uniwind.setTheme(theme));
+		await renderTable(NARROW);
+
+		const cells = [
+			["Name", TEXT_HEADER, "text-left"],
+			["State", TEXT_HEADER, "text-center"],
+			["Count", TEXT_HEADER, "text-right"],
+			["Alpha", TEXT_CELL, "text-left"],
+			["on", TEXT_CELL, "text-center"],
+			["22", TEXT_CELL, "text-right"],
+		] as const;
+		const afters = cells.map(([label]) => {
+			const host = screen.getByText(label);
+			// One text host: no paragraph around the cell's own text.
+			expect(host.parent && effectiveStyle(host.parent)).toEqual({});
+			return effectiveStyle(host);
+		});
+
+		for (const [index, [label, classes, align]] of cells.entries()) {
+			// The way it was drawn: a paragraph with the alignment around the cell's text.
+			await render(
+				<Text className={`shrink ${align}`} style={{ fontVariant: ["tabular-nums"] }}>
+					<Text className={classes}>{label}</Text>
+				</Text>,
+			);
+			const nested = effectiveStyle(screen.getByText(label));
+			const after = afters[index];
+			expect(after.fontVariant).toEqual(["tabular-nums"]);
+			expect(after.textAlign).toBe(align.slice(5));
+			for (const key of [
+				"fontFamily",
+				"fontSize",
+				"lineHeight",
+				"color",
+				"textAlign",
+				"fontVariant",
+				"flexShrink",
+				"fontWeight",
+			])
+				expect(after[key]).toEqual(nested[key]);
+		}
 	});
 });

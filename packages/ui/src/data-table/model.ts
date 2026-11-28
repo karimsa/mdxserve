@@ -19,6 +19,11 @@ export type TableState = {
 	filters: Record<string, Filter>;
 	units: Record<string, string>;
 };
+/** How a column's text is aligned: as its `align` says, else text left and everything else right. */
+export function columnAlignment(column: Column): "left" | "center" | "right" {
+	return column.align ?? (column.type === "text" ? "left" : "right");
+}
+
 export const emptyState = (): TableState => ({ filters: {}, units: {} });
 export const timeUnits = ["ms", "s", "m", "h", "d", "w", "y"];
 export const byteUnits = ["B", "KB", "MB", "GB", "TB", "PB"];
