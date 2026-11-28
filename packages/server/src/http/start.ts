@@ -37,6 +37,7 @@ import { ServerInfoService } from "../server-info/service.js";
 import { DiscoveryService } from "../discovery/service.js";
 import { mdnsPublisher } from "../discovery/adapters/mdns-publisher.js";
 import { discoveryReport } from "../discovery/startup.js";
+import { listenerHost } from "../discovery/advert.js";
 import type { TailnetAddress } from "../tailscale/serve-config.js";
 
 export interface StartServerOptions {
@@ -361,11 +362,16 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	const discovery = options.advertise === false ? undefined : new DiscoveryService(mdnsPublisher());
 	let tailnetAddresses: TailnetAddress[] = [];
 	const advertIdentity = { id: serverId.id, name: named.name };
+	const listening = httpServer.address();
+	const advertBoundHost = listenerHost(
+		host,
+		listening !== null && typeof listening === "object" ? listening.address : undefined,
+	);
 	async function syncDiscovery(): Promise<void> {
 		if (!discovery) return;
 		const result = await discovery.sync({
 			identity: advertIdentity,
-			boundHost: host,
+			boundHost: advertBoundHost,
 			port: actualPort,
 			tailnetAddresses,
 			interfaces: os.networkInterfaces(),

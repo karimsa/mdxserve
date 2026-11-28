@@ -1,6 +1,11 @@
 import type { NetworkInterfaceInfo } from "node:os";
 import { describe, expect, it } from "vitest";
-import { advertAddresses, buildAdvert, type AdvertInput } from "../../src/discovery/advert.js";
+import {
+	advertAddresses,
+	buildAdvert,
+	listenerHost,
+	type AdvertInput,
+} from "../../src/discovery/advert.js";
 
 const ID = "7f0c2c1e-9d3b-4c1a-8e52-0b6f6f1d2a90";
 
@@ -105,6 +110,20 @@ describe("buildAdvert", () => {
 		expect(
 			buildAdvert(input({ boundHost: "0.0.0.0", interfaces: { lo0: [ipv4("127.0.0.1", true)] } })),
 		).toEqual({ kind: "none", reason: "no-interface" });
+	});
+});
+
+describe("listenerHost", () => {
+	it("is the address a host name was bound to, and the configured address otherwise", () => {
+		expect(listenerHost("docs.lan", "10.0.0.5")).toBe("10.0.0.5");
+		expect(listenerHost("localhost", "127.0.0.1")).toBe("127.0.0.1");
+		expect(listenerHost("0.0.0.0", "0.0.0.0")).toBe("0.0.0.0");
+		expect(listenerHost("192.168.1.10", "192.168.1.10")).toBe("192.168.1.10");
+		expect(listenerHost("docs.lan", undefined)).toBe("docs.lan");
+	});
+
+	it("scopes a host-name bind to the one interface it resolved to", () => {
+		expect(advertAddresses(listenerHost("docs.lan", "10.0.0.5"), interfaces)).toEqual(["10.0.0.5"]);
 	});
 });
 

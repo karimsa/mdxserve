@@ -77,6 +77,15 @@ export function advertAddresses(
 	return unique;
 }
 
+/**
+ * The address the advert should treat the listener as bound to: for a host name (`--host
+ * docs.lan`), the address it resolved to when the server listened (`server.address()`), so it
+ * gets the same one-interface scoping as an address typed as such.
+ */
+export function listenerHost(configured: string, boundAddress: string | undefined): string {
+	return net.isIP(configured) === 0 && boundAddress !== undefined ? boundAddress : configured;
+}
+
 /** A `tailscale serve` URL as an origin: `https://box.tail1234.ts.net:4040`. */
 function originOf(url: string): string | undefined {
 	return URL.canParse(url) ? new URL(url).origin : undefined;
