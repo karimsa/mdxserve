@@ -1,8 +1,7 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
 import type { BonjourBrowserNative } from "../../modules/bonjour-browser";
 import { checkCandidate, type CandidateCheck } from "../servers/candidate";
-import type { Probe } from "../servers/connection";
 import { useServers, type AddResult } from "../servers/ServersProvider";
 import { useTailscale } from "../tailscale/TailscaleProvider";
 import { useBonjour, type BonjourState } from "./bonjour";
@@ -13,7 +12,7 @@ import {
 	type FoundCandidate,
 	type FoundRow,
 } from "./found";
-import { limitConcurrency } from "./limit";
+import { limitConcurrency, type CancellableProbe } from "./limit";
 
 /** At most this many `getServerInfo` checks of found servers run at once. */
 const CHECKS_AT_ONCE = 6;
@@ -71,10 +70,19 @@ export function useFoundServers(
 	active: boolean,
 	bonjourNative?: BonjourBrowserNative | null,
 ): FoundServers {
-	const { servers, probe, addConfirmed } = useServers();
+	const { loaded, servers, probe, addConfirmed } = useServers();
+	const queryClient = useQueryClient();
 	const tailscale = useTailscale();
 	const bonjour = useBonjour(active, bonjourNative);
-	const limitedProbe = useMemo<Probe>(() => limitConcurrency(probe, CHECKS_AT_ONCE), [probe]);
+	const limitedProbe = useMemo<CancellableProbe>(
+		() => limitConcurrency(probe, CHECKS_AT_ONCE),
+		[probe],
+	);
+	// Leaving the screen calls off the checks still waiting for a turn; a cancelled check keeps
+	// no result, so it runs again when the screen comes back.
+	useEffect(() => {
+		if (!active) void queryClient.cancelQueries({ queryKey: ["found-check"] });
+	}, [active, queryClient]);
 
 	const devices = useQuery({
 		queryKey: ["tailnet-devices", tailscale.generation],
@@ -112,7 +120,8 @@ export function useFoundServers(
 				candidate.expectedId ?? "",
 				...candidate.origins.map((origin) => origin.url),
 			],
-			queryFn: () => checkCandidate(candidate, limitedProbe),
+			queryFn: ({ signal }: { signal: AbortSignal }) =>
+				checkCandidate(candidate, (origin) => limitedProbe(origin, signal)),
 			enabled: active,
 			staleTime: FRESH_MS,
 		})),
@@ -123,7 +132,8 @@ export function useFoundServers(
 		if (data !== undefined) checked.set(candidate.key, data);
 	});
 	const savedIds = new Set(servers.map((server) => server.id));
-	const rows = foundRows(candidates, checked, savedIds);
+	// Until the saved list is read, nothing can say "Added" or be added.
+	const rows = loaded ? foundRows(candidates, checked, savedIds) : { network: [], tailnet: [] };
 
 	const tailnetPending = tailnetCandidates.some((candidate) => !checked.has(candidate.key));
 	let tailnet: TailnetSection;

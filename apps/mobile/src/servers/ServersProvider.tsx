@@ -81,6 +81,7 @@ export function ServersProvider({
 	/** The list as storage last accepted it. */
 	const saved = useRef<KnownServer[]>([]);
 	const writing = useRef<Promise<void>>(Promise.resolve());
+	const hasLoaded = useRef(false);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -94,6 +95,7 @@ export function ServersProvider({
 				if (cancelled) return;
 				latest.current = result.servers;
 				saved.current = result.servers;
+				hasLoaded.current = true;
 				setServers(result.servers);
 				setProblem(result.kind === "corrupt" ? result.message : undefined);
 				setLoaded(true);
@@ -137,6 +139,10 @@ export function ServersProvider({
 	/** Save a confirmed candidate. Every way of adding a server ends here. */
 	const addConfirmed = useCallback(
 		(check: ConfirmedCandidate): AddResult => {
+			// Before the saved list is read, a change would be overwritten by it.
+			if (!hasLoaded.current) {
+				return { kind: "error", message: "The saved servers are still being read. Try again." };
+			}
 			const known = latest.current.some((server) => server.id === check.info.id);
 			change((current) => addServer(current, check.info, check.answered, new Date()));
 			const server = latest.current.find((candidate) => candidate.id === check.info.id);

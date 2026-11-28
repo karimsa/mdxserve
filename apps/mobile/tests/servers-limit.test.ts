@@ -30,3 +30,24 @@ describe("limitConcurrency", () => {
 		);
 	});
 });
+
+describe("limitConcurrency and cancelling", () => {
+	it("never starts a queued call whose signal was aborted while it waited", async () => {
+		const started: string[] = [];
+		let release: () => void = () => {};
+		const limited = limitConcurrency(async (origin): Promise<ProbeResult> => {
+			started.push(origin);
+			if (origin === "first") await new Promise<void>((resolve) => (release = resolve));
+			return { kind: "failed", cause: origin };
+		}, 1);
+		const controller = new AbortController();
+		const first = limited("first");
+		const queued = limited("queued", controller.signal);
+		controller.abort();
+		release();
+		await first;
+		expect(await queued).toEqual({ kind: "failed", cause: "cancelled" });
+		expect(started).toEqual(["first"]);
+		expect(await limited("after")).toEqual({ kind: "failed", cause: "after" });
+	});
+});
