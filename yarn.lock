@@ -2857,6 +2857,7 @@ __metadata:
     expo-clipboard: "npm:58.0.4"
     expo-constants: "npm:58.0.16"
     expo-dev-client: "npm:58.0.21"
+    expo-device: "npm:58.0.5"
     expo-doctor: "npm:1.21.8"
     expo-font: "npm:58.0.12"
     expo-glass-effect: "npm:58.0.5"
@@ -8318,6 +8319,17 @@ __metadata:
     expo: "*"
     react-native: "*"
   checksum: 10c0/485630bb1af81e300da5927dfc945ab9a5096de362d45a64a7c30ac5ba9e94b625cb33359d9b3588e03ca53d58e14142fda17c9a7058b5e46c2d17a738d4e8e3
+  languageName: node
+  linkType: hard
+
+"expo-device@npm:58.0.5":
+  version: 58.0.5
+  resolution: "expo-device@npm:58.0.5"
+  dependencies:
+    ua-parser-js: "npm:^0.7.33"
+  peerDependencies:
+    expo: "*"
+  checksum: 10c0/387e9ea5624202e86f57232452f691509ff357069452a4ba59f9d54e153ec1510455f1118221b77c41b99165b45e2b669f0c75e9322702c12a1599341f2cf3a6
   languageName: node
   linkType: hard
 
@@ -16062,6 +16074,15 @@ __metadata:
   bin:
     tsc: bin/tsc
   checksum: 10c0/6b3cdc369cd829d46e00734ea64233ee84419c2825ad8fe408915adde77abced4b7a2401f7eed517d54a7a4f5d1c1869753cb99018df1c2159c761d9f33483a6
+  languageName: node
+  linkType: hard
+
+"ua-parser-js@npm:^0.7.33":
+  version: 0.7.41
+  resolution: "ua-parser-js@npm:0.7.41"
+  bin:
+    ua-parser-js: script/cli.js
+  checksum: 10c0/b134bc0d8da10c76e07740a0ade61c193fd4c4d120ba2cb2530e26931f6b550dd60b6e801d8891f6d9c23dfebadf5590294739069edff94396f173cc8cc5767e
   languageName: node
   linkType: hard
 

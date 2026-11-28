@@ -1,8 +1,27 @@
+import { execFileSync } from "node:child_process";
 import type { ExpoConfig } from "expo/config";
 
 // The logo's tile: the design tokens' --surface-inverse (apps/web/src/design/tokens/colors.css),
 // the same colour `yarn mobile icon` fills assets/icon.png with.
 const tileColor = "#1a1918";
+
+/**
+ * The commit the JavaScript bundle is built from, for the About screen: EAS Build names it, and
+ * elsewhere (Metro for Expo Go or a development build, `expo export`) git does, marked when the
+ * working tree had changes when the config was read. Undefined where neither knows.
+ */
+function sourceCommit(): string | undefined {
+	const fromEas = process.env.EAS_BUILD_GIT_COMMIT_HASH;
+	if (fromEas) return fromEas.slice(0, 12);
+	try {
+		const git = (...args: string[]) =>
+			execFileSync("git", args, { cwd: __dirname, encoding: "utf8", stdio: "pipe" }).trim();
+		const commit = git("rev-parse", "--short=12", "HEAD");
+		return git("status", "--porcelain") === "" ? commit : `${commit} (with local changes)`;
+	} catch {
+		return undefined;
+	}
+}
 
 const config: ExpoConfig = {
 	name: "mdxserve",
@@ -47,6 +66,7 @@ const config: ExpoConfig = {
 	extra: {
 		// The EAS project `eas init` created; EAS Build and Submit look it up by this id.
 		eas: { projectId: "879076f5-0ba8-45f4-81d0-b1a39cb511f3" },
+		commit: sourceCommit(),
 	},
 };
 

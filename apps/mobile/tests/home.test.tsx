@@ -1,6 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { renderRouter, screen } from "expo-router/testing-library";
-import { Platform } from "react-native";
 import { formatReactNativeVersion } from "../src/app-info";
 import { APP_ROUTES } from "./app-routes";
 
@@ -59,20 +58,6 @@ describe("the app's first screen", () => {
 		// Each tab's header leads with the wordmark.
 		expect(screen.getAllByText("mdx")).toHaveLength(4);
 		expect(tabTitles(screen.toJSON())).toEqual(["Library", "Search", "Servers", "Settings"]);
-	});
-});
-
-describe("Settings", () => {
-	it("shows the app version and the React Native version", async () => {
-		await renderRouter(APP_ROUTES, { initialUrl: "/settings" });
-
-		expect(screen.getByText("mdxserve 0.1.0")).toBeOnTheScreen();
-		expect(
-			screen.getByText(
-				`React Native ${formatReactNativeVersion(Platform.constants.reactNativeVersion)}`,
-			),
-		).toBeOnTheScreen();
-		expect(screen.getByLabelText("Component gallery")).toBeOnTheScreen();
 	});
 });
 

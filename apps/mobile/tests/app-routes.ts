@@ -16,6 +16,7 @@ import Folder from "../app/(tabs)/(library)/s/[serverId]/browse/[...path]";
 import LibraryDocument from "../app/(tabs)/(library)/s/[serverId]/doc/[...path]";
 import SettingsStack from "../app/(tabs)/settings/_layout";
 import Settings from "../app/(tabs)/settings/index";
+import About from "../app/(tabs)/settings/about";
 import Gallery from "../app/(tabs)/(library)/gallery";
 import Diagram from "../app/diagram";
 
@@ -37,6 +38,7 @@ export const APP_ROUTES = {
 	"(tabs)/(library)/s/[serverId]/doc/[...path]": LibraryDocument,
 	"(tabs)/settings/_layout": SettingsStack,
 	"(tabs)/settings/index": Settings,
+	"(tabs)/settings/about": About,
 	"(tabs)/(library)/gallery": Gallery,
 	diagram: Diagram,
 };
