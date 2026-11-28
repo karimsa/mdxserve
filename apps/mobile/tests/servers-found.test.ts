@@ -200,6 +200,16 @@ describe("foundRows", () => {
 		expect(rows.tailnet.map((row) => row.name)).toEqual(["mini"]);
 	});
 
+	it("shows a server the tailnet reached even when its advert's addresses did not answer", () => {
+		const checks = new Map<string, CandidateCheck>([
+			[network.key, { kind: "unreachable", causes: [] }],
+			[tailnetBox.key, confirmed(tailnetBox, ID)],
+		]);
+		const rows = foundRows([network, tailnetBox], checks, new Set());
+		expect(rows.network).toEqual([]);
+		expect(rows.tailnet.map((row) => [row.name, row.status.kind])).toEqual([["box", "addable"]]);
+	});
+
 	it("lists only confirmed servers on the tailnet, but says why for an advert that did not answer", () => {
 		const checks = new Map<string, CandidateCheck>([
 			[network.key, { kind: "unreachable", causes: [] }],

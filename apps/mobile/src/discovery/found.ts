@@ -226,17 +226,25 @@ export function foundRows(
 ): FoundRows {
 	const network: FoundRow[] = [];
 	const tailnet: FoundRow[] = [];
-	const shown = new Set<string>();
 	const ordered = [
 		...candidates.filter((candidate) => candidate.via === "network"),
 		...candidates.filter((candidate) => candidate.via === "tailnet"),
 	];
-	for (const candidate of ordered) {
+	const checked = ordered.flatMap((candidate) => {
 		const check = checks.get(candidate.key);
-		if (check === undefined) continue;
-		if (candidate.via === "tailnet" && check.kind !== "confirmed") continue;
-		const row = rowFor(candidate, check, savedIds);
-		if (shown.has(row.key)) continue;
+		if (check === undefined) return [];
+		if (candidate.via === "tailnet" && check.kind !== "confirmed") return [];
+		return [{ candidate, row: rowFor(candidate, check, savedIds) }];
+	});
+	// A server some address confirmed wins over an advert of it that did not answer.
+	const isConfirmed = (row: FoundRow) =>
+		row.status.kind === "addable" || row.status.kind === "added";
+	const confirmedKeys = new Set(
+		checked.filter(({ row }) => isConfirmed(row)).map(({ row }) => row.key),
+	);
+	const shown = new Set<string>();
+	for (const { candidate, row } of checked) {
+		if (shown.has(row.key) || (!isConfirmed(row) && confirmedKeys.has(row.key))) continue;
 		shown.add(row.key);
 		(candidate.via === "network" ? network : tailnet).push(row);
 	}
