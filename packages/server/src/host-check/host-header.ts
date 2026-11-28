@@ -31,8 +31,9 @@ export function parseHost(value: string): ParsedHost | undefined {
 	if (text.startsWith("[")) {
 		const close = text.indexOf("]");
 		if (close === -1) return undefined;
-		hostname = text.slice(1, close);
-		if (!net.isIPv6(hostname)) return undefined;
+		const literal = text.slice(1, close);
+		if (!net.isIPv6(literal)) return undefined;
+		hostname = canonicalIPv6(literal);
 		rest = text.slice(close + 1);
 	} else {
 		const colon = text.indexOf(":");
@@ -46,11 +47,23 @@ export function parseHost(value: string): ParsedHost | undefined {
 	return port === undefined ? undefined : { hostname, port };
 }
 
+/**
+ * One spelling per IPv6 address, the one a URL gives it (`fd7a:115c:a1e0::1`), and an
+ * IPv4-mapped address as its IPv4 address: a browser turns `http://[::ffff:127.0.0.1]` into
+ * `Host: [::ffff:7f00:1]`, while the socket reports `::ffff:127.0.0.1`.
+ */
+function canonicalIPv6(address: string): string {
+	const canonical = new URL(`http://[${address}]/`).hostname.slice(1, -1);
+	const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(canonical);
+	if (mapped === null) return canonical;
+	const high = Number.parseInt(mapped[1] ?? "0", 16);
+	const low = Number.parseInt(mapped[2] ?? "0", 16);
+	return [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
+}
+
 /** An address as `os.networkInterfaces()` or a socket reports it, as a `Host` hostname. */
 export function addressHostname(address: string): string {
 	const lower = address.toLowerCase();
 	const withoutZone = lower.split("%")[0] ?? lower;
-	return withoutZone.startsWith("::ffff:") && net.isIPv4(withoutZone.slice(7))
-		? withoutZone.slice(7)
-		: withoutZone;
+	return net.isIPv6(withoutZone) ? canonicalIPv6(withoutZone) : withoutZone;
 }

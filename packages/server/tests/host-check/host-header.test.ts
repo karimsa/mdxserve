@@ -44,6 +44,20 @@ describe("parseHost", () => {
 	});
 });
 
+describe("IPv6 spellings", () => {
+	it("gives a bracketed literal and a socket address the same canonical form", () => {
+		expect(parseHost("[FD7A:115C:A1E0:0:0:0:0:1]:4040")).toEqual({
+			hostname: "fd7a:115c:a1e0::1",
+			port: 4040,
+		});
+		expect(addressHostname("fd7a:115c:a1e0:0000:0000:0000:0000:0001")).toBe("fd7a:115c:a1e0::1");
+		// What a browser and Node's URL send for `http://[::ffff:127.0.0.1]:4040`.
+		expect(parseHost("[::ffff:7f00:1]:4040")).toEqual({ hostname: "127.0.0.1", port: 4040 });
+		expect(parseHost("[::ffff:127.0.0.1]:4040")).toEqual({ hostname: "127.0.0.1", port: 4040 });
+		expect(addressHostname("::ffff:7f00:1")).toBe("127.0.0.1");
+	});
+});
+
 describe("addressHostname", () => {
 	it("unmaps IPv4-mapped IPv6 addresses, drops a zone and lower-cases", () => {
 		expect(addressHostname("::ffff:192.168.1.5")).toBe("192.168.1.5");

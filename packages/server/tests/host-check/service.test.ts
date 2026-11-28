@@ -57,6 +57,18 @@ describe("HostCheckService", () => {
 		}
 	});
 
+	it("answers a server bound to an IPv4-mapped address by the URL a browser makes of it", async () => {
+		const hosts = service({ bindHost: "::ffff:127.0.0.1" });
+		const request: HostRequest = {
+			host: new URL("http://[::ffff:127.0.0.1]:4040").host,
+			localAddress: "::ffff:127.0.0.1",
+			localPort: 4040,
+			remoteAddress: "::ffff:127.0.0.1",
+		};
+		expect(request.host).toBe("[::ffff:7f00:1]:4040");
+		expect(await hosts.check(request)).toEqual({ kind: "allowed" });
+	});
+
 	it("refuses a missing and a malformed Host", async () => {
 		const hosts = service({});
 		expect(await hosts.check(loopback(undefined))).toMatchObject({ reason: "missing" });
