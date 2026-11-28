@@ -90,12 +90,16 @@ which adapter is calling it. Paths in this section are relative to `packages/ser
 
 Each top-level folder in `src/` with a `service.ts` is a domain module: `roots/`, `docs/`,
 `listing/`, `search/`, `validation/`, `trash/`, `components/`, `setup/`, `diagrams/`,
-`document/`, `assets/`, `comments/`, `preferences/`, `server-info/`, and `tailscale/`. `setup/` is
+`document/`, `assets/`, `comments/`, `preferences/`, `server-info/`, `tailscale/`, and `discovery/`. `setup/` is
 CLI-only (no `controller.ts`), and its `runner.ts` delegates to `src/infra/process-runner.ts`, the only process-spawning
 adapter. Non-interactive diagram agents use that same bounded, cancellable adapter.
 `tailscale/` has no controller either: `TailscaleService.detect` asks the Tailscale CLI (through
 `tailscale/runner.ts`, the same adapter) which `tailscale serve` addresses reach this server.
 `startServer` holds the result in `TailnetHosts`, which the live update handshake trusts.
+`discovery/` has no controller either: `DiscoveryService.sync` keeps the Bonjour advert
+(`_mdxserve._tcp`, TXT schema in `@mdxserve/shared/discovery`) equal to what `buildAdvert`
+says, through `adapters/mdns-publisher.ts`, a publish-only multicast DNS responder of our own
+over `node:dgram` (the codec is `dns-message.ts`, the protocol rules `responder.ts`).
 `document/` has no controller either: `DocumentService.parse` turns source text into the JSON
 document tree, its diagnostics and its line ranges, and its procedure (`getDocument`) lives in
 `docs/controller.ts`, behind `DocsService.readDocument`.
@@ -133,7 +137,7 @@ CLI command — and carried through the request context: `DocCache`, `SearchServ
 `TailnetHosts` (it owns the trusted tailnet `Host` set and its rate-limited refresh),
 `ServerInfoService` (the server's id, name, version and permissions, and its `TailnetHosts`;
 the id is written once to `MDXSERVE_HOME/config.json` by `server-info/server-id.ts`),
-and `ServerRegistry`. Anything that is per-request rather than per-process — whether the caller
+`DiscoveryService` (whether the advert is out; absent with `--no-advertise`), and `ServerRegistry`. Anything that is per-request rather than per-process — whether the caller
 is on loopback, and so whether a root mutation may run (`allowMutation`) — is a method
 argument, not a constructor argument.
 

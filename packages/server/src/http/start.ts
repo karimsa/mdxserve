@@ -34,6 +34,11 @@ import { handleRequest } from "./server.js";
 import { defaultServerName, parseServerName } from "../server-info/name.js";
 import { readOrCreateServerId } from "../server-info/server-id.js";
 import { ServerInfoService } from "../server-info/service.js";
+import { DiscoveryService } from "../discovery/service.js";
+import { mdnsPublisher } from "../discovery/adapters/mdns-publisher.js";
+import { discoveryReport } from "../discovery/startup.js";
+import { listenerHost } from "../discovery/advert.js";
+import type { TailnetAddress } from "../tailscale/serve-config.js";
 
 export interface StartServerOptions {
 	roots: string[];
@@ -45,7 +50,14 @@ export interface StartServerOptions {
 	tailscale?: boolean;
 	/** `--name`: what apps call this server. Defaults to the hostname (`defaultServerName`). */
 	name?: string;
+	/** False (`--no-advertise`) never puts the server on the local network with Bonjour. */
+	advertise?: boolean;
 }
+
+/** How often the advert is checked against the machine's network interfaces (Wi-Fi changes). */
+const ADVERT_POLL_MS = 10_000;
+/** How long shutdown waits for the advert's goodbye packets. */
+const ADVERT_STOP_MS = 1000;
 
 function getLocalIPs(): string[] {
 	const nets = os.networkInterfaces();
@@ -248,6 +260,10 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			? undefined
 			: serverTailnetHosts(() => endpoint, process.platform, process.env);
 
+	// The `Host` of the advert's LAN origin while it is out, which the live update
+	// handshake accepts (set by syncDiscovery below).
+	let advertisedLanHost: string | undefined;
+
 	// Per-process state: what this server is, however it is reached.
 	const serverInfo = new ServerInfoService(
 		{
@@ -285,7 +301,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	const realtime = attachRealtime(httpServer, {
 		docs,
 		permissions,
-		acceptsPeer: realtimePeerCheck(permissions, tailnetHosts),
+		acceptsPeer: realtimePeerCheck(permissions, tailnetHosts, () => advertisedLanHost),
 	});
 
 	// Auto-refresh open listings and docs.
@@ -340,6 +356,46 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		});
 	}
 
+	// Per-process state: whether the Bonjour advert is out. It never changes what the HTTP
+	// server listens on. Synced once the tailnet addresses are known, and again whenever the
+	// network interfaces change; a failure is printed and the server carries on (D12).
+	const discovery = options.advertise === false ? undefined : new DiscoveryService(mdnsPublisher());
+	let tailnetAddresses: TailnetAddress[] = [];
+	const advertIdentity = { id: serverId.id, name: named.name };
+	const listening = httpServer.address();
+	const advertBoundHost = listenerHost(
+		host,
+		listening !== null && typeof listening === "object" ? listening.address : undefined,
+	);
+	async function syncDiscovery(): Promise<void> {
+		if (!discovery) return;
+		const result = await discovery.sync({
+			identity: advertIdentity,
+			boundHost: advertBoundHost,
+			port: actualPort,
+			tailnetAddresses,
+			interfaces: os.networkInterfaces(),
+		});
+		if (result.kind === "published" || result.kind === "updated") {
+			const { lan } = result.advert.txt;
+			advertisedLanHost = lan === undefined ? undefined : new URL(lan).host;
+		} else if (result.kind === "withdrawn" || result.kind === "none") {
+			advertisedLanHost = undefined;
+		}
+		const lines = discoveryReport(result, permissions);
+		if (lines.length > 0) console.error(lines.join("\n"));
+	}
+	const advertPoll = discovery
+		? setInterval(() => void syncDiscovery(), ADVERT_POLL_MS)
+		: undefined;
+	advertPoll?.unref();
+	if (discovery) {
+		void (tailnetHosts ? tailnetHosts.detect() : Promise.resolve(undefined)).then((detection) => {
+			if (detection?.kind === "running") tailnetAddresses = detection.addresses;
+			return syncDiscovery();
+		});
+	}
+
 	// Both are idempotent and synchronous, so they are safe to repeat from the
 	// `exit` handler — the only hook that still runs after an uncaught throw.
 	function releaseInstance(): void {
@@ -356,7 +412,14 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		if (diagramWatch) clearInterval(diagramWatch);
 		diagrams?.dispose();
 		console.log("\n  Shutting down…");
+		if (advertPoll) clearInterval(advertPoll);
 		try {
+			if (discovery) {
+				await Promise.race([
+					discovery.stop(),
+					new Promise((resolve) => setTimeout(resolve, ADVERT_STOP_MS).unref()),
+				]);
+			}
 			stopConfigWatch();
 			stopFileSignals();
 			realtime.close();

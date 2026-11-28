@@ -27,6 +27,7 @@ it("exposes permissions mode and requires a root for default network access", ()
 	});
 	expect(help.status).toBe(0);
 	expect(help.stdout).toContain("--permissions <mode>");
+	expect(help.stdout).toContain("--no-advertise");
 
 	const missingRoot = spawnSync(
 		process.execPath,

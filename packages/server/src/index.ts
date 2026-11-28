@@ -56,6 +56,7 @@ program
 		"--no-tailscale",
 		"do not look for `tailscale serve` (otherwise its addresses get live updates and are printed)",
 	)
+	.option("--no-advertise", "do not advertise this server on the local network with Bonjour")
 	.action(
 		async (opts: {
 			port: string;
@@ -64,6 +65,7 @@ program
 			dangerousAllowNetwork?: boolean;
 			permissions?: string;
 			tailscale: boolean;
+			advertise: boolean;
 			name?: string;
 		}) => {
 			const inputs = opts.watch;
@@ -92,6 +94,7 @@ program
 				dangerousAllowNetwork: opts.dangerousAllowNetwork,
 				permissions: opts.permissions,
 				tailscale: opts.tailscale,
+				advertise: opts.advertise,
 				name: opts.name,
 			});
 			if (outcome.kind === "ok") return;
