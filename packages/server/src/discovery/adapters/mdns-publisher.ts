@@ -9,6 +9,7 @@ import {
 	isConflict,
 	isLegacyQuery,
 	legacyReply,
+	onInterface,
 	probe,
 	recordKey,
 	renamedInstance,
@@ -94,17 +95,21 @@ export function mdnsPublisher(
 	 * Multicast on every advertised interface, one after another (the interface is socket
 	 * state). Rejects only when it could be sent on none of them.
 	 */
-	async function multicast(message: DnsMessage): Promise<void> {
+	async function multicast(message: DnsMessage, scope: AdvertRecords): Promise<void> {
 		const errors: string[] = [];
+		let attempts = 0;
 		for (const address of joined) {
+			const scoped = onInterface(message, scope, address);
+			if (scoped === undefined) continue;
+			attempts += 1;
 			try {
 				socket?.setMulticastInterface(address);
-				await sendTo(message, MDNS_PORT, MDNS_GROUP);
+				await sendTo(scoped, MDNS_PORT, MDNS_GROUP);
 			} catch (error) {
 				errors.push(`${address}: ${error instanceof Error ? error.message : String(error)}`);
 			}
 		}
-		if (errors.length > 0 && errors.length === joined.size) {
+		if (errors.length > 0 && errors.length === attempts) {
 			throw new Error(`could not send on the local network (${errors.join("; ")})`);
 		}
 	}
@@ -130,7 +135,7 @@ export function mdnsPublisher(
 			);
 			if (fresh.length === 0) return;
 			for (const record of [...fresh, ...answer.additionals]) lastSent.set(recordKey(record), now);
-			void multicast(response(fresh, answer.additionals)).catch((error: unknown) =>
+			void multicast(response(fresh, answer.additionals), records).catch((error: unknown) =>
 				deps.log(String(error)),
 			);
 		} catch (error) {
@@ -194,7 +199,7 @@ export function mdnsPublisher(
 		conflicted = false;
 		try {
 			for (let count = 0; count < PROBE_COUNT; count += 1) {
-				await multicast(probe(candidate));
+				await multicast(probe(candidate), candidate);
 				await deps.wait(PROBE_INTERVAL_MS);
 				// Set by `onMessage` while this waited.
 				if (conflicted) return false;
@@ -239,13 +244,13 @@ export function mdnsPublisher(
 				instanceName = name;
 				advert = next;
 				records = advertRecords(next, name);
-				await multicast(announcement(records));
+				await multicast(announcement(records), records);
 				const announced = records;
 				void deps
 					.wait(ANNOUNCE_REPEAT_MS)
 					.then(() =>
 						records === announced
-							? multicast(announcement(announced)).catch(() => undefined)
+							? multicast(announcement(announced), announced).catch(() => undefined)
 							: undefined,
 					);
 				return { instanceName: name };
@@ -265,12 +270,12 @@ export function mdnsPublisher(
 			records = advertRecords(next, instanceName);
 			lastSent.clear();
 			// Cache-flush records replace what caches hold for the instance and the host.
-			await multicast(announcement(records));
+			await multicast(announcement(records), records);
 		},
 
 		async stop() {
 			try {
-				if (records !== undefined) await multicast(goodbye(records));
+				if (records !== undefined) await multicast(goodbye(records), records);
 			} finally {
 				await close();
 			}

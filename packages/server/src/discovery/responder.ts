@@ -261,6 +261,32 @@ export function renamedInstance(name: string, attempt: number): string {
 	return truncateUtf8(name, MAX_LABEL_BYTES - suffix.length) + suffix;
 }
 
+/**
+ * The message as sent on the interface holding `address`: of this advert's host records, only
+ * the one for `address`, so a phone on Wi-Fi never learns a Docker bridge's address. Undefined
+ * when nothing is left to answer.
+ */
+export function onInterface(
+	message: DnsMessage,
+	records: AdvertRecords,
+	address: string,
+): DnsMessage | undefined {
+	const keep = (record: DnsRecord) =>
+		!(
+			record.type === RECORD_TYPE.A &&
+			records.hosts.some((host) => sameName(host.name, record.name)) &&
+			!(record.data.kind === "a" && record.data.address === address)
+		);
+	const answers = message.answers.filter(keep);
+	if (message.response && answers.length === 0) return undefined;
+	return {
+		...message,
+		answers,
+		authorities: message.authorities.filter(keep),
+		additionals: message.additionals.filter(keep),
+	};
+}
+
 /** The key the responder throttles a multicast answer by: one per record per second. */
 export function recordKey(record: DnsRecord): string {
 	return keyOf(record);

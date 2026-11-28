@@ -94,7 +94,9 @@ function originOf(url: string): string | undefined {
  */
 export function buildAdvert(input: AdvertInput): AdvertPlan {
 	const hostname = advertHostname(input.identity.id);
-	const lanListener = loopbackBindHost(input.boundHost) === undefined;
+	// The advert carries IPv4 addresses only, so a listener on one IPv6 address has no LAN origin.
+	const ipv6Only = net.isIPv6(input.boundHost) && input.boundHost !== "::";
+	const lanListener = loopbackBindHost(input.boundHost) === undefined && !ipv6Only;
 	const preferred =
 		input.tailnetAddresses.find((address) => !address.funnel) ?? input.tailnetAddresses[0];
 	const origin = preferred === undefined ? undefined : originOf(preferred.url);

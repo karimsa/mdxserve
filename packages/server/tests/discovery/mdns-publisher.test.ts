@@ -116,6 +116,35 @@ describe("mdnsPublisher", () => {
 		);
 	});
 
+	it("sends each interface only its own address for the host name", async () => {
+		const socket = fakeSocket();
+		const { publisher } = publisherOn(socket);
+		await publisher.publish(advert({ addresses: ["192.168.1.10", "172.17.0.1"] }));
+		const announced = socket.sent.filter((sent) => sent.message.response);
+		expect(announced.length).toBeGreaterThan(0);
+		for (const sent of announced) {
+			const hosts = sent.message.answers.filter((record) => record.type === RECORD_TYPE.A);
+			expect(hosts.map((record) => record.data)).toEqual([{ kind: "a", address: sent.via }]);
+		}
+		// Let the repeated announcement go out first.
+		await new Promise((resolve) => setImmediate(resolve));
+		socket.sent.length = 0;
+		socket.deliver({
+			...browse,
+			questions: [
+				{ name: ["mdxserve-7f0c2c1e", "local"], type: RECORD_TYPE.A, unicastResponse: false },
+			],
+		});
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(
+			socket.sent.map((sent) => [sent.via, sent.message.answers.map((record) => record.data)]),
+		).toEqual([
+			["192.168.1.10", [{ kind: "a", address: "192.168.1.10" }]],
+			["172.17.0.1", [{ kind: "a", address: "172.17.0.1" }]],
+		]);
+	});
+
 	it("takes the next name when another responder answers the probe for this one", async () => {
 		const other = announcement(
 			advertRecords(advert({ port: 5050, hostname: "mdxserve-11111111" }), "box"),

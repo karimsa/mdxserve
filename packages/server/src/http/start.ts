@@ -259,6 +259,10 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			? undefined
 			: serverTailnetHosts(() => endpoint, process.platform, process.env);
 
+	// The `Host` of the advert's LAN origin while it is out, which the live update
+	// handshake accepts (set by syncDiscovery below).
+	let advertisedLanHost: string | undefined;
+
 	// Per-process state: what this server is, however it is reached.
 	const serverInfo = new ServerInfoService(
 		{
@@ -296,7 +300,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	const realtime = attachRealtime(httpServer, {
 		docs,
 		permissions,
-		acceptsPeer: realtimePeerCheck(permissions, tailnetHosts),
+		acceptsPeer: realtimePeerCheck(permissions, tailnetHosts, () => advertisedLanHost),
 	});
 
 	// Auto-refresh open listings and docs.
@@ -366,6 +370,12 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			tailnetAddresses,
 			interfaces: os.networkInterfaces(),
 		});
+		if (result.kind === "published" || result.kind === "updated") {
+			const { lan } = result.advert.txt;
+			advertisedLanHost = lan === undefined ? undefined : new URL(lan).host;
+		} else if (result.kind === "withdrawn" || result.kind === "none") {
+			advertisedLanHost = undefined;
+		}
 		const lines = discoveryReport(result, permissions);
 		if (lines.length > 0) console.error(lines.join("\n"));
 	}

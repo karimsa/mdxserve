@@ -83,6 +83,24 @@ describe("buildAdvert", () => {
 		expect(plan.kind === "ok" && plan.advert.txt.ts).toBe("https://box.tail1234.ts.net");
 	});
 
+	it("advertises no IPv4 LAN origin for a server listening on one IPv6 address", () => {
+		expect(buildAdvert(input({ boundHost: "2001:db8::10" }))).toEqual({
+			kind: "none",
+			reason: "loopback-only",
+		});
+		const plan = buildAdvert(
+			input({
+				boundHost: "2001:db8::10",
+				tailnetAddresses: [{ url: "https://box.tail1234.ts.net/", funnel: false }],
+			}),
+		);
+		expect(plan.kind === "ok" && plan.advert.txt).toEqual({
+			v: "1",
+			id: ID,
+			ts: "https://box.tail1234.ts.net",
+		});
+	});
+
 	it("advertises nothing with no usable interface (Wi-Fi off)", () => {
 		expect(
 			buildAdvert(input({ boundHost: "0.0.0.0", interfaces: { lo0: [ipv4("127.0.0.1", true)] } })),

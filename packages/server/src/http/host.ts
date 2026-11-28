@@ -87,12 +87,29 @@ function acceptsRealtimePeer(
 	req: http.IncomingMessage,
 	permissions: PermissionMode,
 	tailnetHosts: ReadonlySet<string>,
+	advertisedHost: string | undefined,
 ): boolean {
 	if (!isSameOrigin(req.headers.origin, req.headers.host)) return false;
 	if (permissions === "restricted") return true;
 	if (isTrustedHost(req.headers.host, req.socket.localAddress)) return true;
+	if (isAdvertisedHost(req, advertisedHost)) return true;
 	return (
 		isLoopbackAddress(req.socket.remoteAddress) && isTailnetHost(req.headers.host, tailnetHosts)
+	);
+}
+
+/**
+ * Whether the `Host` is exactly the `.local` origin the Bonjour advert names
+ * (`mdxserve-<id8>.local:<port>`), on a connection that arrived from the network.
+ * Only this server answers that name on the LAN, and only when it listens there,
+ * so a rebinding page cannot point it at loopback.
+ */
+function isAdvertisedHost(req: http.IncomingMessage, advertisedHost: string | undefined): boolean {
+	const host = req.headers.host?.trim().toLowerCase();
+	return (
+		advertisedHost !== undefined &&
+		host === advertisedHost.toLowerCase() &&
+		!isLoopbackAddress(req.socket.localAddress)
 	);
 }
 
@@ -112,12 +129,15 @@ interface TailnetHostSource {
 
 /**
  * The handshake check the live update socket runs. Without a source
- * (`--no-tailscale`) no tailnet `Host` is accepted.
+ * (`--no-tailscale`) no tailnet `Host` is accepted. `advertisedHost` is the
+ * `Host` of the advert's LAN origin while the advert is out.
  */
 export function realtimePeerCheck(
 	permissions: PermissionMode,
 	tailnet: TailnetHostSource | undefined,
+	advertisedHost: () => string | undefined = () => undefined,
 ): (req: http.IncomingMessage) => boolean {
 	const empty: ReadonlySet<string> = new Set();
-	return (req) => acceptsRealtimePeer(req, permissions, tailnet?.current() ?? empty);
+	return (req) =>
+		acceptsRealtimePeer(req, permissions, tailnet?.current() ?? empty, advertisedHost());
 }

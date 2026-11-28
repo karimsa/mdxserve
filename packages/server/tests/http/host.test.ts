@@ -125,6 +125,26 @@ describe("realtimePeerCheck", () => {
 		expect(await full(request({ host: "192.168.1.11:4040" }, "192.168.1.10"))).toBe(false);
 	});
 
+	it("in full mode, accepts the advertised .local name on a connection from the network, and nothing like it", async () => {
+		const advertised = () => "mdxserve-7f0c2c1e.local:4040";
+		const check = realtimePeerCheck("full", source(), advertised);
+		const lan = (host: string, origin?: string) =>
+			request(origin === undefined ? { host } : { host, origin }, "192.168.1.10", "192.168.1.20");
+		expect(check(lan("mdxserve-7f0c2c1e.local:4040", "http://mdxserve-7f0c2c1e.local:4040"))).toBe(
+			true,
+		);
+		expect(check(lan("MDXSERVE-7F0C2C1E.local:4040"))).toBe(true);
+		expect(check(lan("mdxserve-7f0c2c1e.local:4041"))).toBe(false);
+		expect(check(lan("mdxserve-11111111.local:4040"))).toBe(false);
+		expect(check(lan("mdxserve-7f0c2c1e.local:4040", "http://attacker.example"))).toBe(false);
+		// From loopback the name is not needed, and a rebinding page cannot use it.
+		expect(check(request({ host: "mdxserve-7f0c2c1e.local:4040" }))).toBe(false);
+		// Nothing is advertised: nothing extra is accepted.
+		expect(
+			realtimePeerCheck("full", source(), () => undefined)(lan("mdxserve-7f0c2c1e.local:4040")),
+		).toBe(false);
+	});
+
 	it("in restricted mode, accepts a server name and needs only a same-origin Origin", async () => {
 		expect(
 			await restricted(request({ host: "mybox.local:4040", origin: "http://mybox.local:4040" })),
