@@ -90,7 +90,7 @@ describe("HighlightingService.highlight", () => {
 		]);
 	});
 
-	it("covers a lone \\r, which Shiki leaves out of its tokens, with a plain run", async () => {
+	it("covers the \\r a line ends with by a plain run, so it never joins the line break", async () => {
 		const code = "let a\r\r\nlet b";
 		const tokens = await tokensOf(service, "ts", code);
 		expect(colored(code, tokens)[0]).toEqual([
@@ -214,6 +214,24 @@ describe("HighlightingService.highlightTree", () => {
 		const { tree } = parser.parse("```ts\nconst a = 1;\n```\n", "/docs/doc.md");
 		await new HighlightingService({ ...DEFAULT_LIMITS, documentMs: 0 }).highlightTree(tree);
 		expect(codeNodes(tree)[0].tokens).toBeUndefined();
+	});
+
+	it("gives the event loop a turn between short blocks too", async () => {
+		const service = new HighlightingService();
+		// Load Shiki and the grammar first, so only tokenising is left.
+		await tokensOf(service, "ts", "let warm = 0;");
+		const fences = Array.from(
+			{ length: 20 },
+			(_, index) => `\`\`\`ts\nconst short${index} = ${index};\n\`\`\`\n`,
+		);
+		const { tree } = parser.parse(fences.join("\n"), "/docs/doc.md");
+		let turned = false;
+		setImmediate(() => {
+			turned = true;
+		});
+		await service.highlightTree(tree);
+		expect(turned).toBe(true);
+		expect(codeNodes(tree).every((block) => block.tokens !== undefined)).toBe(true);
 	});
 
 	it("gives the event loop a turn between chunks of a large block", async () => {

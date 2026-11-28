@@ -71,6 +71,16 @@ describe("HighlightingService guarantees", () => {
 		);
 	});
 
+	it("keeps a line that ends in \\r apart from the next line, in chunks of any size", async () => {
+		const source = "const \r\r\nlet b";
+		const whole = await service.highlight("ts", source);
+		const chunked = await new HighlightingService({ ...DEFAULT_LIMITS, chunkLines: 1 }).highlight(
+			"ts",
+			source,
+		);
+		expect(chunked).toEqual(whole);
+	});
+
 	it("gives the same tokens however the block is cut into chunks", async () => {
 		await fc.assert(
 			fc.asyncProperty(

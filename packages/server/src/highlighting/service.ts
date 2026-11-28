@@ -39,7 +39,7 @@ export const DEFAULT_LIMITS: HighlightLimits = {
 	lineMs: 1000,
 	chunkLines: 50,
 	documentLines: 20_000,
-	documentMs: 1500,
+	documentMs: 5000,
 	cacheChars: 4 * 1024 * 1024,
 };
 
@@ -72,9 +72,9 @@ interface Languages {
 const THEME = designTokenTheme.name ?? "mdxserve-tokens";
 
 /**
- * A line's runs made to cover exactly `length` characters. Shiki drops a lone `\r` at the end
- * of a line from its tokens; the missing characters become a plain run. Null when the runs are
- * longer than the line, which Shiki never gives.
+ * A line's runs made to cover exactly `length` characters: the `\r`s a line ends with are not
+ * tokenised (see `tokenisedText`) and become a plain run. Null when the runs are longer than
+ * the line, which Shiki never gives.
  */
 function fitLine(encoded: number[], length: number): number[] | null {
 	let total = 0;
@@ -85,6 +85,14 @@ function fitLine(encoded: number[], length: number): number[] | null {
 	if (encoded.at(-1) === plain) encoded[encoded.length - 2] += length - total;
 	else encoded.push(length - total, plain);
 	return encoded;
+}
+
+/**
+ * The text Shiki tokenises for a chunk of lines: each line without the `\r`s it ends with, so
+ * that joining lines with `\n` never makes a `\r\n` that Shiki would read as one line break.
+ */
+function tokenisedText(lines: readonly string[]): string {
+	return lines.map((line) => line.replace(/\r+$/, "")).join("\n");
 }
 
 function yieldToEventLoop(): Promise<void> {
@@ -117,8 +125,8 @@ function codeNodesOf(tree: DocumentTree): CodeNode[] {
  * Syntax highlighting with Shiki and the web client's code theme, for clients that draw tokens
  * themselves. Shiki, its Oniguruma engine and each grammar load the first time they are needed
  * and stay loaded; tokens are cached by language and code. Tokenising runs a chunk of lines at
- * a time and gives the event loop a turn between chunks, so a large block never holds the
- * server up for long.
+ * a time and gives the event loop a turn before each chunk, so neither a large block nor many
+ * short ones hold the server up for long.
  */
 export class HighlightingService {
 	private highlighter: Promise<HighlighterCore> | null = null;
@@ -197,13 +205,13 @@ export class HighlightingService {
 		const tokens: number[][] = [];
 		let grammarState: ReturnType<HighlighterCore["getLastGrammarState"]> | undefined;
 		for (let start = 0; start < lines.length; start += this.limits.chunkLines) {
-			if (start > 0) {
-				await yieldToEventLoop();
-				if (performance.now() >= budget.deadline) return { kind: "over-budget" };
-			}
+			// Every chunk, a block's first included: a document of many short blocks gives the
+			// event loop a turn between them as a long block does between its chunks.
+			await yieldToEventLoop();
+			if (performance.now() >= budget.deadline) return { kind: "over-budget" };
 			const chunk = lines.slice(start, start + this.limits.chunkLines);
 			const chunkStart = performance.now();
-			const themed = highlighter.codeToTokensBase(chunk.join("\n"), {
+			const themed = highlighter.codeToTokensBase(tokenisedText(chunk), {
 				lang: name,
 				theme: THEME,
 				grammarState,
