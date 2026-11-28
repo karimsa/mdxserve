@@ -200,8 +200,52 @@ regardless of the peer address. Select it explicitly when a reverse proxy connec
 to a loopback listener:
 
 ```bash
-mdxserve serve --permissions restricted -w ./public
+mdxserve serve --permissions restricted -w ./public --allow-host docs.example.com
 ```
+
+### Which names it answers
+
+Every request, in both permission modes, must carry a `Host` that is one of the server's own
+addresses. Anything else gets `403` with a one-line `text/plain` reason, before the server
+looks at the path or reads any file; the live update socket refuses it too. This is the
+defence against DNS rebinding: a page on `evil.example` can make its own name resolve to
+`127.0.0.1` or to your LAN address, but its requests still say `Host: evil.example`. A request
+with no `Host` (HTTP/1.0) or one that is not a host name is refused the same way.
+
+The server works out its own addresses, with no configuration:
+
+| Answered                                                                         | When                                      | Port                                  |
+| -------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------- |
+| `localhost`, `127.0.0.1`, `[::1]`, and the address the connection arrived on     | Always                                    | The listening port                    |
+| The `--host` value, when it is a name                                            | Always                                    | The listening port                    |
+| Every address on the network interfaces (LAN and tailnet), or only the bound one | When it listens on the network (`--host`) | The listening port                    |
+| This computer's host name, with and without `.local`, and `mdxserve-<id8>.local` | When it listens on the network            | The listening port                    |
+| This machine's MagicDNS name (`my-laptop.tail1234.ts.net`) and its first label   | When it listens on the network            | The listening port                    |
+| The addresses `tailscale serve` publishes the server under                       | On connections from loopback              | As published (`:443` may be left out) |
+| Each `--allow-host` value                                                        | Always                                    | Any, or the one the value names       |
+
+Names compare without regard to letter case. A `Host` without a port matches the listening port
+only when that port is 80. A server that listens only on loopback answers no `.local` name:
+anyone on the LAN can answer multicast DNS, and could point that name at your `127.0.0.1`.
+
+The interface addresses are read again every 10 seconds, and on a refused request at most once
+a second, so a new Wi-Fi address works at once. A refused `*.ts.net` name makes the server ask
+Tailscale again, at most once every 30 seconds (5 seconds after a detection that failed), so a
+`tailscale serve` entry added while the server runs, or one the startup detection missed
+because the CLI was slow, works from its first request. The Tailscale CLI never runs per request.
+
+Each refused `Host` is logged once on stderr with the address it came from, for the first 20
+different ones:
+
+```text
+mdxserve: refused a request with Host "evil.example:4040" from 127.0.0.1; it is not one of this server's addresses (--allow-host adds one)
+```
+
+To use a name the server cannot find (a reverse proxy, a DNS record of your own, an
+`/etc/hosts` alias), restart it with `--allow-host <name>`, repeated for each name. A bare name
+(`--allow-host docs.example.com`) is answered on any port; `--allow-host docs.example.com:8443`
+only on that port (or with no port, when it is 80 or 443). Only allow names whose DNS you
+control: a name someone else controls is what a rebinding page uses.
 
 ### Through `tailscale serve`
 
@@ -214,11 +258,12 @@ stderr, for example:
 Tailscale is running. To open this server from your other devices over HTTPS:
   tailscale serve --bg --https=4040 http://127.0.0.1:4040
 It will be at https://my-laptop.tail1234.ts.net:4040 (tailnet only).
-Then restart this server: it reads the Tailscale configuration once, at startup.
+Then restart this server to list the address here and announce it on the local network.
 ```
 
-The server reads the Tailscale configuration once, when it starts. After adding or changing a
-`tailscale serve` entry, restart the server.
+The server reads the Tailscale configuration when it starts. An entry added later is answered
+from its first request (see [Which names it answers](#which-names-it-answers)); restart the
+server to have startup list it and the announcement carry it.
 
 Once an entry proxies `/` to the server's port, startup lists its address as
 `- Tailnet:  https://…`. The server looks for the CLI on `PATH`, then in
@@ -229,11 +274,9 @@ it. Detection runs once, after the server is listening, and never delays it.
 
 What a tailnet reader gets:
 
-- Live updates. In full mode the live update socket only accepts a `Host` that names this
-  machine, as a defence against DNS rebinding. It also accepts the addresses
-  `tailscale serve status --json` reports as proxying `/` to this port, and only on
-  connections from loopback, where `tailscale serve` connects from. An entry added after
-  startup serves pages, but they get no live updates until the server restarts.
+- Pages and live updates. The server answers the addresses `tailscale serve status --json`
+  reports as proxying `/` to this port, only on connections from loopback, where
+  `tailscale serve` connects from.
 - Reading and editing, with full permissions. Every device on the tailnet can edit.
 - Not the same-machine privileges: a request with a tailnet `Host` cannot mount or unmount
   roots.

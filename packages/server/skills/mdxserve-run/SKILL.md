@@ -36,6 +36,10 @@ mdxserve serve -w <dir>
   folders. `--permissions restricted` is read-only, serves exactly one `-w` folder, and needs
   its own `MDXSERVE_HOME` when another server is running.
 - `--host <addr>` binds another interface. A non-loopback host defaults to restricted.
+- The server answers only requests whose `Host` is one of its own addresses (loopback, its LAN
+  and tailnet addresses, `<hostname>.local`, its `tailscale serve` addresses). Anything else
+  gets `403 mdxserve refused this request`, which is its DNS rebinding defence. Behind a
+  reverse proxy or a custom DNS name, add `--allow-host <name>` (repeatable).
   `--dangerous-allow-network` allows full permissions there, which lets anyone on that
   network edit the documents. To reach the server from your own devices, use Tailscale
   (step 5) and keep the default host.
@@ -94,9 +98,8 @@ server on port 4040 it is:
 tailscale serve --bg --https=4040 http://127.0.0.1:4040
 ```
 
-Then restart the server. It reads the Tailscale configuration once, at startup, so until
-the restart a page opened through the tailnet address loads but gets no live updates.
-After it, the server lists the address as `https://<machine>.<tailnet>.ts.net:4040`.
+The tailnet address works from its first request. Restart the server to have it list the
+address as `https://<machine>.<tailnet>.ts.net:4040` and announce it on the local network.
 
 - Check what is published: `tailscale serve status`.
 - Turn it off: `tailscale serve --https=4040 off`.

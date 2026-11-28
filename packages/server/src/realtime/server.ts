@@ -18,7 +18,7 @@ export interface RealtimeDeps {
 	/** Restricted mode applies the public reader's path rules to a join, as it does to `getDocument`. */
 	permissions: PermissionMode;
 	/** Runs on every handshake; false refuses the connection. */
-	acceptsPeer: (req: http.IncomingMessage) => boolean;
+	acceptsPeer: (req: http.IncomingMessage) => Promise<boolean>;
 }
 
 /** What `start.ts` calls when the watcher or the roots service reports a change. */
@@ -71,7 +71,12 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 	const io = new Server<ClientToServerEvents, ServerToClientEvents, never, SocketData>(httpServer, {
 		path: REALTIME_PATH,
 		serveClient: false,
-		allowRequest: (req, callback) => callback(null, deps.acceptsPeer(req)),
+		allowRequest: (req, callback) => {
+			deps.acceptsPeer(req).then(
+				(accepted) => callback(null, accepted),
+				() => callback(null, false),
+			);
+		},
 	});
 	const publicOnly = deps.permissions === "restricted";
 

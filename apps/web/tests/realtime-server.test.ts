@@ -21,6 +21,7 @@ import {
 	startHarness,
 	type Harness,
 } from "@karimsa/mdxserve/tests/helpers/realtime";
+import { loopbackHostCheck } from "@karimsa/mdxserve/tests/helpers/http";
 
 let harness: Harness | undefined;
 
@@ -55,8 +56,18 @@ describe("attachRealtime handshake", () => {
 		expect(await handshakeStatus(harness.port, { host: `localhost:${harness.port}` })).toBe(200);
 	});
 
-	it("in restricted mode, accepts a server name with a matching Origin and nothing else", async () => {
+	it("in restricted mode, refuses a name the server does not know, as a DNS-rebinding page would send", async () => {
 		harness = await startHarness("restricted");
+		const host = `attacker.example:${harness.port}`;
+		expect(await handshakeStatus(harness.port, { host })).toBe(403);
+		expect(await handshakeStatus(harness.port, { host, origin: `http://${host}` })).toBe(403);
+	});
+
+	it("in restricted mode, accepts an --allow-host name with a matching Origin and nothing else", async () => {
+		harness = await startHarness(
+			"restricted",
+			loopbackHostCheck({ allowHosts: [{ hostname: "mybox.local", port: undefined }] }),
+		);
 		const host = `mybox.local:${harness.port}`;
 		expect(await handshakeStatus(harness.port, { host, origin: `http://${host}` })).toBe(200);
 		expect(await handshakeStatus(harness.port, { host })).toBe(200);
@@ -85,6 +96,10 @@ describe("attachRealtime handshake", () => {
 		await expect(
 			connected(harness.client({ host: `attacker.example:${harness.port}` })),
 		).rejects.toThrow();
+		const origin = `http://attacker.example:${harness.port}`;
+		expect(
+			await handshakeStatus(harness.port, { host: `attacker.example:${harness.port}`, origin }),
+		).toBe(403);
 	});
 
 	it("refuses a handshake from another origin", async () => {
@@ -148,27 +163,30 @@ describe("attachRealtime handshake", () => {
 describe("attachRealtime handshake through tailscale serve", () => {
 	const name = "box.tail1234.ts.net";
 
-	/** A TailnetHosts whose detection reports `hosts()` and counts its calls. */
+	/** A TailnetHosts whose detection reports `hosts()` and counts its calls, on a clock `state.now`. */
 	function tailnet(hosts: () => string[]) {
-		const state = { calls: 0 };
-		const source = new TailnetHosts(async () => {
-			state.calls += 1;
-			return {
-				kind: "running",
-				cli: "tailscale",
-				dnsName: name,
-				addresses: hosts().map((host) => ({ host, url: `https://${host}/`, funnel: false })),
-				unsupportedPaths: [],
-				suggestedHttpsPort: 4040,
-			};
-		});
-		return { source, state };
+		const state = { calls: 0, now: 0 };
+		const source = new TailnetHosts(
+			async () => {
+				state.calls += 1;
+				return {
+					kind: "running",
+					cli: "tailscale",
+					dnsName: name,
+					addresses: hosts().map((host) => ({ host, url: `https://${host}/`, funnel: false })),
+					unsupportedPaths: [],
+					suggestedHttpsPort: 4040,
+				};
+			},
+			() => state.now,
+		);
+		return { source, state, hostCheck: loopbackHostCheck({ tailnet: source }) };
 	}
 
 	it("S1: accepts a detected tailnet Host in full mode, in both header shapes", async () => {
-		const { source } = tailnet(() => [name, `${name}:8443`]);
+		const { source, hostCheck } = tailnet(() => [name, `${name}:8443`]);
 		await source.detect();
-		harness = await startHarness("full", source);
+		harness = await startHarness("full", hostCheck);
 		expect(await handshakeStatus(harness.port, { host: name, origin: `https://${name}` })).toBe(
 			200,
 		);
@@ -183,9 +201,9 @@ describe("attachRealtime handshake through tailscale serve", () => {
 	});
 
 	it("S2: refuses an unknown Host, and one the tailnet set has under another port", async () => {
-		const { source } = tailnet(() => [name]);
+		const { source, hostCheck } = tailnet(() => [name]);
 		await source.detect();
-		harness = await startHarness("full", source);
+		harness = await startHarness("full", hostCheck);
 		expect(await handshakeStatus(harness.port, { host: "other.tail1234.ts.net" })).toBe(403);
 		expect(await handshakeStatus(harness.port, { host: `${name}:9999` })).toBe(403);
 		expect(
@@ -193,16 +211,24 @@ describe("attachRealtime handshake through tailscale serve", () => {
 		).toBe(403);
 	});
 
-	it("S4: an entry added after startup is refused, and no handshake runs the CLI", async () => {
+	it("S4: an entry added after startup is accepted after one detection, and other names run no CLI", async () => {
 		let published: string[] = [];
-		const { source, state } = tailnet(() => published);
+		const { source, state, hostCheck } = tailnet(() => published);
 		await source.detect();
-		harness = await startHarness("full", source);
+		harness = await startHarness("full", hostCheck);
 
 		published = [name];
+		// Within 30 seconds of the last detection, a miss does not run the CLI again.
 		expect(await handshakeStatus(harness.port, { host: name })).toBe(403);
+		expect(state.calls).toBe(1);
+
+		state.now = 30_000;
 		expect(await handshakeStatus(harness.port, { host: "attacker.example" })).toBe(403);
 		expect(state.calls).toBe(1);
+		expect(await handshakeStatus(harness.port, { host: name })).toBe(200);
+		expect(state.calls).toBe(2);
+		expect(await handshakeStatus(harness.port, { host: "other.tail1234.ts.net" })).toBe(403);
+		expect(state.calls).toBe(2);
 	});
 });
 

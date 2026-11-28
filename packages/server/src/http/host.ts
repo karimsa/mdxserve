@@ -1,5 +1,5 @@
 import type http from "node:http";
-import type { PermissionMode } from "../servers/bind-host.js";
+import type { HostCheckService, HostRequest } from "../host-check/service.js";
 
 const LOOPBACK_NAMES = new Set(["localhost", "127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
@@ -61,83 +61,29 @@ export function isSameOrigin(origin: string | undefined, hostHeader: string | un
 }
 
 /**
- * Whether a live update socket may connect.
- *
- * Every mode requires an `Origin`, when sent, that names the `Host` the
- * request arrived on, so another site's page cannot listen.
- *
- * A full server also requires a `Host` that names this machine
- * (`isTrustedHost`, the check that guards same-machine privileges over
- * HTTP). That is the DNS-rebinding defence for a server bound to loopback,
- * whose rooms may cover any document in its roots.
- *
- * The one other `Host` a full server accepts is an address Tailscale itself
- * reports as proxying `/` to this server (`tailnetHosts`), and only on a
- * connection from loopback, which is where `tailscale serve` connects from.
- * A rebinding page would need to control the local serve config to use it.
- * Such a `Host` still fails `isTrustedHost`, so a tailnet reader never gets
- * same-machine privileges over HTTP.
- *
- * A restricted server skips the `Host` check: it is meant to be reached by
- * name (`mybox.local`, a domain behind a reverse proxy), its rooms only
- * cover public documents, and its signals carry nothing, so the check would
- * only refuse legitimate readers.
- */
-function acceptsRealtimePeer(
-	req: http.IncomingMessage,
-	permissions: PermissionMode,
-	tailnetHosts: ReadonlySet<string>,
-	advertisedHost: string | undefined,
-): boolean {
-	if (!isSameOrigin(req.headers.origin, req.headers.host)) return false;
-	if (permissions === "restricted") return true;
-	if (isTrustedHost(req.headers.host, req.socket.localAddress)) return true;
-	if (isAdvertisedHost(req, advertisedHost)) return true;
-	return (
-		isLoopbackAddress(req.socket.remoteAddress) && isTailnetHost(req.headers.host, tailnetHosts)
-	);
-}
-
-/**
- * Whether the `Host` is exactly the `.local` origin the Bonjour advert names
- * (`mdxserve-<id8>.local:<port>`), on a connection that arrived from the network.
- * Only this server answers that name on the LAN, and only when it listens there,
- * so a rebinding page cannot point it at loopback.
- */
-function isAdvertisedHost(req: http.IncomingMessage, advertisedHost: string | undefined): boolean {
-	const host = req.headers.host?.trim().toLowerCase();
-	return (
-		advertisedHost !== undefined &&
-		host === advertisedHost.toLowerCase() &&
-		!isLoopbackAddress(req.socket.localAddress)
-	);
-}
-
-/** Whether a `Host` header is one `tailscale serve` publishes this server under. */
-function isTailnetHost(hostHeader: string | undefined, tailnetHosts: ReadonlySet<string>): boolean {
-	return hostHeader !== undefined && tailnetHosts.has(hostHeader.trim().toLowerCase());
-}
-
-function isLoopbackAddress(address: string | undefined): boolean {
-	return address !== undefined && LOOPBACK_NAMES.has(address.toLowerCase());
-}
-
-/** The per-process set of tailnet `Host` values, read once at server startup. */
-interface TailnetHostSource {
-	current(): ReadonlySet<string>;
-}
-
-/**
- * The handshake check the live update socket runs. Without a source
- * (`--no-tailscale`) no tailnet `Host` is accepted. `advertisedHost` is the
- * `Host` of the advert's LAN origin while the advert is out.
+ * The handshake check the live update socket runs: an `Origin`, when sent, must name the
+ * `Host` the request arrived on, so another site's page cannot listen, and the `Host` must be
+ * one of this server's own (`HostCheckService`, the check every HTTP request goes through), so a
+ * page that rebinds its DNS name to this machine cannot either. That holds in both permission
+ * modes.
  */
 export function realtimePeerCheck(
-	permissions: PermissionMode,
-	tailnet: TailnetHostSource | undefined,
-	advertisedHost: () => string | undefined = () => undefined,
-): (req: http.IncomingMessage) => boolean {
-	const empty: ReadonlySet<string> = new Set();
-	return (req) =>
-		acceptsRealtimePeer(req, permissions, tailnet?.current() ?? empty, advertisedHost());
+	hosts: Pick<HostCheckService, "check">,
+): (req: http.IncomingMessage) => Promise<boolean> {
+	return async (req) => {
+		if (!isSameOrigin(req.headers.origin, req.headers.host)) return false;
+		const result = await hosts.check(hostRequest(req));
+		if (result.kind === "refused" && result.logLine !== undefined) console.error(result.logLine);
+		return result.kind === "allowed";
+	};
+}
+
+/** What `HostCheckService.check` reads of a request. */
+export function hostRequest(req: http.IncomingMessage): HostRequest {
+	return {
+		host: req.headers.host,
+		localAddress: req.socket.localAddress,
+		localPort: req.socket.localPort,
+		remoteAddress: req.socket.remoteAddress,
+	};
 }
