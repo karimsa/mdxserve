@@ -223,6 +223,34 @@ describe.each(["light", "dark"] as const)("Add a server (%s)", (theme) => {
 		expect(init?.headers).toMatchObject({ Authorization: `Bearer ${KEY}` });
 	});
 
+	it("lists a server found both ways in each section, and adds it once from either", async () => {
+		const tailnetOrigin = "https://mini.tail1.ts.net:4040";
+		(globalThis as { mdxserveSecureStore?: Map<string, string> }).mdxserveSecureStore?.set(
+			"mdxserve.tailscale-api-key",
+			KEY,
+		);
+		tailscaleAnswers(200, {
+			devices: [
+				{ name: "mini.tail1.ts.net", hostname: "mini", os: "macOS", connectedToControl: true },
+			],
+		});
+		mockAnswers.set(tailnetOrigin, { kind: "ok", info: info(MINI, "mini") });
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		await advertise({ name: "mini", txt: { v: "1", id: MINI, ts: tailnetOrigin } });
+		await waitFor(async () =>
+			expect((await content()).getAllByRole("button", { name: "Add mini" })).toHaveLength(2),
+		);
+		// Another advert event (a re-announcement) leaves both rows where they are.
+		await advertise({ name: "mini", txt: { v: "1", id: MINI, ts: tailnetOrigin } });
+		expect((await content()).getAllByRole("button", { name: "Add mini" })).toHaveLength(2);
+		await fireEvent.press(
+			(await content()).getAllByRole("button", { name: "Add mini" })[0] as never,
+		);
+		await waitFor(async () => expect((await content()).getAllByText("Added")).toHaveLength(2));
+		const stored = JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? "{}");
+		expect(stored.servers).toHaveLength(1);
+	});
+
 	it("says when Tailscale rejects the saved key, with the same way to Settings", async () => {
 		(globalThis as { mdxserveSecureStore?: Map<string, string> }).mdxserveSecureStore?.set(
 			"mdxserve.tailscale-api-key",

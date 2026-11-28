@@ -74,10 +74,13 @@ export function useBonjour(
 		const onState = native.addListener("onState", (event) => {
 			if (event.state === "denied") setState({ kind: "denied" });
 			else if (event.state === "failed") {
-				setState({
-					kind: "failed",
-					message: event.message.length > 0 ? event.message : `error ${event.code}`,
-				});
+				const message = event.message.length > 0 ? event.message : `error ${event.code}`;
+				// NWBrowser waits out a network change; what it found stays listed meanwhile.
+				setState((current) =>
+					current.kind === "browsing" && current.services.length > 0
+						? current
+						: { kind: "failed", message },
+				);
 			} else if (event.state === "browsing") {
 				setState((current) =>
 					current.kind === "browsing" ? current : { kind: "browsing", services: [] },

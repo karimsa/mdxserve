@@ -213,40 +213,62 @@ function rowFor(
 }
 
 /**
- * The rows the Add a server screen shows, one per server (I3). A candidate still being checked
- * is not shown. On the network every checked advert gets a row, so a server the phone cannot
- * reach still says why; on the tailnet only confirmed servers do, since most machines there do
- * not run mdxserve. A server found both ways is shown under the network only, and two
- * candidates that answered with one id are one row. A row whose id is saved is "Added".
+ * The checks to show, given the latest ones: a server a source confirmed keeps its confirmed
+ * result while it is checked again and when a re-check does not get through (a slow answer
+ * over the tailnet), for as long as its source still lists it. `remembered` carries the
+ * confirmed results from one render to the next; a server its source dropped is forgotten.
+ */
+export function stableChecks(
+	candidates: readonly FoundCandidate[],
+	latest: ReadonlyMap<string, CandidateCheck>,
+	remembered: ReadonlyMap<string, ConfirmedCandidate>,
+): { checks: Map<string, CandidateCheck>; remembered: Map<string, ConfirmedCandidate> } {
+	const checks = new Map<string, CandidateCheck>();
+	const kept = new Map<string, ConfirmedCandidate>();
+	for (const candidate of candidates) {
+		const check = latest.get(candidate.key);
+		const confirmed = check?.kind === "confirmed" ? check : remembered.get(candidate.key);
+		if (confirmed !== undefined) {
+			kept.set(candidate.key, confirmed);
+			checks.set(candidate.key, confirmed);
+		} else if (check !== undefined) {
+			checks.set(candidate.key, check);
+		}
+	}
+	return { checks, remembered: kept };
+}
+
+/**
+ * The rows the Add a server screen shows. Each section lists what its own source found, on its
+ * own: a server found both on the network and on the tailnet is a row in each, and adding from
+ * either adds it once (the store merges by id), after which both say "Added". Within a section
+ * a server is one row. A candidate still being checked is not shown. On the network every
+ * checked advert gets a row, so a server the phone cannot reach still says why; on the tailnet
+ * only confirmed servers do, since most machines there do not run mdxserve.
  */
 export function foundRows(
 	candidates: readonly FoundCandidate[],
 	checks: ReadonlyMap<string, CandidateCheck>,
 	savedIds: ReadonlySet<string>,
 ): FoundRows {
-	const network: FoundRow[] = [];
-	const tailnet: FoundRow[] = [];
-	const ordered = [
-		...candidates.filter((candidate) => candidate.via === "network"),
-		...candidates.filter((candidate) => candidate.via === "tailnet"),
-	];
-	const checked = ordered.flatMap((candidate) => {
-		const check = checks.get(candidate.key);
-		if (check === undefined) return [];
-		if (candidate.via === "tailnet" && check.kind !== "confirmed") return [];
-		return [{ candidate, row: rowFor(candidate, check, savedIds) }];
-	});
-	// A server some address confirmed wins over an advert of it that did not answer.
-	const isConfirmed = (row: FoundRow) =>
-		row.status.kind === "addable" || row.status.kind === "added";
-	const confirmedKeys = new Set(
-		checked.filter(({ row }) => isConfirmed(row)).map(({ row }) => row.key),
-	);
-	const shown = new Set<string>();
-	for (const { candidate, row } of checked) {
-		if (shown.has(row.key) || (!isConfirmed(row) && confirmedKeys.has(row.key))) continue;
-		shown.add(row.key);
-		(candidate.via === "network" ? network : tailnet).push(row);
-	}
-	return { network, tailnet };
+	const section = (via: FoundVia): FoundRow[] => {
+		const rows = candidates.flatMap((candidate) => {
+			if (candidate.via !== via) return [];
+			const check = checks.get(candidate.key);
+			if (check === undefined || (via === "tailnet" && check.kind !== "confirmed")) return [];
+			return [rowFor(candidate, check, savedIds)];
+		});
+		const confirmedKeys = new Set(rows.filter(isConfirmed).map((row) => row.key));
+		const shown = new Set<string>();
+		return rows.filter((row) => {
+			if (shown.has(row.key) || (!isConfirmed(row) && confirmedKeys.has(row.key))) return false;
+			shown.add(row.key);
+			return true;
+		});
+	};
+	return { network: section("network"), tailnet: section("tailnet") };
+}
+
+function isConfirmed(row: FoundRow): boolean {
+	return row.status.kind === "addable" || row.status.kind === "added";
 }

@@ -1,14 +1,16 @@
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { BonjourBrowserNative } from "../../modules/bonjour-browser";
-import { checkCandidate, type CandidateCheck } from "../servers/candidate";
+import { checkCandidate, type CandidateCheck, type ConfirmedCandidate } from "../servers/candidate";
 import { useServers, type AddResult } from "../servers/ServersProvider";
+import type { TailnetDevice } from "../tailscale/api";
 import { useTailscale } from "../tailscale/TailscaleProvider";
 import { useBonjour, type BonjourState } from "./bonjour";
 import {
 	candidatesFromAdverts,
 	candidatesFromDevices,
 	foundRows,
+	stableChecks,
 	type FoundCandidate,
 	type FoundRow,
 } from "./found";
@@ -99,10 +101,14 @@ export function useFoundServers(
 		() => (bonjour.kind === "browsing" ? candidatesFromAdverts(bonjour.services) : []),
 		[bonjour],
 	);
+	// The last device list that arrived: a refresh that fails or is told to wait keeps it.
+	const lastDevices = useRef<TailnetDevice[] | undefined>(undefined);
+	if (devices.data?.kind === "ok") lastDevices.current = devices.data.devices;
+	if (tailscale.status.kind !== "connected") lastDevices.current = undefined;
+	const deviceList = lastDevices.current;
 	const tailnetCandidates = useMemo(
-		() =>
-			devices.data?.kind === "ok" ? candidatesFromDevices(devices.data.devices, new Date()) : [],
-		[devices.data],
+		() => (deviceList === undefined ? [] : candidatesFromDevices(deviceList, new Date())),
+		[deviceList],
 	);
 	const candidates = useMemo<FoundCandidate[]>(
 		() => [
@@ -126,11 +132,16 @@ export function useFoundServers(
 			staleTime: FRESH_MS,
 		})),
 	});
-	const checked = new Map<string, CandidateCheck>();
+	const latest = new Map<string, CandidateCheck>();
 	candidates.forEach((candidate, index) => {
 		const data = checks[index]?.data;
-		if (data !== undefined) checked.set(candidate.key, data);
+		if (data !== undefined) latest.set(candidate.key, data);
 	});
+	// A confirmed server stays listed while it is checked again, so rows do not flicker.
+	const remembered = useRef(new Map<string, ConfirmedCandidate>());
+	const stable = stableChecks(candidates, latest, remembered.current);
+	remembered.current = stable.remembered;
+	const checked = stable.checks;
 	const savedIds = new Set(servers.map((server) => server.id));
 	// Until the saved list is read, nothing can say "Added" or be added.
 	const rows = loaded ? foundRows(candidates, checked, savedIds) : { network: [], tailnet: [] };
@@ -139,8 +150,8 @@ export function useFoundServers(
 	let tailnet: TailnetSection;
 	if (tailscale.status.kind === "none") tailnet = { kind: "not-connected" };
 	else if (tailscale.status.kind === "rejected") tailnet = { kind: "rejected" };
-	else if (devices.data?.kind === "busy") tailnet = { kind: "busy" };
-	else if (devices.data?.kind === "failed")
+	else if (devices.data?.kind === "busy" && rows.tailnet.length === 0) tailnet = { kind: "busy" };
+	else if (devices.data?.kind === "failed" && rows.tailnet.length === 0)
 		tailnet = { kind: "failed", message: devices.data.message };
 	else {
 		tailnet = {

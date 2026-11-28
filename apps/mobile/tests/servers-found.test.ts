@@ -189,7 +189,7 @@ describe("foundRows", () => {
 		});
 	});
 
-	it("shows a server found both ways once, under the network", () => {
+	it("shows a server found both ways in each section, once per section", () => {
 		const checks = new Map([
 			[network.key, confirmed(network, ID)],
 			[tailnetBox.key, confirmed(tailnetBox, ID)],
@@ -197,16 +197,16 @@ describe("foundRows", () => {
 		]);
 		const rows = foundRows([network, tailnetBox, tailnetOther], checks, new Set());
 		expect(rows.network.map((row) => row.name)).toEqual(["box"]);
-		expect(rows.tailnet.map((row) => row.name)).toEqual(["mini"]);
+		expect(rows.tailnet.map((row) => row.name)).toEqual(["box", "mini"]);
 	});
 
-	it("shows a server the tailnet reached even when its advert's addresses did not answer", () => {
+	it("shows each section's own result: unreachable on the network, addable on the tailnet", () => {
 		const checks = new Map<string, CandidateCheck>([
 			[network.key, { kind: "unreachable", causes: [] }],
 			[tailnetBox.key, confirmed(tailnetBox, ID)],
 		]);
 		const rows = foundRows([network, tailnetBox], checks, new Set());
-		expect(rows.network).toEqual([]);
+		expect(rows.network.map((row) => row.status.kind)).toEqual(["unreachable"]);
 		expect(rows.tailnet.map((row) => [row.name, row.status.kind])).toEqual([["box", "addable"]]);
 	});
 

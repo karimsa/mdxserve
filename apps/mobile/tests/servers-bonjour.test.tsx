@@ -68,6 +68,10 @@ describe("useBonjour", () => {
 		expect(result.current).toEqual({ kind: "browsing", services: [] });
 		await fake.emit("onState", { state: "failed", message: "", code: -65563 });
 		expect(result.current).toEqual({ kind: "failed", message: "error -65563" });
+		await fake.emit("onServices", { services: '[{"name":"box","txt":{}}]' });
+		// A network change makes NWBrowser wait; what it found stays listed meanwhile.
+		await fake.emit("onState", { state: "failed", message: "network changed", code: -65569 });
+		expect(result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
 		await fake.emit("onServices", { services: "nope" });
 		expect(result.current.kind).toBe("failed");
 	});
