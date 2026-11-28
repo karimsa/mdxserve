@@ -238,6 +238,50 @@ What a tailnet reader gets:
 - Not the same-machine privileges: a request with a tailnet `Host` cannot mount or unmount
   roots.
 
+### Found on the local network
+
+A server another device can reach announces itself on the local network with Bonjour
+(multicast DNS, service type `_mdxserve._tcp`), so the mdxserve app lists it without typing an
+address. It announces when it listens on the network (`--host`) or has a `tailscale serve`
+address, and prints one line on stderr when it does:
+
+```text
+Advertising on the local network as "my-laptop" (_mdxserve._tcp): tailnet address only. Turn off with --no-advertise.
+```
+
+A server on loopback with no `tailscale serve` address announces nothing, and opens no
+multicast socket. The announcement never changes what the server listens on: a phone on the
+same Wi-Fi learns the tailnet address from it and connects over Tailscale, as it would have
+from a typed address. `--no-advertise` turns it off.
+
+What anyone on the network can read from the announcement:
+
+| Item                                                                                                                                | Example                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| The server's name (`--name`, or this computer's hostname)                                                                           | `my-laptop`                               |
+| The server id, which `getServerInfo` gives anyone who can reach the server                                                          | `7f0c2c1e-…`                              |
+| A host name of the server's own, `mdxserve-` and the id's first eight hex digits, and this computer's IPv4 addresses on the network | `mdxserve-7f0c2c1e.local`, `192.168.1.10` |
+| The port                                                                                                                            | `4040`                                    |
+| The `tailscale serve` address, which names the machine and the tailnet                                                              | `https://my-laptop.tail1234.ts.net:4040`  |
+| With `--host`, the LAN address                                                                                                      | `http://mdxserve-7f0c2c1e.local:4040`     |
+
+It carries no folder name or path, no version and no permissions mode. The server id is not a
+secret and authorises nothing: the app uses it to check that an address reaches the server it
+was told about. Anyone who can reach a full server can still read and edit it, announced or
+not.
+
+The responder is part of mdxserve (no extra dependency): it shares UDP port 5353 with the
+system's own responder, takes `my-laptop (2)` when another server already has the name,
+follows Wi-Fi changes within 10 seconds, and withdraws the announcement when the server
+stops. If the network refuses it (a firewall, or macOS local network privacy), startup prints
+`mdxserve: could not advertise on the local network: …` and the server runs without it.
+
+| Platform | Notes                                                                                                                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS    | The app that starts the server needs Local Network access (System Settings, Privacy & Security, Local Network), as a terminal or process manager usually has. Without it sending fails with `EHOSTUNREACH`. |
+| Linux    | Works with or without `avahi-daemon`; a host firewall must allow UDP 5353. Inside Docker's default bridge network or WSL2's NAT the announcement does not reach the LAN.                                    |
+| Windows  | Windows Firewall asks once to allow Node on private networks. On a network marked Public the announcement is not seen.                                                                                      |
+
 Mount the proxy at `/` with a target that has no path; a sub-path (`--set-path`) or a target
 such as `http://127.0.0.1:4040/docs` does not work, and startup says so.
 `tailscale funnel` makes the address public on the internet; startup warns when a Funnel

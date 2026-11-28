@@ -109,5 +109,10 @@ After it, the server lists the address as `https://<machine>.<tailnet>.ts.net:40
   `tailscale funnel --https=<port> off`, or restart with `--permissions restricted`.
 
 Set `MDXSERVE_TAILSCALE_CLI=<path>` to use a specific CLI, or pass `--no-tailscale` to
-`mdxserve serve` to skip all of this. Changing the Tailscale configuration is the user's
+`mdxserve serve` to skip all of this.
+
+A server with a `tailscale serve` address, or one listening on the network, also announces
+itself on the local network with Bonjour (`_mdxserve._tcp`) so the mdxserve app finds it, and
+says so in one stderr line. It announces the server's name, id, port and tailnet address,
+never a folder. Pass `--no-advertise` to turn it off. Changing the Tailscale configuration is the user's
 call: show them the command rather than running it unasked.
