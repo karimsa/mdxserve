@@ -2,6 +2,7 @@ import { BONJOUR_TYPE } from "@mdxserve/shared/discovery";
 import type { Advert } from "./advert.js";
 import {
 	RECORD_TYPE,
+	compareData,
 	sameData,
 	sameName,
 	type DnsMessage,
@@ -240,6 +241,37 @@ export function isConflict(message: DnsMessage, records: AdvertRecords): boolean
 					sameData(own.data, theirs.data),
 			),
 	);
+}
+
+/**
+ * Whether a simultaneous probe from another host for one of our names beats ours (RFC 6762
+ * section 8.2): its authority records for that name, compared with ours by type and data
+ * bytes, sort later. Our own probe looped back is identical, so it never wins.
+ */
+export function losesProbeTiebreak(message: DnsMessage, records: AdvertRecords): boolean {
+	if (message.response) return false;
+	const ours = [records.service, records.text, ...records.hosts];
+	const names = [records.service.name, ...records.hosts.slice(0, 1).map((host) => host.name)];
+	return names.some((name) => {
+		if (!message.questions.some((question) => sameName(question.name, name))) return false;
+		const mine = ours.filter((record) => sameName(record.name, name));
+		const theirs = message.authorities.filter((record) => sameName(record.name, name));
+		return theirs.length > 0 && compareRecordSets(theirs, mine) > 0;
+	});
+}
+
+function compareRecordSets(left: readonly DnsRecord[], right: readonly DnsRecord[]): number {
+	const sorted = (records: readonly DnsRecord[]) =>
+		[...records].sort((one, two) => one.type - two.type || compareData(one.data, two.data));
+	const [leftSorted, rightSorted] = [sorted(left), sorted(right)];
+	for (let index = 0; index < Math.min(leftSorted.length, rightSorted.length); index += 1) {
+		const one = leftSorted[index];
+		const two = rightSorted[index];
+		if (one === undefined || two === undefined) break;
+		const order = one.type - two.type || compareData(one.data, two.data);
+		if (order !== 0) return order;
+	}
+	return leftSorted.length - rightSorted.length;
 }
 
 /** Truncate to at most `maxBytes` of UTF-8 without splitting a character. */

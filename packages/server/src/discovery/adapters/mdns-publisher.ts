@@ -8,6 +8,7 @@ import {
 	goodbye,
 	isConflict,
 	isLegacyQuery,
+	losesProbeTiebreak,
 	legacyReply,
 	onInterface,
 	probe,
@@ -17,14 +18,18 @@ import {
 	type AdvertRecords,
 } from "../responder.js";
 import type { AdvertPublisher } from "../service.js";
+import { errorText } from "../error-text.js";
 
 const MDNS_GROUP = "224.0.0.251";
 const MDNS_PORT = 5353;
 /** RFC 6762 section 8.1: three probes 250 ms apart. */
 const PROBE_INTERVAL_MS = 250;
 const PROBE_COUNT = 3;
-/** Give up renaming after this many conflicts. */
+/** Give up renaming after this many conflicts, and probing after this many rounds. */
 const MAX_RENAMES = 10;
+const MAX_PROBES = 20;
+/** RFC 6762 section 8.2: the loser of a simultaneous probe waits a second and probes again. */
+const TIEBREAK_WAIT_MS = 1000;
 /** RFC 6762 section 8.3: the announcement is repeated once, a second later. */
 const ANNOUNCE_REPEAT_MS = 1000;
 /** RFC 6762 section 6: a record is multicast at most once a second. */
@@ -82,6 +87,7 @@ export function mdnsPublisher(
 	let joined = new Set<string>();
 	let probing: AdvertRecords | undefined;
 	let conflicted = false;
+	let deferred = false;
 	const lastSent = new Map<string, number>();
 
 	async function sendTo(message: DnsMessage, port: number, address: string): Promise<void> {
@@ -106,7 +112,7 @@ export function mdnsPublisher(
 				socket?.setMulticastInterface(address);
 				await sendTo(scoped, MDNS_PORT, MDNS_GROUP);
 			} catch (error) {
-				errors.push(`${address}: ${error instanceof Error ? error.message : String(error)}`);
+				errors.push(`${address}: ${errorText(error)}`);
 			}
 		}
 		if (errors.length > 0 && errors.length === attempts) {
@@ -120,6 +126,10 @@ export function mdnsPublisher(
 			if (message === undefined) return;
 			if (probing !== undefined && isConflict(message, probing)) {
 				conflicted = true;
+				return;
+			}
+			if (probing !== undefined && losesProbeTiebreak(message, probing)) {
+				deferred = true;
 				return;
 			}
 			if (records === undefined || probing !== undefined) return;
@@ -136,11 +146,11 @@ export function mdnsPublisher(
 			if (fresh.length === 0) return;
 			for (const record of [...fresh, ...answer.additionals]) lastSent.set(recordKey(record), now);
 			void multicast(response(fresh, answer.additionals), records).catch((error: unknown) =>
-				deps.log(String(error)),
+				deps.log(errorText(error)),
 			);
 		} catch (error) {
 			// A packet from the network must never take the server down.
-			deps.log(String(error));
+			deps.log(errorText(error));
 		}
 	}
 
@@ -151,7 +161,7 @@ export function mdnsPublisher(
 				if (!joined.has(address)) socket?.addMembership(MDNS_GROUP, address);
 				next.add(address);
 			} catch (error) {
-				deps.log(`could not join ${MDNS_GROUP} on ${address}: ${String(error)}`);
+				deps.log(`could not join ${MDNS_GROUP} on ${address}: ${errorText(error)}`);
 			}
 		}
 		for (const address of joined) {
@@ -192,22 +202,49 @@ export function mdnsPublisher(
 		return created;
 	}
 
-	/** Probe `name`; true when nobody else answered for it. */
-	async function probeName(next: Advert, name: string): Promise<boolean> {
+	/**
+	 * Probe `name`: `ok` when nobody else answered for it, `taken` when another responder owns
+	 * it, `deferred` when another server probed for it at the same moment and won the tie-break
+	 * (RFC 6762 section 8.2).
+	 */
+	async function probeName(next: Advert, name: string): Promise<"ok" | "taken" | "deferred"> {
 		const candidate = advertRecords(next, name);
 		probing = candidate;
 		conflicted = false;
+		deferred = false;
 		try {
 			for (let count = 0; count < PROBE_COUNT; count += 1) {
 				await multicast(probe(candidate), candidate);
 				await deps.wait(PROBE_INTERVAL_MS);
 				// Set by `onMessage` while this waited.
-				if (conflicted) return false;
+				if (conflicted) return "taken";
+				if (deferred) return "deferred";
 			}
-			return true;
+			return "ok";
 		} finally {
 			probing = undefined;
 		}
+	}
+
+	/** The first name in `next.instanceName`, `name (2)`, … that this server may own. */
+	async function claimName(next: Advert): Promise<string> {
+		let name = next.instanceName;
+		let attempt = 1;
+		for (let tries = 0; tries < MAX_PROBES; tries += 1) {
+			const outcome = await probeName(next, name);
+			if (outcome === "ok") return name;
+			if (outcome === "deferred") {
+				deps.log(`another server is probing for "${name}"; probing again in a second`);
+				await deps.wait(TIEBREAK_WAIT_MS);
+				continue;
+			}
+			attempt += 1;
+			if (attempt > MAX_RENAMES) break;
+			const renamed = renamedInstance(next.instanceName, attempt);
+			deps.log(`"${name}" is taken on this network; trying "${renamed}"`);
+			name = renamed;
+		}
+		throw new Error(`could not claim the name "${next.instanceName}" on this network`);
 	}
 
 	async function close(): Promise<void> {
@@ -234,13 +271,7 @@ export function mdnsPublisher(
 				socket = await open();
 				join(next.addresses);
 				if (joined.size === 0) throw new Error("could not join the mDNS group on any interface");
-				let name = next.instanceName;
-				for (let attempt = 2; !(await probeName(next, name)); attempt += 1) {
-					if (attempt > MAX_RENAMES) throw new Error(`the name "${name}" is taken on this network`);
-					const renamed = renamedInstance(next.instanceName, attempt);
-					deps.log(`"${name}" is taken on this network; trying "${renamed}"`);
-					name = renamed;
-				}
+				const name = await claimName(next);
 				instanceName = name;
 				advert = next;
 				records = advertRecords(next, name);

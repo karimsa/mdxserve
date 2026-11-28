@@ -10,7 +10,7 @@ import {
 	encodeMessage,
 	type DnsMessage,
 } from "../../src/discovery/dns-message.js";
-import { advertRecords, announcement } from "../../src/discovery/responder.js";
+import { advertRecords, announcement, probe } from "../../src/discovery/responder.js";
 import { advert } from "./fixtures.js";
 
 interface Sent {
@@ -158,6 +158,25 @@ describe("mdnsPublisher", () => {
 		const { publisher, logs } = publisherOn(socket);
 		expect(await publisher.publish(advert())).toEqual({ instanceName: "box (2)" });
 		expect(logs).toContain('"box" is taken on this network; trying "box (2)"');
+	});
+
+	it("defers to a server probing the same name at the same moment, then takes the next name", async () => {
+		const otherRecords = advertRecords(
+			advert({ port: 9999, hostname: "mdxserve-11111111" }),
+			"box",
+		);
+		let probes = 0;
+		const socket = fakeSocket({
+			onSend: (sent, self) => {
+				if (sent.message.response || sent.message.questions[0]?.name[0] !== "box") return;
+				probes += 1;
+				// The other server probes too; once it has won, it announces.
+				self.deliver(probes === 1 ? probe(otherRecords) : announcement(otherRecords));
+			},
+		});
+		const { publisher, logs } = publisherOn(socket);
+		expect(await publisher.publish(advert())).toEqual({ instanceName: "box (2)" });
+		expect(logs).toContain('another server is probing for "box"; probing again in a second');
 	});
 
 	it("answers a browse on multicast, at most once a second per record", async () => {

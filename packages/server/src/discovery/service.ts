@@ -1,4 +1,5 @@
 import { buildAdvert, type Advert, type AdvertInput } from "./advert.js";
+import { errorText } from "./error-text.js";
 
 /**
  * Puts an advert on the local network and takes it off. `publish` resolves with the instance
@@ -21,10 +22,6 @@ export type SyncResult =
 	/** Nothing is out and nothing should be: see `AdvertPlan`, or the service was stopped. */
 	| { kind: "none"; reason: "loopback-only" | "no-interface" | "stopped" }
 	| { kind: "failed"; message: string };
-
-function messageOf(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
 
 function sameAdvert(left: Advert | undefined, right: Advert | undefined): boolean {
 	return JSON.stringify(left) === JSON.stringify(right);
@@ -80,7 +77,7 @@ export class DiscoveryService {
 			return { kind: "updated", advert };
 		} catch (error) {
 			this.failed = advert;
-			return { kind: "failed", message: messageOf(error) };
+			return { kind: "failed", message: errorText(error) };
 		}
 	}
 
@@ -90,7 +87,7 @@ export class DiscoveryService {
 			await this.publisher.stop();
 			return { kind: "withdrawn" };
 		} catch (error) {
-			return { kind: "failed", message: messageOf(error) };
+			return { kind: "failed", message: errorText(error) };
 		}
 	}
 

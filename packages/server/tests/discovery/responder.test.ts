@@ -8,6 +8,7 @@ import {
 	isConflict,
 	isLegacyQuery,
 	legacyReply,
+	losesProbeTiebreak,
 	probe,
 	renamedInstance,
 } from "../../src/discovery/responder.js";
@@ -156,6 +157,20 @@ describe("isConflict", () => {
 			),
 		).toBe(false);
 		expect(isConflict(probe(advertRecords(advert({ port: 5050 }), "box")), records)).toBe(false);
+	});
+});
+
+describe("losesProbeTiebreak", () => {
+	it("loses to a simultaneous probe for the same name whose records sort later, and not to its own", () => {
+		const ours = advertRecords(advert({ port: 4040 }), "box");
+		const later = advertRecords(advert({ port: 5050 }), "box");
+		expect(losesProbeTiebreak(probe(later), ours)).toBe(true);
+		expect(losesProbeTiebreak(probe(ours), later)).toBe(false);
+		expect(losesProbeTiebreak(probe(ours), ours)).toBe(false);
+		expect(losesProbeTiebreak(probe(advertRecords(advert({ port: 5050 }), "studio")), ours)).toBe(
+			false,
+		);
+		expect(losesProbeTiebreak(announcement(later), ours)).toBe(false);
 	});
 });
 

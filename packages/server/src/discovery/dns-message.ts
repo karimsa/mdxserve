@@ -64,6 +64,15 @@ export function sameName(left: DnsName, right: DnsName): boolean {
 	);
 }
 
+/** The order of two records' data as bytes, for the probe tie-break (RFC 6762 section 8.2). */
+export function compareData(left: RecordData, right: RecordData): number {
+	try {
+		return Buffer.compare(encodeData(left), encodeData(right));
+	} catch {
+		return 0;
+	}
+}
+
 /** Whether two records carry the same data (name and type are compared by the caller). */
 export function sameData(left: RecordData, right: RecordData): boolean {
 	try {

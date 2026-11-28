@@ -83,6 +83,19 @@ describe("DiscoveryService", () => {
 		expect(calls).toEqual(["publish 4040", "publish 5050"]);
 	});
 
+	it("describes a thrown value that cannot even be turned into a string", async () => {
+		const strange = Object.create(null) as object;
+		const publisher: AdvertPublisher = {
+			publish: async () => Promise.reject(strange),
+			update: async () => undefined,
+			stop: async () => undefined,
+		};
+		expect(await new DiscoveryService(publisher).sync(input())).toEqual({
+			kind: "failed",
+			message: "an unknown error",
+		});
+	});
+
 	it("stops for good: the advert is withdrawn and later syncs do nothing", async () => {
 		const { publisher, calls } = fakePublisher();
 		const service = new DiscoveryService(publisher);
