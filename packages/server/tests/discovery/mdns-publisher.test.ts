@@ -160,6 +160,19 @@ describe("mdnsPublisher", () => {
 		expect(logs).toContain('"box" is taken on this network; trying "box (2)"');
 	});
 
+	it("keeps its name when its own probes loop back on two interfaces", async () => {
+		const socket = fakeSocket({
+			onSend: (sent, self) => {
+				if (!sent.message.response) self.deliver(sent.message);
+			},
+		});
+		const { publisher, logs } = publisherOn(socket);
+		expect(await publisher.publish(advert({ addresses: ["10.0.0.5", "192.168.1.10"] }))).toEqual({
+			instanceName: "box",
+		});
+		expect(logs).toEqual([]);
+	});
+
 	it("defers to a server probing the same name at the same moment, then takes the next name", async () => {
 		const otherRecords = advertRecords(
 			advert({ port: 9999, hostname: "mdxserve-11111111" }),

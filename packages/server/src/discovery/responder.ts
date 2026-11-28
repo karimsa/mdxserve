@@ -244,20 +244,20 @@ export function isConflict(message: DnsMessage, records: AdvertRecords): boolean
 }
 
 /**
- * Whether a simultaneous probe from another host for one of our names beats ours (RFC 6762
- * section 8.2): its authority records for that name, compared with ours by type and data
- * bytes, sort later. Our own probe looped back is identical, so it never wins.
+ * Whether a simultaneous probe from another host for our instance name beats ours (RFC 6762
+ * section 8.2): its SRV and TXT records for that name, compared with ours by type and data
+ * bytes, sort later. Only the instance name is compared: the host name holds the id, and the
+ * A records differ per interface, so our own looped-back probe is always identical and never
+ * wins.
  */
 export function losesProbeTiebreak(message: DnsMessage, records: AdvertRecords): boolean {
 	if (message.response) return false;
-	const ours = [records.service, records.text, ...records.hosts];
-	const names = [records.service.name, ...records.hosts.slice(0, 1).map((host) => host.name)];
-	return names.some((name) => {
-		if (!message.questions.some((question) => sameName(question.name, name))) return false;
-		const mine = ours.filter((record) => sameName(record.name, name));
-		const theirs = message.authorities.filter((record) => sameName(record.name, name));
-		return theirs.length > 0 && compareRecordSets(theirs, mine) > 0;
-	});
+	const name = records.service.name;
+	if (!message.questions.some((question) => sameName(question.name, name))) return false;
+	const theirs = message.authorities.filter(
+		(record) => sameName(record.name, name) && record.type !== RECORD_TYPE.A,
+	);
+	return theirs.length > 0 && compareRecordSets(theirs, [records.service, records.text]) > 0;
 }
 
 function compareRecordSets(left: readonly DnsRecord[], right: readonly DnsRecord[]): number {

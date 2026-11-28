@@ -9,6 +9,7 @@ import {
 	isLegacyQuery,
 	legacyReply,
 	losesProbeTiebreak,
+	onInterface,
 	probe,
 	renamedInstance,
 } from "../../src/discovery/responder.js";
@@ -171,6 +172,15 @@ describe("losesProbeTiebreak", () => {
 			false,
 		);
 		expect(losesProbeTiebreak(announcement(later), ours)).toBe(false);
+	});
+
+	it("never loses to its own probe as one interface sent it", () => {
+		const two = advertRecords(advert({ addresses: ["10.0.0.5", "192.168.1.10"] }), "box");
+		for (const address of ["10.0.0.5", "192.168.1.10"]) {
+			const looped = onInterface(probe(two), two, address);
+			if (looped === undefined) throw new Error("expected a probe");
+			expect(losesProbeTiebreak(looped, two)).toBe(false);
+		}
 	});
 });
 
