@@ -1,11 +1,6 @@
 import net from "node:net";
 import type { NetworkInterfaceInfo } from "node:os";
-import {
-	ADVERT_VERSION,
-	advertHostname,
-	advertTxtSchema,
-	type AdvertTxt,
-} from "@mdxserve/shared/discovery";
+import { advertHostname, advertTxtSchema, type AdvertTxt } from "@mdxserve/shared/discovery";
 import { loopbackBindHost } from "../servers/bind-host.js";
 import type { TailnetAddress } from "../tailscale/serve-config.js";
 
@@ -112,7 +107,7 @@ export function buildAdvert(input: AdvertInput): AdvertPlan {
 			hostname,
 			port: input.port,
 			txt: {
-				v: ADVERT_VERSION,
+				v: advertTxtSchema.shape.v.value,
 				id: input.identity.id,
 				...(lanListener ? { lan: `http://${hostname}.local:${input.port}` } : {}),
 				...(ts === undefined ? {} : { ts }),

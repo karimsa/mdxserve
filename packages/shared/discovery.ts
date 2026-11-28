@@ -11,8 +11,8 @@ import { serverInfoSchema } from "./server-info";
 /** The DNS-SD service type, without the domain. */
 export const BONJOUR_TYPE = "_mdxserve._tcp";
 
-/** The value of the TXT key `v`. An app ignores a record with any other. */
-export const ADVERT_VERSION = "1";
+/** The value of the TXT key `v` (`advertTxtSchema.shape.v.value`). An app ignores a record with any other. */
+const ADVERT_VERSION = "1";
 
 export const advertTxtSchema = z.object({
 	v: z.literal(ADVERT_VERSION),

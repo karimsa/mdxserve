@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
-import { ADVERT_VERSION, BONJOUR_TYPE, advertHostname, advertTxtSchema } from "../discovery.js";
+import { BONJOUR_TYPE, advertHostname, advertTxtSchema } from "../discovery.js";
 
 const ID = "7f0c2c1e-9d3b-4c1a-8e52-0b6f6f1d2a90";
 
@@ -8,7 +8,7 @@ describe("advertTxtSchema", () => {
 	it("accepts a record with the id and either address", () => {
 		expect(BONJOUR_TYPE).toBe("_mdxserve._tcp");
 		const record = {
-			v: ADVERT_VERSION,
+			v: "1",
 			id: ID,
 			lan: "http://mdxserve-7f0c2c1e.local:4040",
 			ts: "https://box.tail1234.ts.net",
