@@ -24,7 +24,7 @@ const CATEGORIES: Category[] = [
 	{
 		title: "Component gallery",
 		description: "The components the app shares with the web client",
-		href: "/gallery",
+		href: "/settings/gallery",
 	},
 ];
 

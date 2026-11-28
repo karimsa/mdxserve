@@ -153,7 +153,7 @@ async function draw(index: number) {
 async function openFullView(insets: EdgeInsets, width = 466) {
 	const size = { width, height: 852, scale: 3, fontScale: 1 };
 	Dimensions.set({ window: size, screen: size });
-	await renderRouter(APP_ROUTES, { initialUrl: "/gallery" });
+	await renderRouter(APP_ROUTES, { initialUrl: "/settings/gallery" });
 	await setInsets(insets);
 	await draw(0);
 	await fireEvent.press(screen.getAllByTestId("diagram-open")[0]!);
@@ -286,7 +286,7 @@ describe.each(["light", "dark"] as const)("a diagram's full screen view (%s)", (
 	it("goes back to the page on Done", async () => {
 		await openFullView(FOLDED);
 		await act(async () => item("Done").onPress());
-		expect(screen).toHavePathname("/gallery");
+		expect(screen).toHavePathname("/settings/gallery");
 	});
 
 	it("shows the same items across the top on an iPhone in portrait, the diagram below them", async () => {
@@ -307,7 +307,7 @@ describe("a diagram's full screen view of another kind of diagram", () => {
 	it("has no layout item", async () => {
 		const size = { width: 466, height: 852, scale: 3, fontScale: 1 };
 		Dimensions.set({ window: size, screen: size });
-		await renderRouter(APP_ROUTES, { initialUrl: "/gallery" });
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/gallery" });
 		await setInsets(FOLDED);
 		await draw(1);
 		await fireEvent.press(screen.getAllByTestId("diagram-open")[1]!);
