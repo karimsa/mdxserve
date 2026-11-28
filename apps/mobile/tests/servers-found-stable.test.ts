@@ -6,6 +6,7 @@ import {
 	candidateFromAdvert,
 	candidatesFromDevices,
 	foundRows,
+	recheckAfter,
 	stableChecks,
 	type FoundCandidate,
 } from "../src/discovery/found";
@@ -142,5 +143,14 @@ describe("one server found by both sources", () => {
 		expect(gone.remembered.size).toBe(0);
 		const back = stableChecks([fromAdvert], new Map(), gone.remembered);
 		expect(back.checks.size).toBe(0);
+	});
+});
+
+describe("recheckAfter", () => {
+	it("asks a server that did not answer again while the screen is open, and leaves a confirmed one", () => {
+		expect(recheckAfter(undefined)).toBe(false);
+		expect(recheckAfter({ kind: "unreachable", causes: [] })).toBe(30_000);
+		expect(recheckAfter({ kind: "different", origins: [] })).toBe(30_000);
+		expect(recheckAfter(confirmed(fromAdvert))).toBe(false);
 	});
 });

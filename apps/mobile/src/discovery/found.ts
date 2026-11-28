@@ -245,6 +245,18 @@ export function stableChecks(
 	return { checks, remembered: kept };
 }
 
+/** How long to wait before asking a found server that did not answer again. */
+const RECHECK_MS = 30_000;
+
+/**
+ * When to check a found server again while the screen stays open: one that did not answer, or
+ * answered as another server, every 30 seconds (it may start later); a confirmed one never,
+ * and one still being checked not yet.
+ */
+export function recheckAfter(check: CandidateCheck | undefined): number | false {
+	return check === undefined || check.kind === "confirmed" ? false : RECHECK_MS;
+}
+
 /**
  * The rows the Add a server screen shows. Each section lists what its own source found, on its
  * own: a server found both on the network and on the tailnet is a row in each, and adding from

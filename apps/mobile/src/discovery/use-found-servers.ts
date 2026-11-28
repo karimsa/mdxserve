@@ -10,6 +10,7 @@ import {
 	candidatesFromAdverts,
 	candidatesFromDevices,
 	foundRows,
+	recheckAfter,
 	stableChecks,
 	type FoundCandidate,
 	type FoundRow,
@@ -91,9 +92,10 @@ export function useFoundServers(
 		queryFn: () => tailscale.listDevices(),
 		enabled: active && tailscale.status.kind === "connected",
 		staleTime: FRESH_MS,
+		// Asked again every minute while the screen is open, so a machine that joins shows up.
 		refetchInterval: (query) => {
 			const data = query.state.data;
-			return data?.kind === "busy" ? data.retryAfterSeconds * 1000 : false;
+			return data?.kind === "busy" ? data.retryAfterSeconds * 1000 : FRESH_MS;
 		},
 	});
 
@@ -130,6 +132,8 @@ export function useFoundServers(
 				checkCandidate(candidate, (origin) => limitedProbe(origin, signal)),
 			enabled: active,
 			staleTime: FRESH_MS,
+			refetchInterval: (query: { state: { data: CandidateCheck | undefined } }) =>
+				recheckAfter(query.state.data),
 		})),
 	});
 	const latest = new Map<string, CandidateCheck>();
