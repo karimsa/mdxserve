@@ -97,7 +97,7 @@ describe("layout beside the system's vertical bar", () => {
 		await renderRouter(routes, { initialUrl: "/settings" });
 		await setInsets(FOLDED);
 		await fireEvent.press(screen.getByLabelText("Component gallery"));
-		expect(screen).toHavePathname("/gallery");
+		expect(screen).toHavePathname("/settings/gallery");
 		expect(contentPadding("gallery-content")).toEqual({ left: 16, right: 16 + 84 });
 		await fireEvent.press(screen.getByRole("tab", { name: "Example list" }));
 		expect(screen.getByRole("tab", { name: "Example list", selected: true })).toBeOnTheScreen();

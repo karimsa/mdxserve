@@ -51,7 +51,7 @@ describe("the app's compiled stylesheet", () => {
 
 describe("screens with the compiled stylesheet", () => {
 	it("render the gallery with the tokens' colours", async () => {
-		await renderRouter(APP_ROUTES, { initialUrl: "/gallery" });
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/gallery" });
 		// The sample document has a tip callout too; every one is drawn the same.
 		const [title] = screen.getAllByText("Tip");
 		const { variables } = resolveTheme(sheet, "light");
