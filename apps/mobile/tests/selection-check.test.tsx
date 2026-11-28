@@ -11,6 +11,7 @@ jest.mock("../modules/selectable-text", () => {
 	return {
 		SelectableTextView: (props: object) => createElement("SelectableTextView", props),
 		runsFormats: { native: 2, script: 2 },
+		selectableCells: true,
 	};
 });
 
@@ -105,5 +106,21 @@ describe("the selection check's code samples", () => {
 		expect(
 			screen.getByText(/^Selectable code, short sample in colour\. Line 2 ends in three spaces/),
 		).toBeTruthy();
+	});
+
+	it("draws the small table's 36 cells as native text and prints its heights", async () => {
+		await render(<SelectionCheck />);
+		const cells = hosts(screen.toJSON()).filter(
+			(host) => host.type === "SelectableTextView" && host.props.textAlign !== undefined,
+		);
+		// The Text copy of the table draws none.
+		expect(cells).toHaveLength(36);
+		expect(screen.getByTestId("table-check-36")).toHaveTextContent(
+			/^36 cells \(every cell native\)/,
+		);
+		await fireEvent.press(screen.getByText(/^Show the large table/));
+		expect(screen.getByTestId("table-check-246")).toHaveTextContent(
+			/^246 cells \(body cells on a long press\)/,
+		);
 	});
 });

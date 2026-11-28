@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { ScrollView, Text as NativeText, useWindowDimensions, View } from "react-native";
 import { useDocumentBlockScope } from "../block-state/useBlockState";
 import { blockStateKey, type BlockStateScope } from "../block-state/storage";
-import { CellAlignContext } from "../data-table/cell-align";
+import { CellContext, EAGER_CELLS } from "../data-table/cell-context";
 import { ALIGN, CELL_PADDING, columnWidths, fitColumnWidths, TABULAR } from "../data-table/layout";
 import { columnAlignment, formatValue } from "../data-table/model";
 import { validateTableProps, type DataTableViewProps } from "../data-table/props";
@@ -14,6 +14,7 @@ import {
 	hasFilter,
 } from "../data-table/table-state";
 import { useTableState } from "../data-table/useTableState";
+import { SelectableBlockContext } from "../document/text-runs";
 import { Pressable } from "../primitives/Pressable";
 import { Text, type TextProps } from "../primitives/Text";
 
@@ -23,23 +24,27 @@ const JUSTIFY = { left: "justify-start", center: "justify-center", right: "justi
 /**
  * A cell's text, aligned as its column is. A renderer's node is not wrapped in a `Text`: it is a
  * `Text` or a `View` of its own (a Markdown cell's `CellText`), which reads its column's
- * alignment from `CellAlignContext`, so its inline runs, chips and links wrap together within
- * the column.
+ * alignment, and whether it is selectable only from a long press, from `CellContext`, so its
+ * inline runs, chips and links wrap together within the column.
  */
 function content(
 	node: ReactNode,
 	fallback: string,
 	look: Omit<TextProps, "children" | "style" | "className">,
 	align: keyof typeof ALIGN,
+	lazy = false,
 ) {
 	if (node !== undefined && node !== null && typeof node !== "string" && typeof node !== "number")
-		return <CellAlignContext value={align}>{node}</CellAlignContext>;
+		return <CellContext value={{ align, lazy }}>{node}</CellContext>;
 	return (
 		<Text {...look} className={`shrink ${ALIGN[align]}`} style={TABULAR}>
 			{node ?? fallback}
 		</Text>
 	);
 }
+
+/** A header's long press selects its text, and does nothing else. */
+function ignoreLongPress() {}
 
 /**
  * The app's `DataTable`: a grid of views that scrolls sideways inside the document, with the
@@ -91,6 +96,10 @@ function TableGrid({
 	const sortedColumn = columns.find((column) => column.key === state.sort?.key);
 	/** Every cell of a column, header included, has the column's width exactly. */
 	const cellBox = (index: number) => ({ width: widths[index] });
+	// Where cells are selectable text (the development build), a long press on a header selects
+	// its words: with a handler of its own the press is cancelled, so it does not also sort.
+	const selectable = useContext(SelectableBlockContext) !== null;
+	const lazy = (data.length + 1) * columns.length > EAGER_CELLS;
 
 	return (
 		<View
@@ -182,6 +191,7 @@ function TableGrid({
 									testID={`data-table-${id}-header-${index}`}
 									aria-label={`${column.label} column header${sorted ? `, sorted ${direction}` : ""}`}
 									onPress={() => setState((previous) => cycleSort(previous, column.key))}
+									onLongPress={selectable ? ignoreLongPress : undefined}
 									className={`min-h-11 flex-row items-end gap-1 px-4 py-2 ${JUSTIFY[columnAlignment(column)]}`}
 									style={cellBox(index)}
 								>
@@ -239,6 +249,7 @@ function TableGrid({
 											formatValue(value, column, units[column.key]),
 											{ size: "sm" },
 											columnAlignment(column),
+											lazy,
 										)}
 									</View>
 								);

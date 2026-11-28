@@ -39,6 +39,12 @@ export interface SelectableTextProps extends ViewProps {
 	wraps?: boolean;
 	/** Copy puts the selected characters on the pasteboard as plain text only, with no fonts or colours. */
 	copiesPlainText?: boolean;
+	/** How the lines are aligned (a table cell's column); left when absent. */
+	textAlign?: "left" | "center" | "right";
+	/** Digits of equal width, as `fontVariant: ["tabular-nums"]` gives `Text` (a table cell). */
+	tabularNumbers?: boolean;
+	/** Select the word at this point, in the view's coordinates, once it has laid out, and show the menu. */
+	selectAt?: { x: number; y: number };
 	/** The reader chose the extra item: the selection, in UTF-16 units of the runs' joined text. */
 	onComment?: (event: NativeSyntheticEvent<{ start: number; end: number; text: string }>) => void;
 	/** The reader tapped a pressable run. */
@@ -94,25 +100,37 @@ export function encodeRuns(runs: readonly NativeTextRun[]): string {
 	return JSON.stringify({ styles, runs: pairs });
 }
 
-/** What the native view takes: the runs and actions as JSON, which Swift decodes with its own types. */
-type NativeProps = Omit<SelectableTextProps, "runs" | "actions"> & {
+/** What the native view takes: the runs, actions and point as JSON, which Swift decodes with its own types. */
+type NativeProps = Omit<SelectableTextProps, "runs" | "actions" | "selectAt"> & {
 	runs: string;
 	actions: string;
+	selectAt?: string;
 };
 
 function nativeView(): ComponentType<SelectableTextProps> {
 	const Native = requireNativeView<NativeProps>("SelectableText");
-	return function SelectableText({ runs, actions, ...props }: SelectableTextProps) {
+	return function SelectableText({ runs, actions, selectAt, ...props }: SelectableTextProps) {
 		// Encoded once per change of the runs, not on every render.
 		const encoded = useMemo(() => encodeRuns(runs), [runs]);
 		const encodedActions = useMemo(() => JSON.stringify(actions), [actions]);
-		return createElement(Native, { ...props, runs: encoded, actions: encodedActions });
+		const x = selectAt?.x;
+		const y = selectAt?.y;
+		const point = useMemo(
+			() => (x === undefined || y === undefined ? undefined : JSON.stringify({ x, y })),
+			[x, y],
+		);
+		return createElement(Native, {
+			...props,
+			runs: encoded,
+			actions: encodedActions,
+			...(point === undefined ? {} : { selectAt: point }),
+		});
 	};
 }
 
 const nativeModule =
 	Platform.OS === "ios"
-		? requireOptionalNativeModule<{ runsFormat?: unknown }>("SelectableText")
+		? requireOptionalNativeModule<{ runsFormat?: unknown; tableCells?: unknown }>("SelectableText")
 		: null;
 
 /**
@@ -133,3 +151,10 @@ export const runsFormats = {
  */
 export const SelectableTextView: ComponentType<SelectableTextProps> | null =
 	runsFormats.native === RUNS_FORMAT ? nativeView() : null;
+
+/**
+ * Whether the view takes a table cell's props (`textAlign`, `tabularNumbers`, `selectAt`): a
+ * development build made before them has the view but would draw a cell left-aligned, so its
+ * cells stay `Text`.
+ */
+export const selectableCells = SelectableTextView !== null && nativeModule?.tableCells === true;
