@@ -301,8 +301,10 @@ function DocumentReader({
 	const connection = useConnection(server);
 	const origin = connection.data?.kind === "reachable" ? connection.data.origin : undefined;
 	const query = useQuery({
+		// Highlighting is asked for outside the query key, which stays the one every
+		// invalidation names. A server older than highlighting ignores the flag.
 		...serverQuery(server, "getDocument", { path }, (client, input) =>
-			client.getDocument.query(input),
+			client.getDocument.query({ ...input, highlight: true }),
 		),
 		// A change on disk arrives over the live update socket, which refetches it.
 		staleTime: Infinity,

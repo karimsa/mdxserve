@@ -10,6 +10,7 @@ import type { Registry } from "../components/registry.js";
 import { ValidationService } from "../validation/service.js";
 import { introducedErrors } from "../validation/introduced.js";
 import { DocumentService } from "../document/service.js";
+import { HighlightingService } from "../highlighting/service.js";
 import type { DocumentTree } from "../document/schema.js";
 import { assetUrl } from "../assets/url.js";
 import type { Diagnostic } from "../validation/validate.js";
@@ -183,6 +184,8 @@ export class DocsService implements MetadataPort {
 	constructor(
 		private readonly roots: RootsService,
 		private readonly registry: Registry,
+		/** Per process in a server, so grammars and tokens are loaded and kept once. */
+		private readonly highlighting: HighlightingService = new HighlightingService(),
 	) {}
 
 	private withSaveLock<Result>(abs: string, task: () => Promise<Result>): Promise<Result> {
@@ -214,13 +217,19 @@ export class DocsService implements MetadataPort {
 	 * Read a doc and parse it into the tree a client renders, with the version
 	 * token of the bytes it was parsed from. Same path rules and size limit as
 	 * `readSource`; an image path relative to the doc becomes the URL the
-	 * server serves that file at.
+	 * server serves that file at. With `highlight`, code blocks carry syntax
+	 * highlighting tokens (see HighlightingService.highlightTree).
 	 */
-	async readDocument(inputPath: string, publicOnly = false): Promise<ReadDocumentResult> {
+	async readDocument(
+		inputPath: string,
+		publicOnly = false,
+		options: { highlight?: boolean } = {},
+	): Promise<ReadDocumentResult> {
 		const read = await this.readResolved(inputPath, publicOnly);
 		if (read.kind === "not-found") return read;
 		if (read.kind === "too-large") return { kind: "too-large" };
 		const { tree } = new DocumentService(this.registry, assetUrl).parse(read.source.text, read.abs);
+		if (options.highlight) await this.highlighting.highlightTree(tree);
 		return { kind: "ok", document: tree, version: read.source.version };
 	}
 

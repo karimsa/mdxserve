@@ -1,5 +1,5 @@
 import type { HighlighterCore, ThemedToken } from "shiki/core";
-import { designTokenTheme } from "./shiki-theme";
+import { designTokenTheme } from "@mdxserve/shared/code-theme";
 
 /** One highlighted line: its tokens, each with the CSS colour the token theme gives it. */
 export type HighlightedLine = { content: string; color?: string; fontStyle?: number }[];

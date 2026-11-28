@@ -33,7 +33,11 @@ const saveDocNodeResultSchema = z.object({
 	version: z.string(),
 });
 
-const getDocumentInput = z.object({ path: z.string().min(1).max(4096) });
+const getDocumentInput = z.object({
+	path: z.string().min(1).max(4096),
+	/** Fill each code block's `tokens` where it can be highlighted. A client that draws code itself asks; the web client does not. */
+	highlight: z.boolean().optional(),
+});
 
 export const documentResultSchema = z.object({
 	/** The parsed document: what a client renders, with no executable content. */
@@ -43,12 +47,14 @@ export const documentResultSchema = z.object({
 });
 
 const getDocument = procedure(
-	"Returns one .md/.mdx doc parsed into its JSON document tree (schema version, metadata, table of contents, and block and inline nodes with stable ids) together with the version token of the bytes it was parsed from. Nothing in it is executable, so any caller may read it; restricted mode applies the same path rules as every other doc read. Used by clients that render documents from JSON and by `mdxserve document`.",
+	"Returns one .md/.mdx doc parsed into its JSON document tree (schema version, metadata, table of contents, and block and inline nodes with stable ids) together with the version token of the bytes it was parsed from. With highlight: true, each code block that can be highlighted also carries syntax tokens that name colour tokens, never colours (an unknown language, or a block or document over the size limits, stays plain). Nothing in it is executable, so any caller may read it; restricted mode applies the same path rules as every other doc read. Used by clients that render documents from JSON and by `mdxserve document`.",
 )
 	.input(getDocumentInput)
 	.output(documentResultSchema)
 	.query(async ({ ctx, input }) => {
-		const result = await ctx.docs.readDocument(input.path, ctx.permissions === "restricted");
+		const result = await ctx.docs.readDocument(input.path, ctx.permissions === "restricted", {
+			highlight: input.highlight === true,
+		});
 		switch (result.kind) {
 			case "ok":
 				return { document: result.document, version: result.version };

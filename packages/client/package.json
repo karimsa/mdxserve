@@ -11,6 +11,7 @@
 		"./comments/time": "./comments/time.ts",
 		"./comments/tree-blocks": "./comments/tree-blocks.ts",
 		"./comments/write-queue": "./comments/write-queue.ts",
+		"./document/code-runs": "./document/code-runs.ts",
 		"./document/document-index": "./document/document-index.ts",
 		"./document/plain-text": "./document/plain-text.ts",
 		"./document/tree-types": "./document/tree-types.ts",

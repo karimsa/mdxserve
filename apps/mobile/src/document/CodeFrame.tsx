@@ -2,19 +2,33 @@ import type { ReactNode } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { CodeNode } from "@mdxserve/client/document/tree-types";
 import { MarkedText } from "@mdxserve/ui/document/elements";
+import { codeRuns } from "@mdxserve/client/document/code-runs";
+import { codeRunClass } from "./code-colors";
 
 /**
  * A code block's source in monospace, scrolled sideways when a line is wider than the frame,
- * with the comment highlights of `source` (the code node) when it is given.
+ * with the comment highlights of `source` (the code node) when it is given, in its syntax
+ * colours when the server highlighted it.
  */
 export function CodeText({ value, source }: { value: string; source?: CodeNode }) {
+	const runs = source && source.value === value ? codeRuns(source) : null;
 	return (
 		<ScrollView horizontal={true} showsHorizontalScrollIndicator={false}>
 			<Text
 				selectable={true}
 				className="p-4 font-mono text-[length:var(--size-xs)] leading-5 text-code-fg"
 			>
-				{source ? <MarkedText source={source} value={value} code={true} /> : value}
+				{source ? (
+					<MarkedText
+						source={source}
+						value={value}
+						code={true}
+						runs={runs ?? undefined}
+						runClass={codeRunClass}
+					/>
+				) : (
+					value
+				)}
 			</Text>
 		</ScrollView>
 	);

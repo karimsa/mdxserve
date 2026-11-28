@@ -81,4 +81,16 @@ image="$(node -e '
 ' "$tmp/document.json")"
 curl -sf -o "$tmp/logo.png" "$base$image"
 cmp -s "$tmp/logo.png" "$examples/assets/logo.png"
+# Highlighting loads Shiki, its grammars and its WASM engine from the installed package.
+input="$(node -e 'console.log(encodeURIComponent(JSON.stringify({ path: process.argv[1], highlight: true })))' "$examples/01-markdown.md")"
+curl -sf "$base/__mdxserve/trpc/getDocument?input=$input" >"$tmp/highlighted.json"
+node -e '
+  const body = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  let highlighted = 0;
+  JSON.stringify(body.result.data.document, (key, value) => {
+    if (value && value.type === "code" && Array.isArray(value.tokens)) highlighted++;
+    return value;
+  });
+  if (highlighted === 0) throw new Error("no highlighted code block");
+' "$tmp/highlighted.json"
 echo "smoke ok"

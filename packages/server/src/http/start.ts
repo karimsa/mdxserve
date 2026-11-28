@@ -28,6 +28,7 @@ import { ServerLock } from "../servers/server-lock.js";
 import { DocCache } from "../docs/doc-cache.js";
 import { SearchService } from "../search/service.js";
 import { DocsService } from "../docs/service.js";
+import { HighlightingService } from "../highlighting/service.js";
 import { DocumentService } from "../document/service.js";
 import { assetUrl } from "../assets/url.js";
 import { handleRequest } from "./server.js";
@@ -217,7 +218,9 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	const clientDir = path.join(getPackageRoot(), "dist", "client");
 	const client = { dir: clientDir, template: loadShellTemplate(clientDir) };
 
-	const docs = new DocsService(rootsService, registry);
+	// Per-process state: Shiki, its loaded grammars and the token cache, for clients
+	// that ask getDocument for highlighting.
+	const docs = new DocsService(rootsService, registry, new HighlightingService());
 	const httpServer = http.createServer();
 
 	// One watcher over every mounted root drives the live update signals. It

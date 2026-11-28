@@ -3,7 +3,8 @@ import type { Json } from "./literal.js";
 
 /**
  * The JSON a client renders a document from. No node carries a source
- * position, HTML, a CSS class or a style; code is plain text. A client that
+ * position, HTML, a CSS class or a style; code is plain text, with optional
+ * highlighting tokens that name colour tokens, never colours. A client that
  * meets a node `type`, component `name` or element `tag` it does not know
  * renders a placeholder for that node and goes on.
  */
@@ -101,6 +102,15 @@ export type BlockNode =
 			/** 1-based lines to highlight, from fence meta such as `{3-4}`. */
 			highlightLines: number[];
 			value: string;
+			/**
+			 * Syntax highlighting, sent only to a caller that asked for it (`getDocument`'s
+			 * `highlight`) and only for a block that could be highlighted. One array per line of
+			 * `value` (split at `\n` or `\r\n`, the break not counted), each
+			 * `[length, style, length, style, …]` with lengths in UTF-16 code units adding up to the
+			 * line's; an empty line is `[]`. A style names a colour token and font style, never a
+			 * colour (@mdxserve/shared/code-tokens). Without it, a client draws the code plain.
+			 */
+			tokens?: number[][];
 	  }
 	| {
 			type: "table";
@@ -252,6 +262,7 @@ const blockNodeSchema: z.ZodType<BlockNode> = z.lazy(() =>
 			showLineNumbers: z.boolean(),
 			highlightLines: z.array(z.number().int().positive()),
 			value: z.string(),
+			tokens: z.array(z.array(z.number().int().nonnegative())).optional(),
 		}),
 		z.object({
 			type: z.literal("table"),
