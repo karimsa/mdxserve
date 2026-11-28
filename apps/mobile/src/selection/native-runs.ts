@@ -1,6 +1,7 @@
 import type { TextStyle } from "react-native";
 import type { NativeTextRun } from "../../modules/selectable-text";
 import type { BlockText, RunStyle } from "./block-runs";
+import type { SelectionCodeRun } from "./code-runs";
 
 /** A face, size and colour, as the stylesheet resolves a class list; colours are `processColor`'s numbers. */
 interface Face {
@@ -89,6 +90,7 @@ export function nativeRuns(text: BlockText, theme: RunTheme): NativeTextRun[] {
 			backgroundColor: backgroundOf(style, theme),
 			rounded: style.rounded && style.background !== "none",
 			strikethrough: style.strike,
+			underline: false,
 			pressable: press !== null,
 			letterSpacing: 0,
 			source: index,
@@ -105,6 +107,49 @@ export function nativeRuns(text: BlockText, theme: RunTheme): NativeTextRun[] {
 		runs.push({ ...run, text: last, letterSpacing: CHIP_PADDING });
 	});
 	return runs;
+}
+
+/** The look of a code block's runs in the current theme (SelectableCode.tsx's `useCodeTheme`). */
+export interface CodeTheme {
+	fontFamily: string;
+	fontWeight: number;
+	/** A bold token's weight. */
+	boldWeight: number;
+	fontSize: number;
+	lineHeight: number;
+	/** The block's own colour: plain text, and a token colour the theme has not. */
+	color: number;
+	/** Each token colour name's colour. */
+	palette: Readonly<Partial<Record<string, number>>>;
+	mark: number;
+	markActive: number;
+}
+
+/** A code block's runs as the native view takes them: one native run per run, in the code face. */
+export function nativeCodeRuns(
+	runs: readonly SelectionCodeRun[],
+	theme: CodeTheme,
+): NativeTextRun[] {
+	return runs.map((run, index) => ({
+		text: run.text,
+		fontFamily: theme.fontFamily,
+		fontWeight: run.bold ? theme.boldWeight : theme.fontWeight,
+		fontSize: theme.fontSize,
+		italic: run.italic,
+		color: theme.palette[run.color] ?? theme.color,
+		backgroundColor:
+			run.background === "active"
+				? theme.markActive
+				: run.background === "mark"
+					? theme.mark
+					: null,
+		rounded: false,
+		strikethrough: false,
+		underline: run.underline,
+		pressable: run.press !== null,
+		letterSpacing: 0,
+		source: index,
+	}));
 }
 
 /**

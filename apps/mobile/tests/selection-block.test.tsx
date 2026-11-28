@@ -271,11 +271,11 @@ describe("selectable text's events", () => {
 			});
 		});
 		await act(async () =>
-			viewWith("The reader").props.onTextHeight({ nativeEvent: { height: 56.4 } }),
+			viewWith("The reader").props.onTextSize({ nativeEvent: { width: 300, height: 56.4 } }),
 		);
 		expect(StyleSheet.flatten(block.props.style).minHeight).toBeUndefined();
 		await act(async () =>
-			viewWith("The reader").props.onTextHeight({ nativeEvent: { height: 84 } }),
+			viewWith("The reader").props.onTextSize({ nativeEvent: { width: 300, height: 84 } }),
 		);
 		expect(StyleSheet.flatten(block.props.style)).toMatchObject({
 			minHeight: 84,

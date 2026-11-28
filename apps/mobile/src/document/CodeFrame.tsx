@@ -4,6 +4,7 @@ import type { CodeNode } from "@mdxserve/client/document/tree-types";
 import { MarkedText } from "@mdxserve/ui/document/elements";
 import { codeRuns } from "@mdxserve/client/document/code-runs";
 import { codeRunClass } from "./code-colors";
+import { CodeSource } from "./CodeSource";
 
 /**
  * A code block's source in monospace, scrolled sideways when a line is wider than the frame,
@@ -63,7 +64,7 @@ export function CodeFrame({
 					{actions}
 				</View>
 			) : null}
-			{children ?? <CodeText value={node.value} source={node} />}
+			{children ?? <CodeSource value={node.value} source={node} />}
 		</View>
 	);
 }
