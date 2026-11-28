@@ -4,7 +4,12 @@ import { unitFactor } from "./model";
 
 /** What both clients' `DataTable` take: the builtin's props, plus what a Markdown table adds. */
 export type DataTableViewProps = DataTableProps & {
+	/**
+	 * A cell's node in place of its formatted value. On native it must be a `Text` or a `View`,
+	 * and it aligns itself as `CellAlignContext` says.
+	 */
 	renderCell?: (row: number, key: string) => ReactNode;
+	/** A header's node in place of its label. The same rule as `renderCell` holds. */
 	renderHeader?: (key: string) => ReactNode;
 	/** The table's own id, which links and comment anchors reach a Markdown table by. */
 	tableProps?: { id?: string };

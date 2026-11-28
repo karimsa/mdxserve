@@ -1,5 +1,10 @@
 import { formatValue, type Column, type Row } from "./model";
 
+export const ALIGN = { left: "text-left", center: "text-center", right: "text-right" } as const;
+
+/** Digits line up down a column, as `font-variant-numeric: tabular-nums` does on the web. */
+export const TABULAR = { fontVariant: ["tabular-nums" as const] };
+
 /** About how wide one character of Manrope at `--size-sm` is, in points. */
 const CHARACTER_WIDTH = 7.5;
 /** The header's type is `--size-xs`, about this much of a body character. */

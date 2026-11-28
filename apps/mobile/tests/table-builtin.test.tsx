@@ -58,7 +58,10 @@ describe.each(["light", "dark"] as const)("the app's DataTable (%s)", (theme) =>
 	const { classes, variables } = resolveTheme(sheet, theme);
 
 	it("uses only classes the compiled stylesheet styles with usable values", () => {
-		const names = classesInSource("builtins/DataTable.tsx", ["ALIGN", "JUSTIFY"]);
+		const names = [
+			...classesInSource("builtins/DataTable.tsx", ["JUSTIFY"]),
+			...classesInSource("data-table/layout.ts", ["ALIGN"]),
+		];
 		expect(names.length).toBeGreaterThan(20);
 		expect(names.filter((name) => !(name in classes))).toEqual([]);
 		const problems = names.flatMap((name) =>

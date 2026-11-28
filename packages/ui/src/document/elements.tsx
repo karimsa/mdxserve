@@ -11,6 +11,8 @@ import { Animated, Image, Pressable, ScrollView, Text, View } from "react-native
 import { useResolveClassNames } from "uniwind";
 import { splitByMarks, type TextMark } from "@mdxserve/client/comments/marks";
 import type { ErrorNode } from "@mdxserve/client/document/tree-types";
+import { CellAlignContext } from "../data-table/cell-align";
+import { ALIGN, TABULAR } from "../data-table/layout";
 import Kbd from "../builtins/Kbd";
 import { Heading, headingClasses, Link } from "../primitives/Text";
 import { SPRINGS } from "../tokens/springs";
@@ -232,11 +234,16 @@ export function TightText({ block, children }: Children & Block) {
 	);
 }
 
-/** A Markdown table cell's content, in the table's type: small, the header muted. */
+/**
+ * A Markdown table cell's content, in the table's type: small, the header muted, aligned as its
+ * column is (`CellAlignContext`, from the table) with digits of equal width.
+ */
 export function CellText({ header, children }: Children & Block & { header: boolean }) {
+	const align = useContext(CellAlignContext);
 	return (
 		<Text
-			className={`font-sans leading-normal ${header ? "text-[length:var(--size-xs)] font-semibold text-text-muted" : "text-[length:var(--size-sm)] text-text-body"}`}
+			style={TABULAR}
+			className={`shrink ${ALIGN[align]} font-sans leading-normal ${header ? "text-[length:var(--size-xs)] font-semibold text-text-muted" : "text-[length:var(--size-sm)] text-text-body"}`}
 		>
 			{children}
 		</Text>
