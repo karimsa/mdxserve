@@ -12,6 +12,8 @@ import {
 	type AnchorFields,
 } from "@mdxserve/client/comments/anchor";
 import { marksOf } from "@mdxserve/client/comments/marks";
+import { codeRuns, type CodeRun } from "@mdxserve/client/document/code-runs";
+import { encodeStyle } from "@mdxserve/shared/code-tokens";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { CodeNode, DocumentTree, TreeNode } from "@mdxserve/client/document/tree-types";
 import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
@@ -214,7 +216,7 @@ describe.each(["light", "dark"] as const)("a selectable code block (%s)", (theme
 		Uniwind.setTheme(theme);
 		const node = code("let x = 1");
 		const Selectable = selectableCode!;
-		const tokens = [
+		const tokens: CodeRun[] = [
 			{ text: "let", color: "keyword", bold: true as const },
 			{ text: " x = ", color: "plain" },
 			{ text: "1", color: "number", underline: true as const },
@@ -231,6 +233,74 @@ describe.each(["light", "dark"] as const)("a selectable code block (%s)", (theme
 		expect(runs[0]).toMatchObject({ color: color("--syntax-keyword"), fontWeight: 500 });
 		expect(runs[1]).toMatchObject({ color: color("--code-fg"), fontWeight: 400 });
 		expect(runs[2]).toMatchObject({ color: color("--syntax-number"), underline: true });
+	});
+
+	it("draws highlighted code in the same colours, weights and styles as the Text drawing", async () => {
+		Uniwind.setTheme(theme);
+		const node = {
+			...code('const a = "s"; // note\nreturn a;'),
+			tokens: [
+				[
+					5,
+					encodeStyle("keyword", 1),
+					5,
+					encodeStyle("plain", 0),
+					3,
+					encodeStyle("string", 2),
+					2,
+					encodeStyle("punct", 0),
+					7,
+					encodeStyle("comment", 4),
+				],
+				[
+					6,
+					encodeStyle("keyword", 0),
+					1,
+					encodeStyle("plain", 0),
+					1,
+					encodeStyle("function", 0),
+					1,
+					encodeStyle("punct", 0),
+				],
+			],
+		} as CodeNode;
+		expect(codeRuns(node)).not.toBeNull();
+		const tree = document(node);
+		// The Text drawing (Expo Go): each coloured run is a nested Text.
+		await render(providers(tree, { selectable: null }, <CodeFrame node={node} />));
+		const shown = new Map<string, Record<string, unknown>>();
+		for (const host of hosts(screen.toJSON()))
+			if (
+				host.type === "Text" &&
+				host.children?.length === 1 &&
+				typeof host.children[0] === "string"
+			)
+				shown.set(host.children[0], StyleSheet.flatten(host.props.style) ?? {});
+		// The block's own Text, whose colour a plain run takes.
+		const outer = hosts(screen.toJSON()).find(
+			(host) => host.type === "Text" && host.props.selectable,
+		);
+		const block = StyleSheet.flatten(outer?.props.style) ?? {};
+		await render(providers(tree, {}, <CodeFrame node={node} />));
+		const runs = only().props.runs as NativeTextRun[];
+		expect(runs.map((run) => run.text).join("")).toBe(node.value);
+		expect(new Set(runs.map((run) => run.color)).size).toBeGreaterThanOrEqual(5);
+		for (const run of runs) {
+			const style = shown.get(run.text) ?? {};
+			expect([run.text, run.color]).toEqual([
+				run.text,
+				processColor((style.color ?? block.color) as string),
+			]);
+			expect([run.text, run.fontWeight]).toEqual([
+				run.text,
+				Number(style.fontWeight ?? block.fontWeight ?? 400),
+			]);
+			expect([run.text, run.italic]).toEqual([run.text, style.fontStyle === "italic"]);
+			expect([run.text, run.underline]).toEqual([
+				run.text,
+				String(style.textDecorationLine ?? "").includes("underline"),
+			]);
+		}
 	});
 
 	it("draws a thread's quote in the mark colour and the active one in the active colour; a tap opens it", async () => {

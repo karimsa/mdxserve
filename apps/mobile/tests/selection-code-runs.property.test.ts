@@ -10,7 +10,8 @@ import type { TextMark } from "@mdxserve/client/comments/marks";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { DocumentTree } from "@mdxserve/client/document/tree-types";
 import { anchorFromSelection } from "../src/selection/block-runs";
-import { codeSelectionText, selectionCodeRuns, type TokenRun } from "../src/selection/code-runs";
+import type { CodeColor, CodeRun } from "@mdxserve/client/document/code-runs";
+import { codeSelectionText, selectionCodeRuns } from "../src/selection/code-runs";
 
 /*
  * Over generated code blocks: the runs show the value unit for unit whatever the tokens and
@@ -41,7 +42,7 @@ const value = fc
 	.array(fc.constantFrom(...CHARACTERS), { minLength: 0, maxLength: 12 })
 	.map((parts) => parts.join(""));
 
-const COLORS = [
+const COLORS: CodeColor[] = [
 	"plain",
 	"comment",
 	"punct",
@@ -54,7 +55,7 @@ const COLORS = [
 ];
 
 /** Tokens made by cutting the value at random points, with random colours and flags. */
-function tokensOf(source: string): fc.Arbitrary<TokenRun[] | null> {
+function tokensOf(source: string): fc.Arbitrary<CodeRun[] | null> {
 	const tokens = fc
 		.array(fc.nat({ max: source.length }), { maxLength: 6 })
 		.chain((cuts) => {
@@ -74,7 +75,7 @@ function tokensOf(source: string): fc.Arbitrary<TokenRun[] | null> {
 		})
 		.map((runs) =>
 			runs.map((run) => {
-				const token: TokenRun = { text: run.text, color: run.color };
+				const token: CodeRun = { text: run.text, color: run.color };
 				if (run.bold) token.bold = true;
 				if (run.italic) token.italic = true;
 				if (run.underline) token.underline = true;

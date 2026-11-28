@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@jest/globals";
 import type { TextMark } from "@mdxserve/client/comments/marks";
 import { runActions } from "../src/selection/block-runs";
-import { codeSelectionText, selectionCodeRuns, type TokenRun } from "../src/selection/code-runs";
+import type { CodeRun } from "@mdxserve/client/document/code-runs";
+import { codeSelectionText, selectionCodeRuns } from "../src/selection/code-runs";
 import { nativeCodeRuns, type CodeTheme } from "../src/selection/native-runs";
 
 const VALUE = 'const greeting = "hi";\n\treturn greeting;  \n';
 
-const TOKENS: TokenRun[] = [
+const TOKENS: CodeRun[] = [
 	{ text: "const", color: "keyword", bold: true },
 	{ text: " greeting = ", color: "plain" },
 	{ text: '"hi"', color: "string", italic: true },
@@ -82,13 +83,13 @@ describe("selectionCodeRuns", () => {
 	});
 
 	it("ignores tokens whose texts do not join to the value", () => {
-		const shifted = [...TOKENS.slice(0, -1), { text: " greeting;\n", color: "plain" }];
+		const shifted: CodeRun[] = [...TOKENS.slice(0, -1), { text: " greeting;\n", color: "plain" }];
 		expect(selectionCodeRuns(VALUE, shifted, [], null)).toEqual(
 			selectionCodeRuns(VALUE, null, [], null),
 		);
 		const short = TOKENS.slice(0, 2);
 		expect(texts(selectionCodeRuns(VALUE, short, [], null))).toEqual([VALUE]);
-		const extra = [...TOKENS, { text: "x", color: "plain" }];
+		const extra: CodeRun[] = [...TOKENS, { text: "x", color: "plain" }];
 		expect(texts(selectionCodeRuns(VALUE, extra, [], null))).toEqual([VALUE]);
 	});
 

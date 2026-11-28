@@ -1,4 +1,5 @@
 import { useContext } from "react";
+import { codeRuns } from "@mdxserve/client/document/code-runs";
 import type { CodeNode } from "@mdxserve/client/document/tree-types";
 import { SelectableBlockContext } from "@mdxserve/ui/document/text-runs";
 import { selectableCode } from "../selection/SelectableCode";
@@ -13,6 +14,7 @@ export function CodeSource({ value, source }: { value: string; source: CodeNode 
 	const selectable = useContext(SelectableBlockContext) !== null;
 	if (!selectable || !selectableCode) return plain;
 	const Selectable = selectableCode;
-	// The highlighting work's `codeRuns(source)` replaces null once it is on main.
-	return <Selectable node={source} value={value} tokens={null} fallback={plain} />;
+	// The same runs `CodeText` colours its `Text` with (one array per node), for the same colours.
+	const tokens = source.value === value ? codeRuns(source) : null;
+	return <Selectable node={source} value={value} tokens={tokens} fallback={plain} />;
 }

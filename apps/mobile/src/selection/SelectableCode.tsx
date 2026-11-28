@@ -1,13 +1,15 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Alert, ScrollView, useWindowDimensions, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
+import type { CodeRun } from "@mdxserve/client/document/code-runs";
 import type { CodeNode } from "@mdxserve/client/document/tree-types";
 import { CommentMarksContext } from "@mdxserve/ui/document/comment-marks";
 import { MARK, MARK_ACTIVE } from "@mdxserve/ui/document/text-runs";
 import { SelectableTextView, type NativeTextRun } from "../../modules/selectable-text";
 import { useBlockMarks } from "./block-marks";
 import { anchorFromSelection, runActions } from "./block-runs";
-import { codeSelectionText, selectionCodeRuns, type TokenRun } from "./code-runs";
+import { CODE_COLOR_CLASSES } from "../document/code-colors";
+import { codeSelectionText, selectionCodeRuns } from "./code-runs";
 import { nativeCodeRuns, type CodeTheme } from "./native-runs";
 import { colorOf, COMMENT, DocumentSelectionContext, numberOf } from "./SelectableBlock";
 
@@ -20,7 +22,7 @@ const CODE_BLOCK_TEXT = "font-mono text-[length:var(--size-xs)] leading-5 text-c
 /** `CodeText`'s padding (`p-4`), each side. */
 const CODE_PADDING = 16;
 
-/** A bold token's class, as the highlighting work draws it in `Text`. */
+/** A bold token's class, as `codeRunClass` (src/document/code-colors.ts) draws it in `Text`. */
 const BOLD = "font-medium";
 
 /**
@@ -31,8 +33,9 @@ const BOLD = "font-medium";
  */
 export const CODE_SELECTABLE_UNITS = 100_000;
 
-function useSyntaxColor(className: string): number | null {
-	return colorOf(useResolveClassNames(className).color);
+function useSyntaxColor(className: string | null): number | null {
+	const resolved = useResolveClassNames(className ?? "");
+	return className === null ? null : colorOf(resolved.color);
 }
 
 /** The look of a code block's runs, or null until the stylesheet answers. */
@@ -41,16 +44,16 @@ function useCodeTheme(): CodeTheme | null {
 	const bold = useResolveClassNames(BOLD);
 	const mark = useResolveClassNames(MARK);
 	const markActive = useResolveClassNames(MARK_ACTIVE);
-	// One hook per colour name, so the number of hooks never changes. A class the stylesheet has
-	// not got resolves to nothing, and its tokens draw in the block's own colour.
-	const comment = useSyntaxColor("text-syntax-comment");
-	const punct = useSyntaxColor("text-syntax-punct");
-	const keyword = useSyntaxColor("text-syntax-keyword");
-	const string = useSyntaxColor("text-syntax-string");
-	const number = useSyntaxColor("text-syntax-number");
-	const call = useSyntaxColor("text-syntax-function");
-	const tag = useSyntaxColor("text-syntax-tag");
-	const attr = useSyntaxColor("text-syntax-attr");
+	// One hook per colour, the classes `Text` draws the same tokens with, so the number of hooks
+	// never changes. `plain` is the block's own colour.
+	const comment = useSyntaxColor(CODE_COLOR_CLASSES.comment);
+	const punct = useSyntaxColor(CODE_COLOR_CLASSES.punct);
+	const keyword = useSyntaxColor(CODE_COLOR_CLASSES.keyword);
+	const string = useSyntaxColor(CODE_COLOR_CLASSES.string);
+	const number = useSyntaxColor(CODE_COLOR_CLASSES.number);
+	const call = useSyntaxColor(CODE_COLOR_CLASSES.function);
+	const tag = useSyntaxColor(CODE_COLOR_CLASSES.tag);
+	const attr = useSyntaxColor(CODE_COLOR_CLASSES.attr);
 	return useMemo(() => {
 		const color = colorOf(base.color);
 		const markColor = colorOf(mark.backgroundColor);
@@ -86,8 +89,8 @@ interface SelectableCodeProps {
 	/** The code node: the block's key in the tree's blocks, and the source of its highlights. */
 	node: CodeNode;
 	value: string;
-	/** The highlighting work's runs for the node, or null to draw it plain. Must be the same array between renders. */
-	tokens: readonly TokenRun[] | null;
+	/** `codeRuns(node)`, or null to draw it plain. Must be the same array between renders. */
+	tokens: readonly CodeRun[] | null;
 	/** The source drawn with `Text`, for where the native view cannot draw it. */
 	fallback: ReactNode;
 }

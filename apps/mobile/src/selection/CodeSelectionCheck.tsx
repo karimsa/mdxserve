@@ -2,13 +2,13 @@ import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
+import type { CodeRun } from "@mdxserve/client/document/code-runs";
 import type { CodeNode, DocumentTree } from "@mdxserve/client/document/tree-types";
 import { SelectableBlockContext } from "@mdxserve/ui/document/text-runs";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { readText } from "../clipboard";
 import { CodeFrame, CodeText } from "../document/CodeFrame";
-import type { TokenRun } from "./code-runs";
 import {
 	DocumentSelectionContext,
 	selectableBlock,
@@ -32,7 +32,7 @@ function codeNode(id: string, value: string): CodeNode {
  * The short sample, 8 lines: a tab-indented line, trailing spaces, two blank lines, an emoji, a CJK word
  * and a line of 200 characters, in tokens of three colours, one bold, one italic, one underlined.
  */
-const SHORT_TOKENS: TokenRun[] = [
+const SHORT_TOKENS: CodeRun[] = [
 	{ text: "function", color: "keyword", bold: true },
 	{ text: " greet(name) {\n\t", color: "plain" },
 	{ text: "return", color: "keyword" },
@@ -46,8 +46,8 @@ const SHORT_TOKENS: TokenRun[] = [
 const SHORT = codeNode("short", SHORT_TOKENS.map((token) => token.text).join(""));
 
 /** The highlighting work's caps: 1,000 lines, 64 KB, 5,000 token runs. */
-function longSample(): { node: CodeNode; tokens: TokenRun[] } {
-	const tokens: TokenRun[] = [];
+function longSample(): { node: CodeNode; tokens: CodeRun[] } {
+	const tokens: CodeRun[] = [];
 	for (let line = 0; line < 1000; line++) {
 		const name = `v${String(line).padStart(4, "0")}`;
 		tokens.push(
@@ -101,7 +101,7 @@ function Sample({
 	onBox,
 }: {
 	node: CodeNode;
-	tokens: readonly TokenRun[] | null;
+	tokens: readonly CodeRun[] | null;
 	onBox: (key: string, height: number) => void;
 }) {
 	const Selectable = selectableCode;
