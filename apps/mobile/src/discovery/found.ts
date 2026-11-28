@@ -215,7 +215,8 @@ function rowFor(
 /**
  * The checks to show, given the latest ones: a server a source confirmed keeps its confirmed
  * result while it is checked again and when a re-check does not get through (a slow answer
- * over the tailnet), for as long as its source still lists it. `remembered` carries the
+ * over the tailnet), for as long as its source still lists it, until an address answers as
+ * another server. `remembered` carries the
  * confirmed results from one render to the next; a server its source dropped is forgotten.
  */
 export function stableChecks(
@@ -227,7 +228,13 @@ export function stableChecks(
 	const kept = new Map<string, ConfirmedCandidate>();
 	for (const candidate of candidates) {
 		const check = latest.get(candidate.key);
-		const confirmed = check?.kind === "confirmed" ? check : remembered.get(candidate.key);
+		// An answer from another server is news, not a hiccup: it replaces what was remembered.
+		const confirmed =
+			check?.kind === "confirmed"
+				? check
+				: check?.kind === "different"
+					? undefined
+					: remembered.get(candidate.key);
 		if (confirmed !== undefined) {
 			kept.set(candidate.key, confirmed);
 			checks.set(candidate.key, confirmed);

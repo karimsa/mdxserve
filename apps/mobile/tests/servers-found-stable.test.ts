@@ -113,6 +113,25 @@ describe("one server found by both sources", () => {
 		]);
 	});
 
+	it("drops a remembered confirmation once the address answers as another server", () => {
+		const first = stableChecks(
+			[fromAdvert],
+			new Map([[fromAdvert.key, confirmed(fromAdvert)]]),
+			new Map(),
+		);
+		const different: CandidateCheck = { kind: "different", origins: [TAILNET] };
+		const next = stableChecks(
+			[fromAdvert],
+			new Map([[fromAdvert.key, different]]),
+			first.remembered,
+		);
+		expect(next.checks.get(fromAdvert.key)).toEqual(different);
+		expect(next.remembered.size).toBe(0);
+		expect(foundRows([fromAdvert], next.checks, new Set()).network[0]?.status).toEqual({
+			kind: "different",
+		});
+	});
+
 	it("forgets a remembered result once its source no longer lists the server", () => {
 		const first = stableChecks(
 			[fromAdvert],
