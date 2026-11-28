@@ -20,6 +20,7 @@ module.exports = {
 		"<rootDir>/tests/setup/expo-network.js",
 		"<rootDir>/tests/setup/realtime.js",
 		"<rootDir>/tests/setup/expo-asset.js",
+		"<rootDir>/tests/setup/link-menu.js",
 		// FlashList measures its window and rows natively; its own stand-in gives them sizes.
 		"@shopify/flash-list/jestSetup",
 	],

@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { LISTING_SORT_OPTIONS, sortListingEntries } from "@mdxserve/client/listing-sort";
 import { Heading, Text } from "@mdxserve/ui/primitives/Text";
-import { FolderEntryRow } from "../../../../../../src/library/FolderEntryRow";
+import { entryLabel, FolderEntryRow } from "../../../../../../src/library/FolderEntryRow";
 import { useListingSort } from "../../../../../../src/library/ListingSortProvider";
 import { AnimatedList, AnimatedRow } from "../../../../../../src/library/ListMotion";
 import { ServerName } from "../../../../../../src/servers/ServerName";
@@ -13,6 +13,7 @@ import {
 	pathFromSegments,
 	pathSegments,
 } from "../../../../../../src/library/paths";
+import { useMoveToTrash } from "../../../../../../src/library/trash";
 import { useServerQueryOptions } from "../../../../../../src/servers/server-query";
 import { useServers } from "../../../../../../src/servers/ServersProvider";
 import { displayName, type KnownServer } from "../../../../../../src/servers/store";
@@ -42,7 +43,6 @@ export default function Folder() {
 }
 
 function FolderListing({ server, dir }: { server: KnownServer; dir: string }) {
-	const router = useRouter();
 	const { sort, setSort, saving, problem } = useListingSort();
 	const serverQuery = useServerQueryOptions();
 	const sideInsets = useSideInsets();
@@ -51,6 +51,7 @@ function FolderListing({ server, dir }: { server: KnownServer; dir: string }) {
 			client.getFolderListing.query(input),
 		),
 	);
+	const trash = useMoveToTrash(server, dir);
 	const pull = usePullToRefresh(listing.refetch);
 	const entries = listing.data ? sortListingEntries(listing.data.entries, sort) : undefined;
 	const name = baseName(dir);
@@ -115,21 +116,28 @@ function FolderListing({ server, dir }: { server: KnownServer; dir: string }) {
 			    refresh or a refetch that finds the folder changed does. Keys are the entries' paths. */}
 			{entries ? (
 				<AnimatedList>
-					{entries.map((entry) => (
-						<AnimatedRow key={childPath(dir, entry.name)}>
-							<FolderEntryRow
-								entry={entry}
-								onOpen={() =>
-									router.push({
+					{entries.map((entry) => {
+						const path = childPath(dir, entry.name);
+						return (
+							<AnimatedRow key={path}>
+								<FolderEntryRow
+									entry={entry}
+									href={{
 										pathname: entry.isDir
 											? "/s/[serverId]/browse/[...path]"
 											: "/s/[serverId]/doc/[...path]",
-										params: { serverId: server.id, path: pathSegments(childPath(dir, entry.name)) },
-									})
-								}
-							/>
-						</AnimatedRow>
-					))}
+										params: { serverId: server.id, path: pathSegments(path) },
+									}}
+									onTrash={
+										trash.available
+											? () => trash.confirm(path, entry.name, entryLabel(entry))
+											: undefined
+									}
+									trashing={trash.pending.has(path)}
+								/>
+							</AnimatedRow>
+						);
+					})}
 				</AnimatedList>
 			) : null}
 		</ScrollView>
