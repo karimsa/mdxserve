@@ -10,6 +10,7 @@ import { Check } from "lucide-react-native/icons";
 import { Animated, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import { splitByMarks, type TextMark } from "@mdxserve/client/comments/marks";
+import { cutCodeRuns, type CodeRun } from "@mdxserve/client/document/code-runs";
 import type { ErrorNode } from "@mdxserve/client/document/tree-types";
 import { CellAlignContext } from "../data-table/cell-align";
 import { ALIGN, TABULAR } from "../data-table/layout";
@@ -312,17 +313,50 @@ export function renderText(node: { value: string }): ReactNode {
  * The marks' offsets are in `value`; each piece is collapsed on its own, which gives the same
  * text because a mark never starts or ends inside a run of whitespace. `code` keeps the value's
  * own whitespace, for inline code and code blocks.
+ *
+ * `runs` are a highlighted code block's (their texts joined are `value`): each is cut at the mark
+ * edges, and a piece with a class from `runClass` or a mark is a nested `Text`; the rest are
+ * bare strings in the block's own `Text`.
  */
 export function MarkedText({
 	source,
 	value,
 	code = false,
+	runs,
+	runClass,
 }: {
 	source: object;
 	value: string;
 	code?: boolean;
+	runs?: readonly CodeRun[];
+	runClass?: (run: CodeRun) => string | null;
 }) {
 	const { marks, active, press } = useMarks(source);
+	if (runs && runClass) {
+		return (
+			<>
+				{cutCodeRuns(runs, marks ?? []).map((piece) => {
+					const markClass =
+						piece.threadIds.length === 0
+							? null
+							: piece.threadIds.includes(active ?? "")
+								? MARK_ACTIVE
+								: MARK;
+					const className = [runClass(piece.run), markClass].filter(Boolean).join(" ");
+					if (className === "") return piece.text;
+					return (
+						<Text
+							key={piece.start}
+							className={className}
+							onPress={markClass && press ? () => press(piece.threadIds) : undefined}
+						>
+							{piece.text}
+						</Text>
+					);
+				})}
+			</>
+		);
+	}
 	const shown = (text: string) => (code ? text : textOf(text));
 	if (!marks || marks.length === 0) return shown(value);
 	return (

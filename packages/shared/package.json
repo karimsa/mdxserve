@@ -5,6 +5,8 @@
 	"exports": {
 		"./builtins": "./builtins/index.ts",
 		"./builtins/*": "./builtins/*.ts",
+		"./code-theme": "./code-theme.ts",
+		"./code-tokens": "./code-tokens.ts",
 		"./discovery": "./discovery.ts",
 		"./mermaid-chart": "./mermaid-chart.ts",
 		"./mermaid-direction": "./mermaid-direction.ts",
@@ -31,6 +33,7 @@
 		"@types/react": "19.3.3",
 		"fast-check": "4.9.0",
 		"react": "19.3.0",
+		"shiki": "4.4.2",
 		"typescript": "7.0.2",
 		"vitest": "4.1.10"
 	}

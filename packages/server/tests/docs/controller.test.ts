@@ -242,6 +242,30 @@ describe("getDocument", () => {
 		]);
 	});
 
+	it("sends highlighting tokens only to a caller that asks for them", async () => {
+		const abs = path.join(fixtureDir, "fenced.md");
+		await fs.writeFile(
+			abs,
+			"# Fenced\n\n```ts\nconst answer = 42;\n```\n\n```text\nplain\n```\n",
+			"utf8",
+		);
+		const plain = await createCaller(makeContext()).getDocument({ path: abs });
+		expect(JSON.stringify(plain)).not.toContain('"tokens"');
+
+		const highlighted = await createCaller(makeContext()).getDocument({
+			path: abs,
+			highlight: true,
+		});
+		const section = highlighted.document.children[0];
+		if (section.type !== "section") throw new Error("expected a section");
+		const [ts, text] = section.children;
+		if (ts.type !== "code" || text.type !== "code") throw new Error("expected two code blocks");
+		// `const` is a keyword (style 3), `42` a number (style 5), `;` punctuation (style 2).
+		expect(ts.tokens).toEqual([[5, 3, 8, 0, 2, 3, 2, 5, 1, 2]]);
+		expect(text.tokens).toBeUndefined();
+		expect(highlighted.version).toBe(plain.version);
+	});
+
 	it("needs no same-machine connection", async () => {
 		const abs = path.join(fixtureDir, "good.md");
 		const result = await createCaller(makeContext({ isLoopback: false })).getDocument({

@@ -156,7 +156,7 @@ function guide({ shipped = false, extra = "" } = {}) {
 const SETUP_SOURCE = '## Setup\n\n- [x] Install\n- [ ] Ship it\n\n<Tabs id="os">…</Tabs>';
 
 const mockDocuments = new Map<string, () => unknown>();
-const mockGetDocument = jest.fn(async ({ path }: { path: string }) => {
+const mockGetDocument = jest.fn(async ({ path }: { path: string; highlight?: boolean }) => {
 	const answer = mockDocuments.get(path);
 	if (!answer)
 		throw Object.assign(new Error(`Not found: ${path}`), { data: { code: "NOT_FOUND" } });
@@ -272,6 +272,11 @@ describe.each(["light", "dark"] as const)("a document (%s)", (theme) => {
 		await renderRouter(APP_ROUTES, { initialUrl: `/s/${STUDIO}/doc/srv/example/01-markdown.md` });
 		expect(await screen.findByRole("heading", { name: "Markdown tour" })).toBeOnTheScreen();
 		expect(screen.queryByText(/^Unsupported /)).toBeNull();
+		// The app draws code itself, so it asks the server for highlighting tokens.
+		expect(mockGetDocument).toHaveBeenCalledWith({
+			path: "/srv/example/01-markdown.md",
+			highlight: true,
+		});
 		const header = headerTitled("01-markdown.md");
 		const [left] = allHosts(header, "RNSScreenStackHeaderSubview");
 		expect(left.props.type).toBe("left");

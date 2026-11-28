@@ -76,6 +76,17 @@
 	--color-code-gutter: var(--code-gutter);
 	--color-code-highlight: var(--code-highlight);
 
+	/* syntax colours: the app draws server-highlighted code with them (the web's Shiki
+     theme reads the variables directly) */
+	--color-syntax-comment: var(--syntax-comment);
+	--color-syntax-punct: var(--syntax-punct);
+	--color-syntax-keyword: var(--syntax-keyword);
+	--color-syntax-string: var(--syntax-string);
+	--color-syntax-number: var(--syntax-number);
+	--color-syntax-function: var(--syntax-function);
+	--color-syntax-tag: var(--syntax-tag);
+	--color-syntax-attr: var(--syntax-attr);
+
 	/* Mermaid diagrams: the app reads them through classes for Mermaid's theme */
 	--color-diagram-bg: var(--diagram-bg);
 	--color-diagram-node-bg: var(--diagram-node-bg);

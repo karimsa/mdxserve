@@ -238,6 +238,10 @@ const tokenColors: NonNullable<ThemeRegistrationRaw["settings"]> = [
  * `foreground` as an opaque string, so the emitted inline styles are
  * `color:var(--syntax-keyword)` etc. and light/dark is handled purely by the
  * `:root[data-theme="dark"]` token remap — one highlighting pass, no theme map.
+ *
+ * The web client highlights with it in the browser (apps/web/src/highlight.ts); the server
+ * highlights with it for the app and sends each token's variable as a colour name
+ * (code-tokens.ts), so both clients colour a block the same way.
  */
 export const designTokenTheme: ThemeRegistrationRaw = {
 	name: "mdxserve-tokens",
