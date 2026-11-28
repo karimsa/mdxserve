@@ -191,6 +191,9 @@ Adapters contain no business logic:
 - Settings autosave when changed and take effect immediately. Do not add Save or Apply
   buttons to settings. For asynchronous persistence, show saving status and failures,
   preserve the last saved value on failure, and prevent overlapping writes from losing changes.
+  The one exception is entering a credential, such as the app's Tailscale API key: it is checked
+  with its service before it is stored, so its screen has a button ("Save key") that sends the
+  finished value once, and never sends what is typed as it is typed.
 
 - `.md` and `.mdx` must always have identical syntax and behavior. Never choose parsing,
   rendering, validation, or editing behavior based on which extension a document has.
