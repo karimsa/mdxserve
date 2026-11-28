@@ -38,12 +38,27 @@ const config: ExpoConfig = {
 		bundleIdentifier: "co.alibhai.mdxserve",
 		appleTeamId: "2C843H3ZG6",
 		supportsTablet: true,
-		// Plain HTTP to a server on the local network (`http://192.168.1.10:4040`): App Transport
-		// Security allows it to IP addresses, unqualified names and `.local` with this key. HTTPS
-		// `*.ts.net` needs nothing. Expo Go has its own Info.plist, so this applies only to a
-		// development or TestFlight build, and is untested on a device until there is one.
+		// Expo Go has its own Info.plist, so these apply only to a development or TestFlight build.
 		infoPlist: {
-			NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+			// Plain HTTP to a server on the local network (`http://192.168.1.10:4040`,
+			// `http://mdxserve-7f0c2c1e.local:4040`): App Transport Security allows local IP
+			// addresses, unqualified names and `.local` with NSAllowsLocalNetworking. A tailnet is
+			// neither: `*.ts.net` is a public DNS name and 100.64.0.0/10 is not a local range, so
+			// plain HTTP to a tailnet name or address needs its own exceptions (iOS 17 and later take
+			// an IP range). Tailnet traffic is already encrypted by WireGuard. HTTPS needs nothing.
+			NSAppTransportSecurity: {
+				NSAllowsLocalNetworking: true,
+				NSExceptionDomains: {
+					"ts.net": { NSIncludesSubdomains: true, NSExceptionAllowsInsecureHTTPLoads: true },
+					"100.64.0.0/10": { NSExceptionAllowsInsecureHTTPLoads: true },
+					"fd7a:115c:a1e0::/48": { NSExceptionAllowsInsecureHTTPLoads: true },
+				},
+			},
+			// Add a server lists the servers on this Wi-Fi (modules/bonjour-browser). iOS asks the
+			// reader the first time, with this text, and browses only the service types listed here.
+			// The same permission lets a development build reach Metro on the LAN.
+			NSLocalNetworkUsageDescription: "mdxserve looks for mdxserve servers on your Wi-Fi network.",
+			NSBonjourServices: ["_mdxserve._tcp"],
 			// The app's only encryption is the system's HTTPS, which is exempt from export
 			// compliance: without this, App Store Connect asks before every build can be tested.
 			ITSAppUsesNonExemptEncryption: false,

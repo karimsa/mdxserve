@@ -2865,6 +2865,7 @@ __metadata:
     expo-linking: "npm:58.0.17"
     expo-network: "npm:58.0.5"
     expo-router: "npm:58.0.32"
+    expo-secure-store: "npm:58.0.3"
     expo-splash-screen: "npm:58.0.15"
     expo-status-bar: "npm:58.0.5"
     expo-system-ui: "npm:58.0.7"
@@ -8580,6 +8581,15 @@ __metadata:
     react-server-dom-webpack:
       optional: true
   checksum: 10c0/87efd8d14940522171ae4ba2d11812bdbd703c90284fdd871bd7cf9d92c464a3a3d9a70901a44569016ae32f81c3d6b778df2e4b358d5af3891f7753b53f3d24
+  languageName: node
+  linkType: hard
+
+"expo-secure-store@npm:58.0.3":
+  version: 58.0.3
+  resolution: "expo-secure-store@npm:58.0.3"
+  peerDependencies:
+    expo: "*"
+  checksum: 10c0/9a8a37d6d97e95e0b7e5dacf730b1b6c5321189ba4100effc29afbb419e6e5d7fe5e147717997121eef9e019e1f4a3bc0cbfd3434e34312befc92f74f7dd94ce
   languageName: node
   linkType: hard
 

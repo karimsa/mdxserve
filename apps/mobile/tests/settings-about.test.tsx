@@ -112,10 +112,11 @@ describe.each(["light", "dark"] as const)("Settings (%s)", (theme) => {
 		await act(() => Uniwind.setTheme(theme));
 	});
 
-	it("lists only its categories, About first and the gallery last", async () => {
+	it("lists only its categories, Tailscale first and the gallery last", async () => {
 		await renderRouter(APP_ROUTES, { initialUrl: "/settings" });
 		const settings = within(screen.getByTestId("settings-content"));
 		expect(settings.getAllByRole("button").map((row) => row.props.accessibilityLabel)).toEqual([
+			"Tailscale, Not connected",
 			"About",
 			"Component gallery",
 		]);

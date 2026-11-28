@@ -11,12 +11,14 @@ import SearchDocument from "../app/(tabs)/search/s/[serverId]/doc/[...path]";
 import ServersStack from "../app/(tabs)/servers/_layout";
 import Servers from "../app/(tabs)/servers/index";
 import AddServer from "../app/(tabs)/servers/add";
+import AddByAddress from "../app/(tabs)/servers/add-address";
 import ServerDetails from "../app/(tabs)/servers/[serverId]";
 import Folder from "../app/(tabs)/(library)/s/[serverId]/browse/[...path]";
 import LibraryDocument from "../app/(tabs)/(library)/s/[serverId]/doc/[...path]";
 import SettingsStack from "../app/(tabs)/settings/_layout";
 import Settings from "../app/(tabs)/settings/index";
 import About from "../app/(tabs)/settings/about";
+import TailscaleSettings from "../app/(tabs)/settings/tailscale";
 import Gallery from "../app/(tabs)/settings/gallery";
 import Diagram from "../app/diagram";
 
@@ -33,12 +35,14 @@ export const APP_ROUTES = {
 	"(tabs)/servers/_layout": ServersStack,
 	"(tabs)/servers/index": Servers,
 	"(tabs)/servers/add": AddServer,
+	"(tabs)/servers/add-address": AddByAddress,
 	"(tabs)/servers/[serverId]": ServerDetails,
 	"(tabs)/(library)/s/[serverId]/browse/[...path]": Folder,
 	"(tabs)/(library)/s/[serverId]/doc/[...path]": LibraryDocument,
 	"(tabs)/settings/_layout": SettingsStack,
 	"(tabs)/settings/index": Settings,
 	"(tabs)/settings/about": About,
+	"(tabs)/settings/tailscale": TailscaleSettings,
 	"(tabs)/settings/gallery": Gallery,
 	diagram: Diagram,
 };

@@ -1,10 +1,7 @@
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { orderedAddresses, type KnownServer } from "./store";
 
-/**
- * What asking one address for `getServerInfo` gave.
- * @internal Exported for its tests.
- */
+/** What asking one address for `getServerInfo` gave. */
 export type ProbeResult = { kind: "ok"; info: ServerInfo } | { kind: "failed"; cause: string };
 
 /** Ask `origin` what server it is; never rejects. */

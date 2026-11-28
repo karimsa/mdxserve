@@ -42,6 +42,8 @@ interface ServersApi {
 	probe: Probe;
 	/** Ask what the typed address is, and add it (C1, C2, C5). */
 	addByAddress(input: string): Promise<AddResult>;
+	/** Save a found server the reader tapped Add on, once `checkCandidate` confirmed it (I1). */
+	addConfirmed(check: ConfirmedCandidate): AddResult;
 	rename(id: string, label: string): void;
 	remove(id: string): void;
 	recordReached(info: ServerInfo, origin: string): void;
@@ -79,6 +81,7 @@ export function ServersProvider({
 	/** The list as storage last accepted it. */
 	const saved = useRef<KnownServer[]>([]);
 	const writing = useRef<Promise<void>>(Promise.resolve());
+	const hasLoaded = useRef(false);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -92,6 +95,7 @@ export function ServersProvider({
 				if (cancelled) return;
 				latest.current = result.servers;
 				saved.current = result.servers;
+				hasLoaded.current = true;
 				setServers(result.servers);
 				setProblem(result.kind === "corrupt" ? result.message : undefined);
 				setLoaded(true);
@@ -135,6 +139,10 @@ export function ServersProvider({
 	/** Save a confirmed candidate. Every way of adding a server ends here. */
 	const addConfirmed = useCallback(
 		(check: ConfirmedCandidate): AddResult => {
+			// Before the saved list is read, a change would be overwritten by it.
+			if (!hasLoaded.current) {
+				return { kind: "error", message: "The saved servers are still being read. Try again." };
+			}
 			const known = latest.current.some((server) => server.id === check.info.id);
 			change((current) => addServer(current, check.info, check.answered, new Date()));
 			const server = latest.current.find((candidate) => candidate.id === check.info.id);
@@ -173,12 +181,23 @@ export function ServersProvider({
 			revertCount,
 			probe,
 			addByAddress,
+			addConfirmed,
 			rename: (id, label) => change((current) => renameServer(current, id, label)),
 			remove: (id) => change((current) => removeServer(current, id)),
 			recordReached: (info, origin) =>
 				change((current) => recordReachedIn(current, info, origin, new Date())),
 		}),
-		[loaded, servers, problem, pendingWrites, revertCount, probe, addByAddress, change],
+		[
+			loaded,
+			servers,
+			problem,
+			pendingWrites,
+			revertCount,
+			probe,
+			addByAddress,
+			addConfirmed,
+			change,
+		],
 	);
 
 	return <ServersContext value={api}>{children}</ServersContext>;

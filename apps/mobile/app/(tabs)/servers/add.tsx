@@ -1,83 +1,176 @@
-import { Stack, useRouter } from "expo-router";
+import { Stack, useIsFocused, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
-import { useServers } from "../../../src/servers/ServersProvider";
+import { Card, FoundList, SectionHeader } from "../../../src/discovery/FoundCard";
+import type { FoundRow } from "../../../src/discovery/found";
+import { useAppActive } from "../../../src/discovery/use-app-active";
+import {
+	useFoundServers,
+	type NetworkSection,
+	type TailnetSection,
+} from "../../../src/discovery/use-found-servers";
 import { useSideInsets } from "../../../src/side-insets";
 
+/** A message in a card, with an optional button under it. */
+function Notice({
+	children,
+	action,
+}: {
+	children: string;
+	action?: { label: string; onPress: () => void };
+}) {
+	return (
+		<Card>
+			<View style={styles.notice}>
+				<Text size="sm" tone="muted" paragraph={true}>
+					{children}
+				</Text>
+				{action === undefined ? null : (
+					<Pressable
+						onPress={action.onPress}
+						accessibilityLabel={action.label}
+						className="items-center rounded-xl bg-surface-accent px-4 py-3"
+					>
+						<Text weight="semibold" className="text-white">
+							{action.label}
+						</Text>
+					</Pressable>
+				)}
+			</View>
+		</Card>
+	);
+}
+
+function NetworkBody({
+	section,
+	onAdd,
+}: {
+	section: NetworkSection;
+	onAdd: (row: FoundRow) => void;
+}) {
+	switch (section.kind) {
+		case "unavailable":
+			return (
+				<Notice>
+					Finding servers on this network needs the full mdxserve app, and this one (Expo Go, or an
+					older build) cannot look for them. Add a server manually or through your tailnet.
+				</Notice>
+			);
+		case "denied":
+			return (
+				<Notice action={{ label: "Open Settings", onPress: () => void Linking.openSettings() }}>
+					mdxserve is not allowed to look for servers on this network. Turn on Local Network for
+					mdxserve in Settings.
+				</Notice>
+			);
+		case "failed":
+			return <Notice>{`Could not look for servers on this network: ${section.message}`}</Notice>;
+		case "ok":
+			return section.rows.length === 0 ? (
+				<Notice>
+					No servers found yet. A server shows up here when it is running on the same Wi-Fi.
+				</Notice>
+			) : (
+				<FoundList rows={section.rows} onAdd={onAdd} />
+			);
+	}
+}
+
+function TailnetBody({
+	section,
+	onAdd,
+	onConnect,
+}: {
+	section: TailnetSection;
+	onAdd: (row: FoundRow) => void;
+	onConnect: () => void;
+}) {
+	const connect = { label: "Connect Tailscale in Settings", onPress: onConnect };
+	switch (section.kind) {
+		case "not-connected":
+			return (
+				<Notice action={connect}>
+					Tailscale is not connected. Connect it to find the servers on your tailnet from anywhere.
+				</Notice>
+			);
+		case "rejected":
+			return (
+				<Notice action={connect}>
+					Tailscale rejected the API key. It may have expired or been revoked. Add a new one in
+					Settings.
+				</Notice>
+			);
+		case "busy":
+			return <Notice>Tailscale is busy. The app will look again in a minute.</Notice>;
+		case "failed":
+			return <Notice>{section.message}</Notice>;
+		case "ok":
+			if (section.rows.length > 0) return <FoundList rows={section.rows} onAdd={onAdd} />;
+			if (section.looking) return null;
+			return (
+				<Notice>
+					{section.asked === 0
+						? "No computers on your tailnet are online."
+						: "No servers found on your tailnet. Each computer is asked at port 4040, where tailscale serve publishes mdxserve. If Tailscale is off on this phone, turn it on."}
+				</Notice>
+			);
+	}
+}
+
 /**
- * Add a server by typing its address. The app asks it for `getServerInfo` (five seconds at
- * most) and adds it only when it answers as an mdxserve server (C2).
+ * Add a server: the servers found on this network (Bonjour) and on the reader's tailnet (the
+ * Tailscale API), each confirmed with `getServerInfo` before Add is offered, and "Add
+ * manually" for a typed address. It looks only while it is on screen and the app is open.
  */
 export default function AddServer() {
 	const router = useRouter();
-	const { loaded, addByAddress } = useServers();
-	const [address, setAddress] = useState("");
-	const [adding, setAdding] = useState(false);
-	const [error, setError] = useState<string | undefined>();
 	const sideInsets = useSideInsets();
+	const focused = useIsFocused();
+	const appActive = useAppActive();
+	const found = useFoundServers(focused && appActive);
+	const [error, setError] = useState<string | undefined>();
 
-	async function add() {
-		setAdding(true);
-		setError(undefined);
-		const result = await addByAddress(address);
-		setAdding(false);
-		if (result.kind === "error") {
-			setError(result.message);
-			return;
-		}
-		// Back to the list, also when Add was opened by a link with nothing under it.
-		router.dismissTo("/servers");
+	function add(row: FoundRow) {
+		const result = found.add(row);
+		setError(result.kind === "error" ? result.message : undefined);
 	}
 
-	const canAdd = loaded && !adding && address.trim().length > 0;
+	const networkLooking = found.network.kind === "ok" && found.network.looking;
+	const tailnetLooking = found.tailnet.kind === "ok" && found.tailnet.looking;
 	return (
 		<ScrollView
 			contentInsetAdjustmentBehavior="automatic"
-			keyboardShouldPersistTaps="handled"
 			contentContainerStyle={[styles.screen, sideInsets]}
 			testID="add-server-content"
 		>
-			<Stack.Screen options={{ title: "Add server" }} />
-			<Text weight="semibold">Address</Text>
-			<TextInput
-				value={address}
-				onChangeText={setAddress}
-				onSubmitEditing={() => {
-					if (canAdd) void add();
-				}}
-				placeholder="https://your-mac.your-tailnet.ts.net:4040"
-				accessibilityLabel="Server address"
-				autoCapitalize="none"
-				autoCorrect={false}
-				autoFocus={true}
-				keyboardType="url"
-				returnKeyType="go"
-				textContentType="URL"
-				editable={!adding}
-				className="rounded-md border border-border-default bg-surface-card px-3 py-2 font-sans text-text-body"
-			/>
-			<Text size="sm" tone="muted" paragraph={true}>
-				The tailnet address that tailscale serve prints, or http:// with the Mac's LAN address and
-				port.
-			</Text>
-			{error === undefined ? null : (
-				<Text tone="body" paragraph={true} accessibilityRole="alert">
-					{error}
-				</Text>
-			)}
-			<View style={styles.actions}>
-				<Pressable
-					onPress={() => void add()}
-					disabled={!canAdd}
-					accessibilityState={{ disabled: !canAdd, busy: adding }}
-					className="flex-row items-center gap-2 rounded-md bg-surface-accent-soft px-4 py-2"
-				>
-					{adding ? <ActivityIndicator size="small" /> : null}
-					<Text weight="semibold" tone="accent">
-						{adding ? "Checking…" : "Add"}
+			<Stack.Screen options={{ title: "Add a server" }} />
+			<View style={styles.column}>
+				<View style={styles.section}>
+					<SectionHeader title="On this network" looking={networkLooking} />
+					<NetworkBody section={found.network} onAdd={add} />
+				</View>
+				<View style={styles.section}>
+					<SectionHeader title="On your tailnet" looking={tailnetLooking} />
+					<TailnetBody
+						section={found.tailnet}
+						onAdd={add}
+						onConnect={() => router.push("/settings/tailscale")}
+					/>
+				</View>
+				{error === undefined ? null : (
+					<Text tone="body" paragraph={true} accessibilityRole="alert">
+						{error}
 					</Text>
+				)}
+				<Pressable
+					onPress={() => router.push("/servers/add-address")}
+					accessibilityLabel="Add manually"
+					accessibilityHint="Type a server's address"
+					className="items-center rounded-2xl border border-border-strong py-3"
+				>
+					<Text weight="semibold">Add manually</Text>
 				</Pressable>
 			</View>
 		</ScrollView>
@@ -85,6 +178,9 @@ export default function AddServer() {
 }
 
 const styles = StyleSheet.create({
-	screen: { gap: 8, paddingVertical: 16 },
-	actions: { flexDirection: "row", marginTop: 8 },
+	screen: { paddingVertical: 16 },
+	// Folded the screen is 382 pt wide beside the rail; unfolded the column stays readable.
+	column: { gap: 20, width: "100%", maxWidth: 640, alignSelf: "center" },
+	section: { gap: 8 },
+	notice: { gap: 12, padding: 14 },
 });
