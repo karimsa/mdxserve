@@ -1,0 +1,241 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
+import { router } from "expo-router";
+import { Linking } from "react-native";
+import { Uniwind } from "uniwind";
+import type { ServerInfo } from "@mdxserve/shared/server-info";
+import { APP_ROUTES } from "./app-routes";
+import type { ProbeResult } from "../src/servers/connection";
+import { SERVERS_KEY } from "../src/servers/store";
+
+jest.mock("expo-constants", () => ({
+	__esModule: true,
+	default: { expoConfig: jest.requireActual<{ default: unknown }>("../app.config").default },
+}));
+
+const ID = "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e";
+const MINI = "0d6f3b1a-8c2e-4f5d-a7b9-1e3c5a7b9d0f";
+const LAN = "http://mdxserve-5b0c7a4e.local:4040";
+const KEY = "tskey-api-kExAmPlE1CNTRL-0123456789abcdefABCDEF";
+
+function info(
+	id: string,
+	name: string,
+	permissions: ServerInfo["permissions"] = "full",
+): ServerInfo {
+	return {
+		id,
+		name,
+		version: "0.7.0",
+		permissions,
+		mermaidVersion: "10.9.8",
+		treeSchemaVersion: 1,
+		tailnetUrls: [],
+	};
+}
+
+const mockAnswers = new Map<string, ProbeResult>();
+jest.mock("../src/servers/probe", () => ({
+	createProbe: () => async (origin: string) =>
+		mockAnswers.get(origin) ?? {
+			kind: "failed",
+			cause: "could not connect (Network request failed)",
+		},
+}));
+
+type Listener = (event: never) => void;
+/** A stand-in for the app's Bonjour browser module; `mockBonjour.present` false is Expo Go. */
+const mockBonjour = {
+	present: true,
+	started: [] as string[],
+	stops: 0,
+	listeners: new Map<string, Set<Listener>>(),
+	emit(name: string, event: unknown) {
+		for (const listener of this.listeners.get(name) ?? [])
+			(listener as (value: unknown) => void)(event);
+	},
+};
+const mockNative = {
+	start: (type: string) => mockBonjour.started.push(type),
+	stop: () => {
+		mockBonjour.stops += 1;
+	},
+	addListener: (name: string, listener: Listener) => {
+		const set = mockBonjour.listeners.get(name) ?? new Set();
+		set.add(listener);
+		mockBonjour.listeners.set(name, set);
+		return { remove: () => set.delete(listener) };
+	},
+};
+jest.mock("../modules/bonjour-browser", () => ({
+	get BonjourBrowser() {
+		return mockBonjour.present ? mockNative : null;
+	},
+}));
+
+async function advertise(...services: Array<{ name: string; txt: Record<string, string> }>) {
+	await act(async () => mockBonjour.emit("onServices", { services: JSON.stringify(services) }));
+}
+
+/** What the Tailscale API answers; every request the app makes to it is recorded. */
+const tailscaleCalls: Array<[string, RequestInit | undefined]> = [];
+let tailscaleAnswer = { status: 500, body: {} as unknown };
+const realFetch = globalThis.fetch;
+jest.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+	const url = String(input);
+	if (!url.startsWith("https://api.tailscale.com/")) return realFetch(input, init);
+	tailscaleCalls.push([url, init]);
+	return new Response(JSON.stringify(tailscaleAnswer.body), { status: tailscaleAnswer.status });
+});
+
+function tailscaleAnswers(status: number, body: unknown) {
+	tailscaleAnswer = { status, body };
+}
+
+async function content() {
+	return within(await screen.findByTestId("add-server-content"));
+}
+
+beforeEach(async () => {
+	mockAnswers.clear();
+	mockBonjour.present = true;
+	mockBonjour.started = [];
+	mockBonjour.stops = 0;
+	mockBonjour.listeners.clear();
+	(globalThis as { mdxserveSecureStore?: Map<string, string> }).mdxserveSecureStore?.clear();
+	tailscaleCalls.length = 0;
+	tailscaleAnswers(500, {});
+	await AsyncStorage.clear();
+});
+
+afterEach(async () => {
+	await act(async () => Uniwind.setTheme("light"));
+});
+
+describe.each(["light", "dark"] as const)("Add a server (%s)", (theme) => {
+	beforeEach(async () => {
+		await act(() => Uniwind.setTheme(theme));
+	});
+
+	it("lists a server on this network once it answers with the advertised id, and adds it on a tap", async () => {
+		mockAnswers.set(LAN, { kind: "ok", info: info(ID, "Studio iMac") });
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		expect(
+			await (
+				await content()
+			).findByText(
+				"No servers found yet. A server shows up here when it is running on the same Wi-Fi.",
+			),
+		).toBeOnTheScreen();
+		expect((await content()).getAllByText("Looking…").length).toBeGreaterThan(0);
+		expect(mockBonjour.started).toEqual(["_mdxserve._tcp"]);
+		await advertise({ name: "studio", txt: { v: "1", id: ID, lan: LAN } });
+		expect(await (await content()).findByText("Studio iMac")).toBeOnTheScreen();
+		expect(
+			(await content()).getByText("mdxserve-5b0c7a4e.local · full permissions"),
+		).toBeOnTheScreen();
+		await fireEvent.press((await content()).getByRole("button", { name: "Add Studio iMac" }));
+		expect(await (await content()).findByText("Added")).toBeOnTheScreen();
+		// Polled outside act: an async waitFor callback overlaps React's act scopes.
+		const stored = JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? "{}");
+		expect(stored.servers?.[0]?.addresses).toEqual([
+			expect.objectContaining({ url: LAN, source: "bonjour-lan" }),
+		]);
+	});
+
+	it("never offers Add for an advert whose address answers as another server (I1)", async () => {
+		mockAnswers.set(LAN, { kind: "ok", info: info(MINI, "impostor") });
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		await advertise({ name: "box", txt: { v: "1", id: ID, lan: LAN } });
+		expect(
+			await (await content()).findByText("mdxserve-5b0c7a4e.local answered as a different server"),
+		).toBeOnTheScreen();
+		expect((await content()).queryByRole("button", { name: /^Add box/ })).toBeNull();
+	});
+
+	it("says honestly that Expo Go cannot look on the network", async () => {
+		mockBonjour.present = false;
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		expect(await (await content()).findByText(/Expo Go cannot look for them/)).toBeOnTheScreen();
+	});
+
+	it("says when local network access is refused, with a way to Settings (L1)", async () => {
+		const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		await waitFor(() => expect(mockBonjour.started).toHaveLength(1));
+		await act(async () =>
+			mockBonjour.emit("onState", { state: "denied", message: "", code: -65570 }),
+		);
+		expect(
+			await (await content()).findByText(/not allowed to look for servers on this network/),
+		).toBeOnTheScreen();
+		await fireEvent.press((await content()).getByRole("button", { name: "Open Settings" }));
+		expect(openSettings).toHaveBeenCalled();
+	});
+
+	it("stops browsing when the screen is left (L2)", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers" });
+		await act(() => router.push("/servers/add"));
+		await waitFor(() => expect(mockBonjour.started).toHaveLength(1));
+		await act(() => router.back());
+		await waitFor(() => expect(mockBonjour.stops).toBeGreaterThan(0));
+	});
+
+	it("offers Tailscale in Settings without a key, landing on the Tailscale page above the list", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		expect(await (await content()).findByText(/Tailscale is not connected/)).toBeOnTheScreen();
+		await fireEvent.press(
+			(await content()).getByRole("button", { name: "Connect Tailscale in Settings" }),
+		);
+		expect(await screen.findByTestId("tailscale-settings-content")).toBeOnTheScreen();
+		expect(screen).toHavePathname("/settings/tailscale");
+		await act(() => router.back());
+		expect(screen).toHavePathname("/settings");
+		expect(tailscaleCalls).toEqual([]);
+	});
+
+	it("lists the tailnet's mdxserve servers with a saved key, asked at port 4040 only", async () => {
+		(globalThis as { mdxserveSecureStore?: Map<string, string> }).mdxserveSecureStore?.set(
+			"mdxserve.tailscale-api-key",
+			KEY,
+		);
+		tailscaleAnswers(200, {
+			devices: [
+				{ name: "mini.tail1.ts.net", hostname: "mini", os: "linux", connectedToControl: true },
+				{ name: "nas.tail1.ts.net", hostname: "nas", os: "linux", connectedToControl: true },
+				{ name: "phone.tail1.ts.net", hostname: "phone", os: "iOS", connectedToControl: true },
+			],
+		});
+		mockAnswers.set("https://mini.tail1.ts.net:4040", {
+			kind: "ok",
+			info: info(MINI, "mini", "restricted"),
+		});
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		expect(await (await content()).findByText("mini.tail1.ts.net · restricted")).toBeOnTheScreen();
+		expect((await content()).queryByText("nas")).toBeNull();
+		const [url, init] = tailscaleCalls[0] ?? [];
+		expect(url).toBe("https://api.tailscale.com/api/v2/tailnet/-/devices");
+		expect(init?.headers).toMatchObject({ Authorization: `Bearer ${KEY}` });
+	});
+
+	it("says when Tailscale rejects the saved key, with the same way to Settings", async () => {
+		(globalThis as { mdxserveSecureStore?: Map<string, string> }).mdxserveSecureStore?.set(
+			"mdxserve.tailscale-api-key",
+			KEY,
+		);
+		tailscaleAnswers(401, { message: "API token invalid" });
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		expect(await (await content()).findByText(/Tailscale rejected the API key/)).toBeOnTheScreen();
+		expect(
+			(await content()).getByRole("button", { name: "Connect Tailscale in Settings" }),
+		).toBeOnTheScreen();
+	});
+
+	it("opens the address form from Add manually", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		await fireEvent.press(await (await content()).findByRole("button", { name: "Add manually" }));
+		expect(await screen.findByLabelText("Server address")).toBeOnTheScreen();
+		expect(screen).toHavePathname("/servers/add-address");
+	});
+});

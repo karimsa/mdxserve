@@ -18,6 +18,7 @@ module.exports = {
 	// and `react-native` resolves to Uniwind's components as it does under Metro.
 	setupFiles: [
 		"<rootDir>/tests/setup/expo-network.js",
+		"<rootDir>/tests/setup/expo-secure-store.js",
 		"<rootDir>/tests/setup/realtime.js",
 		"<rootDir>/tests/setup/expo-asset.js",
 		"<rootDir>/tests/setup/link-menu.js",

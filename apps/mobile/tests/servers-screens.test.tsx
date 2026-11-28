@@ -101,6 +101,9 @@ describe("the server screens' classes", () => {
 			const names = [
 				...classesInAppSource("src/servers/ServerRow.tsx", ["STATUS_DOTS"]),
 				...classesInAppSource("app/(tabs)/servers/add.tsx"),
+				...classesInAppSource("app/(tabs)/servers/add-address.tsx"),
+				...classesInAppSource("src/discovery/FoundCard.tsx"),
+				...classesInAppSource("app/(tabs)/settings/tailscale.tsx"),
 				...classesInAppSource("app/(tabs)/servers/[serverId].tsx"),
 			];
 			expect(names.length).toBeGreaterThan(15);
@@ -129,7 +132,7 @@ describe.each(["light", "dark"] as const)("the server screens (%s)", (theme) => 
 	it("add a server that answers, with its tailnet address, and show it reachable (C1)", async () => {
 		mockAnswers.set("http://192.168.1.10:4040", { kind: "ok", info: info() });
 		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
-		await renderRouter(ROUTES, { initialUrl: "/servers/add" });
+		await renderRouter(ROUTES, { initialUrl: "/servers/add-address" });
 		await addAddress(" http://192.168.1.10:4040/notes ");
 		expect(await serverList().findByText("box")).toBeOnTheScreen();
 		expect(screen).toHavePathname("/servers");
@@ -142,7 +145,7 @@ describe.each(["light", "dark"] as const)("the server screens (%s)", (theme) => 
 	});
 
 	it("refuse an address that does not answer and say why, adding nothing (C2)", async () => {
-		await renderRouter(ROUTES, { initialUrl: "/servers/add" });
+		await renderRouter(ROUTES, { initialUrl: "/servers/add-address" });
 		await addAddress("https://nobody.example");
 		expect(
 			await screen.findByText(
@@ -261,7 +264,7 @@ describe("a known server", () => {
 		await renderRouter(ROUTES, { initialUrl: "/servers" });
 		expect(await serverList().findByText("Unreachable")).toBeOnTheScreen();
 		mockAnswers.set("http://192.168.1.10:4040", { kind: "ok", info: info({ tailnetUrls: [] }) });
-		await act(() => router.push("/servers/add"));
+		await act(() => router.push("/servers/add-address"));
 		await addAddress("http://192.168.1.10:4040");
 		expect(await serverList().findByText("Reachable at 192.168.1.10:4040")).toBeOnTheScreen();
 	});

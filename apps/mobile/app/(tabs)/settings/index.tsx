@@ -4,11 +4,14 @@ import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { useSideInsets } from "../../../src/side-insets";
+import { useTailscale } from "../../../src/tailscale/TailscaleProvider";
 
 interface Category {
 	title: string;
 	description: string;
 	href: Href;
+	/** What the row says at its trailing edge, from the category's state. */
+	trailing?: "tailscale";
 }
 
 /**
@@ -16,6 +19,12 @@ interface Category {
  * list itself holds no settings. The component gallery is a page for developers, so it is last.
  */
 const CATEGORIES: Category[] = [
+	{
+		title: "Tailscale",
+		description: "Find the servers on your tailnet",
+		href: "/settings/tailscale",
+		trailing: "tailscale",
+	},
 	{
 		title: "About",
 		description: "Version and device details for a bug report",
@@ -32,6 +41,15 @@ const CATEGORIES: Category[] = [
 export default function Settings() {
 	const router = useRouter();
 	const sideInsets = useSideInsets();
+	const tailscale = useTailscale().status;
+	const trailing = {
+		tailscale:
+			tailscale.kind === "connected"
+				? "Connected"
+				: tailscale.kind === "loading"
+					? ""
+					: "Not connected",
+	};
 	return (
 		<ScrollView
 			contentInsetAdjustmentBehavior="automatic"
@@ -43,7 +61,11 @@ export default function Settings() {
 				<Pressable
 					key={category.title}
 					onPress={() => router.push(category.href)}
-					accessibilityLabel={category.title}
+					accessibilityLabel={
+						category.trailing === undefined
+							? category.title
+							: `${category.title}, ${trailing[category.trailing]}`
+					}
 					accessibilityHint={category.description}
 					className="flex-row items-center gap-3 border-b border-border-subtle py-3"
 				>
@@ -53,6 +75,11 @@ export default function Settings() {
 							{category.description}
 						</Text>
 					</View>
+					{category.trailing === undefined ? null : (
+						<Text size="sm" tone="muted">
+							{trailing[category.trailing]}
+						</Text>
+					)}
 					<Icon name="chevron-right" size="sm" className="text-text-subtle" />
 				</Pressable>
 			))}
