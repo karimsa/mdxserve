@@ -157,7 +157,11 @@ describe.each(["light", "dark"] as const)("Add a server (%s)", (theme) => {
 	it("says honestly that Expo Go cannot look on the network", async () => {
 		mockBonjour.present = false;
 		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
-		expect(await (await content()).findByText(/Expo Go cannot look for them/)).toBeOnTheScreen();
+		expect(
+			await (
+				await content()
+			).findByText(/this one \(Expo Go, or an older build\) cannot look for them/),
+		).toBeOnTheScreen();
 	});
 
 	it("says when local network access is refused, with a way to Settings (L1)", async () => {

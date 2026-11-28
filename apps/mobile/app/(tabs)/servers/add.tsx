@@ -54,8 +54,8 @@ function NetworkBody({
 		case "unavailable":
 			return (
 				<Notice>
-					Finding servers on this network needs the mdxserve app itself. Expo Go cannot look for
-					them, so add a server manually or through your tailnet.
+					Finding servers on this network needs the full mdxserve app, and this one (Expo Go, or an
+					older build) cannot look for them. Add a server manually or through your tailnet.
 				</Notice>
 			);
 		case "denied":
