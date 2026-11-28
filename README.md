@@ -94,6 +94,7 @@ the JSON file is the source of truth for which roots should exist.
 | `--no-tailscale`            | off             | Skip looking for `tailscale serve`                        |
 | `--no-advertise`            | off             | Do not announce the server on the local network (Bonjour) |
 | `--name <name>`             | hostname        | The name apps show for this server; at most 63 bytes      |
+| `--allow-host <host>`       | none            | Also answer this `Host` (a reverse proxy's name); repeat  |
 
 To open the server from your other devices, you do not need `--host` or
 `--dangerous-allow-network`: keep it on loopback and publish it with `tailscale serve`. When
@@ -110,6 +111,14 @@ public reader restrictions explicitly, including behind a proxy connected over l
 ```bash
 MDXSERVE_HOME=/tmp/mdxserve-public mdxserve serve --permissions restricted -w ./public --host 0.0.0.0 -p "${PORT:-4040}"
 ```
+
+Behind a reverse proxy or a DNS name of your own, add `--allow-host <name>` (for example
+`--allow-host docs.example.com`). The server answers only requests whose `Host` is one of its
+own addresses, so a page that points its own DNS name at your machine cannot read from it
+(DNS rebinding). It finds loopback, its LAN and tailnet addresses, this computer's `.local`
+name and its `tailscale serve` addresses by itself; any other name gets
+`403 mdxserve refused this request` until you allow it. See
+[Which names it answers](docs/advanced.md#which-names-it-answers).
 
 Restricted mode requires one `-w` directory. It ignores saved roots
 and config changes. All HTTP mutations are denied, including editing, Trash, root changes,

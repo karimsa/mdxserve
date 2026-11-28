@@ -12,6 +12,9 @@ import { isWatchIgnored, signalFileChanges } from "./watch-signals.js";
 import { handleWatchErrors } from "./watch-errors.js";
 import { loadShellTemplate } from "./shell.js";
 import { realtimePeerCheck } from "./host.js";
+import { HostCheckService } from "../host-check/service.js";
+import { parseAllowHost } from "../host-check/allowlist.js";
+import type { ParsedHost } from "../host-check/host-header.js";
 import { announceTailscale, serverTailnetHosts } from "../tailscale/startup.js";
 import { attachRealtime } from "../realtime/server.js";
 import { loadRegistry } from "../components/registry.js";
@@ -52,6 +55,8 @@ export interface StartServerOptions {
 	name?: string;
 	/** False (`--no-advertise`) never puts the server on the local network with Bonjour. */
 	advertise?: boolean;
+	/** `--allow-host`: names this server answers besides the ones it finds itself. */
+	allowHosts?: string[];
 }
 
 /** How often the advert is checked against the machine's network interfaces (Wi-Fi changes). */
@@ -167,6 +172,12 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			? { kind: "ok" as const, name: defaultServerName(os.hostname()) }
 			: parseServerName(options.name);
 	if (named.kind !== "ok") return named;
+	const allowHosts: ParsedHost[] = [];
+	for (const value of options.allowHosts ?? []) {
+		const parsed = parseAllowHost(value);
+		if (parsed.kind !== "ok") return { kind: "error", message: parsed.message };
+		allowHosts.push(parsed.host);
+	}
 
 	// One server per user: take the lock before anything expensive (and before
 	// loadRegistry, so this path is testable without a build). A held lock is
@@ -260,9 +271,18 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			? undefined
 			: serverTailnetHosts(() => endpoint, process.platform, process.env);
 
-	// The `Host` of the advert's LAN origin while it is out, which the live update
-	// handshake accepts (set by syncDiscovery below).
-	let advertisedLanHost: string | undefined;
+	// Per-process state: the hosts this server answers, checked on every request and on the
+	// live update handshake. The listener's address is known once it listens.
+	let listenAddress: string | undefined;
+	const hostCheck = new HostCheckService({
+		bindHost: host,
+		listenAddress: () => listenAddress,
+		interfaces: () => os.networkInterfaces(),
+		machineHostname: () => os.hostname(),
+		serverId: serverId.id,
+		tailnet: tailnetHosts,
+		allowHosts,
+	});
 
 	// Per-process state: what this server is, however it is reached.
 	const serverInfo = new ServerInfoService(
@@ -287,6 +307,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			diagrams,
 			permissions,
 			serverInfo,
+			hostCheck,
 		}).catch((error) => {
 			console.error(error);
 			if (!res.headersSent) {
@@ -301,7 +322,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	const realtime = attachRealtime(httpServer, {
 		docs,
 		permissions,
-		acceptsPeer: realtimePeerCheck(permissions, tailnetHosts, () => advertisedLanHost),
+		acceptsPeer: realtimePeerCheck(hostCheck),
 	});
 
 	// Auto-refresh open listings and docs.
@@ -363,10 +384,9 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	let tailnetAddresses: TailnetAddress[] = [];
 	const advertIdentity = { id: serverId.id, name: named.name };
 	const listening = httpServer.address();
-	const advertBoundHost = listenerHost(
-		host,
-		listening !== null && typeof listening === "object" ? listening.address : undefined,
-	);
+	listenAddress =
+		listening !== null && typeof listening === "object" ? listening.address : undefined;
+	const advertBoundHost = listenerHost(host, listenAddress);
 	async function syncDiscovery(): Promise<void> {
 		if (!discovery) return;
 		const result = await discovery.sync({
@@ -376,12 +396,6 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			tailnetAddresses,
 			interfaces: os.networkInterfaces(),
 		});
-		if (result.kind === "published" || result.kind === "updated") {
-			const { lan } = result.advert.txt;
-			advertisedLanHost = lan === undefined ? undefined : new URL(lan).host;
-		} else if (result.kind === "withdrawn" || result.kind === "none") {
-			advertisedLanHost = undefined;
-		}
 		const lines = discoveryReport(result, permissions);
 		if (lines.length > 0) console.error(lines.join("\n"));
 	}

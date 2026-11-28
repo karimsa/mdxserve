@@ -28,6 +28,7 @@ it("exposes permissions mode and requires a root for default network access", ()
 	expect(help.status).toBe(0);
 	expect(help.stdout).toContain("--permissions <mode>");
 	expect(help.stdout).toContain("--no-advertise");
+	expect(help.stdout).toContain("--allow-host <host>");
 
 	const missingRoot = spawnSync(
 		process.execPath,
@@ -44,6 +45,7 @@ it("rejects an unknown permissions mode and full network access without opt-in",
 	for (const [argumentsList, expected] of [
 		[["--permissions", "sandbox"], "invalid permissions mode"],
 		[["--host", "0.0.0.0", "--permissions", "full"], "--dangerous-allow-network"],
+		[["--allow-host", "https://docs.example.com"], "invalid --allow-host"],
 	] as const) {
 		const result = spawnSync(
 			process.execPath,

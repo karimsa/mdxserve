@@ -1,4 +1,5 @@
 import http from "node:http";
+import net from "node:net";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -6,7 +7,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
 import type { AppRouter } from "../../src/api/router.js";
 import { renderShell } from "../../src/http/shell.js";
-import { makeRequestContext, shellTemplate, startTestServer } from "../helpers/http.js";
+import {
+	loopbackHostCheck,
+	makeRequestContext,
+	shellTemplate,
+	startTestServer,
+} from "../helpers/http.js";
 import { getAssetUrl } from "../../src/assets/url.js";
 import { DocCache } from "../../src/docs/doc-cache.js";
 import { SearchService } from "../../src/search/service.js";
@@ -290,8 +296,12 @@ describe("DNS-rebinding guard on same-machine privileges", () => {
 		});
 	}
 
-	it("addRoots is FORBIDDEN when a loopback request carries a foreign Host", async () => {
-		const { base } = await startWith();
+	it("addRoots is FORBIDDEN when a loopback request carries an --allow-host name", async () => {
+		const { base } = await startWith({
+			hostCheck: loopbackHostCheck({
+				allowHosts: [{ hostname: "attacker.example", port: undefined }],
+			}),
+		});
 		const port = new URL(base).port;
 		const body = JSON.stringify({ dirs: [fixtureDir] });
 		const rebinding = await request(
@@ -308,7 +318,12 @@ describe("DNS-rebinding guard on same-machine privileges", () => {
 	});
 
 	it("S3: addRoots is FORBIDDEN through tailscale serve, which arrives from loopback with the tailnet Host", async () => {
-		const { base } = await startWith();
+		const serveHosts = new Set(["box.tail1234.ts.net", "box.tail1234.ts.net:8443"]);
+		const { base } = await startWith({
+			hostCheck: loopbackHostCheck({
+				tailnet: { current: () => serveHosts, dnsName: () => undefined, refresh: async () => {} },
+			}),
+		});
 		const body = JSON.stringify({ dirs: [fixtureDir] });
 		for (const host of ["box.tail1234.ts.net", "box.tail1234.ts.net:8443"]) {
 			const tailnet = await request(base, "/__mdxserve/trpc/addRoots", host, body);
@@ -528,6 +543,122 @@ describe("documents are not served as files", () => {
 			expect(res.status).toBe(404);
 		} finally {
 			await fs.rm(path.join(fixtureDir, "loose.txt"), { force: true });
+		}
+	});
+});
+
+describe("Host check (#92)", () => {
+	/** A raw request, so `Host` (or its absence) and the HTTP version are exactly as given. */
+	function rawRequest(
+		base: string,
+		pathname: string,
+		headerLines: string[],
+		version = "1.1",
+	): Promise<{ status: number; text: string }> {
+		const url = new URL(base);
+		return new Promise((resolve, reject) => {
+			const socket = net.connect(Number(url.port), url.hostname, () => {
+				socket.write(
+					[`GET ${pathname} HTTP/${version}`, ...headerLines, "Connection: close", "", ""].join(
+						"\r\n",
+					),
+				);
+			});
+			let data = "";
+			socket.setEncoding("utf8");
+			socket.on("data", (chunk: string) => {
+				data += chunk;
+			});
+			socket.on("end", () => {
+				const status = Number(/^HTTP\/1\.[01] (\d{3})/.exec(data)?.[1] ?? 0);
+				resolve({ status, text: data.slice(data.indexOf("\r\n\r\n") + 4) });
+			});
+			socket.on("error", reject);
+		});
+	}
+
+	const docPath = () => path.join(fixtureDir, "good.md");
+	const routes = () => [
+		{ name: "a read query", path: "/__mdxserve/trpc/listRoots" },
+		{ name: "getAsset", path: getAssetUrl(path.join(fixtureDir, "asset.txt")) },
+		{ name: "the shell", path: encodeURI(`${fixtureDir}/`), accept: "text/html" },
+		{ name: "a document page", path: encodeURI(docPath()), accept: "text/html" },
+		{ name: "a root file", path: encodeURI(path.join(fixtureDir, "asset.txt")) },
+		{ name: "the home page", path: "/", accept: "text/html" },
+	];
+
+	beforeAll(async () => {
+		await fs.writeFile(path.join(fixtureDir, "asset.txt"), "secret bytes", "utf8");
+	});
+
+	it("refuses a rebinding Host on every route, with and without a matching Origin, in both modes", async () => {
+		for (const permissions of ["full", "restricted"] as const) {
+			const { base } = await startWith({ permissions });
+			const port = new URL(base).port;
+			for (const route of routes()) {
+				for (const host of ["evil.example", `evil.example:${port}`]) {
+					for (const origin of [undefined, `http://${host}`]) {
+						const lines = [`Host: ${host}`];
+						if (origin !== undefined) lines.push(`Origin: ${origin}`);
+						if (route.accept !== undefined) lines.push(`Accept: ${route.accept}`);
+						const response = await rawRequest(base, route.path, lines);
+						expect(response.status, `${permissions} ${route.name} ${host} ${origin}`).toBe(403);
+						expect(response.text).toContain("--allow-host evil.example");
+						expect(response.text).not.toContain("secret bytes");
+						expect(response.text).not.toContain(fixtureDir);
+					}
+				}
+			}
+		}
+	});
+
+	it("answers the loopback names and the connection's own address on the listening port", async () => {
+		const { base } = await startWith();
+		const port = new URL(base).port;
+		for (const host of [
+			`127.0.0.1:${port}`,
+			`localhost:${port}`,
+			`LOCALHOST:${port}`,
+			`[::1]:${port}`,
+		]) {
+			for (const route of routes()) {
+				const lines = [`Host: ${host}`];
+				if (route.accept !== undefined) lines.push(`Accept: ${route.accept}`);
+				const response = await rawRequest(base, route.path, lines);
+				expect([200, 302], `${route.name} ${host}`).toContain(response.status);
+			}
+		}
+	});
+
+	it("refuses a loopback name on another port, a missing Host and a malformed one", async () => {
+		const { base } = await startWith();
+		const port = Number(new URL(base).port);
+		const listRoots = "/__mdxserve/trpc/listRoots";
+		expect((await rawRequest(base, listRoots, [`Host: localhost:${port + 1}`])).status).toBe(403);
+		expect((await rawRequest(base, listRoots, ["Host: localhost"])).status).toBe(403);
+		const missing = await rawRequest(base, listRoots, [], "1.0");
+		expect(missing.status).toBe(403);
+		expect(missing.text).toContain("no Host header");
+		for (const host of ["local host", "localhost:", "localhost:abc", "::1", "a/b"]) {
+			expect((await rawRequest(base, listRoots, [`Host: ${host}`])).status, host).toBe(403);
+		}
+	});
+
+	it("answers an --allow-host name on any port, and one with a port only on that port", async () => {
+		const { base } = await startWith({
+			hostCheck: loopbackHostCheck({
+				allowHosts: [
+					{ hostname: "docs.lan", port: undefined },
+					{ hostname: "proxy.example", port: 8443 },
+				],
+			}),
+		});
+		const listRoots = "/__mdxserve/trpc/listRoots";
+		for (const host of ["docs.lan", "docs.lan:1234", "DOCS.LAN:4040", "proxy.example:8443"]) {
+			expect((await rawRequest(base, listRoots, [`Host: ${host}`])).status, host).toBe(200);
+		}
+		for (const host of ["proxy.example", "proxy.example:8444", "evil.docs.lan"]) {
+			expect((await rawRequest(base, listRoots, [`Host: ${host}`])).status, host).toBe(403);
 		}
 	});
 });

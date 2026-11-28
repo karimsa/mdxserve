@@ -11,6 +11,24 @@ import { SearchService } from "../../src/search/service.js";
 import { DocsService } from "../../src/docs/service.js";
 import { RootsService } from "../../src/roots/service.js";
 import { testServerInfo } from "./server-info.js";
+import { HostCheckService, type HostCheckSources } from "../../src/host-check/service.js";
+
+/**
+ * The host check of a server bound to 127.0.0.1, with no Tailscale and no `--allow-host` unless
+ * `overrides` says otherwise.
+ */
+export function loopbackHostCheck(overrides: Partial<HostCheckSources> = {}): HostCheckService {
+	return new HostCheckService({
+		bindHost: "127.0.0.1",
+		listenAddress: () => "127.0.0.1",
+		interfaces: () => ({}),
+		machineHostname: () => "test-machine",
+		serverId: "7f0c2c1e-0000-4000-8000-000000000000",
+		tailnet: undefined,
+		allowHosts: [],
+		...overrides,
+	});
+}
 
 /**
  * The web client's source folder. Its `index.html` carries the same fill markers as the built
@@ -49,6 +67,7 @@ export function makeRequestContext(
 		search,
 		docs: new DocsService(roots, registry),
 		serverInfo: testServerInfo(),
+		hostCheck: loopbackHostCheck(),
 		...overrides,
 	};
 }

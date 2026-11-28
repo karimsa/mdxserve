@@ -57,7 +57,19 @@ const serveArgs = extraArgs.some((arg) => arg === "-w" || arg.startsWith("--watc
 	: ["-w", "example", ...extraArgs];
 const backend = spawn(
 	"tsx",
-	["packages/server/src/index.ts", "serve", "-p", String(port), ...serveArgs],
+	// Vite forwards each request with its own `Host` (`localhost:5173`), which names neither
+	// the backend's port nor any other address the backend finds for itself.
+	[
+		"packages/server/src/index.ts",
+		"serve",
+		"-p",
+		String(port),
+		"--allow-host",
+		"localhost",
+		"--allow-host",
+		"127.0.0.1",
+		...serveArgs,
+	],
 	{
 		stdio: "inherit",
 		env: { ...process.env, MDXSERVE_HOME: home },

@@ -57,6 +57,12 @@ program
 		"do not look for `tailscale serve` (otherwise its addresses get live updates and are printed)",
 	)
 	.option("--no-advertise", "do not advertise this server on the local network with Bonjour")
+	.option(
+		"--allow-host <host>",
+		"also answer requests for this host name, e.g. behind a reverse proxy (repeatable)",
+		(value: string, acc: string[]) => acc.concat(value),
+		[] as string[],
+	)
 	.action(
 		async (opts: {
 			port: string;
@@ -67,6 +73,7 @@ program
 			tailscale: boolean;
 			advertise: boolean;
 			name?: string;
+			allowHost: string[];
 		}) => {
 			const inputs = opts.watch;
 
@@ -96,6 +103,7 @@ program
 				tailscale: opts.tailscale,
 				advertise: opts.advertise,
 				name: opts.name,
+				allowHosts: opts.allowHost,
 			});
 			if (outcome.kind === "ok") return;
 			process.exitCode = 1;

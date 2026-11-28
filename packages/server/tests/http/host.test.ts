@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import type http from "node:http";
 import { hostnameOf, isSameOrigin, isTrustedHost, realtimePeerCheck } from "../../src/http/host.js";
+import { loopbackHostCheck } from "../helpers/http.js";
 
 describe("hostnameOf", () => {
 	it("strips a port, unwraps IPv6 brackets, and lower-cases", () => {
@@ -87,115 +88,80 @@ describe("realtimePeerCheck", () => {
 		localAddress = "127.0.0.1",
 		remoteAddress = "127.0.0.1",
 	) {
-		return { headers, socket: { localAddress, remoteAddress } } as unknown as http.IncomingMessage;
+		return {
+			headers,
+			socket: { localAddress, localPort: 4040, remoteAddress },
+		} as unknown as http.IncomingMessage;
 	}
 
-	/** A tailnet source that knows `hosts`. */
+	/** A tailnet source that knows `hosts` and never finds more. */
 	function source(hosts: string[] = []) {
 		const known = new Set(hosts);
-		return { current: () => known };
+		return { current: () => known, dnsName: () => undefined, refresh: async () => {} };
 	}
 
-	const full = (req: http.IncomingMessage, tailnet = source()) =>
-		Promise.resolve(realtimePeerCheck("full", tailnet)(req));
-	const restricted = (req: http.IncomingMessage) =>
-		Promise.resolve(realtimePeerCheck("restricted", source())(req));
+	const check = (req: http.IncomingMessage, tailnet = source()) =>
+		realtimePeerCheck(loopbackHostCheck({ tailnet }))(req);
 
-	it("in full mode, needs both a trusted Host and a same-origin Origin", async () => {
-		expect(await full(request({ host: "localhost:4040" }))).toBe(true);
-		expect(await full(request({ host: "localhost:4040", origin: "http://localhost:4040" }))).toBe(
+	it("needs both an allowed Host and a same-origin Origin", async () => {
+		expect(await check(request({ host: "localhost:4040" }))).toBe(true);
+		expect(await check(request({ host: "localhost:4040", origin: "http://localhost:4040" }))).toBe(
 			true,
 		);
-		expect(await full(request({ host: "attacker.example:4040" }))).toBe(false);
+		expect(await check(request({ host: "attacker.example:4040" }))).toBe(false);
 		expect(
-			await full(
+			await check(
 				request({ host: "attacker.example:4040", origin: "http://attacker.example:4040" }),
 			),
 		).toBe(false);
-		expect(await full(request({ host: "localhost:4040", origin: "http://attacker.example" }))).toBe(
-			false,
-		);
-		expect(await full(request({}))).toBe(false);
-	});
-
-	it("in full mode, accepts the LAN address the connection arrived on", async () => {
-		expect(await full(request({ host: "192.168.1.10:4040" }, "192.168.1.10", "192.168.1.20"))).toBe(
-			true,
-		);
-		expect(await full(request({ host: "192.168.1.11:4040" }, "192.168.1.10"))).toBe(false);
-	});
-
-	it("in full mode, accepts the advertised .local name on a connection from the network, and nothing like it", async () => {
-		const advertised = () => "mdxserve-7f0c2c1e.local:4040";
-		const check = realtimePeerCheck("full", source(), advertised);
-		const lan = (host: string, origin?: string) =>
-			request(origin === undefined ? { host } : { host, origin }, "192.168.1.10", "192.168.1.20");
-		expect(check(lan("mdxserve-7f0c2c1e.local:4040", "http://mdxserve-7f0c2c1e.local:4040"))).toBe(
-			true,
-		);
-		expect(check(lan("MDXSERVE-7F0C2C1E.local:4040"))).toBe(true);
-		expect(check(lan("mdxserve-7f0c2c1e.local:4041"))).toBe(false);
-		expect(check(lan("mdxserve-11111111.local:4040"))).toBe(false);
-		expect(check(lan("mdxserve-7f0c2c1e.local:4040", "http://attacker.example"))).toBe(false);
-		// From loopback the name is not needed, and a rebinding page cannot use it.
-		expect(check(request({ host: "mdxserve-7f0c2c1e.local:4040" }))).toBe(false);
-		// Nothing is advertised: nothing extra is accepted.
 		expect(
-			realtimePeerCheck("full", source(), () => undefined)(lan("mdxserve-7f0c2c1e.local:4040")),
+			await check(request({ host: "localhost:4040", origin: "http://attacker.example" })),
 		).toBe(false);
+		expect(await check(request({}))).toBe(false);
 	});
 
-	it("in restricted mode, accepts a server name and needs only a same-origin Origin", async () => {
+	it("accepts the address the connection arrived on", async () => {
 		expect(
-			await restricted(request({ host: "mybox.local:4040", origin: "http://mybox.local:4040" })),
+			await check(request({ host: "192.168.1.10:4040" }, "192.168.1.10", "192.168.1.20")),
 		).toBe(true);
-		expect(
-			await restricted(request({ host: "docs.example.com", origin: "https://docs.example.com" })),
-		).toBe(true);
-		expect(await restricted(request({ host: "docs.example.com" }))).toBe(true);
-		expect(
-			await restricted(request({ host: "docs.example.com", origin: "https://attacker.example" })),
-		).toBe(false);
-		expect(await restricted(request({ host: "docs.example.com", origin: "null" }))).toBe(false);
+		expect(await check(request({ host: "192.168.1.11:4040" }, "192.168.1.10"))).toBe(false);
 	});
 
 	const tailnetName = "box.tail1234.ts.net";
 
-	it("S1: in full mode, accepts a tailnet Host from loopback, on 443 and on another port", async () => {
-		const tailnet = source([tailnetName, `${tailnetName}:4040`]);
+	it("S1: accepts a tailnet Host from loopback, on 443 and on another port", async () => {
+		const tailnet = source([tailnetName, `${tailnetName}:8443`]);
 		expect(
-			await full(request({ host: tailnetName, origin: `https://${tailnetName}` }), tailnet),
+			await check(request({ host: tailnetName, origin: `https://${tailnetName}` }), tailnet),
 		).toBe(true);
 		expect(
-			await full(
-				request({ host: `${tailnetName}:4040`, origin: `https://${tailnetName}:4040` }),
+			await check(
+				request({ host: `${tailnetName}:8443`, origin: `https://${tailnetName}:8443` }),
 				tailnet,
 			),
 		).toBe(true);
-		expect(await full(request({ host: tailnetName.toUpperCase() }), tailnet)).toBe(true);
-	});
-
-	it("S1: still accepts when the proxy rewrites Host to its loopback target", async () => {
-		expect(await full(request({ host: "127.0.0.1:4040" }), source([tailnetName]))).toBe(true);
+		expect(await check(request({ host: tailnetName.toUpperCase() }), tailnet)).toBe(true);
 	});
 
 	it("S2: refuses a tailnet Host from a remote address, on another port, or cross-origin", async () => {
 		const tailnet = source([tailnetName]);
-		expect(await full(request({ host: tailnetName }, "100.64.0.1", "100.64.0.9"), tailnet)).toBe(
+		expect(await check(request({ host: tailnetName }, "100.64.0.1", "100.64.0.9"), tailnet)).toBe(
 			false,
 		);
-		expect(await full(request({ host: `${tailnetName}:8443` }), tailnet)).toBe(false);
+		expect(await check(request({ host: `${tailnetName}:9999` }), tailnet)).toBe(false);
 		expect(
-			await full(request({ host: tailnetName, origin: "https://attacker.example" }), tailnet),
+			await check(request({ host: tailnetName, origin: "https://attacker.example" }), tailnet),
 		).toBe(false);
-		expect(await full(request({ host: "other.tail1234.ts.net" }), tailnet)).toBe(false);
+		expect(await check(request({ host: "other.tail1234.ts.net" }), tailnet)).toBe(false);
 	});
 
 	it("without a tailnet source (--no-tailscale), refuses a tailnet Host", async () => {
-		expect(await realtimePeerCheck("full", undefined)(request({ host: tailnetName }))).toBe(false);
+		expect(await realtimePeerCheck(loopbackHostCheck())(request({ host: tailnetName }))).toBe(
+			false,
+		);
 	});
 
-	it("property: a DNS name passes in full mode only from loopback and in the tailnet set, and never gets same-machine trust", async () => {
+	it("property: a DNS name passes only from loopback and in the tailnet set, and never gets same-machine trust", async () => {
 		const label = fc.stringMatching(/^[a-z][a-z0-9-]{0,12}$/);
 		const dnsName = fc
 			.array(label, { minLength: 2, maxLength: 4 })
@@ -206,7 +172,7 @@ describe("realtimePeerCheck", () => {
 				const tailnet = source(inSet ? [name] : []);
 				const remote = fromLoopback ? "127.0.0.1" : "100.64.0.9";
 				const local = fromLoopback ? "127.0.0.1" : "100.64.0.1";
-				expect(await full(request({ host: name }, local, remote), tailnet)).toBe(
+				expect(await check(request({ host: name }, local, remote), tailnet)).toBe(
 					inSet && fromLoopback,
 				);
 				expect(isTrustedHost(name, local)).toBe(false);

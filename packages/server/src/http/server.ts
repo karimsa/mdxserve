@@ -15,7 +15,8 @@ import type { DocCache } from "../docs/doc-cache.js";
 import type { SearchService } from "../search/service.js";
 import type { DocsService } from "../docs/service.js";
 import { appRouter } from "../api/router.js";
-import { isTrustedHost } from "./host.js";
+import { hostRequest, isTrustedHost } from "./host.js";
+import type { HostCheckService } from "../host-check/service.js";
 import { GET_ASSET_PATH } from "../assets/url.js";
 import { handleGetAsset, serveRootFile } from "./asset.js";
 import { notFound, sendClientAsset, sendFile } from "./files.js";
@@ -61,6 +62,8 @@ export interface RequestContext {
 	permissions?: PermissionMode;
 	/** Per-process state, created once in startServer: what this server is. */
 	serverInfo: ServerInfoService;
+	/** Per-process state, created once in startServer: whether a `Host` names this server. */
+	hostCheck: Pick<HostCheckService, "check">;
 }
 
 export async function handleRequest(
@@ -68,6 +71,19 @@ export async function handleRequest(
 	res: http.ServerResponse,
 	ctx: RequestContext,
 ): Promise<void> {
+	// Before routing and before any file is read: a page that rebinds its own DNS name to this
+	// machine arrives with that name in `Host`, and gets nothing.
+	const hostCheck = await ctx.hostCheck.check(hostRequest(req));
+	if (hostCheck.kind === "refused") {
+		if (hostCheck.logLine !== undefined) console.error(hostCheck.logLine);
+		res.statusCode = 403;
+		res.setHeader("Content-Type", "text/plain; charset=utf-8");
+		// The body repeats the refused Host; a browser must only ever read it as text.
+		res.setHeader("X-Content-Type-Options", "nosniff");
+		res.end(hostCheck.message);
+		return;
+	}
+
 	const { registry, docCache, search: searchService, docs } = ctx;
 	const rootInfos = ctx.roots.list();
 	const roots = rootInfos.map((rootInfo) => rootInfo.dir);
