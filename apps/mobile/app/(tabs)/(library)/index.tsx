@@ -1,8 +1,8 @@
 import { useQueries } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useCallback, useRef } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { Text } from "@mdxserve/ui/primitives/Text";
+import { RefreshControl, ScrollView, StyleSheet } from "react-native";
+import { FirstOpen } from "../../../src/library/FirstOpen";
 import { LibraryRowView } from "../../../src/library/LibraryRowView";
 import { pathSegments } from "../../../src/library/paths";
 import { AnimatedList, AnimatedRow } from "../../../src/library/ListMotion";
@@ -56,12 +56,10 @@ export default function Library() {
 		>
 			<Stack.Screen options={{ title: "Library" }} />
 			{loaded && servers.length === 0 ? (
-				<View style={styles.empty}>
-					<Text weight="semibold">No servers yet</Text>
-					<Text tone="muted" paragraph={true}>
-						Add a server in the Servers tab, and its folders show here.
-					</Text>
-				</View>
+				<FirstOpen
+					onScan={() => router.push("/scan")}
+					onAddAnotherWay={() => router.push("/add")}
+				/>
 			) : null}
 			{/* Rows animate only once every server has answered once, so the first answers do
 			    not slide in; after that a re-sort, a refresh or a server coming and going does. */}
@@ -82,5 +80,4 @@ export default function Library() {
 
 const styles = StyleSheet.create({
 	screen: { paddingVertical: 16 },
-	empty: { gap: 4, paddingVertical: 24 },
 });

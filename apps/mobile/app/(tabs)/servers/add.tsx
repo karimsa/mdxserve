@@ -12,6 +12,7 @@ import {
 	type TailnetSection,
 } from "../../../src/discovery/use-found-servers";
 import { useSideInsets } from "../../../src/side-insets";
+import { useAddRoutes } from "../../../src/servers/add-routes";
 
 /** A message in a card, with an optional button under it. */
 function Notice({
@@ -132,6 +133,7 @@ function TailnetBody({
  */
 export default function AddServer() {
 	const router = useRouter();
+	const routes = useAddRoutes();
 	const sideInsets = useSideInsets();
 	const focused = useIsFocused();
 	const appActive = useAppActive();
@@ -145,7 +147,7 @@ export default function AddServer() {
 
 	// A server that needs pairing is added by pairing with it: say how, then scan its code.
 	function pair(row: FoundRow) {
-		router.push({ pathname: "/servers/pair", params: { name: row.name } });
+		router.push({ pathname: routes.pair, params: { name: row.name } });
 	}
 
 	const networkLooking = found.network.kind === "ok" && found.network.looking;
@@ -177,7 +179,7 @@ export default function AddServer() {
 					</Text>
 				)}
 				<Pressable
-					onPress={() => router.push("/servers/scan")}
+					onPress={() => router.push(routes.scan)}
 					accessibilityLabel="Scan a code"
 					accessibilityHint="Scan the code mdxserve pair prints"
 					className="items-center rounded-2xl border border-border-strong py-3"
@@ -185,7 +187,7 @@ export default function AddServer() {
 					<Text weight="semibold">Scan a code</Text>
 				</Pressable>
 				<Pressable
-					onPress={() => router.push("/servers/add-address")}
+					onPress={() => router.push(routes.addAddress)}
 					accessibilityLabel="Add manually"
 					accessibilityHint="Type a server's address"
 					className="items-center rounded-2xl border border-border-strong py-3"

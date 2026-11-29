@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, StyleSheet } from "react-native";
-import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import { buildAddressUrl, buildPairUrl } from "@mdxserve/shared/pairing";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { APP_ROUTES } from "./app-routes";
@@ -513,5 +513,21 @@ describe("a pairing link pasted into Add by address", () => {
 		await paste(`${TAILNET}/pair?code=short`);
 		expect(await screen.findByText(/not complete/)).toBeOnTheScreen();
 		expect(mockProbed).toEqual([]);
+	});
+});
+
+describe("pairing from the home screen", () => {
+	it("returns to the home screen, which now shows the new server", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => redeemed();
+		await renderRouter(APP_ROUTES);
+		await fireEvent.press(await screen.findByRole("button", { name: "Scan the pairing code" }));
+		await scan(buildPairUrl(TAILNET, CODE));
+		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
+		await fireEvent.press(await screen.findByRole("button", { name: "Done" }));
+		expect(screen).toHavePathname("/");
+		const library = within(await screen.findByTestId("library-content"));
+		expect(library.queryByTestId("first-open")).toBeNull();
+		expect((await library.findAllByText("box", { exact: false })).length).toBeGreaterThan(0);
 	});
 });

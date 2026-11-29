@@ -14,6 +14,7 @@ import { isPlainHttp, PLAIN_HTTP_EXPLANATION } from "./plain-http";
 import { closeRealtime } from "./realtime";
 import { checkScan, completePairing, type ServerCode } from "./scan-flow";
 import { useServers } from "./ServersProvider";
+import { useAddRoutes } from "./add-routes";
 import { serverSessions } from "./sessions";
 
 /**
@@ -129,6 +130,7 @@ export function CodeStageView({
 	onReset: () => void;
 }) {
 	const router = useRouter();
+	const routes = useAddRoutes();
 	const { servers } = useServers();
 	const back = (
 		<Pressable onPress={onReset} className="rounded-md px-4 py-2">
@@ -143,7 +145,7 @@ export function CodeStageView({
 					check={stage.check}
 					saved={saved}
 					onAdd={() => {
-						if (flow.add(stage.check)) router.dismissTo("/servers");
+						if (flow.add(stage.check)) router.dismissTo(routes.home);
 					}}
 				/>
 				<View style={styles.actions}>{back}</View>
@@ -186,7 +188,7 @@ export function CodeStageView({
 				) : null}
 				<View style={styles.actions}>
 					<Pressable
-						onPress={() => router.dismissTo("/servers")}
+						onPress={() => router.dismissTo(routes.home)}
 						className="rounded-md bg-surface-accent-soft px-4 py-2"
 					>
 						<Text weight="semibold" tone="accent">

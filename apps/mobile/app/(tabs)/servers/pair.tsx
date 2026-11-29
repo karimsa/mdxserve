@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { useSideInsets } from "../../../src/side-insets";
+import { useAddRoutes } from "../../../src/servers/add-routes";
 
 /**
  * "Pair at your computer" (A4): a server in auth mode jwt opens only after a pairing someone
@@ -11,6 +12,7 @@ import { useSideInsets } from "../../../src/side-insets";
  */
 export default function PairAtComputer() {
 	const router = useRouter();
+	const routes = useAddRoutes();
 	const { name } = useLocalSearchParams<{ name?: string }>();
 	const sideInsets = useSideInsets();
 	const server = typeof name === "string" && name.length > 0 ? name : "the server's computer";
@@ -30,7 +32,7 @@ export default function PairAtComputer() {
 					extends it.
 				</Text>
 				<Pressable
-					onPress={() => router.push("/servers/scan")}
+					onPress={() => router.push(routes.scan)}
 					accessibilityLabel="Scan the code"
 					className="items-center rounded-xl bg-surface-accent px-4 py-3"
 				>

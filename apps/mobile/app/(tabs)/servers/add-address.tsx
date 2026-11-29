@@ -6,6 +6,7 @@ import { Text } from "@mdxserve/ui/primitives/Text";
 import { PAIR_PATH, parseScannedCode } from "@mdxserve/shared/pairing";
 import { CodeStageView, useCodeFlow } from "../../../src/servers/code-flow";
 import { useServers } from "../../../src/servers/ServersProvider";
+import { useAddRoutes } from "../../../src/servers/add-routes";
 import { useSideInsets } from "../../../src/side-insets";
 
 /**
@@ -20,6 +21,7 @@ export default function AddByAddress() {
 	const router = useRouter();
 	const { loaded, addByAddress } = useServers();
 	const flow = useCodeFlow();
+	const routes = useAddRoutes();
 	const [address, setAddress] = useState("");
 	const [adding, setAdding] = useState(false);
 	const [error, setError] = useState<string | undefined>();
@@ -49,7 +51,7 @@ export default function AddByAddress() {
 			return;
 		}
 		// Back to the list, also when Add was opened by a link with nothing under it.
-		router.dismissTo("/servers");
+		router.dismissTo(routes.home);
 	}
 
 	const { stage } = flow;
@@ -61,8 +63,8 @@ export default function AddByAddress() {
 
 	// An address code's server was added at once: back where Add was opened from.
 	useEffect(() => {
-		if (stage?.kind === "added") router.dismissTo("/servers");
-	}, [stage, router]);
+		if (stage?.kind === "added") router.dismissTo(routes.home);
+	}, [stage, router, routes.home]);
 	return (
 		<ScrollView
 			contentInsetAdjustmentBehavior="automatic"

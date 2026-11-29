@@ -5,6 +5,10 @@ import Contents from "../app/contents";
 import TabsLayout from "../app/(tabs)/_layout";
 import LibraryStack from "../app/(tabs)/(library)/_layout";
 import Library from "../app/(tabs)/(library)/index";
+import LibraryScan from "../app/(tabs)/(library)/scan";
+import LibraryAdd from "../app/(tabs)/(library)/add";
+import LibraryAddAddress from "../app/(tabs)/(library)/add-address";
+import LibraryPair from "../app/(tabs)/(library)/pair";
 import SearchStack from "../app/(tabs)/search/_layout";
 import Search from "../app/(tabs)/search/index";
 import SearchDocument from "../app/(tabs)/search/s/[serverId]/doc/[...path]";
@@ -31,6 +35,10 @@ export const APP_ROUTES = {
 	"(tabs)/_layout": TabsLayout,
 	"(tabs)/(library)/_layout": LibraryStack,
 	"(tabs)/(library)/index": Library,
+	"(tabs)/(library)/scan": LibraryScan,
+	"(tabs)/(library)/add": LibraryAdd,
+	"(tabs)/(library)/add-address": LibraryAddAddress,
+	"(tabs)/(library)/pair": LibraryPair,
 	"(tabs)/search/_layout": SearchStack,
 	"(tabs)/search/index": Search,
 	"(tabs)/search/s/[serverId]/doc/[...path]": SearchDocument,
