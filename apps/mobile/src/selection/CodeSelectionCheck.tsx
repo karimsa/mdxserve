@@ -2,8 +2,9 @@ import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
-import type { CodeRun } from "@mdxserve/client/document/code-runs";
+import { codeRuns, type CodeRun } from "@mdxserve/client/document/code-runs";
 import type { CodeNode, DocumentTree } from "@mdxserve/client/document/tree-types";
+import { encodeStyle, FONT_BOLD, FONT_ITALIC, FONT_UNDERLINE } from "@mdxserve/shared/code-tokens";
 import { SelectableBlockContext } from "@mdxserve/ui/document/text-runs";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
@@ -16,12 +17,12 @@ import {
 } from "./SelectableBlock";
 import { selectableCode } from "./SelectableCode";
 
-function codeNode(id: string, value: string): CodeNode {
+function codeNode(id: string, value: string, title = id): CodeNode {
 	return {
 		type: "code",
 		id,
 		lang: "ts",
-		title: id,
+		title,
 		showLineNumbers: false,
 		highlightLines: [],
 		value,
@@ -29,8 +30,31 @@ function codeNode(id: string, value: string): CodeNode {
 }
 
 /**
- * The short sample, 8 lines: a tab-indented line, trailing spaces, two blank lines, an emoji, a CJK word
- * and a line of 200 characters, in tokens of three colours, one bold, one italic, one underlined.
+ * A code node highlighted with `runs`, its tokens in the server's form (per line, a length and
+ * a style for each run), so the selectable and the `Text` drawing both colour it through
+ * `codeRuns`, as a highlighted document's blocks are.
+ */
+function highlighted(id: string, title: string, runs: readonly CodeRun[]): CodeNode {
+	const tokens: number[][] = [[]];
+	for (const run of runs) {
+		const style = encodeStyle(
+			run.color,
+			(run.italic ? FONT_ITALIC : 0) |
+				(run.bold ? FONT_BOLD : 0) |
+				(run.underline ? FONT_UNDERLINE : 0),
+		);
+		run.text.split("\n").forEach((part, index) => {
+			if (index > 0) tokens.push([]);
+			if (part !== "") tokens[tokens.length - 1].push(part.length, style);
+		});
+	}
+	return { ...codeNode(id, runs.map((run) => run.text).join(""), title), tokens } as CodeNode;
+}
+
+/**
+ * The short sample, 8 lines: a tab-indented line ending in three spaces, two blank lines, an
+ * emoji, a CJK word and a line of 200 characters, in tokens of three colours, one bold, one
+ * italic, one underlined.
  */
 const SHORT_TOKENS: CodeRun[] = [
 	{ text: "function", color: "keyword", bold: true },
@@ -43,22 +67,25 @@ const SHORT_TOKENS: CodeRun[] = [
 	{ text: `\nconst wide = "${"w".repeat(184)}";`, color: "plain" },
 	{ text: "\nexport { greet, wide };", color: "plain" },
 ];
-const SHORT = codeNode("short", SHORT_TOKENS.map((token) => token.text).join(""));
+const SHORT = highlighted("short", "short · line 2 ends in 3 spaces", SHORT_TOKENS);
 
-/** The highlighting work's caps: 1,000 lines, 64 KB, 5,000 token runs. */
-function longSample(): { node: CodeNode; tokens: CodeRun[] } {
-	const tokens: CodeRun[] = [];
+/**
+ * Near the highlighting caps: 1,000 lines, about 63 KB, and 4,999 runs (keyword, plain,
+ * string, punctuation, and the line break in a plain run of its own).
+ */
+function longSample(): CodeNode {
+	const runs: CodeRun[] = [];
 	for (let line = 0; line < 1000; line++) {
 		const name = `v${String(line).padStart(4, "0")}`;
-		tokens.push(
+		runs.push(
 			{ text: "const", color: "keyword" },
 			{ text: ` ${name} = `, color: "plain" },
-			{ text: `"${"s".repeat(36)}"`, color: "string" },
+			{ text: `"${"s".repeat(45)}"`, color: "string" },
 			{ text: ";", color: "punct" },
-			{ text: ` // line ${line + 1}${line < 999 ? "\n" : ""}`, color: "comment" },
 		);
+		if (line < 999) runs.push({ text: "\n", color: "plain" });
 	}
-	return { node: codeNode("long", tokens.map((token) => token.text).join("")), tokens };
+	return highlighted("long", "long · 1,000 lines, 4,999 coloured runs", runs);
 }
 
 const PLAIN_LONG = codeNode(
@@ -95,15 +122,8 @@ interface Sizes {
 	width: number;
 }
 
-function Sample({
-	node,
-	tokens,
-	onBox,
-}: {
-	node: CodeNode;
-	tokens: readonly CodeRun[] | null;
-	onBox: (key: string, height: number) => void;
-}) {
+/** A block drawn selectable and, under it, with `Text`; both colour it from its tokens. */
+function Sample({ node, onBox }: { node: CodeNode; onBox: (key: string, height: number) => void }) {
 	const Selectable = selectableCode;
 	if (!Selectable) return null;
 	return (
@@ -113,7 +133,7 @@ function Sample({
 					<Selectable
 						node={node}
 						value={node.value}
-						tokens={tokens}
+						tokens={codeRuns(node)}
 						fallback={<CodeText value={node.value} source={node} />}
 					/>
 				</CodeFrame>
@@ -142,7 +162,7 @@ export function CodeSelectionCheck() {
 	const [boxes, setBoxes] = useState<ReadonlyMap<string, number>>(new Map());
 	const [clipboard, setClipboard] = useState<string | null>(null);
 	const longest = useMemo(() => (long ? longSample() : null), [long]);
-	const nodes = useMemo(() => (longest ? [SHORT, longest.node, PLAIN_LONG] : [SHORT]), [longest]);
+	const nodes = useMemo(() => (longest ? [SHORT, longest, PLAIN_LONG] : [SHORT]), [longest]);
 	const onHeights = useCallback(
 		(block: object, measured: { layout: number; native: number; width?: number }) =>
 			setSizes((previous) =>
@@ -176,9 +196,10 @@ export function CodeSelectionCheck() {
 		<DocumentSelectionContext value={selection}>
 			<SelectableBlockContext value={selectableBlock}>
 				<Text size="sm" tone="muted">
-					Selectable code (short sample, with tokens):
+					Selectable code, short sample in colour. Line 2 ends in three spaces on purpose, so a
+					selection to its end runs three cells past the semicolon:
 				</Text>
-				<Sample node={SHORT} tokens={SHORT_TOKENS} onBox={onBox} />
+				<Sample node={SHORT} onBox={onBox} />
 				<Pressable onPress={() => setLong((previous) => !previous)} className="py-2">
 					<Text size="sm" tone="accent">
 						{long
@@ -188,8 +209,8 @@ export function CodeSelectionCheck() {
 				</Pressable>
 				{longest ? (
 					<>
-						<Sample node={longest.node} tokens={longest.tokens} onBox={onBox} />
-						<Sample node={PLAIN_LONG} tokens={null} onBox={onBox} />
+						<Sample node={longest} onBox={onBox} />
+						<Sample node={PLAIN_LONG} onBox={onBox} />
 					</>
 				) : null}
 				<Text size="sm" testID="code-check-sizes">

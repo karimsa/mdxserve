@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { processColor, StyleSheet } from "react-native";
 import "../src/global.css";
 import type { NativeTextRun } from "../modules/selectable-text";
 import { SelectionCheck } from "../src/selection/SelectionCheck";
@@ -78,13 +79,31 @@ describe("the selection check's code samples", () => {
 		);
 	});
 
-	it("shows the long samples on request: 1,000 lines with 5,000 token runs, and 3,000 without", async () => {
+	it("shows the long samples on request: 1,000 lines with 4,999 coloured runs, and 3,000 plain", async () => {
 		await render(<SelectionCheck />);
 		await fireEvent.press(screen.getByText(/^Show the long samples/));
 		const [, long, plain] = codeViews();
 		expect(joined(long).split("\n")).toHaveLength(1000);
 		expect(joined(long).length).toBeGreaterThan(60_000);
-		expect(long.props.runs.length).toBe(5000);
+		expect(long.props.runs.length).toBe(4999);
 		expect(joined(plain).split("\n")).toHaveLength(3000);
+	});
+
+	it("colours the Text drawing of the short sample from the same tokens as the selectable one", async () => {
+		await render(<SelectionCheck />);
+		const [short] = codeViews();
+		const keyword = (short.props.runs as NativeTextRun[]).find((run) => run.text === "function");
+		// The Text copy draws "function" as a nested Text of its own, in a colour of its own.
+		const nested = hosts(screen.toJSON()).filter(
+			(host) =>
+				host.type === "Text" && host.children?.length === 1 && host.children[0] === "function",
+		);
+		expect(keyword).toBeDefined();
+		expect(nested.length).toBeGreaterThan(0);
+		const color = StyleSheet.flatten(nested[0].props.style)?.color;
+		expect(processColor(color as string)).toBe(keyword?.color);
+		expect(
+			screen.getByText(/^Selectable code, short sample in colour\. Line 2 ends in three spaces/),
+		).toBeTruthy();
 	});
 });
