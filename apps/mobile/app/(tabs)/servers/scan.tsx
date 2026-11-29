@@ -7,6 +7,7 @@ import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { CheckingRow, CodeStageView, useCodeFlow } from "../../../src/servers/code-flow";
 import { useSideInsets } from "../../../src/side-insets";
+import { useAddRoutes } from "../../../src/servers/add-routes";
 
 /** How long "That code is not an mdxserve address." stays up while scanning goes on (S2). */
 const NOTICE_MS = 3000;
@@ -21,6 +22,7 @@ const NOTICE_MS = 3000;
  */
 export default function ScanServer() {
 	const router = useRouter();
+	const routes = useAddRoutes();
 	const flow = useCodeFlow();
 	const [permission, requestPermission, getPermission] = useCameraPermissions();
 	// The camera runs only while this screen is the one on view: another tab keeps it mounted.
@@ -143,7 +145,7 @@ export default function ScanServer() {
 				{/* Below everything, so it never covers the camera's view of a code. */}
 				<Pressable
 					role="link"
-					onPress={() => router.push("/servers/add-address")}
+					onPress={() => router.push(routes.addAddress)}
 					accessibilityLabel="Add manually"
 					accessibilityHint="Type or paste the server's address or pairing link"
 					className="min-h-[44px] items-center justify-center self-center px-4"

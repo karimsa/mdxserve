@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen, within } from "expo-router/testing-library";
+import { router } from "expo-router";
 import { StyleSheet } from "react-native";
 import { Uniwind } from "uniwind";
 import { APP_ROUTES } from "./app-routes";
@@ -110,16 +111,34 @@ describe.each(["light", "dark"] as const)("the home screen with no server (%s)",
 		expect(firstOpen().queryAllByRole("link")).toHaveLength(1);
 	});
 
-	it("opens the scanner from Scan the pairing code", async () => {
+	it("opens the scanner from Scan the pairing code, and Back returns to it", async () => {
 		await renderRouter(APP_ROUTES);
 		await fireEvent.press(await screen.findByRole("button", { name: "Scan the pairing code" }));
-		expect(screen).toHavePathname("/servers/scan");
+		expect(await screen.findByTestId("qr-camera")).toBeOnTheScreen();
+		await act(async () => router.back());
+		expect(screen).toHavePathname("/");
+		expect(await screen.findByTestId("first-open")).toBeOnTheScreen();
 	});
 
-	it("opens Add a server from Add another way", async () => {
+	it("opens Add a server from Add another way, and Back returns to it", async () => {
 		await renderRouter(APP_ROUTES);
 		await fireEvent.press(await screen.findByRole("link", { name: "Add another way" }));
-		expect(screen).toHavePathname("/servers/add");
+		expect(await screen.findByTestId("add-server-content")).toBeOnTheScreen();
+		await act(async () => router.back());
+		expect(screen).toHavePathname("/");
+		expect(await screen.findByTestId("first-open")).toBeOnTheScreen();
+	});
+});
+
+describe("the same screens opened from the Servers tab", () => {
+	it.each([
+		["the scanner", "/servers/scan"],
+		["Add a server", "/servers/add"],
+	] as const)("go back to the Servers list from %s", async (_, route) => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers" });
+		await act(async () => router.push(route));
+		await act(async () => router.back());
+		expect(screen).toHavePathname("/servers");
 	});
 });
 

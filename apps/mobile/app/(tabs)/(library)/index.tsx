@@ -57,8 +57,8 @@ export default function Library() {
 			<Stack.Screen options={{ title: "Library" }} />
 			{loaded && servers.length === 0 ? (
 				<FirstOpen
-					onScan={() => router.push("/servers/scan")}
-					onAddAnotherWay={() => router.push("/servers/add")}
+					onScan={() => router.push("/scan")}
+					onAddAnotherWay={() => router.push("/add")}
 				/>
 			) : null}
 			{/* Rows animate only once every server has answered once, so the first answers do

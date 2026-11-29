@@ -6,6 +6,7 @@ import { Text } from "@mdxserve/ui/primitives/Text";
 import { PAIR_PATH, parseScannedCode } from "@mdxserve/shared/pairing";
 import { CheckingRow, CodeStageView, useCodeFlow } from "../../../src/servers/code-flow";
 import { useServers } from "../../../src/servers/ServersProvider";
+import { useAddRoutes } from "../../../src/servers/add-routes";
 import { useSideInsets } from "../../../src/side-insets";
 
 /**
@@ -19,6 +20,7 @@ export default function AddByAddress() {
 	const router = useRouter();
 	const { loaded, addByAddress } = useServers();
 	const flow = useCodeFlow();
+	const routes = useAddRoutes();
 	const [address, setAddress] = useState("");
 	const [adding, setAdding] = useState(false);
 	const [error, setError] = useState<string | undefined>();
@@ -46,7 +48,7 @@ export default function AddByAddress() {
 			return;
 		}
 		// Back to the list, also when Add was opened by a link with nothing under it.
-		router.dismissTo("/servers");
+		router.dismissTo(routes.home);
 	}
 
 	const canAdd = loaded && !adding && address.trim().length > 0;
