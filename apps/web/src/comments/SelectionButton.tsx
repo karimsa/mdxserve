@@ -3,8 +3,8 @@ import { useAtom, useSetAtom } from "jotai";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
-import { captureSelection } from "./dom";
-import { useCommentsPanel, type CommentsModel } from "./model";
+import { captureSelection, collectDoc, findArticle } from "./dom";
+import { loadCells, useCommentsPanel, type CommentsModel } from "./model";
 import { draftAtom, popoverThreadAtom } from "./state";
 
 const SETTLE_MS = 60;
@@ -55,21 +55,45 @@ export function SelectionButton({ model }: { model: CommentsModel }) {
 	const pointerType = useRef("mouse");
 	const pointerDown = useRef(false);
 	const enabled = !model.writesDisabled && model.path !== "";
+	const { path } = model;
+	/** Counts selections, so a table cell's anchor that arrives late never shows for a newer one. */
+	const generation = useRef(0);
 
 	const refresh = useCallback(() => {
+		generation.current += 1;
 		const selection = window.getSelection();
-		const anchor = enabled && !pointerDown.current ? captureSelection(selection) : null;
-		if (!anchor || !selection) {
-			setPending(null);
+		const show = (anchor: AnchorFields | null) => {
+			if (!anchor || !selection || selection.rangeCount === 0) {
+				setPending(null);
+				return;
+			}
+			const touch =
+				pointerType.current === "touch" || window.matchMedia("(pointer: coarse)").matches;
+			setPending({
+				anchor,
+				range: selection.getRangeAt(0).cloneRange(),
+				dock: touch ? dockOffset() : null,
+			});
+		};
+		if (!enabled || pointerDown.current || !selection || selection.rangeCount === 0) {
+			show(null);
 			return;
 		}
-		const touch = pointerType.current === "touch" || window.matchMedia("(pointer: coarse)").matches;
-		setPending({
-			anchor,
-			range: selection.getRangeAt(0).cloneRange(),
-			dock: touch ? dockOffset() : null,
-		});
-	}, [enabled]);
+		// A selection that starts in a table cell comments on the whole cell, by its row and column.
+		const start = selection.getRangeAt(0).startContainer;
+		const element = start instanceof Element ? start : start.parentElement;
+		const article = findArticle();
+		if (article && element?.closest("[data-table-id] td, [data-table-id] th")) {
+			const asked = generation.current;
+			void loadCells().then((cells) => {
+				if (asked !== generation.current) return;
+				const anchor = cells.captureCellSelection(selection, collectDoc(article), path);
+				show(anchor === undefined ? captureSelection(selection, article) : anchor);
+			});
+			return;
+		}
+		show(captureSelection(selection));
+	}, [enabled, path]);
 
 	useEffect(() => {
 		if (!enabled) {
