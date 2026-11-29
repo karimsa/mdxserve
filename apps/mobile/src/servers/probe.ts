@@ -1,6 +1,6 @@
 import { createApiClient } from "@mdxserve/client/api";
 import { serverInfoSchema } from "@mdxserve/shared/server-info";
-import type { Probe } from "./connection";
+import type { Probe, ProbeResult } from "./connection";
 
 /** How long an address has to answer `getServerInfo` (C2). */
 const PROBE_TIMEOUT_MS = 5000;
@@ -13,17 +13,28 @@ function httpStatusOf(error: unknown): number | undefined {
 	return typeof data?.httpStatus === "number" ? data.httpStatus : undefined;
 }
 
-/** Why an address did not answer as an mdxserve server, in words for the reader. */
-function causeOf(error: unknown, timedOut: boolean): string {
-	if (timedOut) return `no answer within ${PROBE_TIMEOUT_MS / 1000} seconds`;
+const NOT_MDXSERVE = "it answered, but not as an mdxserve server";
+
+/** Why an address did not answer as an mdxserve server, and whether anything answered. */
+function failureOf(error: unknown, timedOut: boolean): ProbeResult {
+	if (timedOut)
+		return { kind: "failed", cause: `no answer within ${PROBE_TIMEOUT_MS / 1000} seconds` };
 	const status = httpStatusOf(error);
 	if (status === 404) {
-		return "it has no getServerInfo; update mdxserve on that computer, or check the address";
+		return {
+			kind: "failed",
+			cause: "it has no getServerInfo; update mdxserve on that computer, or check the address",
+			answered: true,
+		};
 	}
-	if (status !== undefined) return `it answered with HTTP ${status}`;
+	if (status !== undefined)
+		return { kind: "failed", cause: `it answered with HTTP ${status}`, answered: true };
 	const cause = (error as { cause?: unknown } | null)?.cause;
-	if (cause instanceof SyntaxError) return "it answered, but not as an mdxserve server";
-	return `could not connect (${error instanceof Error ? error.message : String(error)})`;
+	if (cause instanceof SyntaxError) return { kind: "failed", cause: NOT_MDXSERVE, answered: true };
+	return {
+		kind: "failed",
+		cause: `could not connect (${error instanceof Error ? error.message : String(error)})`,
+	};
 }
 
 /**
@@ -44,9 +55,9 @@ export function createProbe(
 			const parsed = serverInfoSchema.safeParse(answer);
 			return parsed.success
 				? { kind: "ok", info: parsed.data }
-				: { kind: "failed", cause: "it answered, but not as an mdxserve server" };
+				: { kind: "failed", cause: NOT_MDXSERVE, answered: true };
 		} catch (error) {
-			return { kind: "failed", cause: causeOf(error, controller.signal.aborted) };
+			return failureOf(error, controller.signal.aborted);
 		} finally {
 			clearTimeout(timer);
 		}

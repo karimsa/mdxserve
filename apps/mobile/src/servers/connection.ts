@@ -2,7 +2,13 @@ import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { orderedAddresses, type KnownServer } from "./store";
 
 /** What asking one address for `getServerInfo` gave. */
-export type ProbeResult = { kind: "ok"; info: ServerInfo } | { kind: "failed"; cause: string };
+export type ProbeResult =
+	| { kind: "ok"; info: ServerInfo }
+	/**
+	 * `answered` when something answered and said it is not mdxserve (a successful no), not
+	 * when nothing answered in time (a failure, which may pass).
+	 */
+	| { kind: "failed"; cause: string; answered?: boolean };
 
 /** Ask `origin` what server it is; never rejects. */
 export type Probe = (origin: string) => Promise<ProbeResult>;

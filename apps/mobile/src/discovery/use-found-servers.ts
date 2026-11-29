@@ -45,8 +45,13 @@ export type TailnetSection =
 export interface FoundServers {
 	network: NetworkSection;
 	tailnet: TailnetSection;
-	/** Save a row's server; only a confirmed row can be added. */
-	add(row: FoundRow): AddResult;
+	/**
+	 * Save a row's server; only a confirmed row can be added, and it is asked again first, so a
+	 * row kept from before the network dropped is never saved unreached.
+	 */
+	add(row: FoundRow): Promise<AddResult>;
+	/** How many rows can be added and were confirmed at or after `since` (not kept from before). */
+	confirmedSince(since: number): number;
 }
 
 function networkSection(state: BonjourState, rows: FoundRow[]): NetworkSection {
@@ -148,7 +153,16 @@ export function useFoundServers(
 	const checked = stable.checks;
 	const savedIds = new Set(servers.map((server) => server.id));
 	// Until the saved list is read, nothing can say "Added" or be added.
-	const rows = loaded ? foundRows(candidates, checked, savedIds) : { network: [], tailnet: [] };
+	const rows = loaded
+		? foundRows(candidates, checked, savedIds, stable.stale)
+		: { network: [], tailnet: [] };
+	// When each candidate's latest check answered, to tell a confirmation now from one kept.
+	const checkedAt = new Map<string, number>();
+	candidates.forEach((candidate, index) => {
+		const query = checks[index];
+		if (query?.data?.kind === "confirmed")
+			checkedAt.set(`id:${query.data.info.id}`, query.dataUpdatedAt);
+	});
 
 	const tailnetPending = tailnetCandidates.some((candidate) => !checked.has(candidate.key));
 	let tailnet: TailnetSection;
@@ -169,9 +183,29 @@ export function useFoundServers(
 	return {
 		network: networkSection(bonjour, rows.network),
 		tailnet,
-		add: (row) =>
-			row.status.kind === "addable"
-				? addConfirmed(row.status.check)
-				: { kind: "error", message: "Only a server that answered can be added." },
+		add: async (row) => {
+			if (row.status.kind !== "addable") {
+				return { kind: "error", message: "Only a server that answered can be added." };
+			}
+			const { check } = row.status;
+			const again = await checkCandidate(
+				{ origins: check.answered, expectedId: check.info.id },
+				probe,
+			);
+			if (again.kind === "confirmed") return addConfirmed(again);
+			if (again.kind === "different") {
+				return { kind: "error", message: `${row.host} answered as a different server.` };
+			}
+			const first = again.causes[0];
+			return {
+				kind: "error",
+				message: `No mdxserve server answered at ${first?.origin ?? row.host}: ${first?.cause ?? "no answer"}`,
+			};
+		},
+		confirmedSince: (since) =>
+			[...rows.network, ...rows.tailnet].filter(
+				(row) =>
+					row.status.kind === "addable" && !row.stale && (checkedAt.get(row.key) ?? 0) >= since,
+			).length,
 	};
 }

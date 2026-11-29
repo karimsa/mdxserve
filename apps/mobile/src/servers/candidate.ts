@@ -20,8 +20,11 @@ export type CandidateCheck =
 	| { kind: "confirmed"; info: ServerInfo; answered: SourcedOrigin[] }
 	/** Origins answered, and none with the expected id. */
 	| { kind: "different"; origins: string[] }
-	/** No origin answered as an mdxserve server. */
-	| { kind: "unreachable"; causes: Array<{ origin: string; cause: string }> };
+	/**
+	 * No origin answered as an mdxserve server. `answered` per origin when something there
+	 * answered and said it is not one, rather than not answering at all.
+	 */
+	| { kind: "unreachable"; causes: Array<{ origin: string; cause: string; answered?: boolean }> };
 
 export type ConfirmedCandidate = Extract<CandidateCheck, { kind: "confirmed" }>;
 
@@ -54,7 +57,15 @@ export async function checkCandidate(candidate: Candidate, probe: Probe): Promis
 		kind: "unreachable",
 		causes: ordered.flatMap((origin, index) => {
 			const result = results[index];
-			return result?.kind === "failed" ? [{ origin: origin.url, cause: result.cause }] : [];
+			return result?.kind === "failed"
+				? [
+						{
+							origin: origin.url,
+							cause: result.cause,
+							...(result.answered === true ? { answered: true } : {}),
+						},
+					]
+				: [];
 		}),
 	};
 }

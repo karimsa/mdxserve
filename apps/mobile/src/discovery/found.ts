@@ -177,6 +177,11 @@ export interface FoundRow {
 	needsPairing: boolean;
 	/** The address it answered at is plain HTTP to another machine (A5). */
 	insecure: boolean;
+	/**
+	 * Confirmed before, and its latest check did not get through (a network that dropped): it
+	 * is shown as it was until a new answer arrives. Add checks it again before saving.
+	 */
+	stale: boolean;
 }
 
 export interface FoundRows {
@@ -192,9 +197,11 @@ function rowFor(
 	candidate: FoundCandidate,
 	check: CandidateCheck,
 	savedIds: ReadonlySet<string>,
+	stale: boolean,
 ): FoundRow {
 	if (check.kind === "confirmed") {
 		return {
+			stale,
 			key: `id:${check.info.id}`,
 			name: check.info.name,
 			host: hostOf(check.answered[0]?.url),
@@ -209,6 +216,7 @@ function rowFor(
 		name: candidate.claimedName,
 		host: hostOf(candidate.origins[0]?.url),
 		permissions: undefined,
+		stale: false,
 		needsPairing: false,
 		insecure: isPlainHttp(candidate.origins[0]?.url),
 		status:
@@ -232,26 +240,35 @@ export function stableChecks(
 	candidates: readonly FoundCandidate[],
 	latest: ReadonlyMap<string, CandidateCheck>,
 	remembered: ReadonlyMap<string, ConfirmedCandidate>,
-): { checks: Map<string, CandidateCheck>; remembered: Map<string, ConfirmedCandidate> } {
+): {
+	checks: Map<string, CandidateCheck>;
+	remembered: Map<string, ConfirmedCandidate>;
+	/** The candidates shown from what was remembered, because their latest check did not confirm. */
+	stale: Set<string>;
+} {
 	const checks = new Map<string, CandidateCheck>();
 	const kept = new Map<string, ConfirmedCandidate>();
+	const stale = new Set<string>();
 	for (const candidate of candidates) {
 		const check = latest.get(candidate.key);
-		// An answer from another server is news, not a hiccup: it replaces what was remembered.
+		// An answer is news, not a hiccup: another server there, or every address saying it is not
+		// mdxserve, replaces what was remembered. Only a check that got no answer keeps it.
+		const answeredNo =
+			check?.kind === "different" ||
+			(check?.kind === "unreachable" &&
+				check.causes.length > 0 &&
+				check.causes.every((cause) => cause.answered === true));
 		const confirmed =
-			check?.kind === "confirmed"
-				? check
-				: check?.kind === "different"
-					? undefined
-					: remembered.get(candidate.key);
+			check?.kind === "confirmed" ? check : answeredNo ? undefined : remembered.get(candidate.key);
 		if (confirmed !== undefined) {
 			kept.set(candidate.key, confirmed);
 			checks.set(candidate.key, confirmed);
+			if (check?.kind !== "confirmed") stale.add(candidate.key);
 		} else if (check !== undefined) {
 			checks.set(candidate.key, check);
 		}
 	}
-	return { checks, remembered: kept };
+	return { checks, remembered: kept, stale };
 }
 
 /** How long to wait before asking a found server that did not answer again. */
@@ -278,23 +295,39 @@ export function foundRows(
 	candidates: readonly FoundCandidate[],
 	checks: ReadonlyMap<string, CandidateCheck>,
 	savedIds: ReadonlySet<string>,
+	stale: ReadonlySet<string> = new Set(),
 ): FoundRows {
 	const section = (via: FoundVia): FoundRow[] => {
 		const rows = candidates.flatMap((candidate) => {
 			if (candidate.via !== via) return [];
 			const check = checks.get(candidate.key);
 			if (check === undefined || (via === "tailnet" && check.kind !== "confirmed")) return [];
-			return [rowFor(candidate, check, savedIds)];
+			return [rowFor(candidate, check, savedIds, stale.has(candidate.key))];
 		});
 		const confirmedKeys = new Set(rows.filter(isConfirmed).map((row) => row.key));
 		const shown = new Set<string>();
-		return rows.filter((row) => {
-			if (shown.has(row.key) || (!isConfirmed(row) && confirmedKeys.has(row.key))) return false;
-			shown.add(row.key);
-			return true;
-		});
+		return rows
+			.filter((row) => {
+				if (shown.has(row.key) || (!isConfirmed(row) && confirmedKeys.has(row.key))) return false;
+				shown.add(row.key);
+				return true;
+			})
+			.sort(byNameThenKey);
 	};
 	return { network: section("network"), tailnet: section("tailnet") };
+}
+
+/**
+ * One order whatever the arrival: by name, ignoring case and accents, then by key (the server's
+ * id), then by host, so two servers with one name never swap. No grouping by status, so a row
+ * stays where it appeared when its check completes.
+ */
+function byNameThenKey(left: FoundRow, right: FoundRow): number {
+	return (
+		left.name.localeCompare(right.name, undefined, { sensitivity: "base" }) ||
+		(left.key < right.key ? -1 : left.key > right.key ? 1 : 0) ||
+		(left.host < right.host ? -1 : left.host > right.host ? 1 : 0)
+	);
 }
 
 function isConfirmed(row: FoundRow): boolean {

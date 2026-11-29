@@ -185,6 +185,21 @@ describe.each(["light", "dark"] as const)(
 			expect(mockBrowser.calls).toEqual(["start _mdxserve._tcp"]);
 		});
 
+		it("does not jump for a server confirmed before the network dropped, kept on screen", async () => {
+			mockAnswers.set(LAN, { kind: "ok", info: info() });
+			// Add a server confirms it first (its check is cached), then the network drops.
+			await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+			await emit("onServices", { services: ADVERT });
+			await settle();
+			expect(screen.getByText("box")).toBeOnTheScreen();
+			mockAnswers.clear();
+			await act(async () => router.navigate("/"));
+			await emit("onServices", { services: ADVERT });
+			await settle();
+			expect(screen).toHavePathname("/");
+			expect(screen.getByTestId("first-open")).toBeOnTheScreen();
+		});
+
 		it("never looks while a server is saved", async () => {
 			await AsyncStorage.setItem(
 				SERVERS_KEY,
