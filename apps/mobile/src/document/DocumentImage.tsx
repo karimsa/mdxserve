@@ -16,8 +16,10 @@ export function DocumentImage({ src, alt }: ImageView) {
 	// The session's Bearer header, for an image on a server that needs pairing.
 	const headers = useDocumentEnvironment().assetHeaders?.(src);
 	const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+	// A failure is remembered for this URL with these credentials: a new token tries again.
+	const attempt = `${src} ${headers?.Authorization ?? ""}`;
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
-	if (failedSrc === src) {
+	if (failedSrc === attempt) {
 		return (
 			<Text className="font-sans text-[length:var(--size-sm)] text-text-subtle" role="img">
 				{alt === "" ? "Image could not be loaded" : `Image could not be loaded: ${alt}`}
@@ -38,7 +40,7 @@ export function DocumentImage({ src, alt }: ImageView) {
 				contentFit="contain"
 				transition={0}
 				onLoad={(event) => setSize({ width: event.source.width, height: event.source.height })}
-				onError={() => setFailedSrc(src)}
+				onError={() => setFailedSrc(attempt)}
 				style={[styles.image, style]}
 			/>
 		</View>
