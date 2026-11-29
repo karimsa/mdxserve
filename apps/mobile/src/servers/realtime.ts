@@ -2,6 +2,7 @@ import { createRealtime, type RealtimeClient } from "@mdxserve/client/realtime";
 import type { QueryClient } from "@tanstack/react-query";
 import { serverSessions } from "./sessions";
 import type { KnownServer } from "./store";
+import { realtimeAllowed } from "./transport";
 
 interface LiveServer {
 	origin: string;
@@ -16,13 +17,14 @@ const live = new Map<string, LiveServer>();
  * The live update socket of `server`, reached at `origin`, with its session in auth mode jwt. It opens the first time
  * the server is used, and again when the server is reached at another address (the old socket
  * closes, and the server's documents, their comments and listings refetch). Its listing and roots signals refresh that server's folder listings and roots; the
- * document screen listens for its own document's signal.
+ * document screen listens for its own document's signal. The sample server has no socket: null.
  */
 export function realtimeFor(
 	server: KnownServer,
 	origin: string,
 	queryClient: QueryClient,
-): RealtimeClient {
+): RealtimeClient | null {
+	if (!realtimeAllowed(origin)) return null;
 	const paired = server.auth === "jwt";
 	const serverId = server.id;
 	const current = live.get(serverId);

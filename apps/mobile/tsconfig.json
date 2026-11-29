@@ -3,5 +3,13 @@
 	"compilerOptions": {
 		"strict": true
 	},
-	"include": ["app", "src", "modules", "tests", "app.config.ts"]
+	"include": [
+		"app",
+		"src",
+		"modules",
+		"tests",
+		"app.config.ts",
+		"sample-server",
+		"scripts/sample-server"
+	]
 }

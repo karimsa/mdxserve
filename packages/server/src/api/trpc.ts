@@ -97,7 +97,7 @@ const trpc = initTRPC
 	});
 
 export const router = trpc.router;
-/** @internal Exported for its tests. */
+/** For its tests, and the app's sample server generator, which records procedures' answers. */
 export const createCallerFactory = trpc.createCallerFactory;
 
 /** See `isSameOrigin` in src/http/host.ts; the live update socket applies the same rule. */

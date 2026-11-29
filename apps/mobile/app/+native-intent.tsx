@@ -1,5 +1,6 @@
 import { parseAppLink } from "@mdxserve/shared/pairing";
 import { holdAppLink } from "../src/servers/app-link";
+import { refuseSampleAddress } from "../src/sample-server/identity";
 
 /** The route that shows a held pairing link: no parameters, so the code is never in a route. */
 const LINK_ROUTE = "/open-link";
@@ -12,6 +13,6 @@ const LINK_ROUTE = "/open-link";
  */
 export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
 	if (!/^mdxserve:\/\/pair(?:[/?#]|$)/i.test(path)) return path;
-	holdAppLink(parseAppLink(path));
+	holdAppLink(refuseSampleAddress(parseAppLink(path)));
 	return LINK_ROUTE;
 }

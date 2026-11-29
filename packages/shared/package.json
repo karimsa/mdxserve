@@ -9,12 +9,15 @@
 		"./cell-anchor-schema": "./cell-anchor-schema.ts",
 		"./code-theme": "./code-theme.ts",
 		"./code-tokens": "./code-tokens.ts",
+		"./comments": "./comments.ts",
+		"./comments-schema": "./comments-schema.ts",
 		"./discovery": "./discovery.ts",
 		"./mermaid-chart": "./mermaid-chart.ts",
 		"./mermaid-direction": "./mermaid-direction.ts",
 		"./mermaid-theme": "./mermaid-theme.ts",
 		"./pairing": "./pairing.ts",
 		"./realtime": "./realtime.ts",
+		"./search": "./search.ts",
 		"./server-info": "./server-info.ts"
 	},
 	"scripts": {
@@ -22,6 +25,7 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"minisearch": "7.2.0",
 		"zod": "4.4.3"
 	},
 	"peerDependencies": {

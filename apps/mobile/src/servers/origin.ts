@@ -1,3 +1,5 @@
+import { isSampleHost, SAMPLE_ADDRESS_REFUSED } from "../sample-server/identity";
+
 /**
  * The origin a reader means by what they typed or scanned: `https://host[:port]` or
  * `http://host:port`. Anything after the origin (a path, a query, a fragment) is dropped, and
@@ -24,5 +26,7 @@ export function normaliseOrigin(input: string): OriginResult {
 	if (url.username !== "" || url.password !== "") {
 		return { kind: "error", message: "The address must not hold a user name or password." };
 	}
-	return { kind: "ok", origin: `${url.protocol}//${url.host}` };
+	const origin = `${url.protocol}//${url.host}`;
+	if (isSampleHost(origin)) return { kind: "error", message: SAMPLE_ADDRESS_REFUSED };
+	return { kind: "ok", origin };
 }

@@ -69,6 +69,8 @@ import { appDocumentEnvironment } from "../document-environment";
 import { baseName, pathFromSegments, pathSegments } from "../library/paths";
 import { deviceStorage } from "../servers/device-storage";
 import { realtimeFor } from "../servers/realtime";
+import { assetUrlOn } from "../servers/transport";
+import { isSampleServer } from "../sample-server/identity";
 import { serverBlockStorage } from "./table-storage";
 import { ServerName } from "../servers/ServerName";
 import { UnreachableServerError, useServerQueryOptions } from "../servers/server-query";
@@ -98,12 +100,6 @@ const LIBRARY_DOCUMENT_ROUTE = "/s/[serverId]/doc/[...path]";
 interface DocumentResult {
 	document: DocumentTree;
 	version: string;
-}
-
-/** The URL a `getAsset` path (`/__mdxserve/getAsset?…`) or any other image `src` loads from. */
-function assetUrlOn(origin: string | undefined, src: string): string {
-	if (origin === undefined || !src.startsWith("/") || src.startsWith("//")) return src;
-	return `${origin}${src}`;
 }
 
 /** The `getAsset` URL of a file in the server's roots. */
@@ -538,6 +534,7 @@ function DocumentReader({
 		router.push({ pathname: "/contents", params: { view: key } });
 	};
 
+	const sample = isSampleServer(server);
 	const environment = useMemo<DocumentEnvironment>(() => {
 		function openLink(href: string) {
 			const link = resolveLink(href, path);
@@ -565,6 +562,14 @@ function DocumentReader({
 					});
 					return;
 				case "file":
+					// The sample's files are on no computer, so there is nothing for Safari to open.
+					if (sample) {
+						Alert.alert(
+							"Open this file on a computer",
+							"This file is part of the sample server. It opens on a computer, from a real server.",
+						);
+						return;
+					}
 					// Safari holds no session, so a server that needs pairing would refuse it.
 					if (server.auth === "jwt") {
 						Alert.alert(
@@ -594,7 +599,7 @@ function DocumentReader({
 			renderTaskBox: (item) => <DocumentTaskBox item={item} />,
 			openLink,
 		};
-	}, [origin, path, router, documentRoute, server.id, server.auth, imageToken]);
+	}, [origin, path, router, documentRoute, server.id, server.auth, sample, imageToken]);
 	const docContext = useMemo(() => ({ path }), [path]);
 	// The tables' sort, filters and units, kept on this device per server (never in the document).
 	const tableStorage = useMemo(() => serverBlockStorage(deviceStorage, server.id), [server.id]);

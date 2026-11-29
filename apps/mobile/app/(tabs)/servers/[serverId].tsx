@@ -9,6 +9,11 @@ import { useSideInsets } from "../../../src/side-insets";
 import { NotEncryptedBadge } from "../../../src/servers/NotEncryptedBadge";
 import { isPlainHttp } from "../../../src/servers/plain-http";
 import { useHasSession } from "../../../src/servers/use-session";
+import { isSampleServer } from "../../../src/sample-server/identity";
+import { resetSampleServer } from "../../../src/sample-server/lifecycle";
+import { useQueryClient } from "@tanstack/react-query";
+import { Card } from "../../../src/discovery/FoundCard";
+import { Icon } from "@mdxserve/ui/primitives/Icon";
 
 /**
  * One server: the reader's name for it, which saves as it is typed, its addresses, and Remove
@@ -44,10 +49,42 @@ function ServerForm({ server }: { server: KnownServer }) {
 	const sideInsets = useSideInsets();
 	const hasSession = useHasSession(server);
 
+	const sample = isSampleServer(server);
+	const queryClient = useQueryClient();
+	const [resetting, setResetting] = useState(false);
+	const [resetProblem, setResetProblem] = useState<string | undefined>();
+
+	function confirmReset() {
+		Alert.alert(
+			"Reset the sample server?",
+			"Your comments, ticked boxes and deletions in it are undone.",
+			[
+				{ text: "Cancel", style: "cancel" },
+				{
+					text: "Reset",
+					style: "destructive",
+					onPress: () => {
+						setResetting(true);
+						setResetProblem(undefined);
+						resetSampleServer(queryClient)
+							.catch((error: unknown) =>
+								setResetProblem(
+									error instanceof Error ? error.message : `It was not reset: ${String(error)}`,
+								),
+							)
+							.finally(() => setResetting(false));
+					},
+				},
+			],
+		);
+	}
+
 	function confirmRemove() {
 		Alert.alert(
 			`Remove ${displayName(server)}?`,
-			"The app forgets the server and its addresses. You can add it again by its address.",
+			sample
+				? "Its comments and changes are deleted from this phone. You can add it again from Add a server."
+				: "The app forgets the server and its addresses. You can add it again by its address.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -55,6 +92,9 @@ function ServerForm({ server }: { server: KnownServer }) {
 					style: "destructive",
 					onPress: () => {
 						remove(server.id);
+						// The sample has no live updates to say its data changed: drop what the app
+						// read of it, so adding it again starts from what it has then.
+						if (sample) queryClient.removeQueries({ queryKey: [server.id] });
 						router.dismissTo("/servers");
 					},
 				},
@@ -93,25 +133,7 @@ function ServerForm({ server }: { server: KnownServer }) {
 					{problem}
 				</Text>
 			)}
-			<Text weight="semibold" className="mt-4">
-				Addresses
-			</Text>
-			{server.addresses.map((address) => (
-				<View key={address.url} style={styles.address}>
-					{/* A field that cannot be changed, so the address can be selected and copied. */}
-					<TextField
-						value={address.url}
-						editable={false}
-						multiline={true}
-						scrollEnabled={false}
-						accessibilityLabel={`Address ${address.url}`}
-					/>
-					<Text size="sm" tone="muted">
-						{SOURCE_WORDS[address.source]}
-					</Text>
-					{isPlainHttp(address.url) ? <NotEncryptedBadge /> : null}
-				</View>
-			))}
+			{sample ? <OnThisPhone /> : <Addresses server={server} />}
 			{server.auth === "jwt" ? (
 				<View style={styles.pairing}>
 					<Text weight="semibold" className="mt-4">
@@ -138,6 +160,25 @@ function ServerForm({ server }: { server: KnownServer }) {
 				{`mdxserve ${server.version}, ${server.permissions} permissions`}
 			</Text>
 			<View style={styles.actions}>
+				{sample ? (
+					<>
+						<PillButton
+							label="Reset sample server"
+							tone="secondary"
+							busy={resetting}
+							onPress={confirmReset}
+							accessibilityHint="Undoes your comments, ticks and deletions"
+						/>
+						<Text size="sm" tone="muted" paragraph={true} style={styles.caption}>
+							Undoes your comments, ticks and deletions.
+						</Text>
+						{resetProblem === undefined ? null : (
+							<Text paragraph={true} accessibilityRole="alert">
+								{resetProblem}
+							</Text>
+						)}
+					</>
+				) : null}
 				<PillButton
 					label="Remove server"
 					tone="destructive"
@@ -157,11 +198,62 @@ const SOURCE_WORDS: Record<AddressSource, string> = {
 	reported: "Reported by the server",
 	"bonjour-lan": "Found on the network",
 	"bonjour-tailnet": "Found on the network",
+	sample: "Comes with the app",
 };
+
+/** Where each address of a server came from, as a field the reader can copy. */
+function Addresses({ server }: { server: KnownServer }) {
+	return (
+		<>
+			<Text weight="semibold" className="mt-4">
+				Addresses
+			</Text>
+			{server.addresses.map((address) => (
+				<View key={address.url} style={styles.address}>
+					{/* A field that cannot be changed, so the address can be selected and copied. */}
+					<TextField
+						value={address.url}
+						editable={false}
+						multiline={true}
+						scrollEnabled={false}
+						accessibilityLabel={`Address ${address.url}`}
+					/>
+					<Text size="sm" tone="muted">
+						{SOURCE_WORDS[address.source]}
+					</Text>
+					{isPlainHttp(address.url) ? <NotEncryptedBadge /> : null}
+				</View>
+			))}
+		</>
+	);
+}
+
+/** In place of the addresses, for the sample server (D1): where it is and what it keeps. */
+function OnThisPhone() {
+	return (
+		<View style={styles.pairing}>
+			<Text weight="semibold" className="mt-4">
+				On this phone
+			</Text>
+			<Card>
+				<View style={styles.phone}>
+					<Icon name="smartphone" size={18} className="text-text-accent" />
+					<Text size="sm" paragraph={true} style={styles.grow}>
+						Its documents come with the app. Your comments, ticked boxes and deletions stay on this
+						phone.
+					</Text>
+				</View>
+			</Card>
+		</View>
+	);
+}
 
 const styles = StyleSheet.create({
 	pairing: { gap: 8 },
 	screen: { gap: 8, paddingVertical: 16 },
 	address: { gap: 4 },
-	actions: { marginTop: 16 },
+	phone: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14 },
+	grow: { flex: 1 },
+	caption: { textAlign: "center", marginTop: -2 },
+	actions: { marginTop: 16, gap: 10 },
 });

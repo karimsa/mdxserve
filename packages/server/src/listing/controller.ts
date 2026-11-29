@@ -20,8 +20,8 @@ const listingEntrySchema = z.object({
 const getFolderListingInput = z.object({ path: z.string() });
 
 // Matches src/listing/folder.ts's FolderListing; the "listing" kind on the
-// client-side Route is added separately.
-/** @internal Exported for its tests. */
+// client-side Route is added separately. The app's sample server generator checks its
+// recorded listings with it.
 export const folderListingSchema = z.object({
 	path: z.string(),
 	rootName: z.string(),
