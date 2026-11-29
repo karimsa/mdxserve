@@ -17,7 +17,8 @@ export interface SlideStart {
 /** The web client's gentle deceleration (`subtleEase`). */
 const subtleEase = Easing.bezier(0.22, 1, 0.36, 1);
 
-function useReducedMotion(): boolean {
+/** Whether the reader has turned on Reduce Motion, following the setting as it changes. */
+export function useReducedMotion(): boolean {
 	const [reduced, setReduced] = useState(false);
 	useEffect(() => {
 		let active = true;
