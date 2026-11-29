@@ -155,7 +155,7 @@ describe("pairing by scanning the code mdxserve pair prints (A3)", () => {
 		mockRedeem.answer = async () => redeemed();
 		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
 		await scan(buildPairUrl(TAILNET, CODE));
-		expect(await screen.findByText("box")).toBeOnTheScreen();
+		expect(await screen.findByText("Pair with box?")).toBeOnTheScreen();
 		expect(screen.getByText("box.tail1.ts.net:4040")).toBeOnTheScreen();
 		expect(screen.queryByText("Not encrypted")).toBeNull();
 		expect(mockRedeem.asked).toEqual([]);
