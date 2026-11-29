@@ -20,13 +20,17 @@ jest.mock("expo-constants", () => ({
 }));
 
 // The development build's context menu view, as a host element the test reads the props of;
-// `mockNative.present` false is Expo Go (no module: the action sheet).
-const mockNative = { present: true };
+// `mockNative.present` false is Expo Go (no module: the action sheet), and `format` the menu
+// format the build reads (1: 617a8ba2, flat only; 2: submenus).
+const mockNative: { present: boolean; format: 1 | 2 } = { present: true, format: 2 };
 jest.mock("../modules/context-menu", () => {
 	const { createElement } = jest.requireActual<typeof import("react")>("react");
 	return {
 		get ContextMenuView() {
 			return mockNative.present ? (props: object) => createElement("ContextMenuView", props) : null;
+		},
+		get contextMenuFormat() {
+			return mockNative.present ? mockNative.format : null;
 		},
 	};
 });
@@ -136,15 +140,30 @@ function headerMenu(label: string): Host {
 	if (!menu) throw new Error(`No header menu for ${label}`);
 	return menu;
 }
-const listed = (menu: Host) =>
-	(menu.props.items as { title: string; subtitle?: string; checked?: boolean }[]).map(
-		(item) =>
-			`${item.checked ? "✓ " : ""}${item.title}${item.subtitle ? `: ${item.subtitle}` : ""}`,
-	);
+interface Spec {
+	id: string;
+	title: string;
+	subtitle?: string;
+	checked?: boolean;
+	children?: Spec[];
+}
+/** The items the native view gets, a submenu's indented under it with "> ". */
+const listed = (menu: Host) => {
+	const lines = (items: Spec[], indent: string): string[] =>
+		items.flatMap((item) => [
+			`${indent}${item.checked ? "✓ " : ""}${item.title}${item.subtitle ? `: ${item.subtitle}` : ""}`,
+			...lines(item.children ?? [], `${indent}> `),
+		]);
+	return lines(menu.props.items as Spec[], "");
+};
+/** Chooses the item titled `title`, in a submenu or not, as the native view reports it. */
 async function choose(menu: Host, title: string) {
-	const index = (menu.props.items as { title: string }[]).findIndex((item) => item.title === title);
-	expect(index).toBeGreaterThanOrEqual(0);
-	await act(async () => menu.props.onAction({ nativeEvent: { id: String(index) } }));
+	const find = (items: Spec[]): Spec | undefined =>
+		items.find((item) => item.title === title) ??
+		items.map((item) => find(item.children ?? [])).find(Boolean);
+	const item = find(menu.props.items as Spec[]);
+	expect(item).toBeDefined();
+	await act(async () => menu.props.onAction({ nativeEvent: { id: item!.id } }));
 }
 /** The text of each body cell of the column at `index`. */
 const column = (index: number) =>
@@ -164,6 +183,7 @@ beforeEach(async () => {
 	await AsyncStorage.clear();
 	await AsyncStorage.setItem(SERVERS_KEY, JSON.stringify({ servers: [known] }));
 	mockNative.present = true;
+	mockNative.format = 2;
 	mockGetDocument.mockClear();
 	mockSaveDocNode.mockClear();
 	mockGetNodeSource.mockClear();
@@ -177,7 +197,68 @@ describe.each(["light", "dark"] as const)("a duration or size header's unit (%s)
 		await act(() => Uniwind.setTheme(theme));
 	});
 
-	it("offers Automatic and every unit after the sort orders, the current one checked", async () => {
+	it("offers Change unit, a submenu of Automatic and every unit, on a build that nests menus", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: DOC_URL });
+		await screen.findByTestId("data-table-runs-table");
+		expect(listed(headerMenu("Time"))).toEqual([
+			"Copy text: Time",
+			"Sort ascending",
+			"Sort descending",
+			"Change unit: Automatic: seconds",
+			"> ✓ Automatic: Now seconds",
+			"> Show in milliseconds",
+			"> Show in seconds",
+			"> Show in minutes",
+			"> Show in hours",
+			"> Show in days",
+			"Comment",
+		]);
+		expect(listed(headerMenu("Size"))).toEqual([
+			"Copy text: Size",
+			"Sort ascending",
+			"Sort descending",
+			"Change unit: Automatic: KB",
+			"> ✓ Automatic: Now KB",
+			"> Show in bytes",
+			"> Show in KB",
+			"> Show in MB",
+			"> Show in GB",
+			"> Show in TB",
+			"> Show in PB",
+			"Comment",
+		]);
+		// None of the unit items is at the top level.
+		const top = (headerMenu("Time").props.items as Spec[]).map((item) => item.title);
+		expect(top.filter((title) => title === "Automatic" || title.startsWith("Show in"))).toEqual([]);
+		await choose(headerMenu("Time"), "Show in minutes");
+		expect(column(1)).toEqual(["0.03 m", "0 m", "1.5 m"]);
+		expect(listed(headerMenu("Time"))).toContain("Change unit: Minutes");
+		expect(listed(headerMenu("Time"))).toContain("> ✓ Show in minutes");
+		// VoiceOver: every unit choice is an action of its own, read well alone.
+		const actions = (headerMenu("Time").props.accessibilityActions as { label?: string }[]).map(
+			(action) => action.label,
+		);
+		expect(actions).toEqual(
+			expect.arrayContaining(["Show in seconds", "Automatic unit, now seconds"]),
+		);
+		expect(actions).not.toContain("Change unit");
+		await act(async () =>
+			headerMenu("Time").props.onAccessibilityAction({
+				nativeEvent: {
+					actionName: (
+						headerMenu("Time").props.accessibilityActions as {
+							name: string;
+							label?: string;
+						}[]
+					).find((action) => action.label === "Automatic unit, now seconds")!.name,
+				},
+			}),
+		);
+		expect(column(1)).toEqual(["1.5 s", "0.25 s", "90 s"]);
+	});
+
+	it("offers Automatic and every unit after the sort orders, flat, on a build that cannot nest", async () => {
+		mockNative.format = 1;
 		await renderRouter(APP_ROUTES, { initialUrl: DOC_URL });
 		await screen.findByTestId("data-table-runs-table");
 		expect(listed(headerMenu("Time"))).toEqual([
@@ -211,6 +292,7 @@ describe.each(["light", "dark"] as const)("a duration or size header's unit (%s)
 	});
 
 	it("shows the column in the chosen unit at once, and Automatic puts it back", async () => {
+		mockNative.format = 1;
 		await renderRouter(APP_ROUTES, { initialUrl: DOC_URL });
 		await screen.findByTestId("data-table-runs-table");
 		expect(column(1)).toEqual(["1.5 s", "0.25 s", "90 s"]);
@@ -252,31 +334,40 @@ describe.each(["light", "dark"] as const)("a duration or size header's unit (%s)
 		await screen.findByTestId("data-table-runs-table");
 		await act(async () => {});
 		expect(column(2)).toEqual(["2,048 B", "512 B", "1,572,864 B"]);
-		expect(listed(headerMenu("Size"))).toContain("✓ Show in bytes");
+		expect(listed(headerMenu("Size"))).toContain("> ✓ Show in bytes");
 	});
 
 	it("opens the header's items in an action sheet without the native menu, and a tap still sorts", async () => {
 		mockNative.present = false;
 		const platform = Platform.OS;
 		Platform.OS = "ios";
+		// Change unit (the fourth item), then Show in milliseconds (the second of its sheet).
+		const answers = [3, 1];
 		const sheet = jest
 			.spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-			.mockImplementation((_, callback) => callback(4));
+			.mockImplementation((_, callback) => callback(answers.shift()!));
 		try {
 			await renderRouter(APP_ROUTES, { initialUrl: DOC_URL });
 			await screen.findByTestId("data-table-runs-table");
 			const header = screen.getByTestId("data-table-runs-table-header-1");
 			await act(async () => fireEvent(header, "longPress"));
-			const options = sheet.mock.calls[0][0].options as string[];
-			expect(options.slice(0, 5)).toEqual([
+			expect(sheet.mock.calls[0][0].options).toEqual([
 				"Copy text: Time",
 				"Sort ascending",
 				"Sort descending",
+				"Change unit: Automatic: seconds",
+				"Comment",
+				"Cancel",
+			]);
+			expect(sheet.mock.calls[1][0].options).toEqual([
 				"Automatic: Now seconds ✓",
 				"Show in milliseconds",
+				"Show in seconds",
+				"Show in minutes",
+				"Show in hours",
+				"Show in days",
+				"Cancel",
 			]);
-			expect(options.at(-1)).toBe("Cancel");
-			// The fifth item: Show in milliseconds.
 			expect(column(1)).toEqual(["1,500 ms", "250 ms", "90,000 ms"]);
 			await act(async () => fireEvent.press(header));
 			expect(screen.getByText("↑")).toBeOnTheScreen();

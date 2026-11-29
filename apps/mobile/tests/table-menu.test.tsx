@@ -95,6 +95,7 @@ interface Host {
 
 /** An item as the native view receives it. */
 interface MenuItemSpec {
+	id: string;
 	title: string;
 	subtitle?: string;
 }
@@ -126,7 +127,8 @@ function titles(menu: Host): string[] {
 async function choose(menu: Host, title: string) {
 	const index = (menu.props.items as MenuItemSpec[]).findIndex((item) => item.title === title);
 	expect(index).toBeGreaterThanOrEqual(0);
-	await act(async () => menu.props.onAction({ nativeEvent: { id: String(index) } }));
+	const { id } = (menu.props.items as MenuItemSpec[])[index];
+	await act(async () => menu.props.onAction({ nativeEvent: { id } }));
 }
 
 function marksFor(tree: DocumentTree, quote: string) {

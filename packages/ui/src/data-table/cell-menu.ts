@@ -19,7 +19,9 @@ export type CellMenuAction =
 	/** Show a time or bytes column in `unit`; null puts it back to the automatic unit. */
 	| { kind: "unit"; unit: string | null }
 	| { kind: "comment" }
-	| { kind: "show-comment"; threadIds: readonly string[] };
+	| { kind: "show-comment"; threadIds: readonly string[] }
+	/** Opens `children`, a submenu; does nothing itself. */
+	| { kind: "submenu" };
 
 export interface CellMenuItem {
 	title: string;
@@ -29,7 +31,11 @@ export interface CellMenuItem {
 	icon: string;
 	/** Shown with a checkmark (the column's current sort order). */
 	checked?: boolean;
+	/** What VoiceOver calls the item when its title alone says too little ("Automatic unit"). */
+	label?: string;
 	action: CellMenuAction;
+	/** A submenu's items (`action` is then `submenu`). */
+	children?: readonly CellMenuItem[];
 }
 
 /** Where a link node goes: a Markdown link's `href`, or an HTML anchor's. */
@@ -223,9 +229,10 @@ function shownUnits(type: "time" | "bytes"): string[] {
 /**
  * The menu of a header cell: Copy text (`shown`, the text the header draws; none when that is
  * empty) and the sort orders, the current one checked, with Clear sort when the column is sorted.
- * A time or bytes column (`unit`) then offers Automatic, whose subtitle is the unit the automatic
- * rule gives now, and Show in each unit; the reader's pick is checked, or Automatic when there is
- * none. A tap still cycles the sort.
+ * A time or bytes column (`unit`) then offers Change unit, whose subtitle is the unit shown now
+ * ("Automatic: seconds", or the reader's "Minutes"), with a submenu of Automatic (its subtitle the
+ * unit the automatic rule gives now) and Show in each unit, the reader's pick checked, or
+ * Automatic when there is none. A tap still cycles the sort.
  */
 export function headerMenuItems(
 	shown: string,
@@ -257,20 +264,33 @@ export function headerMenuItems(
 	if (sort !== null)
 		items.push({ title: "Clear sort", icon: "xmark", action: { kind: "sort", descending: null } });
 	if (unit) {
+		const automatic = unitName(unit.type, unit.automatic);
+		const picked = unit.picked === null ? null : unitName(unit.type, unit.picked);
 		items.push({
-			title: "Automatic",
-			subtitle: `Now ${unitName(unit.type, unit.automatic)}`,
-			icon: "wand.and.stars",
-			checked: unit.picked === null,
-			action: { kind: "unit", unit: null },
+			title: "Change unit",
+			subtitle:
+				picked === null
+					? `Automatic: ${automatic}`
+					: `${picked[0].toUpperCase()}${picked.slice(1)}`,
+			icon: "ruler",
+			action: { kind: "submenu" },
+			children: [
+				{
+					title: "Automatic",
+					subtitle: `Now ${automatic}`,
+					label: `Automatic unit, now ${automatic}`,
+					icon: "wand.and.stars",
+					checked: unit.picked === null,
+					action: { kind: "unit", unit: null },
+				},
+				...shownUnits(unit.type).map((choice) => ({
+					title: `Show in ${unitName(unit.type, choice)}`,
+					icon: "ruler",
+					checked: unit.picked === choice,
+					action: { kind: "unit", unit: choice } as const,
+				})),
+			],
 		});
-		for (const choice of shownUnits(unit.type))
-			items.push({
-				title: `Show in ${unitName(unit.type, choice)}`,
-				icon: "ruler",
-				checked: unit.picked === choice,
-				action: { kind: "unit", unit: choice },
-			});
 	}
 	return items;
 }
