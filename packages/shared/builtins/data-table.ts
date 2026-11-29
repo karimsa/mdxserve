@@ -37,6 +37,9 @@ export const dataTableProps = z.object({
 		.describe(
 			"Required stable ID, unique within this document. Retain it across edits to preserve local sorting, filters and units.",
 		),
+	// Optional here so a table without it still renders; the parser warns (`missing-row-key`).
+	// No `.describe()`: this schema is in the web client's entry chunk, so the skill explains it.
+	rowKey: z.string().min(1).optional(),
 	caption: z.string().optional(),
 	columns: z
 		.array(columnSchema)

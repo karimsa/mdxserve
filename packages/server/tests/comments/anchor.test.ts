@@ -176,6 +176,7 @@ describe.each(["md", "mdx"])("validate on table cell anchors (.%s)", (extension)
 
 <DataTable
   id="perf"
+  rowKey="service"
   columns={[{ key: "service", label: "Service", type: "text" }, { key: "cost", label: "Cost", type: "number" }]}
   data={[{ service: "Search", cost: 10 }]}
 />

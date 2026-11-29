@@ -239,7 +239,7 @@ describe("Markdown integration", () => {
 	});
 	it("renders grouped numeric tables in both extensions without client globals", async () => {
 		const source =
-			'<DataTable id="metrics" columns={[{key:"value",label:"Value",type:"number",group:"Totals",bars:true}]} data={[{value:2},{value:-1}]} />';
+			'<DataTable id="metrics" rowKey="value" columns={[{key:"value",label:"Value",type:"number",group:"Totals",bars:true}]} data={[{value:2},{value:-1}]} />';
 		const html = await renderMarkdown(source);
 		expect(html).toBe(await renderMarkdown(source, "mdx"));
 		expect(html).toContain('scope="colgroup"');

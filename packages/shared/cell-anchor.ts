@@ -75,10 +75,7 @@ export function valueKey(text: string): string {
 	return cutText(text, MAX_VALUE_TEXT);
 }
 
-/**
- * The id of a row: the value text of its key field, cut to `MAX_ROW_ID`.
- * @internal Exported for its tests.
- */
+/** The id of a row: the value text of its key field, cut to `MAX_ROW_ID`. */
 export function rowKey(valueText: string): string {
 	return cutText(valueText, MAX_ROW_ID);
 }
@@ -208,7 +205,7 @@ function markdownModel(node: Record<string, unknown>): TableModel | null {
  * The model of a `DataTable` component node's props, or null when they are not shaped as the
  * builtin's schema says (such a table does not render either).
  */
-function dataTableModel(id: string, props: Record<string, unknown>): TableModel | null {
+export function dataTableModel(id: string, props: Record<string, unknown>): TableModel | null {
 	const { columns: rawColumns, data } = props;
 	if (!Array.isArray(rawColumns) || rawColumns.length === 0 || !Array.isArray(data)) return null;
 	const columns: { key: string; label: string }[] = [];

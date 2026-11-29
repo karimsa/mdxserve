@@ -254,6 +254,9 @@ Status: <Badge tone="ok" dot>Online</Badge>
 keep reader state (the selected tab, a table's sort, an open panel), so each one needs an `id`
 that is unique in the document: a letter, then letters, digits, `-` and `_`. Keep the `id` when
 you edit, and the reader keeps their state.
+A `DataTable` also needs `rowKey`, the data field that identifies each row
+(`rowKey="service"`), so a comment on one of its cells stays on its row when rows change.
+`mdxserve validate` reports a table without it as an error; readers still see the table.
 
 Every component's props are documented from the command line:
 

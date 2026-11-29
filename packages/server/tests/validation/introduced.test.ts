@@ -7,6 +7,18 @@ function error(code: Diagnostic["code"], message: string, line?: number): Diagno
 }
 
 describe("introducedErrors", () => {
+	it("never counts a DataTable row key error, which the table works without", () => {
+		const added = [
+			error("missing-row-key", '<DataTable id="perf"> has no rowKey'),
+			error("invalid-row-key", '<DataTable id="perf"> uses rowKey="id", but row 2 has no "id"'),
+			error(
+				"duplicate-row-key",
+				'<DataTable id="perf"> uses rowKey="id", but rows 1 and 2 both have "a"',
+			),
+		];
+		expect(introducedErrors([], added)).toEqual([]);
+	});
+
 	it("is empty when nothing changed", () => {
 		const diagnostics = [error("missing-id", "Add id to <Tabs>", 3)];
 		expect(introducedErrors(diagnostics, diagnostics)).toEqual([]);

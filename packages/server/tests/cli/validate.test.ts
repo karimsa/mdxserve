@@ -8,6 +8,7 @@ import { validationResultSchema } from "../../src/validation/controller.js";
 import { RemoteClient } from "../../src/servers/remote.js";
 import type { ValidationResult } from "../../src/validation/validate.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
+import { builtinRegistry } from "../helpers/components.js";
 import { makeRequestContext, startTestServer } from "../helpers/http.js";
 import { fakeLiveServer } from "../helpers/remote.js";
 
@@ -80,6 +81,26 @@ describe("runValidate static path", () => {
 		const text = outcome.stdout.join("\n");
 		expect(text).toContain("unknown-component");
 		expect(text).toContain("did you mean: Callout");
+	});
+
+	it("exits 1 for a DataTable with no rowKey and names the fix", async () => {
+		const file = path.join(fixtureDir, "table.mdx");
+		await fs.writeFile(
+			file,
+			'# Table\n\n<DataTable id="perf" columns={[{ key: "name", label: "Name", type: "text" }]} data={[{ name: "a" }, { name: "b" }]} />\n',
+			"utf8",
+		);
+		const outcome = await runValidate([file], {}, deps({ registry: builtinRegistry }));
+		expect(outcome.exitCode).toBe(1);
+		const text = outcome.stdout.join("\n");
+		expect(text).toContain("missing-row-key");
+		expect(text).toContain('Add rowKey="name"');
+		await fs.writeFile(
+			file,
+			(await fs.readFile(file, "utf8")).replace(" columns", ' rowKey="name" columns'),
+			"utf8",
+		);
+		expect((await runValidate([file], {}, deps({ registry: builtinRegistry }))).exitCode).toBe(0);
 	});
 
 	it("reports a pie fence as mermaid-chart", async () => {

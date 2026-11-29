@@ -137,6 +137,7 @@ export function TableMenuCheck() {
 				</View>
 				<DataTable
 					id="table-menu-builtin"
+					rowKey="name"
 					caption="Builtin, every column type"
 					columns={COLUMNS}
 					data={ROWS}
