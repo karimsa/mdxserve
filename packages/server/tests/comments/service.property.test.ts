@@ -328,5 +328,7 @@ describe("comment edits on YAML and on JSON", () => {
 			),
 			{ numRuns: 300 },
 		);
-	});
+		// Every step parses and writes the frontmatter as YAML, sometimes with a thread at the
+		// 100-message limit: about 1.5 s here, and five times that on a loaded CI runner.
+	}, 60_000);
 });
