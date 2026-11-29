@@ -4,7 +4,11 @@ import type { ConfirmedCandidate } from "./candidate";
 import type { TokenAnswer } from "./sessions";
 
 export type PairResult =
-	{ kind: "paired"; answer: TokenAnswer } | { kind: "failed"; message: string };
+	| { kind: "paired"; answer: TokenAnswer }
+	/** Redeemed, but the answer names another server: its tokens, so the app can end it. */
+	| { kind: "different"; answer: TokenAnswer }
+	/** Not redeemed; `retry` when no answer came back, and the same code may still work. */
+	| { kind: "failed"; message: string; retry: boolean };
 
 /** The tRPC error code of a failed call, when the server answered one. */
 export function trpcCode(error: unknown): string | undefined {
@@ -13,8 +17,20 @@ export function trpcCode(error: unknown): string | undefined {
 }
 
 /** What the server's refusal of a code means, in words for the reader. */
-function refusal(error: unknown): string {
+function refusal(error: unknown, host: string): { message: string; retry: boolean } {
 	const code = trpcCode(error);
+	if (code === undefined) {
+		// No answer: the code may or may not have been used. Trying again with it either pairs or
+		// says it was used, and a used code left a paired device the reader can remove.
+		return {
+			message: `No answer from ${host} while pairing, so nothing was added. Try again; if it says the code was used, find this phone with mdxserve devices on the computer, remove it with mdxserve unpair, and run mdxserve pair again.`,
+			retry: true,
+		};
+	}
+	return { message: refusalWords(code, error), retry: false };
+}
+
+function refusalWords(code: string, error: unknown): string {
 	switch (code) {
 		case "CONFLICT":
 			return "This code was already used. If that was not you, run mdxserve unpair --all on the computer.";
@@ -23,7 +39,7 @@ function refusal(error: unknown): string {
 		case "UNAUTHORIZED":
 			return "This code is not valid for this server. Run mdxserve pair on its computer.";
 		default:
-			return `The server could not be reached to pair: ${error instanceof Error ? error.message : String(error)}`;
+			return `The server refused the pairing: ${error instanceof Error ? error.message : String(error)}`;
 	}
 }
 
@@ -49,11 +65,17 @@ export async function redeemCode(
 				...(deviceName === undefined ? {} : { deviceName }),
 			}),
 		);
-		if (answer.serverId !== check.info.id || answer.tokens === null) {
-			return { kind: "failed", message: `${new URL(origin).host} answered as a different server.` };
+		if (answer.tokens === null) {
+			return {
+				kind: "failed",
+				message: `${new URL(origin).host} gave no tokens for this phone.`,
+				retry: false,
+			};
 		}
-		return { kind: "paired", answer: { ...answer, tokens: answer.tokens } };
+		const tokens = { ...answer, tokens: answer.tokens };
+		if (answer.serverId !== check.info.id) return { kind: "different", answer: tokens };
+		return { kind: "paired", answer: tokens };
 	} catch (error) {
-		return { kind: "failed", message: refusal(error) };
+		return { kind: "failed", ...refusal(error, new URL(origin).host) };
 	}
 }

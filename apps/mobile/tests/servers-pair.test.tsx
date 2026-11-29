@@ -33,9 +33,13 @@ function info(overrides: Partial<ServerInfo> = {}): ServerInfo {
 }
 
 const mockAnswers = new Map<string, ProbeResult>();
+/** Every origin the app asked for getServerInfo. */
+const mockProbed: string[] = [];
 jest.mock("../src/servers/probe", () => ({
-	createProbe: () => async (origin: string) =>
-		mockAnswers.get(origin) ?? { kind: "failed", cause: "could not connect" },
+	createProbe: () => async (origin: string) => {
+		mockProbed.push(origin);
+		return mockAnswers.get(origin) ?? { kind: "failed", cause: "could not connect" };
+	},
 }));
 
 /** What redeemPairing does, and what it was asked. */
@@ -43,6 +47,8 @@ const mockRedeem: { asked: unknown[]; answer: () => Promise<unknown> } = {
 	asked: [],
 	answer: async () => ({}),
 };
+/** How many times the app told a server to end a session. */
+const mockEnded = { count: 0 };
 jest.mock("@mdxserve/client/api", () => ({
 	createApiClient: () => ({
 		redeemPairing: {
@@ -51,7 +57,12 @@ jest.mock("@mdxserve/client/api", () => ({
 				return mockRedeem.answer();
 			},
 		},
-		endSession: { mutate: async () => ({ ended: true }) },
+		endSession: {
+			mutate: async () => {
+				mockEnded.count += 1;
+				return { ended: true };
+			},
+		},
 	}),
 }));
 
@@ -102,6 +113,8 @@ function refusal(code: string) {
 
 beforeEach(async () => {
 	mockAnswers.clear();
+	mockProbed.length = 0;
+	mockEnded.count = 0;
 	mockRedeem.asked = [];
 	mockCamera.onScan = undefined;
 	keychain()?.clear();
@@ -188,6 +201,94 @@ describe("pairing by scanning the code mdxserve pair prints (A3)", () => {
 		await scan("https://box.ts.net/pair?code=short");
 		expect(await screen.findByText("That code is not one mdxserve prints.")).toBeOnTheScreen();
 		expect(screen.getByTestId("qr-camera")).toBeOnTheScreen();
+	});
+});
+
+describe("a code saves a server only once the phone reached it (and redeemed it)", () => {
+	async function savedServers(): Promise<unknown[]> {
+		return JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? '{"servers":[]}').servers;
+	}
+
+	it.each([
+		["127.0.0.1", "http://127.0.0.1:4040"],
+		["localhost", "http://localhost:4040"],
+		["::1", "http://[::1]:4040"],
+	])(
+		"refuses a code for %s before asking anything, and says how to reach the server",
+		async (_, origin) => {
+			await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+			await scan(buildPairUrl(origin, CODE));
+			expect(
+				await screen.findByText(/only works on the computer itself.*tailscale serve.*--host/),
+			).toBeOnTheScreen();
+			expect(mockProbed).toEqual([]);
+			expect(mockRedeem.asked).toEqual([]);
+			expect(await savedServers()).toEqual([]);
+		},
+	);
+
+	it("saves nothing when the address does not answer, and offers Try again", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+		await scan(buildPairUrl(TAILNET, CODE));
+		expect(
+			await screen.findByText(/No mdxserve server answered at box.tail1.ts.net:4040/),
+		).toBeOnTheScreen();
+		expect(await savedServers()).toEqual([]);
+		expect(keychain()?.size ?? 0).toBe(0);
+		// The server comes up: Try again asks once more, and the code can be paired.
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+		expect(await screen.findByRole("button", { name: "Pair with box" })).toBeOnTheScreen();
+	});
+
+	it("saves nothing when the redeem gets no answer, and Try again pairs with the same code", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => {
+			throw new TypeError("Network request failed");
+		};
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+		await scan(buildPairUrl(TAILNET, CODE));
+		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
+		expect(
+			await screen.findByText(/No answer from box.tail1.ts.net:4040 while pairing/),
+		).toBeOnTheScreen();
+		expect(await savedServers()).toEqual([]);
+		mockRedeem.answer = async () => redeemed();
+		await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+		expect(await screen.findByText("Paired with box")).toBeOnTheScreen();
+		expect(mockRedeem.asked).toHaveLength(2);
+	});
+
+	it("adds no server when the keychain refuses the tokens, and ends that pairing on the server", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => redeemed();
+		const secureStore = jest.requireMock<{ setItemAsync: jest.Mock }>("expo-secure-store");
+		secureStore.setItemAsync.mockImplementationOnce(async () => {
+			throw new Error("errSecInteractionNotAllowed");
+		});
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+		await scan(buildPairUrl(TAILNET, CODE));
+		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
+		expect(
+			await screen.findByText(/could not keep the pairing in its keychain, so nothing was added/),
+		).toBeOnTheScreen();
+		expect(await savedServers()).toEqual([]);
+		expect(keychain()?.size ?? 0).toBe(0);
+		expect(mockEnded.count).toBe(1);
+	});
+
+	it("ends the session a different server gave, and saves nothing", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => ({
+			...redeemed(),
+			serverId: "0d6f3b1a-8c2e-4f5d-a7b9-1e3c5a7b9d0f",
+		});
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+		await scan(buildPairUrl(TAILNET, CODE));
+		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
+		await screen.findByText(/answered as a different server/);
+		expect(await savedServers()).toEqual([]);
+		expect(mockEnded.count).toBe(1);
 	});
 });
 

@@ -12,8 +12,8 @@ import {
 import { checkCandidate, type ConfirmedCandidate } from "./candidate";
 import type { Probe } from "./connection";
 import { normaliseOrigin } from "./origin";
-import { createApiClient } from "@mdxserve/client/api";
 import { serverSessions } from "./sessions";
+import { endSessionAt } from "./end-session";
 import {
 	addServer,
 	markPaired as markPairedIn,
@@ -70,14 +70,7 @@ export function useServers(): ServersApi {
  */
 async function endSessionWith(server: KnownServer): Promise<void> {
 	const ordered = { ...server, addresses: orderedAddresses(server) };
-	await serverSessions.end(ordered, async (origin, authToken) => {
-		const fetchWithToken: typeof fetch = (input, init) => {
-			const headers = new Headers(init?.headers);
-			headers.set("Authorization", `Bearer ${authToken}`);
-			return fetch(input, { ...init, headers });
-		};
-		await createApiClient(origin, { fetch: fetchWithToken }).endSession.mutate();
-	});
+	await serverSessions.end(ordered, endSessionAt);
 }
 
 /**
