@@ -308,6 +308,55 @@ describe("headerMenuItems", () => {
 		expect(headerMenuItems("Count", null)[0].action).toEqual({ kind: "copy", text: "Count" });
 	});
 
+	it("offers a duration or size column's units in a Change unit submenu, the reader's pick checked", () => {
+		const titles = (items: readonly CellMenuItem[], indent = ""): string[] =>
+			items.flatMap((item) => [
+				`${indent}${item.checked ? "✓ " : ""}${item.title}${item.subtitle ? `: ${item.subtitle}` : ""}`,
+				...titles(item.children ?? [], `${indent}> `),
+			]);
+		expect(
+			titles(headerMenuItems("Time", null, { type: "time", picked: null, automatic: "s" })),
+		).toEqual([
+			"Copy text: Time",
+			"Sort ascending",
+			"Sort descending",
+			"Change unit: Automatic: seconds",
+			"> ✓ Automatic: Now seconds",
+			"> Show in milliseconds",
+			"> Show in seconds",
+			"> Show in minutes",
+			"> Show in hours",
+			"> Show in days",
+		]);
+		const size = headerMenuItems(
+			"Size",
+			{ descending: false },
+			{ type: "bytes", picked: "MB", automatic: "KB" },
+		);
+		expect(titles(size).slice(3)).toEqual([
+			"Clear sort",
+			"Change unit: MB",
+			"> Automatic: Now KB",
+			"> Show in bytes",
+			"> Show in KB",
+			"> ✓ Show in MB",
+			"> Show in GB",
+			"> Show in TB",
+			"> Show in PB",
+		]);
+		const change = size.find((item) => item.title === "Change unit")!;
+		expect(change.action).toEqual({ kind: "submenu" });
+		expect(change.children?.[0]).toMatchObject({
+			label: "Automatic unit, now KB",
+			action: { kind: "unit", unit: null },
+		});
+		expect(change.children?.[1].action).toEqual({ kind: "unit", unit: "B" });
+		expect(
+			headerMenuItems("Size", null, { type: "bytes", picked: "B", automatic: "KB" }).at(-1)
+				?.subtitle,
+		).toBe("Bytes");
+	});
+
 	it("has no Copy for a header that shows no text, and still sorts", () => {
 		expect(headerMenuItems("", null).map((item) => item.title)).toEqual([
 			"Sort ascending",

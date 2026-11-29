@@ -8,13 +8,15 @@ import {
 	cellMenuItems,
 	CellMenuContext,
 	headerMenuItems,
+	unitName,
 	type CellMenuAction,
 } from "../data-table/cell-menu";
 import { ALIGN, CELL_PADDING, columnWidths, fitColumnWidths, TABULAR } from "../data-table/layout";
-import { columnAlignment, formatValue } from "../data-table/model";
+import { autoUnit, columnAlignment, formatValue } from "../data-table/model";
 import { TableNumbersContext, unitTestPlaces } from "../data-table/number-display";
 import { validateTableProps, type DataTableViewProps } from "../data-table/props";
 import {
+	changeUnit,
 	clearFilter,
 	cycleSort,
 	deriveTableView,
@@ -101,12 +103,8 @@ function TableGrid({
 	// The reader's Tables settings: how the numbers are rounded, the unit a column is shown in
 	// when the reader has not picked one, and which units the menu offers.
 	const numbers = useContext(TableNumbersContext);
-	const { units, errors, rows, bounds, groups } = deriveTableView(
-		columns,
-		data,
-		state,
-		unitTestPlaces(numbers),
-	);
+	const places = unitTestPlaces(numbers);
+	const { units, errors, rows, bounds, groups } = deriveTableView(columns, data, state, places);
 	const natural = columnWidths(columns, data, units, numbers);
 	const naturalTotal = natural.reduce((sum, width) => sum + width, 0);
 	// The width the grid is shown in, once laid out. A table that may be narrower than that is
@@ -133,6 +131,15 @@ function TableGrid({
 				...previous,
 				sort: action.descending === null ? undefined : { key, descending: action.descending },
 			}));
+		else if (action.kind === "unit") {
+			// The reader's own unit, kept with the sort and filters on this device only; Automatic
+			// stores "auto", as the web's column menu does.
+			const column = columns.find((candidate) => candidate.key === key);
+			if (column)
+				setState((previous) =>
+					changeUnit(previous, column, action.unit ?? "auto", data, units[key], places),
+				);
+		}
 	};
 
 	return (
@@ -225,7 +232,8 @@ function TableGrid({
 							const shown = headerNodes
 								? visibleText(headerNodes, footnotes.numbers).trim()
 								: column.label;
-							const label = `${shown || column.label} column header${sorted ? `, sorted ${direction}` : ""}`;
+							const unitColumn = column.type === "time" || column.type === "bytes" ? column : null;
+							const label = `${shown || column.label} column header${unitColumn && units[column.key] ? `, in ${unitName(unitColumn.type, units[column.key])}` : ""}${sorted ? `, sorted ${direction}` : ""}`;
 							const header = (
 								<Pressable
 									key={column.key}
@@ -257,6 +265,20 @@ function TableGrid({
 							const items = headerMenuItems(
 								shown,
 								sorted && state.sort ? { descending: state.sort.descending } : null,
+								unitColumn
+									? {
+											type: unitColumn.type,
+											picked:
+												state.units[column.key] && state.units[column.key] !== "auto"
+													? state.units[column.key]
+													: null,
+											automatic: autoUnit(
+												unitColumn,
+												data.map((row) => row[column.key] ?? null),
+												places,
+											),
+										}
+									: undefined,
 							);
 							return (
 								<Menu

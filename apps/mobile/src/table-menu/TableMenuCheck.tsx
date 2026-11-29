@@ -9,7 +9,7 @@ import type { Column, Row } from "@mdxserve/ui/data-table/model";
 import { TableNumbersContext, type TableNumbers } from "@mdxserve/ui/data-table/number-display";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { Text } from "@mdxserve/ui/primitives/Text";
-import { ContextMenuView } from "../../modules/context-menu";
+import { contextMenuFormat, ContextMenuView } from "../../modules/context-menu";
 import { DocumentSelectionContext, type DocumentSelection } from "../selection/SelectableBlock";
 import { CellMenu } from "./CellMenu";
 
@@ -129,7 +129,7 @@ export function TableMenuCheck() {
 			<CellMenuContext value={CellMenu}>
 				<Text size="sm" tone="muted" testID="table-menu-check-kind">
 					{ContextMenuView
-						? "Touch and hold a cell: the system menu lifts it (this build has the ContextMenu module)."
+						? `Touch and hold a cell: the system menu lifts it (this build has the ContextMenu module, menu format ${contextMenuFormat}: ${contextMenuFormat === 2 ? "a header's Change unit is a submenu" : "no submenus, so a header lists its units in the menu itself"}).`
 						: "Long press a cell: its menu opens as an action sheet (this app has no ContextMenu module; the development build lifts the cell instead)."}
 				</Text>
 				<View>
@@ -149,7 +149,9 @@ export function TableMenuCheck() {
 				<Text size="sm" tone="muted" testID="table-menu-check-units">
 					Time and Size show in the largest unit, up to the one their biggest value is at least one
 					of, in which no value reads 0 at those places: the Markdown table reads s and KB at 2
-					places, and ms and KB at 0.
+					places, and ms and KB at 0. Touch and hold the Time or Size header and choose Change unit
+					to show the column in a unit of your own, or Automatic again; the choice stays on this
+					device.
 				</Text>
 				<Text size="sm" testID="table-menu-check-items">
 					{menuSummary(numbers)}
