@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { runDevices, runUnpair } from "../../src/cli/devices.js";
 import { runRotateKey } from "../../src/cli/rotate-key.js";
+
+/** A server lock nobody else holds, recording whether it was released. */
+function freeLock() {
+	const lock = {
+		held: false,
+		acquire: () => ((lock.held = true), { kind: "ok" as const }),
+		release: () => {
+			lock.held = false;
+		},
+	};
+	return lock;
+}
 import { fakeLiveServer } from "../helpers/remote.js";
 import { TEST_IDENTITY } from "../helpers/server-info.js";
 
@@ -93,6 +105,7 @@ describe("mdxserve auth rotate-key", () => {
 		});
 		const outcome = await runRotateKey({
 			server,
+			lock: freeLock(),
 			offline: async () => ((offline += 1), { kind: "ok", keyId: "x" }),
 		});
 		expect(outcome.stdout).toEqual([
@@ -101,16 +114,47 @@ describe("mdxserve auth rotate-key", () => {
 		expect(offline).toBe(0);
 	});
 
+	it("rotates offline only while holding the server lock, so a starting server cannot load the old key", async () => {
+		let rotated = 0;
+		const offline = async () => ((rotated += 1), { kind: "ok" as const, keyId: "offline1" });
+		const starting = { acquire: () => ({ kind: "held" as const, pid: 4242 }), release: () => {} };
+		const outcome = await runRotateKey({
+			server: fakeLiveServer({ running: false }),
+			lock: starting,
+			offline,
+		});
+		expect(outcome.exitCode).toBe(1);
+		expect(outcome.stderr[0]).toContain("4242");
+		expect(rotated).toBe(0);
+		const lock = freeLock();
+		let heldDuring = false;
+		await runRotateKey({
+			server: fakeLiveServer({ running: false }),
+			lock,
+			offline: async () => ((heldDuring = lock.held), { kind: "ok", keyId: "k" }),
+		});
+		expect(heldDuring).toBe(true);
+		expect(lock.held).toBe(false);
+	});
+
 	it("rotates offline with no server or a server in mode none, and not when a server does not answer", async () => {
 		const offline = async () => ({ kind: "ok" as const, keyId: "offline1" });
 		expect(
-			(await runRotateKey({ server: fakeLiveServer({ running: false }), offline })).stdout[0],
+			(
+				await runRotateKey({
+					server: fakeLiveServer({ running: false }),
+					lock: freeLock(),
+					offline,
+				})
+			).stdout[0],
 		).toContain("offline1");
 		const none = fakeLiveServer({
 			remote: { serverInfo: async () => ({ kind: "ok", value: { ...info, auth: "none" } }) },
 		});
-		expect((await runRotateKey({ server: none, offline })).stdout[0]).toContain("offline1");
+		expect((await runRotateKey({ server: none, lock: freeLock(), offline })).stdout[0]).toContain(
+			"offline1",
+		);
 		const silent = fakeLiveServer();
-		expect((await runRotateKey({ server: silent, offline })).exitCode).toBe(1);
+		expect((await runRotateKey({ server: silent, lock: freeLock(), offline })).exitCode).toBe(1);
 	});
 });

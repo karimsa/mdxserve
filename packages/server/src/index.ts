@@ -27,6 +27,7 @@ import { runDevices, runUnpair } from "./cli/devices.js";
 import { runRotateKey } from "./cli/rotate-key.js";
 import { defaultBrowserOpener } from "./cli/open-browser.js";
 import { mdxserveHome } from "./servers/server-registry.js";
+import { ServerLock } from "./servers/server-lock.js";
 import { readServerId } from "./server-info/server-id.js";
 import { rotateOffline } from "./auth/open.js";
 import { keychainStore } from "./auth/adapters/keychain.js";
@@ -341,6 +342,7 @@ auth
 		printOutcome(
 			await runRotateKey({
 				server: liveServerFrom(new ServerRegistry()),
+				lock: new ServerLock(),
 				offline: async () => {
 					const serverId = readServerId(path.join(home, "config.json"));
 					if (serverId === undefined) {

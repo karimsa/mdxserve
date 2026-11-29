@@ -1,4 +1,5 @@
 import type { LiveServer } from "../servers/mounted-roots.js";
+import type { AcquireOutcome } from "../servers/server-lock.js";
 import { fail, ok, type CommandOutcome } from "./outcome.js";
 
 const DONE = "Every device and browser must pair again: mdxserve pair";
@@ -6,11 +7,13 @@ const DONE = "Every device and browser must pair again: mdxserve pair";
 /**
  * `mdxserve auth rotate-key`: replace the signing key. A running server in auth mode jwt does
  * it itself (`rotateSigningKey`), so it drops every session and connection at once; with no
- * such server the key is replaced in its store directly.
+ * such server the key is replaced in its store directly, holding the server lock, so a server
+ * that is starting cannot load the old key in between.
  */
 export async function runRotateKey(deps: {
 	server: LiveServer;
 	offline: () => Promise<{ kind: "ok"; keyId: string } | { kind: "error"; message: string }>;
+	lock: { acquire(): AcquireOutcome; release(): void };
 }): Promise<CommandOutcome> {
 	if (deps.server.serverRunning()) {
 		const info = await deps.server.remote.serverInfo();
@@ -25,7 +28,19 @@ export async function runRotateKey(deps: {
 		if (info.kind !== "ok")
 			return fail("the running server did not answer, so the key was not replaced");
 	}
-	const rotated = await deps.offline();
+	const acquired = deps.lock.acquire();
+	if (acquired.kind === "held") {
+		return fail(
+			`a server is starting (pid ${acquired.pid}), so the key was not replaced; run this again once it is up`,
+		);
+	}
+	if (acquired.kind === "error") return fail(acquired.message);
+	let rotated: Awaited<ReturnType<typeof deps.offline>>;
+	try {
+		rotated = await deps.offline();
+	} finally {
+		deps.lock.release();
+	}
 	if (rotated.kind === "error") return fail(rotated.message);
 	return ok([`New signing key ${rotated.keyId}. ${DONE}`]);
 }
