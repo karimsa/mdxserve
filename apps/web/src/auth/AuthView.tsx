@@ -90,7 +90,7 @@ function failure(error: unknown): PairState {
 	if (code === "UNAUTHORIZED") {
 		return {
 			kind: "failed",
-			title: "This pairing link is not valid for this server",
+			title: "This pairing code is not valid for this server",
 			detail: (
 				<>
 					Run <Command>mdxserve pair</Command> on the computer that runs it.
@@ -107,10 +107,10 @@ function failure(error: unknown): PairState {
 
 function redeem(api: AuthApi, auth: "jwt" | "none"): Promise<PairState> {
 	if (auth !== "jwt") return Promise.resolve({ kind: "not-needed" });
-	const tokens = readPairQuery(location.search);
-	// Before any request: the tokens leave the address bar and the history entry.
+	const code = readPairQuery(location.search);
+	// Before any request: the code leaves the address bar and the history entry.
 	history.replaceState(null, "", "/pair");
-	if (!tokens) {
+	if (!code) {
 		return Promise.resolve({
 			kind: "failed",
 			title: "This pairing link is incomplete",
@@ -122,7 +122,7 @@ function redeem(api: AuthApi, auth: "jwt" | "none"): Promise<PairState> {
 		});
 	}
 	return api.redeemPairing
-		.mutate({ ...tokens, respondWith: "cookie" })
+		.mutate({ code, respondWith: "cookie" })
 		.then((answer): PairState => ({ kind: "paired", serverName: answer.serverName }), failure);
 }
 

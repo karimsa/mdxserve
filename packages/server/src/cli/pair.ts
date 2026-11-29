@@ -74,12 +74,12 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 	const created = await deps.server.remote.createPairing(options.name);
 	if (created.kind === "unavailable") {
 		return fail(
-			"could not start a pairing: the signing key could not be read, or the server did not answer",
+			"could not start a pairing: the CLI credential could not be read, or the server did not answer",
 		);
 	}
 	if (created.kind === "error") return fail(created.message);
 	const { sessionId, expiresInSeconds } = created.value;
-	const url = buildPairUrl(origin, created.value);
+	const url = buildPairUrl(origin, created.value.code);
 
 	if (options.json) return ok([JSON.stringify({ url, sessionId, expiresInSeconds })]);
 	if (options.open) {

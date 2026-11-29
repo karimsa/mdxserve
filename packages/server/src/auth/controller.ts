@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import {
+	pairingCodeSchema,
 	redeemPairingResultSchema,
 	refreshSessionResultSchema,
 	tokenStringSchema,
@@ -31,13 +32,12 @@ function authOf(ctx: ApiContext): AuthService {
 }
 
 const redeemPairing = openProcedure(
-	"Redeems a pairing link's two tokens, once and within 10 minutes of `createPairing`, for a session of the caller's own. A browser asks for cookies; the app asks for the tokens in the body. Used by the web client's /pair page and the app's scanner.",
-	"A caller has no credential before it pairs; this is authenticated by the link's two signed tokens, and accepts them once.",
+	"Redeems a pairing link's one-time code, once and within 10 minutes of `createPairing`, for a session of the caller's own. A browser asks for cookies; the app asks for the tokens in the body. Used by the web client's /pair page and the app's scanner.",
+	"A caller has no credential before it pairs; this is authenticated by the link's one-time code, which the server accepts once.",
 )
 	.input(
 		z.object({
-			authToken: tokenStringSchema,
-			refreshToken: tokenStringSchema,
+			code: pairingCodeSchema,
 			deviceName: labelSchema.optional(),
 			respondWith: z.enum(["cookie", "body"]),
 		}),
@@ -45,8 +45,7 @@ const redeemPairing = openProcedure(
 	.output(redeemPairingResultSchema)
 	.mutation(async ({ ctx, input }) => {
 		const result = await authOf(ctx).redeem({
-			authToken: input.authToken,
-			refreshToken: input.refreshToken,
+			code: input.code,
 			deviceName:
 				input.deviceName ??
 				(input.respondWith === "cookie" ? browserLabel(ctx.userAgent) : undefined),
@@ -82,7 +81,7 @@ const redeemPairing = openProcedure(
 	});
 
 const refreshSession = openProcedure(
-	"Returns a new 1 hour auth token for the holder of a session's refresh token, given in the input (the app) or in the refresh cookie (a browser, which gets the new token as a cookie). Used by both clients when their auth token expires.",
+	"Returns a new 1 hour auth token and a new 30 day refresh token, which replaces the one presented, for the holder of a session's refresh token given in the input (the app) or in the refresh cookie (a browser, which gets both as cookies). Used by both clients when their auth token expires.",
 	"An expired auth token cannot prove anything; this is authenticated by the refresh token it is given.",
 )
 	// An object, never absent: a tRPC client sends no body for an absent input, which a POST
@@ -125,25 +124,23 @@ const endSession = sessionProcedure(
 	});
 
 const createPairing = cliProcedure(
-	"Starts a pairing: a pending session and the two tokens of its link, valid once for 10 minutes. CLI only (`mdxserve pair`), with a CLI token on this machine; no request from another machine can start one.",
+	"Starts a pairing: a pending session and the one-time code of its link, valid once for 10 minutes. CLI only (`mdxserve pair`), with the CLI credential on this machine; no request from another machine can start one.",
 )
 	.input(z.object({ label: labelSchema.optional() }))
 	.output(
 		z.object({
 			sessionId: sessionIdSchema,
-			authToken: tokenStringSchema,
-			refreshToken: tokenStringSchema,
+			code: pairingCodeSchema,
 			expiresInSeconds: z.number().int().positive(),
 		}),
 	)
-	.mutation(async ({ ctx, input }) => {
-		const result = await authOf(ctx).createPairing(input.label);
+	.mutation(({ ctx, input }) => {
+		const result = authOf(ctx).createPairing(input.label);
 		if (result.kind === "too-many")
 			throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: result.message });
 		return {
 			sessionId: result.sessionId,
-			authToken: result.authToken,
-			refreshToken: result.refreshToken,
+			code: result.code,
 			expiresInSeconds: result.expiresInSeconds,
 		};
 	});

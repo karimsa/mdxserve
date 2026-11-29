@@ -1,5 +1,6 @@
 import { AuthService } from "../../src/auth/service.js";
 import { generateSigningKey, type SigningKey } from "../../src/auth/jwt.js";
+import { hashSecret } from "../../src/auth/secrets.js";
 import type { SigningKeyStore } from "../../src/auth/key-store.js";
 import type { SessionStore } from "../../src/auth/session-file.js";
 import type { Session } from "../../src/auth/sessions.js";
@@ -66,9 +67,12 @@ export function testClock(start = 1_800_000_000): TestClock {
 	};
 }
 
+/** The CLI credential `testAuth` accepts. */
+export const TEST_CLI_SECRET = "TestCliSecretTestCliSecretTestCliSecret0000";
+
 /** An `AuthService` with a fresh key, memory stores and a hand-moved clock. */
 export function testAuth(
-	options: { key?: SigningKey; slides?: boolean; clock?: TestClock; sessions?: SessionStore } = {},
+	options: { key?: SigningKey; clock?: TestClock; sessions?: SessionStore } = {},
 ) {
 	const key = options.key ?? generateSigningKey();
 	const clock = options.clock ?? testClock();
@@ -82,18 +86,17 @@ export function testAuth(
 			return { kind: "ok" };
 		},
 		now: clock.now,
-		slides: options.slides,
+		cliSecretHash: hashSecret(TEST_CLI_SECRET),
 	});
 	return { auth, key, clock, sessions, persisted };
 }
 
 /** Pair a device: create a pairing and redeem it, returning the device's own tokens. */
 export async function pairDevice(auth: AuthService, transport: "cookie" | "body" = "body") {
-	const pairing = await auth.createPairing("Test device");
+	const pairing = auth.createPairing("Test device");
 	if (pairing.kind !== "ok") throw new Error("pairing refused");
 	const redeemed = await auth.redeem({
-		authToken: pairing.authToken,
-		refreshToken: pairing.refreshToken,
+		code: pairing.code,
 		from: "100.64.0.9",
 		transport,
 	});

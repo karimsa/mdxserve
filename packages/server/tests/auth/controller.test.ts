@@ -85,16 +85,12 @@ describe("redeemPairing", () => {
 			userAgent:
 				"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15",
 			remoteAddress: "127.0.0.1",
-		}).redeemPairing({
-			authToken: pairing.authToken,
-			refreshToken: pairing.refreshToken,
-			respondWith: "cookie",
-		});
+		}).redeemPairing({ code: pairing.code, respondWith: "cookie" });
 		expect(answer).toEqual({
 			serverId: TEST_IDENTITY.id,
 			serverName: TEST_IDENTITY.name,
 			authTokenExpiresIn: 3600,
-			refreshTokenExpiresIn: 86_400,
+			refreshTokenExpiresIn: 30 * 86_400,
 			tokens: null,
 		});
 		expect(record.set).toHaveLength(1);
@@ -118,22 +114,16 @@ describe("redeemPairing", () => {
 	it("maps used to CONFLICT, expired to PRECONDITION_FAILED, invalid to UNAUTHORIZED, and mode none", async () => {
 		const { auth, clock } = testAuth();
 		const pairing = await api({ auth, caller: CLI }).createPairing({});
-		const input = {
-			authToken: pairing.authToken,
-			refreshToken: pairing.refreshToken,
-			respondWith: "body" as const,
-		};
+		const input = { code: pairing.code, respondWith: "body" as const };
 		await api({ auth, caller: ANON }).redeemPairing(input);
 		expect(await codeOf(api({ auth, caller: ANON }).redeemPairing(input))).toBe("CONFLICT");
 		const late = await api({ auth, caller: CLI }).createPairing({});
 		clock.advance(601);
-		expect(await codeOf(api({ auth, caller: ANON }).redeemPairing({ ...input, ...late }))).toBe(
-			"PRECONDITION_FAILED",
-		);
 		expect(
-			await codeOf(
-				api({ auth, caller: ANON }).redeemPairing({ ...input, authToken: "x".repeat(200) }),
-			),
+			await codeOf(api({ auth, caller: ANON }).redeemPairing({ ...input, code: late.code })),
+		).toBe("PRECONDITION_FAILED");
+		expect(
+			await codeOf(api({ auth, caller: ANON }).redeemPairing({ ...input, code: "x".repeat(22) })),
 		).toBe("UNAUTHORIZED");
 		expect(await codeOf(api({ caller: { kind: "unrestricted" } }).redeemPairing(input))).toBe(
 			"PRECONDITION_FAILED",
@@ -156,18 +146,21 @@ describe("redeemPairing", () => {
 });
 
 describe("refreshSession", () => {
-	it("refreshes from the body for the app and from the cookie for a browser", async () => {
+	it("refreshes from the body for the app and from the cookie for a browser, replacing the refresh token", async () => {
 		const { auth } = testAuth();
 		const { redeemed } = await pairDevice(auth);
 		const body = await api({ auth, caller: ANON }).refreshSession({
 			refreshToken: redeemed.refreshToken,
 		});
-		expect(body.tokens?.refreshToken).toBe(redeemed.refreshToken);
-		const { cookies, record } = recordingCookies(redeemed.refreshToken);
+		const replacement = body.tokens?.refreshToken;
+		expect(replacement).toBeDefined();
+		expect(replacement).not.toBe(redeemed.refreshToken);
+		const { cookies, record } = recordingCookies(replacement);
 		const cookie = await api({ auth, caller: ANON, cookies }).refreshSession({});
 		expect(cookie.tokens).toBeNull();
 		expect(record.set).toHaveLength(1);
-		expect(record.set[0].refreshToken).toBe(redeemed.refreshToken);
+		expect(record.set[0].refreshToken).not.toBe(replacement);
+		expect(cookie.refreshTokenExpiresIn).toBe(30 * 86_400);
 	});
 
 	it("is UNAUTHORIZED with no refresh token or an ended one, and clears a browser's cookies", async () => {
@@ -246,7 +239,7 @@ describe("devices", () => {
 		});
 		const listed = await cli.listSessions();
 		expect(listed.sessions).toHaveLength(1);
-		expect(JSON.stringify(listed)).not.toContain(pairing.refreshToken.split(".")[2]);
+		expect(JSON.stringify(listed)).not.toContain(pairing.code);
 		expect(listed.sessions[0].refreshExpiresAt).toMatch(/Z$/);
 		expect(await cli.revokeSessions({ ids: [pairing.sessionId] })).toEqual({
 			ended: [pairing.sessionId],

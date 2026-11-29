@@ -11,8 +11,7 @@ const api = {
 	refreshSession: { mutate: refreshSession },
 } as never;
 
-const AUTH = `h.${"a".repeat(120)}.s`;
-const REFRESH = `h.${"r".repeat(130)}.s`;
+const CODE = "Abcdefghijklmnopqrst_-";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -50,8 +49,8 @@ afterEach(() => {
 });
 
 describe("the pairing page", () => {
-	it("removes the tokens from the URL before it redeems them, then says it paired (P5, P8)", async () => {
-		history.replaceState(null, "", `/pair?auth_token=${AUTH}&refresh_token=${REFRESH}`);
+	it("removes the code from the URL before it redeems it, then says it paired (P5, P8)", async () => {
+		history.replaceState(null, "", `/pair?code=${CODE}`);
 		redeemPairing.mockImplementation(async () => {
 			expect(location.search).toBe("");
 			expect(location.pathname).toBe("/pair");
@@ -65,8 +64,7 @@ describe("the pairing page", () => {
 		});
 		const text = await render("pair");
 		expect(redeemPairing).toHaveBeenCalledWith({
-			authToken: AUTH,
-			refreshToken: REFRESH,
+			code: CODE,
 			respondWith: "cookie",
 		});
 		expect(text).toContain("Paired with Karim's Mac");
@@ -77,7 +75,7 @@ describe("the pairing page", () => {
 		["PRECONDITION_FAILED", "This code has expired", "mdxserve pair"],
 		["UNAUTHORIZED", "not valid for this server", "mdxserve pair"],
 	])("says what a %s answer means", async (code, title, command) => {
-		history.replaceState(null, "", `/pair?auth_token=${AUTH}&refresh_token=${REFRESH}`);
+		history.replaceState(null, "", `/pair?code=${CODE}`);
 		redeemPairing.mockRejectedValue(trpcError(code));
 		const text = await render("pair");
 		expect(text).toContain(title);
@@ -91,7 +89,7 @@ describe("the pairing page", () => {
 	});
 
 	it("says no pairing is needed in mode none", async () => {
-		history.replaceState(null, "", `/pair?auth_token=${AUTH}&refresh_token=${REFRESH}`);
+		history.replaceState(null, "", `/pair?code=${CODE}`);
 		expect(await render("pair", "none")).toContain("This server needs no pairing");
 		expect(redeemPairing).not.toHaveBeenCalled();
 	});

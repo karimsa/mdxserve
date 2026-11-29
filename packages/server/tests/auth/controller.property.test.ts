@@ -27,13 +27,10 @@ it("never returns tokens in the body to a caller that asked for cookies, whateve
 			option(stringMatching(/^[A-Za-z0-9 ]{1,20}$/), { nil: undefined }),
 			async (which, deviceName) => {
 				const { auth } = testAuth();
-				const pairing = await auth.createPairing();
+				const pairing = auth.createPairing();
 				if (pairing.kind !== "ok") throw new Error();
-				if (which === "used") await auth.redeem({ ...pairing, transport: "body" });
-				const input =
-					which === "garbage"
-						? { authToken: "a".repeat(120), refreshToken: "b".repeat(120) }
-						: pairing;
+				if (which === "used") await auth.redeem({ code: pairing.code, transport: "body" });
+				const code = which === "garbage" ? "a".repeat(22) : pairing.code;
 				const api = createCaller(
 					makeContext(dir, registry, {
 						auth,
@@ -43,8 +40,7 @@ it("never returns tokens in the body to a caller that asked for cookies, whateve
 				);
 				try {
 					const answer = await api.redeemPairing({
-						authToken: input.authToken,
-						refreshToken: input.refreshToken,
+						code,
 						deviceName,
 						respondWith: "cookie",
 					});

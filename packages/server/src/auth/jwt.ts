@@ -8,13 +8,12 @@ import {
 } from "node:crypto";
 import { errors, jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
-import { CLI_TOKEN_SECONDS } from "./policy.js";
 
 /**
  * Tokens are compact JWS (RFC 7515) signed with Ed25519 (`EdDSA`, RFC 8037) through `jose`.
  * `verify` accepts one algorithm (`EdDSA`) and one header (`alg` and this key's `kid`, nothing
  * else), requires `iat` and `exp` against the caller's clock with no tolerance, and then holds
- * the claims to the strict schemas below: `use` says which of the three token types it is.
+ * the claims to the strict schemas below: `use` says whether it is an auth or a refresh token.
  */
 
 /** A server's signing key: the private key, its public key and the key id derived from it. */
@@ -38,13 +37,11 @@ const SECRET_PATTERN = /^v1\.([A-Za-z0-9_-]{8})\.([A-Za-z0-9_-]+)$/;
 
 const seconds = z.number().int().nonnegative();
 const id = z.string().regex(ID_PATTERN);
-const generation = z.union([z.literal(0), z.literal(1)]);
 
 /** The claims of an auth token (`use: "a"`). */
 const authClaimsSchema = z.strictObject({
 	use: z.literal("a"),
 	sid: id,
-	gen: generation,
 	iat: seconds,
 	exp: seconds,
 });
@@ -53,18 +50,10 @@ const refreshClaimsSchema = z.strictObject({
 	use: z.literal("r"),
 	sid: id,
 	jti: id,
-	gen: generation,
 	iat: seconds,
 	exp: seconds,
 });
-/** The claims of a CLI token (`use: "c"`): no session. */
-const cliClaimsSchema = z.strictObject({ use: z.literal("c"), iat: seconds, exp: seconds });
-
-const tokenClaimsSchema = z.discriminatedUnion("use", [
-	authClaimsSchema,
-	refreshClaimsSchema,
-	cliClaimsSchema,
-]);
+const tokenClaimsSchema = z.discriminatedUnion("use", [authClaimsSchema, refreshClaimsSchema]);
 
 export type TokenClaims = z.infer<typeof tokenClaimsSchema>;
 
@@ -190,9 +179,4 @@ export async function verify(key: SigningKey, token: string, now: number): Promi
 	if (exp <= iat || iat > now) return { kind: "invalid" };
 	if (exp <= now) return { kind: "expired" };
 	return { kind: "ok", claims: claims.data };
-}
-
-/** A CLI token: proof, for 60 seconds, that the caller can read the signing key. */
-export function mintCliToken(key: SigningKey, now: number): Promise<string> {
-	return sign(key, { use: "c", iat: now, exp: now + CLI_TOKEN_SECONDS });
 }

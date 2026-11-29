@@ -72,10 +72,6 @@ export function toOutcome<Value>(error: unknown): RemoteOutcome<Value> {
 	return { kind: "unavailable" };
 }
 
-function isUnauthorized(error: unknown): boolean {
-	return isTRPCClientError(error) && error.data?.code === "UNAUTHORIZED";
-}
-
 /** What `RemoteClient` needs to reach a server in auth mode jwt. */
 export interface RemoteOptions {
 	credentials?: CliCredentials;
@@ -89,9 +85,7 @@ export interface RemoteOptions {
  * state instead of re-walking the filesystem locally. `getServer` is
  * injected by the caller — `liveServerFrom` passes `() => serverRegistry.current()`;
  * tests pass a fake. The first call to a server asks `getServerInfo` for its auth mode; in
- * mode jwt every call carries a CLI token (`CliCredentials`), and a 401 is tried once more with
- * the other signing key when there are two (a server on its key file while this shell can read
- * the keychain).
+ * mode jwt every call carries the CLI credential the server wrote (`CliCredentials`).
  */
 export class RemoteClient implements Remote {
 	private readonly clients = new Map<string, Client>();
@@ -108,9 +102,9 @@ export class RemoteClient implements Remote {
 		this.warn = options.warn ?? ((line) => console.error(line));
 	}
 
-	/** A client of `record`, signing with key `keyIndex`, or none for `undefined`. */
-	private clientFor(record: ServerRecord, keyIndex: number | undefined): Client {
-		const key = `${record.host}:${record.port}:${keyIndex ?? "open"}`;
+	/** A client of `record`, presenting the CLI credential when `withCredential`. */
+	private clientFor(record: ServerRecord, withCredential: boolean): Client {
+		const key = `${record.host}:${record.port}:${withCredential ? "cli" : "open"}`;
 		let client = this.clients.get(key);
 		if (!client) {
 			const credentials = this.credentials;
@@ -119,9 +113,9 @@ export class RemoteClient implements Remote {
 					httpLink({
 						url: `${serverBaseUrl(record)}/__mdxserve/trpc`,
 						headers: async () => {
-							if (keyIndex === undefined) return {};
-							const token = await credentials.token(keyIndex);
-							return token ? { authorization: `Bearer ${token}` } : {};
+							if (!withCredential) return {};
+							const header = await credentials.header();
+							return header ? { authorization: header } : {};
 						},
 					}),
 				],
@@ -136,7 +130,7 @@ export class RemoteClient implements Remote {
 		const key = `${record.host}:${record.port}`;
 		let mode = this.modes.get(key);
 		if (!mode) {
-			mode = this.clientFor(record, undefined)
+			mode = this.clientFor(record, false)
 				.getServerInfo.query()
 				.then(
 					(info) => info.auth ?? "none",
@@ -159,27 +153,20 @@ export class RemoteClient implements Remote {
 		if (!server) return { kind: "unavailable" };
 		const mode = await this.modeOf(server);
 		if (mode === undefined) return { kind: "unavailable" };
-		if (mode !== "jwt") {
-			try {
-				return { kind: "ok", value: await run(this.clientFor(server, undefined)) };
-			} catch (error) {
-				return toOutcome(error);
+		const jwt = mode === "jwt";
+		if (jwt && (await this.credentials.header()) === undefined) {
+			if (!this.warned) {
+				this.warn(
+					"mdxserve: could not read the CLI credential, so the running server was not asked",
+				);
 			}
-		}
-		const keyCount = await this.credentials.count();
-		if (keyCount === 0) {
-			if (!this.warned)
-				this.warn("mdxserve: could not read the signing key, so the running server was not asked");
 			this.warned = true;
 			return { kind: "unavailable" };
 		}
-		for (let index = 0; ; index += 1) {
-			try {
-				return { kind: "ok", value: await run(this.clientFor(server, index)) };
-			} catch (error) {
-				if (isUnauthorized(error) && index + 1 < keyCount) continue;
-				return toOutcome(error);
-			}
+		try {
+			return { kind: "ok", value: await run(this.clientFor(server, jwt)) };
+		} catch (error) {
+			return toOutcome(error);
 		}
 	}
 

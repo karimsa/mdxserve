@@ -10,7 +10,7 @@ import type { Caller } from "../../src/auth/service.js";
 import { sign, generateSigningKey } from "../../src/auth/jwt.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { makeContext } from "../helpers/context.js";
-import { pairDevice, testAuth } from "../helpers/auth.js";
+import { pairDevice, TEST_CLI_SECRET, testAuth } from "../helpers/auth.js";
 
 let dir: string;
 beforeAll(async () => {
@@ -87,28 +87,24 @@ it("no token that this service did not issue for an active session reaches a gat
 	const expired = await sign(key, {
 		use: "a",
 		sid: redeemed.sessionId,
-		gen: 1,
 		iat: clock.now() - 7200,
 		exp: clock.now() - 3600,
 	});
 	const tokens = oneof(
 		string({ maxLength: 400 }),
 		constantFrom(
-			pairing.authToken,
-			pairing.refreshToken,
+			pairing.code,
 			redeemed.refreshToken,
 			expired,
 			await sign(other, {
 				use: "a",
 				sid: redeemed.sessionId,
-				gen: 1,
 				iat: clock.now(),
 				exp: clock.now() + 60,
 			}),
 			await sign(key, {
 				use: "a",
 				sid: "AAAAAAAAAAAAAAAA",
-				gen: 1,
 				iat: clock.now(),
 				exp: clock.now() + 60,
 			}),
@@ -121,10 +117,14 @@ it("no token that this service did not issue for an active session reaches a gat
 			constantFrom(...gated),
 			constantFrom("cookie" as const, "header" as const),
 			async (token, name, via) => {
-				// No same-machine connection, so a CLI token cannot be the way in either.
 				const caller = await auth.authenticate({ token, via }, { sameMachine: false });
 				expect(caller.kind).toBe("anonymous");
 				expect(await call(caller, name, auth)).toBe("UNAUTHORIZED");
+				// The CLI credential, or anything in its place, counts only on a same-machine connection.
+				for (const cliSecret of [TEST_CLI_SECRET, token]) {
+					const fromAfar = await auth.authenticate({ cliSecret }, { sameMachine: false });
+					expect(await call(fromAfar, name, auth)).toBe("UNAUTHORIZED");
+				}
 			},
 		),
 		{ numRuns: 300 },

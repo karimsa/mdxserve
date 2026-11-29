@@ -20,13 +20,17 @@ const times = tuple(
 	integer({ min: 1, max: 100_000 }),
 ).map(([iat, life]) => ({ iat, exp: iat + life }));
 const claimsArbitrary = oneof(
-	record({ sid: id, gen: constantFrom(0 as const, 1 as const), times }).map(
-		({ sid, gen, times: span }): TokenClaims => ({ use: "a", sid, gen, ...span }),
-	),
-	record({ sid: id, jti: id, gen: constantFrom(0 as const, 1 as const), times }).map(
-		({ sid, jti, gen, times: span }): TokenClaims => ({ use: "r", sid, jti, gen, ...span }),
-	),
-	times.map((span): TokenClaims => ({ use: "c", ...span })),
+	record({ sid: id, times }).map(({ sid, times: span }): TokenClaims => ({
+		use: "a",
+		sid,
+		...span,
+	})),
+	record({ sid: id, jti: id, times }).map(({ sid, jti, times: span }): TokenClaims => ({
+		use: "r",
+		sid,
+		jti,
+		...span,
+	})),
 );
 
 it("verify(sign(claims)) returns the claims while the token is live", async () => {
