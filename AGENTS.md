@@ -117,8 +117,11 @@ picks where the Ed25519 signing key is kept: the macOS keychain through `/usr/bi
 `MDXSERVE_HOME/auth-key` (`auth/adapters/key-file.ts`, 0600 in a 0700 directory);
 `MDXSERVE_KEY_STORE=keychain|file` forces one. `handleRequest` authenticates after the `Host`
 check and before routing; every procedure says who may call it (`procedure`, `sessionProcedure`,
-`openProcedure`, `cliProcedure` in `src/api/trpc.ts`), and the CLI signs a 60 second token with
-the signing key (`src/servers/cli-credentials.ts`). Tests never touch a real keychain or
+`openProcedure`, `cliProcedure` in `src/api/trpc.ts`). A pairing link carries a one-time code
+(`/pair?code=`), never a token; refresh tokens last 30 days and every refresh replaces them.
+CLI verbs present the credential each server start writes to `MDXSERVE_HOME/cli-credential`
+(`auth/adapters/cli-credential.ts`, read by `src/servers/cli-credentials.ts`); they never read
+the signing key. Tests never touch a real keychain or
 `MDXSERVE_HOME`: they pass memory stores (`tests/helpers/auth.ts`).
 `assets/` has no controller: `AssetsService.locate` decides which non-document file in a root
 may be served, and its endpoint, `getAsset`, is a plain HTTP GET in `src/http/asset.ts`

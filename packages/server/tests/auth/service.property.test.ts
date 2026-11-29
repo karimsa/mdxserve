@@ -21,12 +21,10 @@ const strangers = [generateSigningKey(), service.key];
 const forgedClaims = oneof(
 	record({
 		sid: oneof(id, constant(redeemed.sessionId)),
-		gen: constantFrom(0 as const, 1 as const),
 		life: integer({ min: 1, max: 7200 }),
-	}).map(({ sid, gen, life }): TokenClaims => ({
+	}).map(({ sid, life }): TokenClaims => ({
 		use: "a",
 		sid,
-		gen,
 		iat: service.clock.now(),
 		exp: service.clock.now() + life,
 	})),
@@ -38,7 +36,6 @@ const forgedClaims = oneof(
 		use: "r",
 		sid,
 		jti,
-		gen: 1,
 		iat: service.clock.now(),
 		exp: service.clock.now() + life,
 	})),
@@ -57,10 +54,7 @@ it("authenticates a session only with an auth token it issued for a session that
 					{ sameMachine },
 				);
 				const legitimate =
-					signer === service.key &&
-					claims.use === "a" &&
-					claims.gen === 1 &&
-					claims.sid === redeemed.sessionId;
+					signer === service.key && claims.use === "a" && claims.sid === redeemed.sessionId;
 				expect(caller.kind === "session").toBe(legitimate);
 				expect(caller.kind === "cli").toBe(false);
 			},
@@ -78,12 +72,11 @@ it("never authenticates arbitrary strings", async () => {
 					"anonymous",
 				);
 				expect((await service.auth.refresh(token)).kind).toBe("unauthorized");
-				const result = await service.auth.redeem({
-					authToken: token,
-					refreshToken: token,
-					transport: "body",
-				});
+				const result = await service.auth.redeem({ code: token, transport: "body" });
 				expect(result.kind).toBe("invalid");
+				expect(
+					(await service.auth.authenticate({ cliSecret: token }, { sameMachine: true })).kind,
+				).toBe("anonymous");
 			},
 		),
 	);
@@ -94,12 +87,12 @@ it("no result or message contains the private key", async () => {
 	const secret = encodeSecret(key);
 	const der = secret.split(".")[2];
 	const results: unknown[] = [];
-	const pairing = await auth.createPairing("Phone");
+	const pairing = auth.createPairing("Phone");
 	results.push(pairing, auth.list(), await auth.authenticate(undefined, { sameMachine: true }));
 	if (pairing.kind === "ok") {
 		results.push(
-			await auth.redeem({ ...pairing, transport: "cookie" }),
-			await auth.redeem({ ...pairing, transport: "cookie" }),
+			await auth.redeem({ code: pairing.code, transport: "cookie" }),
+			await auth.redeem({ code: pairing.code, transport: "cookie" }),
 		);
 		results.push(auth.pairingStatus(pairing.sessionId));
 	}

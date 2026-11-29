@@ -5,6 +5,8 @@ import type { SessionCookies } from "../api/trpc.js";
 /** Where the browser sends its refresh cookie: `refreshSession`, and nothing else. */
 const REFRESH_COOKIE_PATH = "/__mdxserve/trpc/refreshSession";
 const BEARER = /^Bearer ([A-Za-z0-9_.-]{1,1024})$/;
+/** The CLI credential (`src/servers/cli-credentials.ts`): its own scheme, never a token. */
+const CLI = /^MdxserveCli ([A-Za-z0-9_-]{1,128})$/;
 
 /** The two cookie names of one server, so two servers on one host name keep their own. */
 export interface CookieNames {
@@ -30,12 +32,15 @@ function readCookie(req: http.IncomingMessage, name: string): string | undefined
 }
 
 /**
- * The token a request presents: its `Authorization: Bearer` header when it has one, else its
- * auth cookie. A malformed header is a bad token, never a reason to look at the cookie.
+ * What a request presents: its `Authorization` header when it has one (a `Bearer` token, or
+ * the `MdxserveCli` credential), else its auth cookie. A malformed header is a bad token, never
+ * a reason to look at the cookie.
  */
 export function readCredential(req: http.IncomingMessage, names: CookieNames): Credential {
 	const header = req.headers.authorization;
 	if (header !== undefined) {
+		const cli = CLI.exec(header.trim());
+		if (cli) return { cliSecret: cli[1] };
 		const match = BEARER.exec(header.trim());
 		return { token: match ? match[1] : "", via: "header" };
 	}

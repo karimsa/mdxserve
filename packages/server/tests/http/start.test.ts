@@ -227,6 +227,8 @@ describe("auth mode jwt", () => {
 			expect(outcome.message).toContain("/x/auth-key (EACCES)");
 			expect(outcome.message).toContain("--auth none");
 		}
+		// The CLI credential it wrote before the key failed is gone too.
+		expect(await fs.readdir(tmpDir)).not.toContain("cli-credential");
 		const lock = new ServerLock(defaultLockPath());
 		try {
 			expect(lock.acquire()).toEqual({ kind: "ok" });

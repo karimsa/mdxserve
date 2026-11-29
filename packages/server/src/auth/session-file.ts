@@ -20,6 +20,10 @@ const sessionSchema = z.strictObject({
 	state: z.enum(["pending", "active"]),
 	createdAt: time,
 	pairingExpiresAt: time,
+	codeHash: z
+		.string()
+		.regex(/^[A-Za-z0-9_-]{43}$/)
+		.optional(),
 	redeemedAt: time.optional(),
 	redeemedFrom: z.string().max(64).optional(),
 	transport: z.enum(["cookie", "body"]).optional(),

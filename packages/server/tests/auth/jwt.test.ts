@@ -4,7 +4,6 @@ import {
 	decodeSecret,
 	encodeSecret,
 	generateSigningKey,
-	mintCliToken,
 	randomId,
 	sign,
 	verify,
@@ -17,7 +16,6 @@ const key = generateSigningKey();
 const claims: TokenClaims = {
 	use: "a",
 	sid: "AAAAAAAAAAAAAAAA",
-	gen: 1,
 	iat: NOW,
 	exp: NOW + 3600,
 };
@@ -85,7 +83,7 @@ describe("sign and verify", () => {
 
 	it("refuses an altered payload or signature, and malformed base64", async () => {
 		const [header, payload, signature] = (await sign(key, claims)).split(".");
-		const tampered = b64({ ...claims, gen: 0 });
+		const tampered = b64({ ...claims, sid: "BBBBBBBBBBBBBBBB" });
 		expect(await verify(key, `${header}.${tampered}.${signature}`, NOW)).toEqual({
 			kind: "invalid",
 		});
@@ -105,8 +103,9 @@ describe("sign and verify", () => {
 		for (const payload of [
 			{ ...claims, use: "x" },
 			{ ...claims, extra: 1 },
-			{ use: "r", sid: claims.sid, gen: 1, iat: NOW, exp: NOW + 10 },
-			{ use: "c", sid: claims.sid, iat: NOW, exp: NOW + 10 },
+			{ use: "r", sid: claims.sid, iat: NOW, exp: NOW + 10 },
+			{ ...claims, gen: 1 },
+			{ use: "c", iat: NOW, exp: NOW + 10 },
 			{ ...claims, exp: NOW + 0.5 },
 			"not an object",
 		]) {
@@ -124,11 +123,6 @@ describe("sign and verify", () => {
 		expect(await verify(key, await sign(key, { ...claims, exp: NOW }), NOW)).toEqual({
 			kind: "invalid",
 		});
-	});
-
-	it("mints a CLI token that lives 60 seconds", async () => {
-		const verified = await verify(key, await mintCliToken(key, NOW), NOW);
-		expect(verified).toEqual({ kind: "ok", claims: { use: "c", iat: NOW, exp: NOW + 60 } });
 	});
 });
 
@@ -217,7 +211,6 @@ describe("what the JWT library is held to", () => {
 			use: "r",
 			sid: claims.sid,
 			jti: "BBBBBBBBBBBBBBBB",
-			gen: 1,
 			iat: NOW,
 			exp: NOW + 60,
 		});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assert, asyncProperty, constantFrom } from "fast-check";
-import { openAuth, parseAuthMode, readCliKeys, rotateOffline } from "../../src/auth/open.js";
+import { openAuth, parseAuthMode, rotateOffline } from "../../src/auth/open.js";
 import { encodeSecret, generateSigningKey } from "../../src/auth/jwt.js";
 import { memoryKeyStore, memorySessionStore, pairDevice } from "../helpers/auth.js";
 
@@ -299,26 +299,5 @@ describe("rotation", () => {
 		expect(setup.stores.keychain.secrets.get(ID)).toContain(rotated.keyId);
 		expect(setup.stores.file.secrets.size).toBe(0);
 		expect(sessions.lists.size).toBe(0);
-	});
-});
-
-describe("readCliKeys", () => {
-	it("reads the keychain's key first and the file's second, creating none", async () => {
-		const setup = stores("present", "present");
-		const keys = await readCliKeys({ serverId: ID, env: {}, stores: setup.stores });
-		expect(keys.map((key) => key.kid)).toEqual([setup.keychainKey.kid, setup.fileKey.kid]);
-		const empty = stores("absent", "absent");
-		expect(await readCliKeys({ serverId: ID, env: {}, stores: empty.stores })).toEqual([]);
-		expect(empty.stores.keychain.saves + empty.stores.file.saves).toBe(0);
-	});
-
-	it("reads only the forced store", async () => {
-		const setup = stores("present", "present");
-		const keys = await readCliKeys({
-			serverId: ID,
-			env: { MDXSERVE_KEY_STORE: "file" },
-			stores: setup.stores,
-		});
-		expect(keys.map((key) => key.kid)).toEqual([setup.fileKey.kid]);
 	});
 });

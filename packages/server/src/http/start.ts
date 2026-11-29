@@ -47,6 +47,8 @@ import { openAuth, parseAuthMode, type AuthMode, type KeyStores } from "../auth/
 import { keychainStore } from "../auth/adapters/keychain.js";
 import { keyFileStore } from "../auth/adapters/key-file.js";
 import { sessionFileStore } from "../auth/session-file.js";
+import { cliCredentialFile } from "../auth/adapters/cli-credential.js";
+import { hashSecret, newCliSecret } from "../auth/secrets.js";
 import type { AuthService } from "../auth/service.js";
 import { cookieNames, readSocketCredential } from "./credentials.js";
 import { plainHttpWarning } from "./warnings.js";
@@ -238,6 +240,19 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 
 	// Per-process state, under the lock: auth mode jwt's key and paired devices. A key that no
 	// store can hold stops the start (K9).
+	// Auth mode jwt: the credential CLI verbs present (Q6 as decided), new at every start and
+	// deleted on a clean exit. The server keeps only its hash.
+	const cliCredential = authMode.mode === "jwt" ? cliCredentialFile(mdxserveHome()) : undefined;
+	let cliSecretHash: string | undefined;
+	if (cliCredential) {
+		const secret = newCliSecret();
+		const written = cliCredential.write(secret);
+		if (written.kind !== "ok") {
+			lock.release();
+			return { kind: "error", message: written.message };
+		}
+		cliSecretHash = hashSecret(secret);
+	}
 	const opened = await openAuth({
 		mode: authMode.mode,
 		serverId: serverId.id,
@@ -248,8 +263,10 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			file: keyFileStore(mdxserveHome()),
 		},
 		sessions: sessionFileStore(mdxserveHome(), (line) => console.error(line)),
+		cliSecretHash,
 	});
 	if (opened.kind === "error") {
+		cliCredential?.remove();
 		lock.release();
 		return opened;
 	}
@@ -270,6 +287,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	const initialized = await rootsService.initialize(roots);
 	if (initialized.kind !== "ok") {
 		if (authPrune) clearInterval(authPrune);
+		cliCredential?.remove();
 		lock.release();
 		return { kind: "error", message: initialized.message };
 	}
@@ -485,6 +503,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	// Both are idempotent and synchronous, so they are safe to repeat from the
 	// `exit` handler — the only hook that still runs after an uncaught throw.
 	function releaseInstance(): void {
+		cliCredential?.remove();
 		stopConfigWatch();
 		serverRegistry.unregister(process.pid);
 		lock.release();

@@ -1,12 +1,7 @@
 import { randomId as defaultRandomId, sign, verify, generateSigningKey } from "./jwt.js";
 import type { SigningKey, TokenClaims } from "./jwt.js";
-import {
-	AUTH_TOKEN_SECONDS,
-	CLI_TOKEN_SECONDS,
-	REFRESH_SLIDES,
-	REFRESH_TOKEN_SECONDS,
-} from "./policy.js";
-import { PAIRING_WINDOW_SECONDS } from "./policy.js";
+import { AUTH_TOKEN_SECONDS, PAIRING_WINDOW_SECONDS } from "./policy.js";
+import { hashSecret, newPairingCode, sameHash } from "./secrets.js";
 import * as transitions from "./sessions.js";
 import type { Session } from "./sessions.js";
 import type { SessionStore } from "./session-file.js";
@@ -26,14 +21,17 @@ export type Caller =
 			/** When the session itself ends (its refresh token's expiry). */
 			sessionExpiresAt: number;
 	  }
-	/** A CLI verb on this machine, with a token it signed with the signing key. */
+	/** A CLI verb on this machine, with the credential the server wrote to `MDXSERVE_HOME`. */
 	| { kind: "cli" };
 
 /** Where a request's token came from. */
 type CredentialSource = "cookie" | "header" | "socket";
 
-/** The token a request presented, read by the adapter; undefined when it presented none. */
-export type Credential = { token: string; via: CredentialSource } | undefined;
+/**
+ * What a request presented, read by the adapter: a token, the CLI credential, or nothing.
+ */
+export type Credential =
+	{ token: string; via: CredentialSource } | { cliSecret: string } | undefined;
 
 /** A pair of tokens and how long each has left, in seconds. */
 export interface IssuedTokens {
@@ -47,8 +45,8 @@ export type CreatePairingResult =
 	| {
 			kind: "ok";
 			sessionId: string;
-			authToken: string;
-			refreshToken: string;
+			/** The one-time code of the pairing link; the server keeps only its hash. */
+			code: string;
 			expiresInSeconds: number;
 	  }
 	| { kind: "too-many"; message: string };
@@ -92,17 +90,22 @@ export interface AuthServiceOptions {
 	persistKey: (
 		key: SigningKey,
 	) => Promise<{ kind: "ok" } | { kind: "unavailable"; message: string }>;
+	/**
+	 * The SHA-256 (`hashSecret`) of the CLI credential this server start wrote; absent, no
+	 * caller is ever `cli`.
+	 */
+	cliSecretHash?: string;
 	/** Seconds since the epoch. */
 	now?: () => number;
 	randomId?: () => string;
-	/** Sliding refresh; `REFRESH_SLIDES` unless a test says otherwise. */
-	slides?: boolean;
+	newCode?: () => string;
 }
 
 const USED_MESSAGE =
 	"This code was already used. If that was not you, run `mdxserve unpair --all` on the computer.";
 const EXPIRED_MESSAGE = "This code has expired. Run `mdxserve pair` again.";
-const INVALID_MESSAGE = "This pairing link is not valid for this server.";
+const INVALID_MESSAGE =
+	"This pairing code is not valid for this server. Run `mdxserve pair` on its computer.";
 const UNAUTHORIZED_MESSAGE = "This pairing has ended. Pair again at your computer: mdxserve pair";
 const TOO_MANY_MESSAGE =
 	"Too many pairings are waiting or active; end some with `mdxserve unpair` first";
@@ -125,7 +128,8 @@ export class AuthService {
 	private readonly persistKey: AuthServiceOptions["persistKey"];
 	private readonly now: () => number;
 	private readonly newId: () => string;
-	private readonly slides: boolean;
+	private readonly newCode: () => string;
+	private readonly cliSecretHash: string | undefined;
 	private readonly listeners = new Set<(sessionId: string) => void>();
 	/** Pairings that left the list, so `pairingStatus` can say how. */
 	private readonly departed = new Map<string, "expired" | "ended">();
@@ -136,7 +140,8 @@ export class AuthService {
 		this.persistKey = options.persistKey;
 		this.now = options.now ?? systemNow;
 		this.newId = options.randomId ?? defaultRandomId;
-		this.slides = options.slides ?? REFRESH_SLIDES;
+		this.newCode = options.newCode ?? newPairingCode;
+		this.cliSecretHash = options.cliSecretHash;
 		this.sessions = transitions.prune(this.store.load(this.key.kid), this.now());
 	}
 
@@ -152,28 +157,27 @@ export class AuthService {
 	}
 
 	/**
-	 * Who `credential` says the caller is. A CLI token counts only on a same-machine connection
-	 * and from the `Authorization` header; a pairing link's tokens and refresh tokens never
-	 * authenticate a request.
+	 * Who `credential` says the caller is. The CLI credential counts only on a same-machine
+	 * connection; a refresh token never authenticates a request.
 	 */
 	async authenticate(
 		credential: Credential,
 		connection: { sameMachine: boolean },
 	): Promise<Caller> {
 		if (!credential) return { kind: "anonymous", reason: "missing" };
+		if ("cliSecret" in credential) {
+			const valid =
+				connection.sameMachine &&
+				this.cliSecretHash !== undefined &&
+				sameHash(hashSecret(credential.cliSecret), this.cliSecretHash);
+			return valid ? { kind: "cli" } : { kind: "anonymous", reason: "invalid" };
+		}
 		const now = this.now();
 		const verified = await verify(this.key, credential.token, now);
 		if (verified.kind === "expired") return { kind: "anonymous", reason: "expired" };
 		if (verified.kind === "invalid") return { kind: "anonymous", reason: "invalid" };
 		const { claims } = verified;
-		if (claims.use === "c") {
-			const cliAllowed =
-				credential.via === "header" &&
-				connection.sameMachine &&
-				claims.exp - claims.iat <= CLI_TOKEN_SECONDS;
-			return cliAllowed ? { kind: "cli" } : { kind: "anonymous", reason: "invalid" };
-		}
-		if (claims.use !== "a" || claims.gen !== 1) return { kind: "anonymous", reason: "invalid" };
+		if (claims.use !== "a") return { kind: "anonymous", reason: "invalid" };
 		const session = this.activeSession(claims.sid, now);
 		if (!session) return { kind: "anonymous", reason: "ended" };
 		return {
@@ -185,39 +189,21 @@ export class AuthService {
 		};
 	}
 
-	/** Start a pairing: a pending session and the pair of tokens for its link (P3, P4). */
-	async createPairing(label?: string): Promise<CreatePairingResult> {
+	/** Start a pairing: a pending session and the one-time code of its link (P10, P11). */
+	createPairing(label?: string): CreatePairingResult {
 		const now = this.now();
 		const sessionId = this.newId();
-		const refreshJti = this.newId();
+		const code = this.newCode();
 		const added = transitions.addPending(this.prunedList(now), {
 			id: sessionId,
 			label: cleanLabel(label) ?? "New device",
-			refreshJti,
+			codeHash: hashSecret(code),
+			refreshJti: this.newId(),
 			now,
 		});
 		if (added.kind === "too-many") return { kind: "too-many", message: TOO_MANY_MESSAGE };
 		this.commit(added.list);
-		return {
-			kind: "ok",
-			sessionId,
-			authToken: await this.mint({
-				use: "a",
-				sid: sessionId,
-				gen: 0,
-				iat: now,
-				exp: now + AUTH_TOKEN_SECONDS,
-			}),
-			refreshToken: await this.mint({
-				use: "r",
-				sid: sessionId,
-				jti: refreshJti,
-				gen: 0,
-				iat: now,
-				exp: now + REFRESH_TOKEN_SECONDS,
-			}),
-			expiresInSeconds: PAIRING_WINDOW_SECONDS,
-		};
+		return { kind: "ok", sessionId, code, expiresInSeconds: PAIRING_WINDOW_SECONDS };
 	}
 
 	/** Where the pairing `sessionId` stands, for the `mdxserve pair` that started it. */
@@ -231,67 +217,51 @@ export class AuthService {
 	}
 
 	/**
-	 * Redeem a pairing link's two tokens, once, within its window (P10, P11). On success the
-	 * session is active and gets tokens of its own; the link's pair is never accepted again.
+	 * Redeem a pairing code, once, within its window (P10, P11). On success the session is
+	 * active and gets tokens of its own; the code is never accepted again.
 	 */
 	async redeem(input: {
-		authToken: string;
-		refreshToken: string;
+		code: string;
 		/** The device's own name (the app), or one made from the browser's `User-Agent`. */
 		deviceName?: string;
 		from?: string;
 		transport: "cookie" | "body";
 	}): Promise<RedeemResult> {
 		const now = this.now();
-		const [auth, refreshed] = await Promise.all([
-			verify(this.key, input.authToken, now),
-			verify(this.key, input.refreshToken, now),
-		]);
-		if (auth.kind === "expired" || refreshed.kind === "expired") {
-			return { kind: "expired", message: EXPIRED_MESSAGE };
+		const presented = hashSecret(input.code);
+		// Every code hash is compared, in constant time, so the time taken says nothing about
+		// which pairing came close.
+		let match: Session | undefined;
+		for (const session of this.sessions) {
+			if (session.codeHash !== undefined && sameHash(presented, session.codeHash)) match = session;
 		}
-		if (auth.kind !== "ok" || refreshed.kind !== "ok")
-			return { kind: "invalid", message: INVALID_MESSAGE };
-		const authClaims = auth.claims;
-		const refreshClaims = refreshed.claims;
-		if (
-			authClaims.use !== "a" ||
-			refreshClaims.use !== "r" ||
-			authClaims.gen !== 0 ||
-			refreshClaims.gen !== 0 ||
-			authClaims.sid !== refreshClaims.sid
-		) {
-			return { kind: "invalid", message: INVALID_MESSAGE };
-		}
-		const list = this.prunedList(now);
-		const pending = list.find((session) => session.id === refreshClaims.sid);
-		const transition = transitions.redeem(list, {
-			id: refreshClaims.sid,
-			presentedJti: refreshClaims.jti,
-			issuedAt: refreshClaims.iat,
+		if (!match) return { kind: "invalid", message: INVALID_MESSAGE };
+		const transition = transitions.redeem(this.sessions, {
+			id: match.id,
 			now,
 			newJti: this.newId(),
 			from: input.from?.slice(0, 64),
 			transport: input.transport,
-			label: pending?.label === "New device" ? cleanLabel(input.deviceName) : undefined,
+			label: match.label === "New device" ? cleanLabel(input.deviceName) : undefined,
 		});
 		if (transition.kind === "used") return { kind: "used", message: USED_MESSAGE };
 		if (transition.kind === "expired") return { kind: "expired", message: EXPIRED_MESSAGE };
-		if (transition.kind === "invalid") return { kind: "invalid", message: INVALID_MESSAGE };
-		this.commit(transition.list);
-		const { session } = transition;
+		this.commit(transitions.prune(transition.list, now));
 		return {
 			kind: "ok",
-			sessionId: session.id,
-			...(await this.issue(session, now, undefined)),
+			sessionId: transition.session.id,
+			...(await this.issue(transition.session, now)),
 		};
 	}
 
-	/** A new auth token for the holder of a session's refresh token (R1). */
+	/**
+	 * New tokens for the holder of a session's refresh token (R1): a new auth token and a new
+	 * 30 day refresh token, which replaces the one presented (R5).
+	 */
 	async refresh(refreshToken: string): Promise<RefreshResult> {
 		const now = this.now();
 		const verified = await verify(this.key, refreshToken, now);
-		if (verified.kind !== "ok" || verified.claims.use !== "r" || verified.claims.gen !== 1) {
+		if (verified.kind !== "ok" || verified.claims.use !== "r") {
 			return { kind: "unauthorized", message: UNAUTHORIZED_MESSAGE };
 		}
 		const { sid, jti } = verified.claims;
@@ -299,7 +269,6 @@ export class AuthService {
 			id: sid,
 			jti,
 			now,
-			slides: this.slides,
 			newJti: this.newId(),
 		});
 		if (transition.kind === "reused") {
@@ -307,12 +276,11 @@ export class AuthService {
 			this.notifyEnded([sid]);
 			return { kind: "unauthorized", message: UNAUTHORIZED_MESSAGE };
 		}
-		if (transition.kind === "unauthorized")
+		if (transition.kind === "unauthorized") {
 			return { kind: "unauthorized", message: UNAUTHORIZED_MESSAGE };
+		}
 		this.commit(transition.list);
-		// A fixed refresh hands back the token it was given; a sliding one, the session's new one.
-		const keep = !this.slides ? refreshToken : undefined;
-		return { kind: "ok", ...(await this.issue(transition.session, now, keep)) };
+		return { kind: "ok", ...(await this.issue(transition.session, now)) };
 	}
 
 	/** End one session (`endSession`, the browser's own "Unpair"). */
@@ -390,30 +358,17 @@ export class AuthService {
 		);
 	}
 
-	private async issue(
-		session: Session,
-		now: number,
-		keepRefreshToken: string | undefined,
-	): Promise<IssuedTokens> {
+	private async issue(session: Session, now: number): Promise<IssuedTokens> {
 		const authExpiresAt = Math.min(now + AUTH_TOKEN_SECONDS, session.refreshExpiresAt);
 		return {
-			authToken: await this.mint({
-				use: "a",
+			authToken: await this.mint({ use: "a", sid: session.id, iat: now, exp: authExpiresAt }),
+			refreshToken: await this.mint({
+				use: "r",
 				sid: session.id,
-				gen: 1,
+				jti: session.refreshJti,
 				iat: now,
-				exp: authExpiresAt,
+				exp: session.refreshExpiresAt,
 			}),
-			refreshToken:
-				keepRefreshToken ??
-				(await this.mint({
-					use: "r",
-					sid: session.id,
-					jti: session.refreshJti,
-					gen: 1,
-					iat: now,
-					exp: session.refreshExpiresAt,
-				})),
 			authTokenExpiresIn: authExpiresAt - now,
 			refreshTokenExpiresIn: session.refreshExpiresAt - now,
 		};

@@ -195,6 +195,8 @@ export async function openAuth(options: {
 	env: NodeJS.ProcessEnv;
 	stores: KeyStores;
 	sessions: SessionStore;
+	/** The SHA-256 of the CLI credential this start wrote (`secrets.ts`). */
+	cliSecretHash?: string;
 }): Promise<OpenAuthResult> {
 	if (options.mode === "none") return { kind: "none" };
 	const forced = forcedStore(options.env);
@@ -210,6 +212,7 @@ export async function openAuth(options: {
 			key: picked.key,
 			sessions: options.sessions,
 			persistKey: keyPersister(stores, serverId, forced.forced, options.platform),
+			cliSecretHash: options.cliSecretHash,
 		});
 		return { kind: "ok", auth, location: picked.location, warnings: picked.warnings };
 	} catch (error) {
@@ -218,30 +221,6 @@ export async function openAuth(options: {
 			message: `could not load the paired devices: ${error instanceof Error ? error.message : String(error)}`,
 		};
 	}
-}
-
-/**
- * The signing keys a CLI verb may sign its token with, the keychain's first, never creating
- * one. With `MDXSERVE_KEY_STORE` only that store is read.
- */
-export async function readCliKeys(options: {
-	serverId: string;
-	env: NodeJS.ProcessEnv;
-	stores: KeyStores;
-}): Promise<SigningKey[]> {
-	const forced = forcedStore(options.env);
-	if (forced.kind !== "ok") return [];
-	const order =
-		forced.forced === undefined
-			? [options.stores.keychain, options.stores.file]
-			: [options.stores[forced.forced]];
-	const keys: SigningKey[] = [];
-	for (const store of order) {
-		const loaded = await loadFrom(store, options.serverId);
-		if (loaded.kind === "ok" && !keys.some((key) => key.kid === loaded.key.kid))
-			keys.push(loaded.key);
-	}
-	return keys;
 }
 
 /**

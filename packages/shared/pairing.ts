@@ -3,40 +3,35 @@ import { z } from "zod";
 /**
  * What a pairing link carries and what the pairing procedures answer, shared by the server,
  * the CLI and the clients so they cannot drift. Everything about the link's shape is behind
- * `buildPairUrl` and `readPairQuery`, so carrying something else in it is a change here.
+ * `buildPairUrl` and `readPairQuery`. The link carries a one-time code, never a token.
  */
 
-/** The web client's pairing page. Open in both auth modes. */
+/** The pairing page (`/pair?code=…`). Open in both auth modes. */
 export const PAIR_PATH = "/pair";
 
-const AUTH_TOKEN_PARAM = "auth_token";
-const REFRESH_TOKEN_PARAM = "refresh_token";
+const CODE_PARAM = "code";
 
 /** A token as the procedures accept it: a compact JWS, never longer than 512 characters. */
 export const tokenStringSchema = z.string().min(100).max(512);
 
-/** The pair of tokens a pairing link carries, or a session holds. */
-const tokensSchema = z.object({
-	authToken: tokenStringSchema,
-	refreshToken: tokenStringSchema,
-});
-export type PairTokens = z.infer<typeof tokensSchema>;
+/** A pairing link's one-time code: 128 random bits as 22 base64url characters. */
+export const pairingCodeSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
 
-/** The pairing link for `origin` (`https://box.example.ts.net`): `<origin>/pair?auth_token=…&refresh_token=…`. */
-export function buildPairUrl(origin: string, tokens: PairTokens): string {
+/** A session's pair of tokens, as `redeemPairing` and `refreshSession` return them to the app. */
+const tokensSchema = z.object({ authToken: tokenStringSchema, refreshToken: tokenStringSchema });
+
+/** The pairing link for `origin` (`https://box.example.ts.net`): `<origin>/pair?code=…`. No token. */
+export function buildPairUrl(origin: string, code: string): string {
 	const url = new URL(PAIR_PATH, origin);
-	url.searchParams.set(AUTH_TOKEN_PARAM, tokens.authToken);
-	url.searchParams.set(REFRESH_TOKEN_PARAM, tokens.refreshToken);
+	url.searchParams.set(CODE_PARAM, code);
 	return url.toString();
 }
 
-/** The two tokens in a pairing page's query string (`location.search`), when both are there. */
-export function readPairQuery(search: string): PairTokens | undefined {
-	const params = new URLSearchParams(search);
-	const parsed = tokensSchema.safeParse({
-		authToken: params.get(AUTH_TOKEN_PARAM) ?? undefined,
-		refreshToken: params.get(REFRESH_TOKEN_PARAM) ?? undefined,
-	});
+/** The one-time code in a pairing page's query string (`location.search`), when it is one. */
+export function readPairQuery(search: string): string | undefined {
+	const parsed = pairingCodeSchema.safeParse(
+		new URLSearchParams(search).get(CODE_PARAM) ?? undefined,
+	);
 	return parsed.success ? parsed.data : undefined;
 }
 

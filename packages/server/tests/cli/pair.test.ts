@@ -5,7 +5,7 @@ import { fakeLiveServer } from "../helpers/remote.js";
 import type { Remote } from "../../src/servers/remote.js";
 import { TEST_IDENTITY } from "../helpers/server-info.js";
 
-const TOKENS = { authToken: `a.${"A".repeat(120)}.s`, refreshToken: `r.${"B".repeat(130)}.s` };
+const CODE = "Abcdefghijklmnopqrstuv";
 const INFO = {
 	...TEST_IDENTITY,
 	auth: "jwt",
@@ -27,7 +27,7 @@ function setup(
 				serverInfo: async () => ({ kind: "ok", value: INFO }),
 				createPairing: async () => ({
 					kind: "ok",
-					value: { sessionId: "SSSSSSSSSSSSSSSS", ...TOKENS, expiresInSeconds: 600 },
+					value: { sessionId: "SSSSSSSSSSSSSSSS", code: CODE, expiresInSeconds: 600 },
 				}),
 				pairingStatus: async () => {
 					const state = statuses[Math.min(polls, statuses.length - 1)];
@@ -73,7 +73,8 @@ describe("mdxserve pair", () => {
 		const parsed = new URL(url ?? "");
 		expect(parsed.origin).toBe("http://127.0.0.1:4040");
 		expect(parsed.pathname).toBe("/pair");
-		expect(readPairQuery(parsed.search)).toEqual(TOKENS);
+		expect(readPairQuery(parsed.search)).toBe(CODE);
+		expect([...parsed.searchParams.keys()]).toEqual(["code"]);
 	});
 
 	it("prefers the tailnet https address, and --origin over everything", async () => {
@@ -106,7 +107,7 @@ describe("mdxserve pair", () => {
 		expect(outcome.exitCode).toBe(0);
 		expect(opened).toHaveLength(1);
 		expect(opened[0].startsWith("http://127.0.0.1:4040/pair?")).toBe(true);
-		expect(written.join("\n")).not.toContain(TOKENS.authToken);
+		expect(written.join("\n")).not.toContain(CODE);
 	});
 
 	it("prints the link when the browser cannot be opened", async () => {
@@ -143,7 +144,7 @@ describe("mdxserve pair", () => {
 		const outcome = await run({ json: true }, deps);
 		const printed = JSON.parse(outcome.stdout[0]);
 		expect(printed).toMatchObject({ sessionId: "SSSSSSSSSSSSSSSS", expiresInSeconds: 600 });
-		expect(printed.url).toContain("/pair?auth_token=");
+		expect(printed.url).toContain(`/pair?code=${CODE}`);
 		expect(polls()).toBe(0);
 	});
 
@@ -172,4 +173,25 @@ describe("mdxserve pair", () => {
 			"mdxserve: Too many pairings are waiting or active",
 		]);
 	});
+});
+
+it("never prints a token: the link and the JSON carry only the one-time code", async () => {
+	const { assert, asyncProperty, stringMatching, boolean } = await import("fast-check");
+	await assert(
+		asyncProperty(stringMatching(/^[A-Za-z0-9_-]{22}$/), boolean(), async (code, json) => {
+			const { deps, written } = setup({
+				createPairing: async () => ({
+					kind: "ok",
+					value: { sessionId: "SSSSSSSSSSSSSSSS", code, expiresInSeconds: 600 },
+				}),
+			});
+			const outcome = await runPair({ json, wait: false }, deps);
+			const printed = [...written, ...outcome.stdout, ...outcome.stderr].join("\n");
+			expect(printed).not.toMatch(/eyJ|auth_token|refresh_token/);
+			for (const url of printed.match(/https?:\/\/\S+/g) ?? []) {
+				expect([...new URL(url.replace(/[",}]+$/, "")).searchParams.keys()]).toEqual(["code"]);
+			}
+		}),
+		{ numRuns: 50 },
+	);
 });

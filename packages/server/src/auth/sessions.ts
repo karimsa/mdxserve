@@ -8,7 +8,8 @@ import {
 
 /**
  * One paired device or browser, or a pairing waiting to be redeemed. Times are seconds since
- * the epoch. It holds identifiers and times only: nothing in it can be used to make a token.
+ * the epoch. It holds identifiers, times and the hash of a pairing code: nothing in it can be
+ * used to make a token or to pair.
  */
 export interface Session {
 	id: string;
@@ -16,12 +17,17 @@ export interface Session {
 	state: "pending" | "active";
 	createdAt: number;
 	pairingExpiresAt: number;
+	/**
+	 * The SHA-256 of the pairing code (`secrets.ts`). Kept after the code is redeemed, so a
+	 * second use of the code is recognised as `used`.
+	 */
+	codeHash?: string;
 	redeemedAt?: number;
 	redeemedFrom?: string;
 	transport?: "cookie" | "body";
 	/** The one refresh token id that is valid now. */
 	refreshJti: string;
-	/** Sliding refresh only: the id `refreshJti` replaced, accepted for a short grace. */
+	/** The id `refreshJti` replaced, accepted for `REFRESH_RETRY_GRACE_SECONDS`. */
 	previousRefreshJti?: string;
 	rotatedAt?: number;
 	refreshExpiresAt: number;
@@ -39,10 +45,10 @@ export function prune(list: SessionList, now: number): Session[] {
 
 export type AddPendingResult = { kind: "ok"; list: Session[] } | { kind: "too-many" };
 
-/** Start a pairing: a pending session whose pair of tokens carries `refreshJti`. */
+/** Start a pairing: a pending session that the code with hash `codeHash` redeems. */
 export function addPending(
 	list: SessionList,
-	input: { id: string; label: string; refreshJti: string; now: number },
+	input: { id: string; label: string; codeHash: string; refreshJti: string; now: number },
 ): AddPendingResult {
 	const live = prune(list, input.now);
 	const pending = live.filter((session) => session.state === "pending").length;
@@ -58,6 +64,7 @@ export function addPending(
 				state: "pending",
 				createdAt: input.now,
 				pairingExpiresAt: input.now + PAIRING_WINDOW_SECONDS,
+				codeHash: input.codeHash,
 				refreshJti: input.refreshJti,
 				refreshExpiresAt: input.now + PAIRING_WINDOW_SECONDS,
 			},
@@ -66,22 +73,16 @@ export function addPending(
 }
 
 export type RedeemTransition =
-	| { kind: "ok"; list: Session[]; session: Session }
-	| { kind: "used" }
-	| { kind: "expired" }
-	| { kind: "invalid" };
+	{ kind: "ok"; list: Session[]; session: Session } | { kind: "used" } | { kind: "expired" };
 
 /**
- * Redeem the pairing `id` with the refresh token id its pair carried. The session becomes
- * active with `newJti`, so the pair is never accepted again. A pairing that is gone (ended,
- * or pruned after its window) is `expired` once its window has passed, else `used`.
+ * Redeem the pairing `id`, whose code the caller matched. The session becomes active with
+ * `newJti` and a 30 day refresh token; a second redeem is `used`, one after the window `expired`.
  */
 export function redeem(
 	list: SessionList,
 	input: {
 		id: string;
-		presentedJti: string;
-		issuedAt: number;
 		now: number;
 		newJti: string;
 		from?: string;
@@ -90,13 +91,7 @@ export function redeem(
 	},
 ): RedeemTransition {
 	const session = list.find((candidate) => candidate.id === input.id);
-	if (!session) {
-		return input.now >= input.issuedAt + PAIRING_WINDOW_SECONDS
-			? { kind: "expired" }
-			: { kind: "used" };
-	}
-	if (session.state === "active") return { kind: "used" };
-	if (session.refreshJti !== input.presentedJti) return { kind: "invalid" };
+	if (!session || session.state === "active") return { kind: "used" };
 	if (session.pairingExpiresAt <= input.now) return { kind: "expired" };
 	const redeemed: Session = {
 		...session,
@@ -118,17 +113,17 @@ export function redeem(
 export type RefreshTransition =
 	| { kind: "ok"; list: Session[]; session: Session }
 	| { kind: "unauthorized" }
-	/** Sliding refresh: a replaced refresh token came back after its grace, so the session ends. */
+	/** A replaced refresh token came back after its grace, so the session ends (R5). */
 	| { kind: "reused"; list: Session[] };
 
 /**
- * Refresh the active session `id` with the refresh token id `jti`. With a fixed refresh the
- * session keeps its refresh token and only `lastRefreshAt` changes. With a sliding refresh
- * the session gets `newJti` and a new expiry, and the replaced id is accepted for a grace.
+ * Refresh the active session `id` with the refresh token id `jti`. The session gets `newJti`
+ * and a new 30 day expiry; the replaced id is accepted for a short grace (two tabs refreshing
+ * at once), and presenting it after that ends the session.
  */
 export function refresh(
 	list: SessionList,
-	input: { id: string; jti: string; now: number; slides: boolean; newJti: string },
+	input: { id: string; jti: string; now: number; newJti: string },
 ): RefreshTransition {
 	const session = list.find((candidate) => candidate.id === input.id);
 	if (!session || session.state !== "active" || session.refreshExpiresAt <= input.now) {
@@ -137,19 +132,17 @@ export function refresh(
 	const replace = (next: Session): Session[] =>
 		list.map((candidate) => (candidate.id === input.id ? next : candidate));
 	if (session.refreshJti === input.jti) {
-		const next: Session = input.slides
-			? {
-					...session,
-					previousRefreshJti: session.refreshJti,
-					rotatedAt: input.now,
-					refreshJti: input.newJti,
-					refreshExpiresAt: input.now + REFRESH_TOKEN_SECONDS,
-					lastRefreshAt: input.now,
-				}
-			: { ...session, lastRefreshAt: input.now };
+		const next: Session = {
+			...session,
+			previousRefreshJti: session.refreshJti,
+			rotatedAt: input.now,
+			refreshJti: input.newJti,
+			refreshExpiresAt: input.now + REFRESH_TOKEN_SECONDS,
+			lastRefreshAt: input.now,
+		};
 		return { kind: "ok", session: next, list: replace(next) };
 	}
-	if (input.slides && session.previousRefreshJti === input.jti) {
+	if (session.previousRefreshJti === input.jti) {
 		if ((session.rotatedAt ?? 0) + REFRESH_RETRY_GRACE_SECONDS > input.now) {
 			const next: Session = { ...session, lastRefreshAt: input.now };
 			return { kind: "ok", session: next, list: replace(next) };

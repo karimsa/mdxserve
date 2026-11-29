@@ -10,13 +10,14 @@ import { handleRequest, type RequestContext } from "../../src/http/server.js";
 import { attachRealtime, type Realtime } from "../../src/realtime/server.js";
 import { realtimePeerCheck } from "../../src/http/host.js";
 import { cookieNames, readSocketCredential } from "../../src/http/credentials.js";
-import { mintCliToken, sign } from "../../src/auth/jwt.js";
+import { sign } from "../../src/auth/jwt.js";
+import { hashSecret } from "../../src/auth/secrets.js";
 import { openAuth } from "../../src/auth/open.js";
 import type { AuthService } from "../../src/auth/service.js";
 import { parseAllowHost } from "../../src/host-check/allowlist.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { loopbackHostCheck, makeRequestContext } from "../helpers/http.js";
-import { memoryKeyStore, memorySessionStore } from "../helpers/auth.js";
+import { memoryKeyStore, memorySessionStore, TEST_CLI_SECRET } from "../helpers/auth.js";
 import { TEST_IDENTITY, testServerInfo } from "../helpers/server-info.js";
 import type { SigningKey } from "../../src/auth/jwt.js";
 import { createTRPCClient, httpLink } from "@trpc/client";
@@ -68,10 +69,11 @@ beforeAll(async () => {
 			file: memoryKeyStore({ location: "/memory/auth-key" }),
 		},
 		sessions: memorySessionStore(),
+		cliSecretHash: hashSecret(TEST_CLI_SECRET),
 	});
 	if (opened.kind !== "ok") throw new Error(opened.kind);
 	auth = opened.auth;
-	// The key the stores hold, so the test can mint tokens the way the CLI does.
+	// The key the stores hold, so the test can mint expired and tampered tokens.
 	key = (auth as unknown as { key: SigningKey }).key;
 
 	const allowed = parseAllowHost("docs.example.com");
@@ -140,6 +142,10 @@ function bearer(token: string) {
 	return { authorization: `Bearer ${token}` };
 }
 
+function cliHeader() {
+	return { authorization: `MdxserveCli ${TEST_CLI_SECRET}` };
+}
+
 function cookie(token: string) {
 	return { cookie: `${names.auth}=${token}` };
 }
@@ -151,18 +157,10 @@ function expectNoFixtureNames(answer: Answer) {
 
 /** Pair a browser over HTTP, as the CLI and the /pair page do it, and return its cookies. */
 async function pairBrowser() {
-	const created = await mutate(
-		"createPairing",
-		{ label: "E2E browser" },
-		bearer(await mintCliToken(key, Math.floor(Date.now() / 1000))),
-	);
+	const created = await mutate("createPairing", { label: "E2E browser" }, cliHeader());
 	expect(created.status).toBe(200);
 	const pairing = JSON.parse(created.body).result.data;
-	const redeemed = await mutate("redeemPairing", {
-		authToken: pairing.authToken,
-		refreshToken: pairing.refreshToken,
-		respondWith: "cookie",
-	});
+	const redeemed = await mutate("redeemPairing", { code: pairing.code, respondWith: "cookie" });
 	expect(redeemed.status).toBe(200);
 	const setCookies = redeemed.headers.getSetCookie();
 	const value = (name: string) =>
@@ -220,7 +218,6 @@ describe("refused without a valid auth token (L1, L5, L6)", () => {
 		const expired = await sign(key, {
 			use: "a",
 			sid,
-			gen: 1,
 			iat: now() - 7200,
 			exp: now() - 3600,
 		});
@@ -313,11 +310,10 @@ describe("pairing over HTTP", () => {
 			/; Path=\/; HttpOnly; SameSite=Lax; Max-Age=3600$/,
 		);
 		expect(setCookies.find((line) => line.startsWith(names.refresh))).toMatch(
-			/; Path=\/__mdxserve\/trpc\/refreshSession; HttpOnly; SameSite=Strict; Max-Age=86400$/,
+			/; Path=\/__mdxserve\/trpc\/refreshSession; HttpOnly; SameSite=Strict; Max-Age=2592000$/,
 		);
 		const again = await mutate("redeemPairing", {
-			authToken: pairing.authToken,
-			refreshToken: pairing.refreshToken,
+			code: pairing.code,
 			respondWith: "cookie",
 		});
 		expect(again.status).toBe(409);
@@ -326,7 +322,7 @@ describe("pairing over HTTP", () => {
 			headers: { accept: "text/html", ...cookie(authCookie) },
 		});
 		expect(page.body).toMatch(/data-auth-seconds-left="(3600|3599)"/);
-		expect(page.body).toMatch(/data-session-seconds-left="(86400|86399)"/);
+		expect(page.body).toMatch(/data-session-seconds-left="(2592000|2591999)"/);
 		const tree = await request(query("getDocTree", {}), { headers: cookie(authCookie) });
 		expect(tree.status).toBe(200);
 		expect(tree.body).toContain("vault-of-notes");
@@ -342,7 +338,7 @@ describe("pairing over HTTP", () => {
 			true,
 		);
 
-		const cli = bearer(await mintCliToken(key, Math.floor(Date.now() / 1000)));
+		const cli = cliHeader();
 		const sessions = JSON.parse((await request(query("listSessions"), { headers: cli })).body)
 			.result.data.sessions;
 		const sid = JSON.parse(Buffer.from(authCookie.split(".")[1], "base64url").toString()).sid;
@@ -370,17 +366,22 @@ describe("pairing over HTTP", () => {
 		expect((await client.refreshSession.mutate({})).tokens).toBeNull();
 	});
 
+	it("takes only a code: the old link's tokens are not an input redeemPairing accepts", async () => {
+		const { redeemed } = await pairBrowser();
+		const old = await mutate("redeemPairing", {
+			authToken: "a".repeat(120),
+			refreshToken: "b".repeat(120),
+			respondWith: "cookie",
+		});
+		expect(old.status).toBe(400);
+		expect(redeemed.tokens).toBeNull();
+	});
+
 	it("pairs the app with the tokens in the body and a Bearer header", async () => {
-		const created = await mutate(
-			"createPairing",
-			{},
-			bearer(await mintCliToken(key, Math.floor(Date.now() / 1000))),
-		);
+		const created = await mutate("createPairing", {}, cliHeader());
 		const pairing = JSON.parse(created.body).result.data;
 		const redeemed = await mutate("redeemPairing", {
-			...pairing,
-			sessionId: undefined,
-			expiresInSeconds: undefined,
+			code: pairing.code,
 			respondWith: "body",
 			deviceName: "Phone",
 		});
@@ -390,7 +391,9 @@ describe("pairing over HTTP", () => {
 			(await request(query("getDocTree", {}), { headers: bearer(tokens.authToken) })).status,
 		).toBe(200);
 		const refreshed = await mutate("refreshSession", { refreshToken: tokens.refreshToken });
-		expect(JSON.parse(refreshed.body).result.data.tokens.refreshToken).toBe(tokens.refreshToken);
+		const replaced = JSON.parse(refreshed.body).result.data.tokens.refreshToken;
+		expect(replaced).not.toBe(tokens.refreshToken);
+		expect((await mutate("refreshSession", { refreshToken: replaced })).status).toBe(200);
 	});
 
 	it("refuses createPairing without a CLI token, with a session's token, and from a Host that is not this machine (P2)", async () => {
@@ -398,7 +401,6 @@ describe("pairing over HTTP", () => {
 		expect((await mutate("createPairing", {})).status).toBe(401);
 		expect((await mutate("createPairing", {}, cookie(authCookie))).status).toBe(403);
 		expect((await mutate("createPairing", {}, bearer(authCookie))).status).toBe(403);
-		const cliToken = await mintCliToken(key, Math.floor(Date.now() / 1000));
 		const fromProxy = await new Promise<number>((resolve) => {
 			const outgoing = http.request(
 				`${base}/__mdxserve/trpc/createPairing`,
@@ -407,7 +409,7 @@ describe("pairing over HTTP", () => {
 					headers: {
 						host: "docs.example.com",
 						"content-type": "application/json",
-						...bearer(cliToken),
+						...cliHeader(),
 					},
 				},
 				(response) => {
@@ -433,9 +435,11 @@ describe("pairing over HTTP", () => {
 	it("writes no token to stdout or stderr (N5)", async () => {
 		const { authCookie, refreshCookie, pairing } = await pairBrowser();
 		const output = logged.join("\n");
-		for (const token of [authCookie, refreshCookie, pairing.authToken, pairing.refreshToken]) {
+		for (const token of [authCookie, refreshCookie]) {
 			expect(output).not.toContain(token.split(".")[2]);
 		}
+		expect(output).not.toContain(pairing.code);
+		expect(output).not.toContain(TEST_CLI_SECRET);
 	});
 });
 
