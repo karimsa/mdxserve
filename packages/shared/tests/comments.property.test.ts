@@ -42,15 +42,23 @@ const stepArb = fc.oneof(
 	fc.record({ kind: fc.constant("resolve" as const), threadId: idArb, resolved: fc.boolean() }),
 );
 
-/** Random-looking but repeatable ids, drawn again on a clash as the server's are. */
+/**
+ * Repeatable ids from a small range, so clashes happen and are drawn again as the server's are;
+ * after a few tries it falls back to a fresh counter, so a long run of adds cannot exhaust it.
+ */
 function seededContext(seed: number): EditContext {
 	let state = seed;
+	let fresh = 0;
 	return {
 		newId(taken) {
-			for (;;) {
+			for (let attempt = 0; attempt < 8; attempt++) {
 				state = (state * 1103515245 + 12345) % 2147483648;
 				const id = `n${state % 7}`;
 				if (!taken.has(id)) return id;
+			}
+			for (;;) {
+				fresh += 1;
+				if (!taken.has(`f${fresh}`)) return `f${fresh}`;
 			}
 		},
 		now: () => "2026-11-29T12:00:00.000Z",
