@@ -138,10 +138,11 @@ export async function handleRequest(
 		: { kind: "unrestricted" };
 	const locked = caller.kind === "anonymous";
 	if (ctx.auth) res.setHeader("Referrer-Policy", "no-referrer");
+	const nowSeconds = Math.floor(Date.now() / 1000);
 	const authSecondsLeft =
-		caller.kind === "session"
-			? Math.max(0, caller.expiresAt - Math.floor(Date.now() / 1000))
-			: undefined;
+		caller.kind === "session" ? Math.max(0, caller.expiresAt - nowSeconds) : undefined;
+	const sessionSecondsLeft =
+		caller.kind === "session" ? Math.max(0, caller.sessionExpiresAt - nowSeconds) : undefined;
 
 	const shell = (route: Route, metadata?: DocumentMetadata) => {
 		// A page without a session says nothing about what is mounted.
@@ -154,6 +155,7 @@ export async function handleRequest(
 			auth: ctx.auth ? "jwt" : "none",
 			serverName: identity.name,
 			authSecondsLeft,
+			sessionSecondsLeft,
 		});
 	};
 

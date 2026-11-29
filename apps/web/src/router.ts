@@ -63,6 +63,8 @@ export const shellInfo: {
 	serverName: string;
 	/** Seconds this page's auth token had left when the shell was served. */
 	authSecondsLeft: number | null;
+	/** Seconds this browser's pairing had left when the shell was served. */
+	sessionSecondsLeft: number | null;
 } = {
 	rootCount: null,
 	sameMachine: false,
@@ -70,6 +72,7 @@ export const shellInfo: {
 	auth: "none",
 	serverName: "mdxserve",
 	authSecondsLeft: null,
+	sessionSecondsLeft: null,
 };
 
 function mapRoots(data: DocTreeOutput): RootTree[] {

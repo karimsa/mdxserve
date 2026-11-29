@@ -9,6 +9,7 @@ import { ToastStack } from "./ui/Toast";
 import { shellInfo, type Route } from "./router";
 import { installStaleBuildReload } from "./stale-build";
 import { isAuthRoute, type AuthRoute } from "./auth/page";
+import { startBrowserSession } from "./auth/session";
 
 // The pairing and "not paired" pages are their own chunk: a paired browser never loads them.
 const AuthView = lazy(() => import("./auth/AuthView"));
@@ -25,6 +26,8 @@ function parseInitialRoute(): Route | AuthRoute {
 	if (el.dataset.serverName) shellInfo.serverName = el.dataset.serverName;
 	const secondsLeft = Number.parseInt(el.dataset.authSecondsLeft ?? "", 10);
 	shellInfo.authSecondsLeft = Number.isFinite(secondsLeft) ? secondsLeft : null;
+	const sessionLeft = Number.parseInt(el.dataset.sessionSecondsLeft ?? "", 10);
+	shellInfo.sessionSecondsLeft = Number.isFinite(sessionLeft) ? sessionLeft : null;
 	try {
 		return JSON.parse(el.textContent) as Route | AuthRoute;
 	} catch {
@@ -56,6 +59,7 @@ function main() {
 		return;
 	}
 
+	startBrowserSession(shellInfo);
 	root.render(
 		<QueryClientProvider client={queryClient}>
 			<MotionConfig reducedMotion="user">

@@ -124,6 +124,14 @@ describe("the locked page", () => {
 		expect(text).toContain("mdxserve pair --open");
 	});
 
+	it("says to pair again when this tab's session found its pairing ended, once", async () => {
+		sessionStorage.setItem("mdxserve:session-ended", "1");
+		refreshSession.mockRejectedValue(trpcError("UNAUTHORIZED", "This browser is not paired."));
+		expect(await render("locked")).toContain("Pair again at your computer");
+		expect(sessionStorage.getItem("mdxserve:session-ended")).toBeNull();
+		expect(await render("locked")).toContain("This browser is not paired with");
+	});
+
 	it("says to pair again when the pairing ended (R3), and warns on plain HTTP off this computer", async () => {
 		vi.stubGlobal("location", { ...location, protocol: "http:", hostname: "192.168.1.20" });
 		refreshSession.mockRejectedValue(

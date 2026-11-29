@@ -84,7 +84,17 @@ interface ProcedureMeta {
 export const PAIRING_REQUIRED_MESSAGE =
 	"This server requires pairing. On its computer run: mdxserve pair";
 
-const trpc = initTRPC.context<ApiContext>().meta<ProcedureMeta>().create();
+// An error answer keeps its message and code and never carries a stack trace: tRPC adds one
+// outside production, and its frames name this machine's files to whoever asked, paired or not.
+const trpc = initTRPC
+	.context<ApiContext>()
+	.meta<ProcedureMeta>()
+	.create({
+		errorFormatter({ shape }) {
+			const { stack: _, ...data } = shape.data;
+			return { ...shape, data };
+		},
+	});
 
 export const router = trpc.router;
 /** @internal Exported for its tests. */

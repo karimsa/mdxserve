@@ -322,6 +322,11 @@ describe("pairing over HTTP", () => {
 		});
 		expect(again.status).toBe(409);
 
+		const page = await request(encodeURI(docPath()), {
+			headers: { accept: "text/html", ...cookie(authCookie) },
+		});
+		expect(page.body).toMatch(/data-auth-seconds-left="(3600|3599)"/);
+		expect(page.body).toMatch(/data-session-seconds-left="(86400|86399)"/);
 		const tree = await request(query("getDocTree", {}), { headers: cookie(authCookie) });
 		expect(tree.status).toBe(200);
 		expect(tree.body).toContain("vault-of-notes");
