@@ -97,6 +97,11 @@ export function ServersProvider({
 	/** The list as storage last accepted it. */
 	const saved = useRef<KnownServer[]>([]);
 	const writing = useRef<Promise<void>>(Promise.resolve());
+	/** How many changes were made, and the ones whose write has not settled yet. */
+	const changes = useRef(0);
+	const waiting = useRef<
+		Array<{ generation: number; resolve: (failure: string | undefined) => void }>
+	>([]);
 	const hasLoaded = useRef(false);
 
 	useEffect(() => {
@@ -121,22 +126,42 @@ export function ServersProvider({
 		};
 	}, [storage]);
 
-	/** Apply a change and queue its write; the promise says why the write failed, if it did. */
+	/**
+	 * Apply a change and queue its write. The promise settles once the change's fate is known:
+	 * undefined when a write that carries it is saved, or why not when it was put back. A failed
+	 * write with a newer change queued settles nothing yet, since that write carries this change too.
+	 */
 	const change = useCallback(
 		(next: (current: KnownServer[]) => KnownServer[]): Promise<string | undefined> => {
 			latest.current = next(latest.current);
+			const generation = ++changes.current;
 			setServers(latest.current);
 			setPendingWrites((count) => count + 1);
-			let failure: string | undefined;
+			const settled = new Promise<string | undefined>((resolve) => {
+				waiting.current.push({ generation, resolve });
+			});
+			/** Settle every change up to `upTo`, the newest one the write carried. */
+			const settle = (upTo: number, failure: string | undefined) => {
+				const [done, rest] = [
+					waiting.current.filter((waiter) => waiter.generation <= upTo),
+					waiting.current.filter((waiter) => waiter.generation > upTo),
+				];
+				waiting.current = rest;
+				for (const waiter of done) waiter.resolve(failure);
+			};
 			writing.current = writing.current.then(() => {
 				const list = latest.current;
+				const carried = changes.current;
 				return saveServers(storage, list)
 					.then(
 						() => {
 							saved.current = list;
 							setProblem(undefined);
+							settle(carried, undefined);
 						},
 						(error: unknown) => {
+							const failure = `The change was not saved on this device: ${String(error)}`;
+							setProblem(failure);
 							// A newer change is queued: its write carries this one too, so keep both on
 							// screen and let it try. Otherwise go back to what storage holds, so the
 							// screen never shows a change a restart would lose.
@@ -144,14 +169,13 @@ export function ServersProvider({
 								latest.current = saved.current;
 								setServers(saved.current);
 								setRevertCount((count) => count + 1);
+								settle(carried, failure);
 							}
-							failure = `The change was not saved on this device: ${String(error)}`;
-							setProblem(failure);
 						},
 					)
 					.finally(() => setPendingWrites((count) => count - 1));
 			});
-			return writing.current.then(() => failure);
+			return settled;
 		},
 		[storage],
 	);
