@@ -26,7 +26,7 @@ function rowList(rows: readonly number[]): string {
 
 /**
  * What is wrong with how a `DataTable`'s rows are identified, from its checked props. A row's
- * id is what a comment on one of its cells is found by (`@mdxserve/shared/cell-anchor`), so
+ * id is what a comment on one of its cells is found by (`packages/shared/cell-anchor.ts`), so
  * these read the rows exactly as the resolver does. Props that do not form a table say nothing:
  * their own diagnostics already did. Every fallback keeps the table rendering as before.
  */
