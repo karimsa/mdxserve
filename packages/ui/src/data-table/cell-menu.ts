@@ -1,7 +1,7 @@
 import { createContext, type ComponentType, type ReactNode } from "react";
 import type { InlineNode } from "@mdxserve/client/document/tree-types";
 import { visibleText } from "../document/visible-text";
-import { formatValue, type Column, type Value } from "./model";
+import { byteUnits, formatValue, timeUnits, unitFactor, type Column, type Value } from "./model";
 
 /*
  * The menu a touch and hold on a table cell raises in the app: it acts on the whole cell. What
@@ -57,38 +57,73 @@ function linksOf(
 	return found;
 }
 
-/** A percent as the table shows it (`formatValue`: 12 significant digits), without grouping or the sign. */
-const PERCENT_NUMBER = new Intl.NumberFormat("en-US", {
+/**
+ * A value copied in a form of its own: up to 12 significant digits (the table's percent
+ * precision, which keeps floating point noise such as 0.30000000000000004 out), no grouping, never
+ * in scientific notation, trailing zeros dropped.
+ */
+const PLAIN_NUMBER = new Intl.NumberFormat("en-US", {
 	maximumSignificantDigits: 12,
 	useGrouping: false,
 });
 
 /**
- * The value's other forms, after the text the cell shows, each with what it is called: the
- * number as JavaScript writes it (no grouping, no currency sign); for a percent, the percentage
- * as shown without its sign and then the fraction the data holds; for time and bytes, the value
- * in its column's own unit. None for text.
+ * The time units a duration is copied in, by the name its item spells out. Weeks and years are
+ * left out: nobody counts a table's durations in them, and `ms` takes a year as 365.25 days.
  */
-function rawForms(value: number, column: Column): { title: string; text: string }[] {
+const TIME_UNIT_NAMES: Record<string, string> = {
+	ms: "milliseconds",
+	s: "seconds",
+	m: "minutes",
+	h: "hours",
+	d: "days",
+};
+
+/**
+ * The value's other forms, after the text the cell shows, each with what it is called and
+ * whether it is offered even when it copies what an earlier item does: the number as JavaScript
+ * writes it (no grouping, no currency sign); for a percent, the percentage as shown without its
+ * sign and then the fraction the data holds; for time and bytes, the value in every unit, smallest
+ * first, converted with the table's own factors (`unitFactor`), so each unit is always there.
+ * None for text.
+ */
+function rawForms(
+	value: number,
+	column: Column,
+): { title: string; text: string; always?: boolean }[] {
 	switch (column.type) {
 		case "text":
 			return [];
 		case "time":
-		case "bytes":
-			return [{ title: `Copy in ${column.unit}`, text: `${String(value)} ${column.unit}` }];
+		case "bytes": {
+			const { type } = column;
+			const base = unitFactor(type, column.unit);
+			const units =
+				type === "time" ? timeUnits.filter((unit) => unit in TIME_UNIT_NAMES) : byteUnits;
+			return units.map((unit) => ({
+				title:
+					type === "time"
+						? `Copy ${TIME_UNIT_NAMES[unit]}`
+						: unit === "B"
+							? "Copy bytes"
+							: `Copy ${unit}`,
+				text: `${PLAIN_NUMBER.format((value * base) / unitFactor(type, unit))} ${unit}`,
+				always: true,
+			}));
+		}
 		case "percent":
 			return [
-				{ title: "Copy Number", text: PERCENT_NUMBER.format(value * 100) },
-				{ title: "Copy Fraction", text: String(value) },
+				{ title: "Copy percentage", text: PLAIN_NUMBER.format(value * 100) },
+				{ title: "Copy fraction", text: String(value) },
 			];
 		default:
-			return [{ title: "Copy Number", text: String(value) }];
+			return [{ title: "Copy number", text: String(value) }];
 	}
 }
 
 /**
- * The menu of a body cell: Copy (the text the cell shows), the value's other forms where they
- * differ from it (`rawForms`), and Open Link and Copy Link for each link. Empty (no menu) for a cell that shows
+ * The menu of a body cell: Copy text (the text the cell shows), the value's other forms
+ * (`rawForms`), and Open link and Copy link for each link. Empty (no menu) for a cell that shows
  * nothing. `nodes` are a Markdown cell's inline nodes when the cell draws them, its Copy their
  * `visibleText` (`footnotes` are the document's footnote numbers); `unit` is the unit a time or
  * bytes column is shown in.
@@ -111,11 +146,19 @@ export function cellMenuItems({
 	).trim();
 	if (shown === "") return [];
 	const items: CellMenuItem[] = [
-		{ title: "Copy", subtitle: shown, icon: "doc.on.doc", action: { kind: "copy", text: shown } },
+		{
+			title: "Copy text",
+			subtitle: shown,
+			icon: "doc.on.doc",
+			action: { kind: "copy", text: shown },
+		},
 	];
 	// Each form once: one that copies what an earlier item copies is left out.
 	for (const form of typeof value === "number" ? rawForms(value, column) : []) {
-		if (items.some((item) => item.action.kind === "copy" && item.action.text === form.text))
+		if (
+			!form.always &&
+			items.some((item) => item.action.kind === "copy" && item.action.text === form.text)
+		)
 			continue;
 		items.push({
 			title: form.title,
@@ -127,13 +170,13 @@ export function cellMenuItems({
 	for (const link of nodes ? linksOf(nodes, footnotes) : []) {
 		items.push(
 			{
-				title: "Open Link",
+				title: "Open link",
 				subtitle: link.text,
 				icon: "safari",
 				action: { kind: "open", href: link.href },
 			},
 			{
-				title: "Copy Link",
+				title: "Copy link",
 				subtitle: link.href,
 				icon: "link",
 				action: { kind: "copy", text: link.href },
@@ -144,8 +187,8 @@ export function cellMenuItems({
 }
 
 /**
- * The menu of a header cell: Copy (`shown`, the text the header draws; none when that is empty)
- * and the sort orders, the current one checked, with Clear Sort when the column is sorted. A tap
+ * The menu of a header cell: Copy text (`shown`, the text the header draws; none when that is
+ * empty) and the sort orders, the current one checked, with Clear sort when the column is sorted. A tap
  * still cycles the sort.
  */
 export function headerMenuItems(
@@ -155,27 +198,27 @@ export function headerMenuItems(
 	const items: CellMenuItem[] = [];
 	if (shown !== "")
 		items.push({
-			title: "Copy",
+			title: "Copy text",
 			subtitle: shown,
 			icon: "doc.on.doc",
 			action: { kind: "copy", text: shown },
 		});
 	items.push(
 		{
-			title: "Sort Ascending",
+			title: "Sort ascending",
 			icon: "arrow.up",
 			checked: sort !== null && !sort.descending,
 			action: { kind: "sort", descending: false },
 		},
 		{
-			title: "Sort Descending",
+			title: "Sort descending",
 			icon: "arrow.down",
 			checked: sort?.descending === true,
 			action: { kind: "sort", descending: true },
 		},
 	);
 	if (sort !== null)
-		items.push({ title: "Clear Sort", icon: "xmark", action: { kind: "sort", descending: null } });
+		items.push({ title: "Clear sort", icon: "xmark", action: { kind: "sort", descending: null } });
 	return items;
 }
 

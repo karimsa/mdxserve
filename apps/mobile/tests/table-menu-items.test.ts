@@ -20,68 +20,90 @@ const column = <Type extends Column["type"]>(type: Type, extra: object = {}) =>
 describe("cellMenuItems for the builtin's columns", () => {
 	it("copies text as shown, and nothing else", () => {
 		expect(listed(cellMenuItems({ column: column("text"), value: "Gamma ray" }))).toEqual([
-			"Copy: Gamma ray",
+			"Copy text: Gamma ray",
 		]);
 	});
 
 	it("adds a number's raw form only when grouping makes it differ", () => {
 		expect(listed(cellMenuItems({ column: column("number"), value: 1234.5 }))).toEqual([
-			"Copy: 1,234.5",
-			"Copy Number: 1234.5",
+			"Copy text: 1,234.5",
+			"Copy number: 1234.5",
 		]);
-		expect(listed(cellMenuItems({ column: column("number"), value: 42 }))).toEqual(["Copy: 42"]);
+		expect(listed(cellMenuItems({ column: column("number"), value: 42 }))).toEqual([
+			"Copy text: 42",
+		]);
 	});
 
 	it("copies currency as shown and as a number", () => {
 		expect(
 			listed(cellMenuItems({ column: column("currency", { currency: "USD" }), value: 1234.5 })),
-		).toEqual(["Copy: $1,234.50", "Copy Number: 1234.5"]);
+		).toEqual(["Copy text: $1,234.50", "Copy number: 1234.5"]);
 		expect(
 			listed(cellMenuItems({ column: column("currency", { currency: "USD" }), value: -3 })),
-		).toEqual(["Copy: -$3.00", "Copy Number: -3"]);
+		).toEqual(["Copy text: -$3.00", "Copy number: -3"]);
 	});
 
 	it("copies a percent as shown, as the number shown without the sign, and as the fraction", () => {
 		const percent = column("percent");
 		expect(listed(cellMenuItems({ column: percent, value: 0.15 }))).toEqual([
-			"Copy: 15%",
-			"Copy Number: 15",
-			"Copy Fraction: 0.15",
+			"Copy text: 15%",
+			"Copy percentage: 15",
+			"Copy fraction: 0.15",
 		]);
 		expect(listed(cellMenuItems({ column: percent, value: 0.125 }))).toEqual([
-			"Copy: 12.5%",
-			"Copy Number: 12.5",
-			"Copy Fraction: 0.125",
+			"Copy text: 12.5%",
+			"Copy percentage: 12.5",
+			"Copy fraction: 0.125",
 		]);
 		expect(listed(cellMenuItems({ column: percent, value: -0.15 }))).toEqual([
-			"Copy: -15%",
-			"Copy Number: -15",
-			"Copy Fraction: -0.15",
+			"Copy text: -15%",
+			"Copy percentage: -15",
+			"Copy fraction: -0.15",
 		]);
 		// Shown rounded to 12 digits: the number is the shown one, the fraction keeps every digit.
 		expect(listed(cellMenuItems({ column: percent, value: 0.123456789012345 }))).toEqual([
-			"Copy: 12.3456789012%",
-			"Copy Number: 12.3456789012",
-			"Copy Fraction: 0.123456789012345",
+			"Copy text: 12.3456789012%",
+			"Copy percentage: 12.3456789012",
+			"Copy fraction: 0.123456789012345",
 		]);
 		// No grouping in the number; a form equal to an earlier one is left out.
 		expect(listed(cellMenuItems({ column: percent, value: 1500 }))).toEqual([
-			"Copy: 150,000%",
-			"Copy Number: 150000",
-			"Copy Fraction: 1500",
+			"Copy text: 150,000%",
+			"Copy percentage: 150000",
+			"Copy fraction: 1500",
 		]);
 		expect(listed(cellMenuItems({ column: percent, value: 0 }))).toEqual([
-			"Copy: 0%",
-			"Copy Number: 0",
+			"Copy text: 0%",
+			"Copy percentage: 0",
 		]);
 	});
 
-	it("copies time and bytes as shown, in the reader's unit, and in the column's own unit", () => {
+	it("copies a duration as shown and in every unit, spelled out, smallest first", () => {
 		expect(
 			listed(cellMenuItems({ column: column("time", { unit: "ms" }), value: 1500, unit: "s" })),
-		).toEqual(["Copy: 1.5 s", "Copy in ms: 1500 ms"]);
-		expect(listed(cellMenuItems({ column: column("bytes", { unit: "B" }), value: 512 }))).toEqual([
-			"Copy: 512 B",
+		).toEqual([
+			"Copy text: 1.5 s",
+			"Copy milliseconds: 1500 ms",
+			"Copy seconds: 1.5 s",
+			"Copy minutes: 0.025 m",
+			"Copy hours: 0.000416666666667 h",
+			"Copy days: 0.0000173611111111 d",
+		]);
+		// A column in seconds converts from seconds.
+		expect(
+			listed(cellMenuItems({ column: column("time", { unit: "s" }), value: 90 })).slice(1, 4),
+		).toEqual(["Copy milliseconds: 90000 ms", "Copy seconds: 90 s", "Copy minutes: 1.5 m"]);
+	});
+
+	it("copies a size as shown and in every unit, by the table's own factor, smallest first", () => {
+		expect(listed(cellMenuItems({ column: column("bytes", { unit: "B" }), value: 1536 }))).toEqual([
+			"Copy text: 1,536 B",
+			"Copy bytes: 1536 B",
+			"Copy KB: 1.5 KB",
+			"Copy MB: 0.00146484375 MB",
+			"Copy GB: 0.00000143051147461 GB",
+			"Copy TB: 0.00000000139698386192 TB",
+			"Copy PB: 0.00000000000136424205266 PB",
 		]);
 	});
 
@@ -103,9 +125,9 @@ describe("cellMenuItems for a Markdown cell", () => {
 		];
 		const items = cellMenuItems({ column: column("text"), value: "ignored", nodes });
 		expect(listed(items)).toEqual([
-			"Copy: Alpha on the site with a  bagain",
-			"Open Link: the site",
-			"Copy Link: https://example.com/",
+			"Copy text: Alpha on the site with a  bagain",
+			"Open link: the site",
+			"Copy link: https://example.com/",
 		]);
 		expect(items.map((item) => item.icon)).toEqual(["doc.on.doc", "safari", "link"]);
 		expect(items[1].action).toEqual({ kind: "open", href: "https://example.com/" });
@@ -127,12 +149,12 @@ describe("cellMenuItems for a Markdown cell", () => {
 					nodes: [text("Press "), kbd as unknown as InlineNode],
 				}),
 			),
-		).toEqual(["Copy: Press Enter"]);
+		).toEqual(["Copy text: Press Enter"]);
 		expect(
 			listed(
 				cellMenuItems({ column: column("text"), value: "", nodes: [kbd as unknown as InlineNode] }),
 			),
-		).toEqual(["Copy: Enter"]);
+		).toEqual(["Copy text: Enter"]);
 	});
 
 	it("opens and copies an HTML anchor's link as a Markdown link's", () => {
@@ -144,9 +166,9 @@ describe("cellMenuItems for a Markdown cell", () => {
 			children: [text("Example")],
 		} as unknown as InlineNode;
 		expect(listed(cellMenuItems({ column: column("text"), value: "", nodes: [anchor] }))).toEqual([
-			"Copy: Example",
-			"Open Link: Example",
-			"Copy Link: https://example.com/a",
+			"Copy text: Example",
+			"Open link: Example",
+			"Copy link: https://example.com/a",
 		]);
 	});
 
@@ -179,19 +201,43 @@ describe("cellMenuItems for a Markdown cell", () => {
 					footnotes: new Map([["a", 2]]),
 				}),
 			),
-		).toEqual(["Copy: Cited[2]"]);
+		).toEqual(["Copy text: Cited[2]"]);
 		expect(listed(cellMenuItems({ column: column("text"), value: "", nodes }))).toEqual([
-			"Copy: Cited[?]",
+			"Copy text: Cited[?]",
 		]);
 	});
 
 	it("offers a typed cell's other forms beside its own text", () => {
 		expect(
 			listed(cellMenuItems({ column: column("percent"), value: 0.125, nodes: [text("12.5%")] })),
-		).toEqual(["Copy: 12.5%", "Copy Number: 12.5", "Copy Fraction: 0.125"]);
+		).toEqual(["Copy text: 12.5%", "Copy percentage: 12.5", "Copy fraction: 0.125"]);
 		expect(
 			listed(cellMenuItems({ column: column("number"), value: 42, nodes: [text("42")] })),
-		).toEqual(["Copy: 42"]);
+		).toEqual(["Copy text: 42"]);
+	});
+});
+
+describe("every item's title", () => {
+	it("is in sentence case: only its first letter capitalized, besides a size's unit", () => {
+		const nodes: InlineNode[] = [
+			{ type: "link", href: "https://example.com/", title: null, children: [text("site")] },
+		];
+		const all = [
+			...cellMenuItems({
+				column: column("percent"),
+				value: 0.125,
+				nodes: [text("12.5%"), ...nodes],
+			}),
+			...cellMenuItems({ column: column("time", { unit: "ms" }), value: 1500 }),
+			...cellMenuItems({ column: column("bytes", { unit: "B" }), value: 1536 }),
+			...cellMenuItems({ column: column("currency", { currency: "USD" }), value: 3 }),
+			...headerMenuItems("Count", { descending: false }),
+		];
+		for (const item of all) {
+			const [first, ...rest] = item.title.split(" ");
+			expect(first).toMatch(/^[A-Z][a-z]*$/);
+			for (const word of rest) expect(word).toMatch(/^(?:[a-z]+|[KMGTP]B)$/);
+		}
 	});
 });
 
@@ -200,9 +246,9 @@ describe("headerMenuItems", () => {
 		expect(
 			headerMenuItems("Count", null).map((item) => [item.title, item.checked ?? false]),
 		).toEqual([
-			["Copy", false],
-			["Sort Ascending", false],
-			["Sort Descending", false],
+			["Copy text", false],
+			["Sort ascending", false],
+			["Sort descending", false],
 		]);
 		expect(
 			headerMenuItems("Count", { descending: true }).map((item) => [
@@ -210,18 +256,18 @@ describe("headerMenuItems", () => {
 				item.checked ?? false,
 			]),
 		).toEqual([
-			["Copy", false],
-			["Sort Ascending", false],
-			["Sort Descending", true],
-			["Clear Sort", false],
+			["Copy text", false],
+			["Sort ascending", false],
+			["Sort descending", true],
+			["Clear sort", false],
 		]);
 		expect(headerMenuItems("Count", null)[0].action).toEqual({ kind: "copy", text: "Count" });
 	});
 
 	it("has no Copy for a header that shows no text, and still sorts", () => {
 		expect(headerMenuItems("", null).map((item) => item.title)).toEqual([
-			"Sort Ascending",
-			"Sort Descending",
+			"Sort ascending",
+			"Sort descending",
 		]);
 	});
 });

@@ -152,7 +152,7 @@ describe("a table cell's Copy over generated inline content", () => {
 				const drawn = menus.map((menu) => drawnText(menu).trim());
 				const copied = menus.map((menu) => {
 					const [first] = menu.props.items as { title: string; subtitle?: string }[];
-					return first?.title === "Copy" ? (first.subtitle ?? "") : "";
+					return first?.title === "Copy text" ? (first.subtitle ?? "") : "";
 				});
 				expect(copied).toEqual(drawn);
 				// The header always has its sort items; the body cell has a menu only when it shows text.

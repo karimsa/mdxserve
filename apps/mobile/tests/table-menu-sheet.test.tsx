@@ -39,9 +39,9 @@ const TREE = {
 					type: "table",
 					id: "sheet",
 					persist: false,
-					align: [null, null],
-					head: [[text("Name")], [text("Share")]],
-					rows: [[[text("Alpha")], [text("12.5%")]]],
+					align: [null, null, null],
+					head: [[text("Name")], [text("Share")], [text("Time")]],
+					rows: [[[text("Alpha")], [text("12.5%")], [text("1500ms")]]],
 				} as BlockNode,
 			],
 		},
@@ -69,17 +69,17 @@ describe("a table cell's menu without the ContextMenu module", () => {
 			</ClipboardContext>,
 		);
 		const cells = screen.getAllByTestId("cell-menu", { includeHiddenElements: true });
-		// The two body cells; the headers keep their own press.
-		expect(cells).toHaveLength(2);
+		// The three body cells; the headers keep their own press.
+		expect(cells).toHaveLength(3);
 		await fireEvent(cells[1], "longPress");
 		const [options, choose] = sheet.mock.calls[0] as unknown as [
 			{ options: string[]; cancelButtonIndex: number },
 			(index: number) => void,
 		];
 		expect(options.options).toEqual([
-			"Copy: 12.5%",
-			"Copy Number: 12.5",
-			"Copy Fraction: 0.125",
+			"Copy text: 12.5%",
+			"Copy percentage: 12.5",
+			"Copy fraction: 0.125",
 			"Comment",
 			"Cancel",
 		]);
@@ -88,6 +88,23 @@ describe("a table cell's menu without the ContextMenu module", () => {
 		expect(copyText).toHaveBeenCalledWith("0.125");
 		await act(async () => choose(3));
 		expect(startThread).toHaveBeenCalledWith({ heading: "Guide", block: "12.5%", quote: "12.5%" });
+		// A duration's every unit, as the context menu has them.
+		await fireEvent(cells[2], "longPress");
+		const [durations, chooseDuration] = sheet.mock.calls[1] as unknown as [
+			{ options: string[] },
+			(index: number) => void,
+		];
+		expect(durations.options).toEqual([
+			"Copy text: 1.5 s",
+			"Copy milliseconds: 1500 ms",
+			"Copy seconds: 1.5 s",
+			"Copy minutes: 0.025 m",
+			"Copy hours: 0.000416666666667 h",
+			"Copy days: 0.0000173611111111 d",
+			"Cancel",
+		]);
+		await act(async () => chooseDuration(3));
+		expect(copyText).toHaveBeenLastCalledWith("0.025 m");
 		sheet.mockRestore();
 	});
 });

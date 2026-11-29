@@ -4,7 +4,13 @@ import { captureAnchor, normalizeText, resolveAnchor } from "@mdxserve/client/co
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { DocumentTree, InlineNode } from "@mdxserve/client/document/tree-types";
 import { cellMenuItems } from "@mdxserve/ui/data-table/cell-menu";
-import { formatValue, parseBound, type Column } from "@mdxserve/ui/data-table/model";
+import {
+	byteUnits,
+	formatValue,
+	parseBound,
+	unitFactor,
+	type Column,
+} from "@mdxserve/ui/data-table/model";
 import { wholeCellAnchor } from "../src/table-menu/cell-anchor";
 
 /*
@@ -52,23 +58,39 @@ describe("cellMenuItems over generated cells", () => {
 				({ column, value, unit }: { column: Column; value: number; unit?: string }) => {
 					const items = cellMenuItems({ column, value, unit });
 					expect(items[0]).toMatchObject({
-						title: "Copy",
+						title: "Copy text",
 						action: { kind: "copy", text: formatValue(value, column, unit).trim() },
 					});
 					const copies = items.map((item) =>
 						item.action.kind === "copy" ? item.action.text : null,
 					);
+					if (column.type === "time" || column.type === "bytes") {
+						// One item per unit, smallest first, each converting back to the value within
+						// the 12 significant digits it is written with.
+						const units = column.type === "time" ? ["ms", "s", "m", "h", "d"] : byteUnits;
+						expect(items.slice(1).map((item) => item.subtitle?.split(" ")[1])).toEqual(units);
+						for (const item of items.slice(1)) {
+							expect(item.action).toEqual({ kind: "copy", text: item.subtitle });
+							const [number, shownUnit] = item.subtitle!.split(" ");
+							expect(number).toMatch(/^-?\d+(?:\.\d+)?$/);
+							const back =
+								(Number(number) * unitFactor(column.type, shownUnit)) /
+								unitFactor(column.type, column.unit);
+							expect(Math.abs(back - value)).toBeLessThanOrEqual(Math.abs(value) * 1e-11);
+						}
+						return;
+					}
 					expect(new Set(copies).size).toBe(copies.length);
 					for (const item of items.slice(1)) {
 						expect(item.action.kind).toBe("copy");
 						if (item.action.kind !== "copy") continue;
 						expect(item.subtitle).toBe(item.action.text);
 						const raw = item.action.text;
-						if (item.title === "Copy Number" && column.type === "percent")
+						if (item.title === "Copy percentage" && column.type === "percent")
 							// The percentage as shown: the shown text without its sign or grouping.
 							expect(raw).toBe(formatValue(value, column).replace(/[%,]/g, ""));
 						// Equal as numbers (`String(-0)` is "0").
-						else if (item.title === "Copy Fraction" || item.title === "Copy Number")
+						else if (item.title === "Copy fraction" || item.title === "Copy number")
 							expect(Number(raw) === value).toBe(true);
 						else expect(parseBound(raw, column) === value).toBe(true);
 					}

@@ -14,7 +14,10 @@ import { CellMenu } from "./CellMenu";
 
 const text = (value: string): InlineNode => ({ type: "text", value });
 
-/** A Markdown table of every kind of column the app infers, with bold, a link and code in cells. */
+/**
+ * A Markdown table of every kind of column the app infers, with bold, a link, code, a line break
+ * and a key cap in cells. A duration or size cell offers Copy text and then every unit.
+ */
 const MARKDOWN: DocumentTree = {
 	schemaVersion: 1,
 	metadata: { openGraph: [] },
@@ -55,6 +58,25 @@ const MARKDOWN: DocumentTree = {
 							[text("-15%")],
 							[text("250ms")],
 							[text("512 B")],
+						],
+						[
+							// A line break copies as a new line; a key cap as its label.
+							[
+								text("Alice"),
+								{ type: "element", id: null, tag: "br", attrs: {}, children: [] },
+								text("Bob "),
+								{
+									type: "component",
+									id: null,
+									name: "Kbd",
+									props: { children: "Enter" },
+									children: [],
+								},
+							],
+							[text("7")],
+							[text("0%")],
+							[text("90000ms")],
+							[text("1.5 MB")],
 						],
 					],
 				},

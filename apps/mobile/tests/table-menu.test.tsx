@@ -190,23 +190,30 @@ describe.each(["light", "dark"] as const)("a table cell's menu (%s)", (theme) =>
 			expect(menu.props.cornerRadius).toBe(8);
 		}
 		expect(titles(menuOf("Alpha at the site"))).toEqual([
-			"Copy: Alpha at the site",
-			"Open Link: the site",
-			"Copy Link: https://example.com/",
+			"Copy text: Alpha at the site",
+			"Open link: the site",
+			"Copy link: https://example.com/",
 			"Comment: ",
 		]);
 		expect(titles(menuOf("12.5%"))).toEqual([
-			"Copy: 12.5%",
-			"Copy Number: 12.5",
-			"Copy Fraction: 0.125",
+			"Copy text: 12.5%",
+			"Copy percentage: 12.5",
+			"Copy fraction: 0.125",
 			"Comment: ",
 		]);
 		// A converted duration shows text the tree has not got: Copy only, no Comment.
-		expect(titles(menuOf("1.5 s"))).toEqual(["Copy: 1.5 s", "Copy in ms: 1500 ms"]);
+		expect(titles(menuOf("1.5 s"))).toEqual([
+			"Copy text: 1.5 s",
+			"Copy milliseconds: 1500 ms",
+			"Copy seconds: 1.5 s",
+			"Copy minutes: 0.025 m",
+			"Copy hours: 0.000416666666667 h",
+			"Copy days: 0.0000173611111111 d",
+		]);
 		expect(titles(menuOf("Count"))).toEqual([
-			"Copy: Count",
-			"Sort Ascending: ",
-			"Sort Descending: ",
+			"Copy text: Count",
+			"Sort ascending: ",
+			"Sort descending: ",
 			"Comment: ",
 		]);
 	});
@@ -233,14 +240,14 @@ describe("what a cell's Copy puts on the pasteboard", () => {
 		const { copyText } = await draw(documentOf(table));
 		const header = menuOf("Enter");
 		expect(titles(header).slice(0, 3)).toEqual([
-			"Copy: Enter",
-			"Sort Ascending: ",
-			"Sort Descending: ",
+			"Copy text: Enter",
+			"Sort ascending: ",
+			"Sort descending: ",
 		]);
 		expect(header.props.accessibilityLabel).toBe("Enter column header");
-		await choose(header, "Copy");
+		await choose(header, "Copy text");
 		expect(copyText).toHaveBeenLastCalledWith("Enter");
-		await choose(menuOf("Alice\nBob"), "Copy");
+		await choose(menuOf("Alice\nBob"), "Copy text");
 		expect(copyText).toHaveBeenLastCalledWith("Alice\nBob");
 	});
 });
@@ -248,11 +255,11 @@ describe("what a cell's Copy puts on the pasteboard", () => {
 describe("a table cell menu's actions", () => {
 	it("copies the chosen form, and opens a link through the document's handler", async () => {
 		const { copyText, openLink } = await draw(documentOf(TABLE));
-		await choose(menuOf("12.5%"), "Copy Fraction");
+		await choose(menuOf("12.5%"), "Copy fraction");
 		expect(copyText).toHaveBeenLastCalledWith("0.125");
-		await choose(menuOf("Alpha at the site"), "Copy");
+		await choose(menuOf("Alpha at the site"), "Copy text");
 		expect(copyText).toHaveBeenLastCalledWith("Alpha at the site");
-		await choose(menuOf("Alpha at the site"), "Open Link");
+		await choose(menuOf("Alpha at the site"), "Open link");
 		expect(openLink).toHaveBeenCalledWith("https://example.com/");
 	});
 
@@ -275,12 +282,12 @@ describe("a table cell menu's actions", () => {
 	it("sorts from a header's menu", async () => {
 		await draw(documentOf(TABLE));
 		const hidden = { includeHiddenElements: true };
-		await choose(menuOf("Count"), "Sort Descending");
+		await choose(menuOf("Count"), "Sort descending");
 		expect(
 			screen.getAllByLabelText("Count column header, sorted descending", hidden).length,
 		).toBeGreaterThan(0);
-		expect(titles(menuOf("Count"))).toContain("Clear Sort: ");
-		await choose(menuOf("Count"), "Clear Sort");
+		expect(titles(menuOf("Count"))).toContain("Clear sort: ");
+		await choose(menuOf("Count"), "Clear sort");
 		expect(screen.getAllByLabelText("Count column header", hidden).length).toBeGreaterThan(0);
 	});
 
@@ -288,7 +295,7 @@ describe("a table cell menu's actions", () => {
 		await draw(documentOf(TABLE, BUILTIN), { startThread: null });
 		for (const menu of menus()) expect(titles(menu)).not.toContain("Comment: ");
 		await draw(documentOf(BUILTIN));
-		expect(titles(menuOf("$1,234.50"))).toEqual(["Copy: $1,234.50", "Copy Number: 1234.5"]);
+		expect(titles(menuOf("$1,234.50"))).toEqual(["Copy text: $1,234.50", "Copy number: 1234.5"]);
 		expect(titles(menuOf("Price"))).not.toContain("Comment: ");
 	});
 
@@ -296,8 +303,8 @@ describe("a table cell menu's actions", () => {
 		const tree = documentOf(TABLE);
 		const { store, pressMark } = marksFor(tree, "Beta words");
 		await draw(tree, { marks: store });
-		expect(titles(menuOf("Beta words"))).toContain("Show Comment: ");
-		await choose(menuOf("Beta words"), "Show Comment");
+		expect(titles(menuOf("Beta words"))).toContain("Show comment: ");
+		await choose(menuOf("Beta words"), "Show comment");
 		expect(pressMark).toHaveBeenLastCalledWith(["thread"]);
 		pressMark.mockClear();
 		await fireEvent.press(screen.getByText("Beta words", { includeHiddenElements: true }));
@@ -311,7 +318,7 @@ describe("a table cell menu's actions", () => {
 		expect(menu.props.accessibilityLabel).toBe("12.5%");
 		expect(
 			menu.props.accessibilityActions.map((action: { label: string }) => action.label),
-		).toEqual(["Copy", "Copy Number", "Copy Fraction", "Comment"]);
+		).toEqual(["Copy text", "Copy percentage", "Copy fraction", "Comment"]);
 		await act(async () => menu.props.onAccessibilityAction({ nativeEvent: { actionName: "1" } }));
 		expect(copyText).toHaveBeenLastCalledWith("12.5");
 		// A header stays a button that sorts when activated.

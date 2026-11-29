@@ -17,8 +17,8 @@ import { wholeCellAnchor } from "./cell-anchor";
 const CORNER_RADIUS = 8;
 
 /**
- * A table cell's menu (the table's `CellMenuContext` in the app): the table's items (Copy, the
- * raw value, links, the sort orders), then Show Comment on a highlighted cell and Comment on a
+ * A table cell's menu (the table's `CellMenuContext` in the app): the table's items (Copy text,
+ * the value's other forms, links, the sort orders), then Show comment on a highlighted cell and Comment on a
  * Markdown cell the web anchors as shown, where the reader may write. In the development build a
  * touch and hold lifts the cell into the system context menu; elsewhere (Expo Go, an older
  * build) a long press on a body cell shows the same items in an action sheet. VoiceOver gets
@@ -45,7 +45,7 @@ export function CellMenu({ items, onAction, block, header, children }: CellMenuP
 		const extra: CellMenuItem[] = [];
 		if (threadIds.length > 0)
 			extra.push({
-				title: threadIds.length === 1 ? "Show Comment" : "Show Comments",
+				title: threadIds.length === 1 ? "Show comment" : "Show comments",
 				icon: "text.bubble.fill",
 				action: { kind: "show-comment", threadIds },
 			});
