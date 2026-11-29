@@ -102,3 +102,46 @@ export function parseScannedCode(text: string): ScannedCode {
 	if (serverId !== null && !SERVER_ID.test(serverId)) return { kind: "error", message: NOT_OURS };
 	return { kind: "address", origin: url.origin, serverId: serverId ?? undefined };
 }
+
+/**
+ * The app's pairing link: `mdxserve://pair?origin=<origin>&code=<code>`. A custom-scheme link
+ * has no host of its own, so the server's origin is a parameter. The web pairing page builds it
+ * from its own `location.origin` ("Open in app"), and the app reads it with `parseAppLink`.
+ */
+export function buildAppPairUrl(origin: string, code: string): string {
+	const params = new URLSearchParams({ origin: new URL(origin).origin, code });
+	return `${APP_SCHEME}//${APP_PAIR_ACTION}?${params.toString()}`;
+}
+
+const APP_SCHEME = "mdxserve:";
+const APP_PAIR_ACTION = "pair";
+const NOT_A_PAIRING_LINK = "That link is not one mdxserve makes.";
+
+export type AppLink =
+	{ kind: "pair"; origin: string; code: string } | { kind: "error"; message: string };
+
+/**
+ * Read an `mdxserve://pair` link, which any web page or app can open: only the shape
+ * `buildAppPairUrl` makes, with an `http`/`https` origin and nothing more (no path, user name,
+ * password or fragment, in the link or its origin), a complete code, and no other parameter. It
+ * says nothing about whether the origin can be reached or trusted: the app checks that.
+ */
+export function parseAppLink(text: string): AppLink {
+	const refused = { kind: "error", message: NOT_A_PAIRING_LINK } as const;
+	if (text.length > SCANNED_MAX || !URL.canParse(text)) return refused;
+	const url = new URL(text);
+	if (url.protocol !== APP_SCHEME || url.hostname !== APP_PAIR_ACTION) return refused;
+	if (url.username !== "" || url.password !== "" || url.port !== "" || url.hash !== "") {
+		return refused;
+	}
+	if (url.pathname !== "" && url.pathname !== "/") return refused;
+	const keys = [...url.searchParams.keys()].sort();
+	if (keys.join("&") !== "code&origin") return refused;
+	const origin = url.searchParams.get("origin") ?? "";
+	const code = pairingCodeSchema.safeParse(url.searchParams.get("code"));
+	if (!code.success || !URL.canParse(origin)) return refused;
+	const server = new URL(origin);
+	if (server.protocol !== "https:" && server.protocol !== "http:") return refused;
+	if (server.origin !== origin && `${server.origin}/` !== origin) return refused;
+	return { kind: "pair", origin: server.origin, code: code.data };
+}
