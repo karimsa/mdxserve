@@ -406,6 +406,22 @@ describe("a table cell menu's actions", () => {
 		expect(pressMark).toHaveBeenCalledWith(["thread"]);
 	});
 
+	it("keeps Show comment and the tap on a cell whose value was cleared", async () => {
+		const cleared = {
+			...BUILTIN,
+			props: { ...(BUILTIN as { props: object }).props, data: [{ item: "Tea", price: null }] },
+		} as BlockNode;
+		const { store, pressMark } = threadOn("prices", 0, 1);
+		await draw(documentOf(cleared), { marks: store });
+		const menu = menus().find((candidate) =>
+			(candidate.props.items as MenuItemSpec[]).some((item) => item.title === "Show comment"),
+		);
+		expect(menu && titles(menu)).toEqual(["Show comment: "]);
+		await choose(menu!, "Show comment");
+		expect(pressMark).toHaveBeenLastCalledWith(["thread"]);
+		expect(boxStyle("prices", 0, 1).backgroundColor).toBeDefined();
+	});
+
 	it("keeps the highlight on the same data cell when the table is sorted", async () => {
 		const { store } = threadOn("menu", 0, 0);
 		await draw(documentOf(TABLE), { marks: store });
