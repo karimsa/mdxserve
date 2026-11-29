@@ -43,8 +43,89 @@ export function parseServices(
 }
 
 /**
+ * How long the browse outlives the last screen that looked: one screen opening the next (the
+ * empty home screen opening Add a server) keeps the same browse instead of restarting it.
+ */
+const STOP_AFTER_MS = 1000;
+/** How long a list found by one screen is shown at once by the next, while browsing resumes. */
+const KEEP_FOUND_MS = 60_000;
+
+/**
+ * One browse of the network shared by every screen that looks (the empty home screen and Add a
+ * server): the native browser is a single object, so it is started for the first screen and
+ * stopped after the last. What was found is kept a minute after it stops, so a screen that
+ * starts looking right after another does not start empty.
+ */
+interface Session {
+	users: number;
+	state: BonjourState;
+	listeners: Set<(state: BonjourState) => void>;
+	stop?: () => void;
+	stopping?: ReturnType<typeof setTimeout>;
+	found?: { services: BonjourService[]; at: number };
+}
+
+const sessions = new WeakMap<BonjourBrowserNative, Session>();
+
+function sessionFor(native: BonjourBrowserNative): Session {
+	let session = sessions.get(native);
+	if (session === undefined) {
+		session = { users: 0, state: { kind: "idle" }, listeners: new Set() };
+		sessions.set(native, session);
+	}
+	return session;
+}
+
+function publish(session: Session, update: (current: BonjourState) => BonjourState): void {
+	session.state = update(session.state);
+	if (session.state.kind === "browsing") {
+		session.found = { services: session.state.services, at: Date.now() };
+	}
+	for (const listener of [...session.listeners]) listener(session.state);
+}
+
+function begin(native: BonjourBrowserNative, session: Session): void {
+	const kept =
+		session.found !== undefined && Date.now() - session.found.at < KEEP_FOUND_MS
+			? session.found.services
+			: [];
+	session.state = { kind: "browsing", services: kept };
+	const onServices = native.addListener("onServices", (event) => {
+		const parsed = parseServices(event.services);
+		publish(session, () =>
+			parsed.kind === "ok"
+				? { kind: "browsing", services: parsed.services }
+				: { kind: "failed", message: parsed.message },
+		);
+	});
+	const onState = native.addListener("onState", (event) => {
+		if (event.state === "denied") publish(session, () => ({ kind: "denied" }));
+		else if (event.state === "failed") {
+			const message = event.message.length > 0 ? event.message : `error ${event.code}`;
+			// NWBrowser waits out a network change; what it found stays listed meanwhile.
+			publish(session, (current) =>
+				current.kind === "browsing" && current.services.length > 0
+					? current
+					: { kind: "failed", message },
+			);
+		} else if (event.state === "browsing") {
+			publish(session, (current) =>
+				current.kind === "browsing" ? current : { kind: "browsing", services: [] },
+			);
+		}
+	});
+	native.start(BONJOUR_TYPE);
+	session.stop = () => {
+		native.stop();
+		onServices.remove();
+		onState.remove();
+	};
+}
+
+/**
  * Browse for `_mdxserve._tcp` while `active`, through `native` (the app's Expo module; null in
- * Expo Go). Browsing stops when `active` turns false or the screen goes away (L2).
+ * Expo Go). Browsing stops when no active screen is left (L2); screens that look at once share
+ * one browse.
  */
 export function useBonjour(
 	active: boolean,
@@ -62,36 +143,26 @@ export function useBonjour(
 			setState({ kind: "idle" });
 			return undefined;
 		}
-		setState({ kind: "browsing", services: [] });
-		const onServices = native.addListener("onServices", (event) => {
-			const parsed = parseServices(event.services);
-			setState(
-				parsed.kind === "ok"
-					? { kind: "browsing", services: parsed.services }
-					: { kind: "failed", message: parsed.message },
-			);
-		});
-		const onState = native.addListener("onState", (event) => {
-			if (event.state === "denied") setState({ kind: "denied" });
-			else if (event.state === "failed") {
-				const message = event.message.length > 0 ? event.message : `error ${event.code}`;
-				// NWBrowser waits out a network change; what it found stays listed meanwhile.
-				setState((current) =>
-					current.kind === "browsing" && current.services.length > 0
-						? current
-						: { kind: "failed", message },
-				);
-			} else if (event.state === "browsing") {
-				setState((current) =>
-					current.kind === "browsing" ? current : { kind: "browsing", services: [] },
-				);
-			}
-		});
-		native.start(BONJOUR_TYPE);
+		const session = sessionFor(native);
+		session.users += 1;
+		if (session.stopping !== undefined) {
+			clearTimeout(session.stopping);
+			session.stopping = undefined;
+		}
+		if (session.stop === undefined) begin(native, session);
+		session.listeners.add(setState);
+		setState(session.state);
 		return () => {
-			native.stop();
-			onServices.remove();
-			onState.remove();
+			session.listeners.delete(setState);
+			session.users -= 1;
+			if (session.users === 0) {
+				session.stopping = setTimeout(() => {
+					session.stopping = undefined;
+					session.stop?.();
+					session.stop = undefined;
+					session.state = { kind: "idle" };
+				}, STOP_AFTER_MS);
+			}
 		};
 	}, [active, native]);
 	return state;

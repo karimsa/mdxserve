@@ -56,18 +56,25 @@ const mockBonjour = {
 			(listener as (value: unknown) => void)(event);
 	},
 };
-const mockNative = {
-	start: (type: string) => mockBonjour.started.push(type),
-	stop: () => {
-		mockBonjour.stops += 1;
-	},
-	addListener: (name: string, listener: Listener) => {
-		const set = mockBonjour.listeners.get(name) ?? new Set();
-		set.add(listener);
-		mockBonjour.listeners.set(name, set);
-		return { remove: () => set.delete(listener) };
-	},
-};
+/**
+ * A new module object each test: the app shares one browse per module object between screens
+ * and stops it a second after the last one leaves, which must not carry into the next test.
+ */
+function newNative() {
+	return {
+		start: (type: string) => mockBonjour.started.push(type),
+		stop: () => {
+			mockBonjour.stops += 1;
+		},
+		addListener: (name: string, listener: Listener) => {
+			const set = mockBonjour.listeners.get(name) ?? new Set();
+			set.add(listener);
+			mockBonjour.listeners.set(name, set);
+			return { remove: () => set.delete(listener) };
+		},
+	};
+}
+let mockNative = newNative();
 jest.mock("../modules/bonjour-browser", () => ({
 	get BonjourBrowser() {
 		return mockBonjour.present ? mockNative : null;
@@ -103,6 +110,7 @@ beforeEach(async () => {
 	mockBonjour.started = [];
 	mockBonjour.stops = 0;
 	mockBonjour.listeners.clear();
+	mockNative = newNative();
 	(globalThis as { mdxserveSecureStore?: Map<string, string> }).mdxserveSecureStore?.clear();
 	tailscaleCalls.length = 0;
 	tailscaleAnswers(500, {});

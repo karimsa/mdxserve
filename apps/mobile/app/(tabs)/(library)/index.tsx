@@ -3,6 +3,7 @@ import { Stack, useRouter } from "expo-router";
 import { useCallback, useRef } from "react";
 import { RefreshControl, ScrollView, StyleSheet } from "react-native";
 import { FirstOpen } from "../../../src/library/FirstOpen";
+import { useHomeDiscovery } from "../../../src/library/use-home-discovery";
 import { LibraryRowView } from "../../../src/library/LibraryRowView";
 import { pathSegments } from "../../../src/library/paths";
 import { AnimatedList, AnimatedRow } from "../../../src/library/ListMotion";
@@ -23,6 +24,8 @@ export default function Library() {
 	const { loaded, servers } = useServers();
 	const serverQuery = useServerQueryOptions();
 	const sideInsets = useSideInsets();
+	// While no server is saved: look for one, and open Add a server when one answers.
+	const discovery = useHomeDiscovery();
 	const results = useQueries({
 		queries: servers.map((server) =>
 			serverQuery(server, "listRoots", {}, (client) => client.listRoots.query()),
@@ -57,8 +60,14 @@ export default function Library() {
 			<Stack.Screen options={{ title: "Library" }} />
 			{loaded && servers.length === 0 ? (
 				<FirstOpen
-					onScan={() => router.push("/scan")}
-					onAddAnotherWay={() => router.push("/add")}
+					onScan={() => {
+						discovery.interact();
+						router.push("/scan");
+					}}
+					onAddAnotherWay={() => {
+						discovery.interact();
+						router.push("/add");
+					}}
 				/>
 			) : null}
 			{/* Rows animate only once every server has answered once, so the first answers do

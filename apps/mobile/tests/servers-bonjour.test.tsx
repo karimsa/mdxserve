@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, renderHook } from "@testing-library/react-native";
 import type { BonjourBrowserNative } from "../modules/bonjour-browser";
 import { parseServices, useBonjour } from "../src/discovery/bonjour";
@@ -33,6 +33,20 @@ describe("parseServices", () => {
 	});
 });
 
+beforeEach(() => {
+	jest.useFakeTimers();
+});
+
+afterEach(() => {
+	jest.useRealTimers();
+});
+
+/** The browse outlives the last screen by a second, for the next screen to take over. */
+const afterLastScreen = () =>
+	act(async () => {
+		jest.advanceTimersByTime(1000);
+	});
+
 describe("useBonjour", () => {
 	it("is unavailable without the native module (Expo Go)", async () => {
 		const { result } = await renderHook(() => useBonjour(true, null));
@@ -52,10 +66,12 @@ describe("useBonjour", () => {
 		await fake.emit("onServices", { services: '[{"name":"box","txt":{}}]' });
 		expect(result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
 		await rerender({ active: false });
+		await afterLastScreen();
 		expect(fake.calls).toEqual(["start _mdxserve._tcp", "stop"]);
 		expect(fake.listeners.size).toBe(0);
 		await rerender({ active: true });
 		await unmount();
+		await afterLastScreen();
 		expect(fake.calls.at(-1)).toBe("stop");
 	});
 
@@ -74,5 +90,38 @@ describe("useBonjour", () => {
 		expect(result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
 		await fake.emit("onServices", { services: "nope" });
 		expect(result.current.kind).toBe("failed");
+	});
+});
+
+describe("useBonjour shared between screens", () => {
+	it("browses once for every screen that looks, stops after the last, and shows what was found when the next starts", async () => {
+		const fake = fakeNative();
+		const home = await renderHook(
+			({ active }: { active: boolean }) => useBonjour(active, fake.native),
+			{
+				initialProps: { active: true },
+			},
+		);
+		await fake.emit("onServices", { services: '[{"name":"box","txt":{}}]' });
+		const add = await renderHook(
+			({ active }: { active: boolean }) => useBonjour(active, fake.native),
+			{
+				initialProps: { active: true },
+			},
+		);
+		// The second screen sees what the first found at once, with no second browse.
+		expect(add.result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
+		expect(fake.calls).toEqual(["start _mdxserve._tcp"]);
+		await home.rerender({ active: false });
+		await afterLastScreen();
+		expect(fake.calls).toEqual(["start _mdxserve._tcp"]);
+		await add.rerender({ active: false });
+		await afterLastScreen();
+		expect(fake.calls).toEqual(["start _mdxserve._tcp", "stop"]);
+		// Looking again soon after starts with what was found, while browsing resumes.
+		await add.rerender({ active: true });
+		expect(add.result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
+		await add.unmount();
+		await home.unmount();
 	});
 });
