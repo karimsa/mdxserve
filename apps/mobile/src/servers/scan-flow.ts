@@ -136,11 +136,19 @@ export async function completePairing(
 	const added = await steps.addServer(check);
 	if (added.kind === "error") {
 		// The list was not changed: put back the session it still points at, end only the new one.
-		await undoSave();
+		let putBack = true;
+		try {
+			await undoSave();
+		} catch {
+			putBack = false;
+		}
 		const ended = await endQuietly(steps, origin, authToken);
+		const keychain = putBack
+			? ""
+			: ` This phone could not put back its earlier pairing with ${name}: pair again.`;
 		return {
 			kind: "failed",
-			message: `${added.message}${ended ? "" : " " + leftOver(name)}`,
+			message: `${added.message}${keychain}${ended ? "" : " " + leftOver(name)}`,
 			retry: false,
 		};
 	}
