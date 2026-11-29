@@ -8,8 +8,11 @@ import type { BonjourService } from "./found";
 export type BonjourState =
 	/** No native module: Expo Go, Android, tests. */
 	| { kind: "unavailable" }
-	/** Not on screen, or the app is in the background. */
-	| { kind: "idle" }
+	/**
+	 * Not looking: not on screen, or the app is in the background. `services` is what was found
+	 * last, still shown: stopping a browse is ours to do, not news that the servers left.
+	 */
+	| { kind: "idle"; services: BonjourService[] }
 	| { kind: "browsing"; services: BonjourService[] }
 	/** The reader refused local network access; iOS never asks again. */
 	| { kind: "denied" }
@@ -78,7 +81,12 @@ const sessions = new WeakMap<BonjourBrowserNative, Session>();
 function sessionFor(native: BonjourBrowserNative): Session {
 	let session = sessions.get(native);
 	if (session === undefined) {
-		session = { users: 0, state: { kind: "idle" }, listeners: new Set(), healthy: false };
+		session = {
+			users: 0,
+			state: { kind: "idle", services: [] },
+			listeners: new Set(),
+			healthy: false,
+		};
 		sessions.set(native, session);
 	}
 	return session;
@@ -152,6 +160,11 @@ function begin(native: BonjourBrowserNative, session: Session): void {
 	};
 }
 
+/** The services a state shows: what was found, while browsing or stopped. */
+function shownServices(state: BonjourState): BonjourService[] {
+	return state.kind === "browsing" || state.kind === "idle" ? state.services : [];
+}
+
 /**
  * Browse for `_mdxserve._tcp` while `active`, through `native` (the app's Expo module; null in
  * Expo Go). Browsing stops when no active screen is left (L2); screens that look at once share
@@ -162,7 +175,7 @@ export function useBonjour(
 	native: BonjourBrowserNative | null = BonjourBrowser,
 ): BonjourState {
 	const [state, setState] = useState<BonjourState>(
-		native === null ? { kind: "unavailable" } : { kind: "idle" },
+		native === null ? { kind: "unavailable" } : { kind: "idle", services: [] },
 	);
 	useEffect(() => {
 		if (native === null) {
@@ -170,7 +183,8 @@ export function useBonjour(
 			return undefined;
 		}
 		if (!active) {
-			setState({ kind: "idle" });
+			// Keep showing what was found until a browse that is ready says otherwise.
+			setState((current) => ({ kind: "idle", services: shownServices(current) }));
 			return undefined;
 		}
 		const session = sessionFor(native);
@@ -190,7 +204,7 @@ export function useBonjour(
 					session.stopping = undefined;
 					session.stop?.();
 					session.stop = undefined;
-					session.state = { kind: "idle" };
+					session.state = { kind: "idle", services: shownServices(session.state) };
 				}, STOP_AFTER_MS);
 			}
 		};

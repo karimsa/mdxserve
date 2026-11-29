@@ -56,6 +56,7 @@ it("K5: every mdxserve command in the run skill exists in the CLI as written", (
 		"--host",
 		"--dangerous-allow-network",
 		"--no-tailscale",
+		"--auth",
 	]) {
 		expect(serveHelp, flag).toMatch(new RegExp(`(^|[ ,])${flag}([ ,]|$)`, "m"));
 	}

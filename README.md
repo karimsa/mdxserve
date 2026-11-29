@@ -26,7 +26,8 @@ updates. Files ending in `.mdx` render the same way as `.md`.
 
 It works with folders of Markdown that already exist: notes, a `docs/` directory, or plan
 files an AI agent wrote. For local use, there is no build step or config file: run it,
-open the URL, and read. Use `--permissions restricted` to publish one folder as a read-only site.
+open the URL, pair the browser once, and read. Use `--permissions restricted --auth none` to
+publish one folder as a read-only site anyone can open.
 
 ## Install
 
@@ -51,10 +52,15 @@ and `--json` output stay quiet.
 ```bash
 mdxserve serve -w ~/notes          # serve one folder
 mdxserve serve -w ~/notes -w ~/work/docs   # or several unrelated folders at once
+mdxserve pair --open               # in another terminal: pair this computer's browser
 ```
 
-Open the URL it prints (`http://127.0.0.1:4040` by default). With one folder you land in its
-listing; with several, the home page lists them.
+Every browser and phone pairs once before it can read: `mdxserve pair --open` opens a paired
+browser on this computer, and `mdxserve pair` prints a QR code and a link for another device,
+which work once, for ten minutes. A pairing lasts 30 days and every use extends it. The
+mdxserve CLI on the same computer needs no pairing. With one folder you land in its listing;
+with several, the home page lists them. To serve without pairing, as before 0.7, add
+`--auth none`.
 
 One server runs per user, and you can change what it serves without restarting it:
 
@@ -84,17 +90,18 @@ file is restored. An invalid config at startup reports an error. Root commands s
 atomically and preserve unrelated settings. SQLite records only the live server's status;
 the JSON file is the source of truth for which roots should exist.
 
-| Flag                        | Default         | Effect                                                    |
-| --------------------------- | --------------- | --------------------------------------------------------- |
-| `-w, --watch`               | none            | Serve this folder; repeat the flag for more than one      |
-| `-p, --port`                | `4040`          | Port to listen on; falls back to a free one if it's taken |
-| `--host`                    | `127.0.0.1`     | Interface to bind; determines default permission mode     |
-| `--dangerous-allow-network` | off             | Authorize full permissions on a non-loopback interface    |
-| `--permissions <mode>`      | interface-based | `full` on loopback, `restricted` on other interfaces      |
-| `--no-tailscale`            | off             | Skip looking for `tailscale serve`                        |
-| `--no-advertise`            | off             | Do not announce the server on the local network (Bonjour) |
-| `--name <name>`             | hostname        | The name apps show for this server; at most 63 bytes      |
-| `--allow-host <host>`       | none            | Also answer this `Host` (a reverse proxy's name); repeat  |
+| Flag                        | Default         | Effect                                                                      |
+| --------------------------- | --------------- | --------------------------------------------------------------------------- |
+| `-w, --watch`               | none            | Serve this folder; repeat the flag for more than one                        |
+| `-p, --port`                | `4040`          | Port to listen on; falls back to a free one if it's taken                   |
+| `--host`                    | `127.0.0.1`     | Interface to bind; determines default permission mode                       |
+| `--dangerous-allow-network` | off             | Authorize full permissions on a non-loopback interface                      |
+| `--permissions <mode>`      | interface-based | `full` on loopback, `restricted` on other interfaces                        |
+| `--no-tailscale`            | off             | Skip looking for `tailscale serve`                                          |
+| `--no-advertise`            | off             | Do not announce the server on the local network (Bonjour)                   |
+| `--name <name>`             | hostname        | The name apps show for this server; at most 63 bytes                        |
+| `--allow-host <host>`       | none            | Also answer this `Host` (a reverse proxy's name); repeat                    |
+| `--auth <mode>`             | `jwt`           | `jwt`: pair each browser and phone; `none`: open to anyone who can reach it |
 
 To open the server from your other devices, you do not need `--host` or
 `--dangerous-allow-network`: keep it on loopback and publish it with `tailscale serve`. When
@@ -103,6 +110,11 @@ tailnet address and live updates work through it. See
 [Through `tailscale serve`](docs/advanced.md#through-tailscale-serve).
 
 ## Security on a network
+
+By default a server requires pairing (`--auth jwt`): only browsers and devices paired with
+`mdxserve pair` can read or change anything, and `mdxserve devices` and `mdxserve unpair` list
+and end pairings. The signing key is kept in the macOS keychain, or in `~/.mdxserve/auth-key`
+where there is no keychain. Pairing decides who may read; it does not encrypt.
 
 mdxserve does not encrypt its traffic. Serving it beyond this computer over plain HTTP (LAN
 mode: `--host` with a network address) lets anyone on that network path read everything sent
@@ -115,10 +127,12 @@ gives. When the server listens on a network address, startup prints this warning
 
 Permission mode defaults to `full` on loopback and `restricted` on other interfaces.
 The effective mode is printed at startup. Use `--permissions restricted` to select the
-public reader restrictions explicitly, including behind a proxy connected over loopback:
+public reader restrictions explicitly, including behind a proxy connected over loopback, and
+`--auth none` so anyone can read without pairing (a read-only server in the default mode asks
+every reader to pair, and says so at startup):
 
 ```bash
-MDXSERVE_HOME=/tmp/mdxserve-public mdxserve serve --permissions restricted -w ./public --host 0.0.0.0 -p "${PORT:-4040}"
+MDXSERVE_HOME=/tmp/mdxserve-public mdxserve serve --permissions restricted --auth none -w ./public --host 0.0.0.0 -p "${PORT:-4040}"
 ```
 
 Put HTTPS in front of a public reader: over plain HTTP, anyone on the network path can read and

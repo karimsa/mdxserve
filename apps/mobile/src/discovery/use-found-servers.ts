@@ -105,7 +105,10 @@ export function useFoundServers(
 	});
 
 	const networkCandidates = useMemo(
-		() => (bonjour.kind === "browsing" ? candidatesFromAdverts(bonjour.services) : []),
+		() =>
+			bonjour.kind === "browsing" || bonjour.kind === "idle"
+				? candidatesFromAdverts(bonjour.services)
+				: [],
 		[bonjour],
 	);
 	// The last device list that arrived: a refresh that fails or is told to wait keeps it.
