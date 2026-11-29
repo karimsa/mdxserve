@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { IOSConfig } from "expo/config-plugins";
 import type { ExpoConfig } from "expo/config";
@@ -74,6 +75,14 @@ describe("the app config per EAS build profile", () => {
 			expect(IOSConfig.DeviceFamily.getDeviceFamilies(config)).toEqual([1]);
 		},
 	);
+
+	it("gives the app the published CLI's version, so the two are released together", () => {
+		const cli = JSON.parse(
+			readFileSync(path.join(mobileRoot, "../../packages/server/package.json"), "utf8"),
+		) as { version: string };
+		const { config } = introspect(profileEnv("production"));
+		expect(config.version).toBe(cli.version);
+	});
 
 	it.each(RELEASE_PROFILES)("leaves the development client's URL scheme out of %s", (profile) => {
 		const { schemes, bonjour } = introspect(profileEnv(profile));

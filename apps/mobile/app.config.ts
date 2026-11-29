@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import type { ExpoConfig } from "expo/config";
 import lockup from "./src/opening/lockup.json";
+import cli from "../../packages/server/package.json";
 
 // The logo's tile: the <rect> fill in apps/web/src/public/favicon.svg, the same colour
 // `yarn mobile icon` fills assets/icon.png with.
@@ -36,7 +37,10 @@ const config: ExpoConfig = {
 	name: "mdxserve",
 	slug: "mdxserve",
 	owner: "karimsa",
-	version: "0.1.0",
+	// The app is released with the CLI (`@karimsa/mdxserve`) and carries its version, which
+	// `npm version` in packages/server sets for each release (AGENTS.md, Releasing). The build
+	// number is EAS's own (`appVersionSource: "remote"`, `autoIncrement`).
+	version: cli.version,
 	orientation: "portrait",
 	scheme: "mdxserve",
 	userInterfaceStyle: "automatic",
