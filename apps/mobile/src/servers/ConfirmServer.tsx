@@ -1,5 +1,7 @@
 import type { ServerInfo } from "@mdxserve/shared/server-info";
+import type { ReactNode } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Heading, Text } from "@mdxserve/ui/primitives/Text";
@@ -66,7 +68,6 @@ export function ConfirmServer({
 	onDone: () => void;
 	onRetry: () => void;
 }) {
-	const sideInsets = useSideInsets();
 	const plainHttp = isPlainHttp(origin);
 	const action = verb === "pair" ? "Pair" : "Add";
 	const heading =
@@ -83,63 +84,9 @@ export function ConfirmServer({
 	} else message = { text: consequence(verb, permissions), alert: false };
 
 	return (
-		<ScrollView
-			contentInsetAdjustmentBehavior="automatic"
-			contentContainerStyle={[styles.screen, sideInsets]}
-			testID="confirm-server"
-		>
-			<View style={styles.column}>
-				<View style={styles.centre}>
-					<View
-						className="items-center justify-center rounded-[20px] border border-border-default bg-surface-card"
-						style={styles.tile}
-					>
-						<Icon
-							name={state.kind === "done" ? "check" : "server"}
-							size={32}
-							className="text-text-accent"
-						/>
-					</View>
-					<View style={styles.titles}>
-						<Heading level={2} className="text-center">
-							{heading}
-						</Heading>
-						<Text tone="muted" className="text-center" numberOfLines={2}>
-							{new URL(origin).host}
-						</Text>
-					</View>
-					{plainHttp && state.kind !== "done" ? (
-						// The badge sits at the start of its row; this row is centred.
-						<View>
-							<NotEncryptedBadge />
-						</View>
-					) : null}
-					{/* One slot for the sentence, a failure or the outcome, so the page does not jump. */}
-					<View style={styles.slot}>
-						<Text
-							size="sm"
-							tone={message.alert && state.kind === "failed" ? "body" : "muted"}
-							paragraph={true}
-							className="text-center"
-							accessibilityRole={message.alert ? "alert" : undefined}
-						>
-							{message.text}
-						</Text>
-						{state.kind === "failed" && state.retry ? (
-							<Pressable onPress={onRetry} style={styles.retry}>
-								<Text weight="semibold" tone="accent">
-									Try again
-								</Text>
-							</Pressable>
-						) : null}
-						{note === undefined || state.kind === "done" ? null : (
-							<Text size="sm" paragraph={true} className="text-center">
-								{note}
-							</Text>
-						)}
-					</View>
-				</View>
-				<View style={styles.buttons}>
+		<VisibleArea
+			buttons={
+				<>
 					{state.kind === "done" ? (
 						<Primary label="Done" onPress={onDone} />
 					) : state.kind === "failed" ? (
@@ -173,9 +120,58 @@ export function ConfirmServer({
 							</Text>
 						</Pressable>
 					)}
-				</View>
+				</>
+			}
+		>
+			<View
+				className="items-center justify-center rounded-[20px] border border-border-default bg-surface-card"
+				style={styles.tile}
+			>
+				<Icon
+					name={state.kind === "done" ? "check" : "server"}
+					size={32}
+					className="text-text-accent"
+				/>
 			</View>
-		</ScrollView>
+			<View style={styles.titles}>
+				<Heading level={2} className="text-center">
+					{heading}
+				</Heading>
+				<Text tone="muted" className="text-center" numberOfLines={2}>
+					{new URL(origin).host}
+				</Text>
+			</View>
+			{plainHttp && state.kind !== "done" ? (
+				// The badge sits at the start of its row; this row is centred.
+				<View>
+					<NotEncryptedBadge />
+				</View>
+			) : null}
+			{/* One slot for the sentence, a failure or the outcome, so the page does not jump. */}
+			<View style={styles.slot}>
+				<Text
+					size="sm"
+					tone={message.alert && state.kind === "failed" ? "body" : "muted"}
+					paragraph={true}
+					className="text-center"
+					accessibilityRole={message.alert ? "alert" : undefined}
+				>
+					{message.text}
+				</Text>
+				{state.kind === "failed" && state.retry ? (
+					<Pressable onPress={onRetry} style={styles.retry}>
+						<Text weight="semibold" tone="accent">
+							Try again
+						</Text>
+					</Pressable>
+				) : null}
+				{note === undefined || state.kind === "done" ? null : (
+					<Text size="sm" paragraph={true} className="text-center">
+						{note}
+					</Text>
+				)}
+			</View>
+		</VisibleArea>
 	);
 }
 
@@ -207,17 +203,71 @@ function Primary({
 	);
 }
 
+/** Space under the buttons, above the home indicator or the tab bar. */
+const BELOW_BUTTONS = 8;
+
+/**
+ * The page's frame: the server, centred in what can be seen between the bar and the buttons,
+ * scrolling only when it cannot fit (large text), and the buttons pinned below it. The provider
+ * here reads this view's own safe area from UIKit, which counts exactly what overlaps it: the
+ * header above, and below the home indicator, or the tab bar where it is at the bottom; the
+ * vertical bar of a folded Duo at the side. Nothing is left to the scroll view to inset, so the
+ * centred part is exactly as tall as what shows of it and cannot scroll when it fits.
+ */
+function VisibleArea({ buttons, children }: { buttons: ReactNode; children: ReactNode }) {
+	return (
+		<SafeAreaProvider style={styles.fill}>
+			<Padded buttons={buttons}>{children}</Padded>
+		</SafeAreaProvider>
+	);
+}
+
+function Padded({ buttons, children }: { buttons: ReactNode; children: ReactNode }) {
+	const insets = useSafeAreaInsets();
+	const sideInsets = useSideInsets();
+	return (
+		<View
+			testID="confirm-server"
+			style={[
+				styles.fill,
+				sideInsets,
+				{ paddingTop: insets.top, paddingBottom: insets.bottom + BELOW_BUTTONS },
+			]}
+		>
+			<ScrollView
+				contentInsetAdjustmentBehavior="never"
+				style={styles.fill}
+				contentContainerStyle={styles.centre}
+				testID="confirm-server-scroll"
+			>
+				{children}
+			</ScrollView>
+			<View style={styles.buttons} testID="confirm-server-buttons">
+				{buttons}
+			</View>
+		</View>
+	);
+}
+
 const styles = StyleSheet.create({
-	// Fills the screen, so the server sits centred above buttons at the bottom; scrolls when the
-	// text is too large to fit.
-	screen: { flexGrow: 1, paddingTop: 16, paddingBottom: 24 },
-	// A readable column on a wide (unfolded) display, the buttons included.
-	column: { flex: 1, width: "100%", maxWidth: 480, alignSelf: "center", gap: 16 },
-	centre: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
+	fill: { flex: 1 },
+	// At least as tall as the scroll view, so the server sits centred in it; taller only when
+	// the text is too large to fit, and then it scrolls.
+	centre: {
+		flexGrow: 1,
+		width: "100%",
+		maxWidth: 480,
+		alignSelf: "center",
+		alignItems: "center",
+		justifyContent: "center",
+		gap: 16,
+		paddingVertical: 16,
+	},
 	tile: { width: 72, height: 72 },
 	titles: { alignItems: "center", gap: 6 },
 	slot: { minHeight: 66, maxWidth: 320, gap: 6, alignItems: "center" },
-	buttons: { gap: 4 },
+	// A readable width on a wide (unfolded) display.
+	buttons: { gap: 4, width: "100%", maxWidth: 480, alignSelf: "center" },
 	retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: 16 },
 	primary: {
 		minHeight: 50,

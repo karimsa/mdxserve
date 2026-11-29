@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen, within } from "expo-router/testing-library";
 import { StyleSheet } from "react-native";
+import type { EdgeInsets } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import { buildAddressUrl, buildAppPairUrl, buildPairUrl } from "@mdxserve/shared/pairing";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
@@ -97,6 +98,46 @@ function order(page: ReturnType<typeof within>): string[] {
 		.getAllByText(/./)
 		.map((node) => String(node.props.children))
 		.filter((text) => text.length > 0);
+}
+
+interface HostElement {
+	type: string;
+	props: Record<string, any>;
+	children: (HostElement | string)[] | null;
+}
+
+function allHosts(tree: unknown, type: string): HostElement[] {
+	if (tree === null || typeof tree !== "object") return [];
+	if (Array.isArray(tree)) return tree.flatMap((child) => allHosts(child, type));
+	const element = tree as HostElement;
+	return [...(element.type === type ? [element] : []), ...allHosts(element.children ?? [], type)];
+}
+
+function withTestId(tree: unknown, testID: string): HostElement | undefined {
+	if (tree === null || typeof tree !== "object") return undefined;
+	if (Array.isArray(tree)) {
+		for (const child of tree) {
+			const found = withTestId(child, testID);
+			if (found) return found;
+		}
+		return undefined;
+	}
+	const element = tree as HostElement;
+	if (element.props?.testID === testID) return element;
+	return withTestId(element.children ?? [], testID);
+}
+
+/** What UIKit reports as the page's own safe area: what overlaps it, header and bottom included. */
+async function setPageInsets(insets: EdgeInsets) {
+	const provider = allHosts(screen.toJSON(), "RNCSafeAreaProvider")
+		.filter((candidate) => withTestId(candidate.children, "confirm-server") !== undefined)
+		.at(-1);
+	if (!provider) throw new Error("no safe area provider around the page");
+	await act(async () => {
+		provider.props.onInsetsChange({
+			nativeEvent: { insets, frame: { x: 0, y: 0, width: 393, height: 852 } },
+		});
+	});
 }
 
 beforeEach(async () => {
@@ -267,6 +308,43 @@ describe.each(["light", "dark"] as const)("the confirmation page (%s)", (theme) 
 		expect(screen).toHavePathname("/");
 		expect(await AsyncStorage.getItem(SERVERS_KEY)).toBeNull();
 	});
+
+	it.each([
+		// A regular iPhone: the bar above, the tab bar and home indicator below.
+		["an iPhone with the tab bar at the bottom", { top: 103, right: 0, bottom: 83, left: 0 }],
+		// A folded Duo: the bar above, the vertical bar at the side, the home indicator below.
+		["a folded Duo", { top: 82, right: 84, bottom: 21, left: 0 }],
+	] as const)(
+		"fits what shows on %s: only the server scrolls, the buttons sit above what covers the bottom",
+		async (_, insets) => {
+			mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+			await scan(buildPairUrl(TAILNET, CODE));
+			await setPageInsets(insets);
+			const tree = screen.toJSON();
+			const page = withTestId(tree, "confirm-server");
+			const scroll = withTestId(tree, "confirm-server-scroll");
+			if (!page || !scroll) throw new Error("no page");
+			// The page is padded by what overlaps it, so the scroll view is exactly what shows.
+			expect(StyleSheet.flatten(page.props.style)).toMatchObject({
+				paddingTop: insets.top,
+				paddingBottom: insets.bottom + 8,
+				paddingRight: 16 + insets.right,
+			});
+			// Nothing is inset again inside it, so content that fits is no taller than the scroll
+			// view and cannot scroll; content that does not fit (large text) grows and scrolls.
+			expect(scroll.props.contentInsetAdjustmentBehavior).toBe("never");
+			const content = StyleSheet.flatten(
+				screen.getByTestId("confirm-server-scroll").props.contentContainerStyle,
+			);
+			expect(content).toMatchObject({ flexGrow: 1, justifyContent: "center" });
+			expect(content).not.toHaveProperty("height");
+			// Pair and Cancel are pinned below it, outside what scrolls, whatever the text size.
+			expect(withTestId(scroll.children, "confirm-server-buttons")).toBeUndefined();
+			const buttons = within(screen.getByTestId("confirm-server-buttons"));
+			expect(buttons.getByRole("button", { name: "Pair with box" })).toBeOnTheScreen();
+			expect(buttons.getByRole("button", { name: "Cancel" })).toBeOnTheScreen();
+		},
+	);
 
 	it("goes back to the camera on Cancel, pairing nothing", async () => {
 		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
