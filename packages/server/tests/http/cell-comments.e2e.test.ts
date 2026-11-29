@@ -169,3 +169,58 @@ describe.each(["md", "mdx"])("table cell comments over HTTP (.%s)", (extension) 
 		});
 	});
 });
+
+describe.each(["md", "mdx"])("a DataTable with no rowKey over HTTP (.%s)", (extension) => {
+	const table = (id: string) =>
+		`<DataTable id="${id}" columns={${columns}} data={[{ service: "Search", region: "EU", cost: 1 }, { service: "Cart", region: "US", cost: 2 }]} />\n`;
+
+	it("fails validate, and still renders, takes cell comments and saves edits", async () => {
+		const file = path.join(root, `plain.${extension}`);
+		await fs.writeFile(file, `# Spend\n\n${table("costs")}`, "utf8");
+		const api = await start();
+
+		const validated = await api.validateDoc.mutate({ path: file });
+		expect(validated.ok).toBe(false);
+		expect(validated.diagnostics).toEqual([
+			expect.objectContaining({
+				severity: "error",
+				code: "missing-row-key",
+				message: expect.stringContaining('Add rowKey="service"'),
+			}),
+		]);
+
+		// The reader's table is the same one as before rowKey existed, rows found by the first column.
+		const { document } = await api.getDocument.query({ path: file });
+		expect(JSON.stringify(document)).not.toContain('"type":"error"');
+		const [model] = tableModelsOf(document);
+		expect(model.rows.map((row) => row.id)).toEqual(["Search", "Cart"]);
+		const captured = captureCell(model, 1, 2);
+		if (!captured) throw new Error("not commentable");
+		const added = await api.addCommentThread.mutate({
+			path: file,
+			anchor: {
+				heading: "Spend",
+				block: captured.value,
+				quote: captured.value,
+				cell: captured.cell,
+			},
+			body: "Why?",
+		});
+		expect(added.threads[0].anchor.cell?.row?.id).toBe("Cart");
+
+		// An edit that adds another table without rowKey is saved: the error never blocks a save.
+		const node = await api.getNodeSource.query({ path: file, id: "spend" });
+		const saved = await api.saveDocNode.mutate({
+			path: file,
+			id: "spend",
+			version: node.version,
+			markdown: `# Spend\n\n${table("costs")}\n${table("more")}`,
+		});
+		expect(saved.version).toBeDefined();
+		const after = await api.validateDoc.mutate({ path: file });
+		expect(after.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+			"missing-row-key",
+			"missing-row-key",
+		]);
+	});
+});

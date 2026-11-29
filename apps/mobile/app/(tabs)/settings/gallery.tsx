@@ -382,6 +382,7 @@ export default function Gallery() {
 			<Section title="DataTable">
 				<DataTable
 					id="gallery-table"
+					rowKey="version"
 					caption="Releases"
 					columns={TABLE_COLUMNS}
 					data={TABLE_ROWS}

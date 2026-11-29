@@ -154,7 +154,7 @@ export const slashBlocks: SlashBlock[] = [
 	component(
 		"DataTable",
 		"Sortable data table",
-		'<DataTable id="example-table" columns={[{ key: "name", label: "Name", type: "text" }, { key: "value", label: "Value", type: "number" }]} data={[{ name: "First", value: 3 }, { name: "Second", value: 5 }]} />',
+		'<DataTable id="example-table" rowKey="name" columns={[{ key: "name", label: "Name", type: "text" }, { key: "value", label: "Value", type: "number" }]} data={[{ name: "First", value: 3 }, { name: "Second", value: 5 }]} />',
 		["dataset", "sortable table"],
 	),
 	component(

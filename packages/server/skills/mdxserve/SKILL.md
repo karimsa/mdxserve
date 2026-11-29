@@ -175,12 +175,21 @@ Check `mdxserve components show DataTable` before first use. Supply a stable, de
 `id` unique within the document, and preserve it when updating data. Sorting, filters, and
 unit preferences are saved locally under the document and ID. Give columns stable unique
 `key` values; row objects use those keys. Missing values use `null`, never an invented zero.
-Set `rowKey` to the key of the field whose value identifies each row, unique and never empty
-(`rowKey="endpoint"`); it may be a field no column shows, such as `id`. A comment on a cell is
-found again by its row's key, so keep a row's key when you edit the row, and do not use a
-running number that you would renumber. Without `rowKey` the first column is used and
-`validate` warns (`missing-row-key`); `invalid-row-key` (a row with no value, or a key that
-names nothing) and `duplicate-row-key` (two rows with the same value) are warnings too.
+Every `DataTable` needs `rowKey`: the key of the field whose value identifies each row
+(`rowKey="endpoint"`). A comment on a cell is found again by its row's key. To pick one:
+
+1. Take the column that names the row (a service, an endpoint, a region, a person), when every
+   row has a different, non-empty value in it. That is usually the first column.
+2. Prefer a value that does not change when the row is edited. Avoid a running number you
+   would renumber, a measurement, a date or a status.
+3. When no column is unique, add a field such as `id: "search-api"` with a unique, stable
+   value to every row and set `rowKey="id"`. No column needs to show it.
+
+Keep each row's key when you edit that row, and give a new row a key no other row has.
+`validate` reports an error for a table with no `rowKey` (`missing-row-key`), a row with no
+value for it or a `rowKey` that names no field (`invalid-row-key`), and two rows with the same
+value (`duplicate-row-key`). Each message names the table and suggests a column whose values
+are all different when there is one. Readers see the table either way, but fix these.
 
 ```mdx
 <DataTable
@@ -349,9 +358,9 @@ no `mdxserve serve` is running. Read the first line and every diagnostic under i
 the document-rule errors above such as `esm-not-supported`, `non-literal-expression`,
 `unknown-component` and `unsupported-attribute`, `invalid-prop` for a prop value of the wrong
 type, the id errors `missing-id`, `invalid-id`, `duplicate-id`, `id-conflicts-with-heading`,
-`duplicate-heading`, `duplicate-tab-value`, `invalid-tab-default` and `invalid-tabs-structure`) and
-any `unknown-prop` warning where a real prop was intended, and the `DataTable` row key warnings
-`missing-row-key`, `invalid-row-key` and `duplicate-row-key`, then re-run until the first line is `OK` with only intended warnings. The
+`duplicate-heading`, `duplicate-tab-value`, `invalid-tab-default` and `invalid-tabs-structure`,
+and the `DataTable` row key errors `missing-row-key`, `invalid-row-key` and `duplicate-row-key`)
+and any `unknown-prop` warning where a real prop was intended, then re-run until the first line is `OK` with only intended warnings. The
 exit code is 1 when any error was reported. A syntax error shows its whole `#`/`##` section as
 source instead of content, and the other errors silently drop what they name — invisible until
 a human opens the page — so this is not optional.

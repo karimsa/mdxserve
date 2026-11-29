@@ -1,6 +1,7 @@
 import { VFileMessage } from "vfile-message";
 import type { Position } from "unist";
 import { RESTRICT_DIAGNOSTIC_CODES } from "./restrict.js";
+import { ROW_KEY_CODES } from "./row-keys.js";
 
 /** Every code `DocumentService.parse` reports; `DIAGNOSTIC_CODES` in validation builds on them. */
 export const DOCUMENT_DIAGNOSTIC_CODES = [
@@ -16,9 +17,7 @@ export const DOCUMENT_DIAGNOSTIC_CODES = [
 	"duplicate-tab-value",
 	"invalid-tab-default",
 	"invalid-tabs-structure",
-	"missing-row-key",
-	"invalid-row-key",
-	"duplicate-row-key",
+	...ROW_KEY_CODES,
 ] as const;
 
 type DocumentDiagnosticCode = (typeof DOCUMENT_DIAGNOSTIC_CODES)[number];

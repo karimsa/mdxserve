@@ -26,15 +26,29 @@ describe("rowKeyProblems", () => {
 		expect(rowKeyProblems("perf", { columns, data: hidden, rowKey: "id" })).toEqual([]);
 	});
 
-	it("warns, as a warning, about a missing rowKey and suggests the first column", () => {
+	it("errors on a missing rowKey and suggests a column whose values are all different", () => {
 		expect(rowKeyProblems("perf", { columns, data })).toEqual([
 			{
-				severity: "warning",
+				severity: "error",
 				code: "missing-row-key",
 				message:
-					'<DataTable id="perf"> has no rowKey, so a comment on one of its cells is found by the first column\'s value and can lose its row when that value changes. Add rowKey="…" naming the data field that identifies each row, for example rowKey="service".',
+					'<DataTable id="perf"> has no rowKey, the data field whose value identifies each row. Add rowKey="service": the "service" column has a different value in every row. Readers still see the table; until then a comment on one of its cells is found by the first column\'s value.',
 			},
 		]);
+		const repeats = [
+			{ service: "Search", cost: 1 },
+			{ service: "Search", cost: 2 },
+		];
+		expect(rowKeyProblems("perf", { columns, data: repeats })[0].message).toContain(
+			'Add rowKey="cost": the "cost" column has a different value in every row.',
+		);
+		const none = [
+			{ service: "Search", cost: 1 },
+			{ service: "Search", cost: 1 },
+		];
+		expect(rowKeyProblems("perf", { columns, data: none })[0].message).toContain(
+			'add a field such as id: "…" with a unique value to every row (no column needs to show it) and set rowKey="id".',
+		);
 	});
 
 	it("warns about a rowKey that names nothing", () => {
@@ -52,7 +66,7 @@ describe("rowKeyProblems", () => {
 		const gaps = [{ service: "A" }, {}, { service: null }, { service: "" }, { service: "  " }];
 		expect(rowKeyProblems("perf", { columns, data: gaps, rowKey: "service" })).toEqual([
 			expect.objectContaining({
-				severity: "warning",
+				severity: "error",
 				code: "invalid-row-key",
 				message: expect.stringContaining('but rows 2, 3, 4 and 1 more have no "service"'),
 			}),
@@ -72,7 +86,7 @@ describe("rowKeyProblems", () => {
 		];
 		expect(rowKeyProblems("perf", { columns, data: repeats, rowKey: "service" })).toEqual([
 			expect.objectContaining({
-				severity: "warning",
+				severity: "error",
 				code: "duplicate-row-key",
 				message: expect.stringContaining(
 					'but rows 1 and 3 both have "East"; rows 2, 4 and 5 all have "West"',
@@ -97,7 +111,7 @@ describe.each(["md", "mdx"])("DataTable row keys in a .%s document", (extension)
 		const missing = parse(table(undefined, data));
 		expect(missing.diagnostics).toEqual([
 			expect.objectContaining({
-				severity: "warning",
+				severity: "error",
 				code: "missing-row-key",
 				component: "DataTable",
 				prop: "rowKey",
@@ -106,7 +120,7 @@ describe.each(["md", "mdx"])("DataTable row keys in a .%s document", (extension)
 		]);
 		const repeated = parse(table("service", data));
 		expect(repeated.diagnostics).toEqual([
-			expect.objectContaining({ severity: "warning", code: "duplicate-row-key", line: 3 }),
+			expect.objectContaining({ severity: "error", code: "duplicate-row-key", line: 3 }),
 		]);
 		// The tree differs only by the prop itself.
 		const withKey = findById(repeated.tree, "perf") as { props: Record<string, unknown> };

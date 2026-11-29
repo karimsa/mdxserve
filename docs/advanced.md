@@ -568,7 +568,10 @@ Each break of these rules is an `error` that names the fix, and the document sti
 
 A `DataTable` names the data field that identifies each row with `rowKey`
 (`rowKey="service"`), so a comment on one of its cells stays on its row when rows are added,
-removed or reordered. These are warnings, and the table renders as before:
+removed or reordered. These are errors, so `mdxserve validate` exits 1 on them, but they never
+reach the reader: the table renders, sorts, filters and takes cell comments as before, and an
+edit in the browser is never refused for one. Each message names the table and the fix,
+suggesting a column whose values are all different when there is one:
 
 | Code                | Raised for                                                                                                   | What happens                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
