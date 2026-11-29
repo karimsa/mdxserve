@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { isTRPCClientError } from "@trpc/client";
-import { readPairQuery } from "@mdxserve/shared/pairing";
+import { buildAppPairUrl, readPairQuery } from "@mdxserve/shared/pairing";
 import type { TRPCClient } from "@trpc/client";
 // Type-only: see the comment in apps/web/src/api.ts.
 import type { AppRouter } from "@karimsa/mdxserve/src/api/router";
@@ -56,12 +56,25 @@ function NotEncrypted() {
 
 type PairState =
 	| { kind: "working" }
+	/** On a device with the app: the code waits, in memory only, for the reader to choose. */
+	| { kind: "choose"; code: string; app: "not-asked" | "opening" | "did-not-open" }
+	/** The app opened with the code: it is the app's to spend, not this page's. */
+	| { kind: "in-app" }
 	| { kind: "paired"; serverName: string }
 	| { kind: "failed"; title: string; detail: ReactNode }
 	| { kind: "not-needed" };
 
-/** Redeem the link once, even if the effect runs twice: the query is gone after the first run. */
-let redeeming: Promise<PairState> | undefined;
+/** Read the link once, even if the effect runs twice: the query is gone after the first run. */
+let reading: Promise<PairState> | undefined;
+
+/**
+ * Whether this browser is on a device the mdxserve app runs on, so the page offers it: an
+ * iPhone, iPod touch, or an iPad asking for mobile sites. An iPad asking for desktop sites
+ * says "Macintosh", as a Mac does, and an Android phone has no app: both pair the browser at once.
+ */
+function offersApp(): boolean {
+	return /\b(iPhone|iPod|iPad)\b/.test(navigator.userAgent);
+}
 
 function failure(error: unknown): PairState {
 	const code = isTRPCClientError(error) ? error.data?.code : undefined;
@@ -105,10 +118,17 @@ function failure(error: unknown): PairState {
 	};
 }
 
-function redeem(api: AuthApi, auth: "jwt" | "none"): Promise<PairState> {
+function redeem(api: AuthApi, code: string): Promise<PairState> {
+	return api.redeemPairing
+		.mutate({ code, respondWith: "cookie" })
+		.then((answer): PairState => ({ kind: "paired", serverName: answer.serverName }), failure);
+}
+
+function readLink(api: AuthApi, auth: "jwt" | "none"): Promise<PairState> {
 	if (auth !== "jwt") return Promise.resolve({ kind: "not-needed" });
 	const code = readPairQuery(location.search);
-	// Before any request: the code leaves the address bar and the history entry.
+	// Before any request: the code leaves the address bar and the history entry. It stays in
+	// memory only, so a reload finds no code.
 	history.replaceState(null, "", "/pair");
 	if (!code) {
 		return Promise.resolve({
@@ -121,17 +141,39 @@ function redeem(api: AuthApi, auth: "jwt" | "none"): Promise<PairState> {
 			),
 		});
 	}
-	return api.redeemPairing
-		.mutate({ code, respondWith: "cookie" })
-		.then((answer): PairState => ({ kind: "paired", serverName: answer.serverName }), failure);
+	if (offersApp()) return Promise.resolve({ kind: "choose", code, app: "not-asked" });
+	return redeem(api, code);
 }
+
+/** How long the page waits to go to the background once the app was asked to open. */
+const APP_OPENS_WITHIN_MS = 2000;
 
 function PairView({ api, auth }: { api: AuthApi; auth: "jwt" | "none" }) {
 	const [state, setState] = useState<PairState>({ kind: "working" });
 	useEffect(() => {
-		redeeming ??= redeem(api, auth);
-		void redeeming.then(setState);
+		reading ??= readLink(api, auth);
+		void reading.then(setState);
 	}, [api, auth]);
+	// The page went to the background soon after Open in app: the app opened and has the code.
+	const opening = state.kind === "choose" && state.app === "opening";
+	useEffect(() => {
+		if (!opening) return;
+		const left = () => {
+			if (document.visibilityState === "hidden") setState({ kind: "in-app" });
+		};
+		document.addEventListener("visibilitychange", left);
+		const timer = setTimeout(
+			() =>
+				setState((current) =>
+					current.kind === "choose" ? { ...current, app: "did-not-open" } : current,
+				),
+			APP_OPENS_WITHIN_MS,
+		);
+		return () => {
+			document.removeEventListener("visibilitychange", left);
+			clearTimeout(timer);
+		};
+	}, [opening]);
 	useEffect(() => {
 		if (state.kind !== "paired") return;
 		const timer = setTimeout(() => location.assign("/"), CONTINUE_AFTER_MS);
@@ -139,6 +181,47 @@ function PairView({ api, auth }: { api: AuthApi; auth: "jwt" | "none" }) {
 	}, [state]);
 
 	if (state.kind === "working") return <Frame title="Pairing…" />;
+	if (state.kind === "choose") {
+		const { code } = state;
+		return (
+			<Frame title="Pair this phone">
+				<Line>Pair the mdxserve app, or this browser.</Line>
+				<NotEncrypted />
+				<button
+					type="button"
+					className="min-h-11 rounded-xl bg-surface-accent px-4 py-3 font-sans font-semibold text-[length:var(--size-md)] text-white"
+					onClick={() => {
+						setState({ kind: "choose", code, app: "opening" });
+						// Only this page's own origin, never one read from a parameter.
+						location.assign(buildAppPairUrl(location.origin, code));
+					}}
+				>
+					Open in app
+				</button>
+				<a
+					className="self-center px-4 py-3 font-sans font-semibold text-text-accent"
+					href="/pair"
+					onClick={(event) => {
+						event.preventDefault();
+						setState({ kind: "working" });
+						void redeem(api, code).then(setState);
+					}}
+				>
+					Continue on web
+				</a>
+				{state.app !== "did-not-open" ? null : (
+					<Line>If the app did not open, it is not installed on this phone: continue on web.</Line>
+				)}
+			</Frame>
+		);
+	}
+	if (state.kind === "in-app") {
+		return (
+			<Frame title="Continue in the mdxserve app">
+				<Line>The app has the pairing code. You can close this tab.</Line>
+			</Frame>
+		);
+	}
 	if (state.kind === "not-needed") {
 		return (
 			<Frame title="This server needs no pairing">
