@@ -116,9 +116,7 @@ describe.each(["light", "dark"] as const)("the sample server's page (%s)", (them
 		).toBeOnTheScreen();
 		expect(screen.queryByText("Addresses")).toBeNull();
 		expect(screen.queryByText("Pairing")).toBeNull();
-		expect(
-			screen.getByText(/^mdxserve \d+\.\d+\.\d+.*, restricted permissions$/),
-		).toBeOnTheScreen();
+		expect(screen.getByText(/^mdxserve \d+\.\d+\.\d+.*, full permissions$/)).toBeOnTheScreen();
 	});
 
 	it("removes it with its own words, and deletes what it kept on this phone (U20, S23)", async () => {
