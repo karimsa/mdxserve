@@ -197,7 +197,7 @@ export function Thread({
 	async function sendReply() {
 		setReplying(true);
 		const submitted = reply;
-		const saved = await actions.reply(thread.id, submitted);
+		const saved = await actions.reply(thread.id, submitted, view?.upgrade);
 		setReplying(false);
 		// Text typed while the request ran stays.
 		if (saved)
@@ -210,18 +210,20 @@ export function Thread({
 
 	async function toggleResolved() {
 		setResolving(true);
-		await actions.setResolved(thread.id, !thread.resolved);
+		await actions.setResolved(thread.id, !thread.resolved, view?.upgrade);
 		setResolving(false);
 	}
 
 	const state = view?.resolution.state;
 	const showReply = active && !readOnly && !thread.resolved;
+	// A table cell's notes come with the cell chunk (`cells.ts`), the only place they arise.
 	const note =
-		state === "section"
+		view?.note ??
+		(state === "section"
 			? "Original text not found. Showing on the section."
 			: state === "detached"
 				? "Original section not found."
-				: null;
+				: null);
 
 	let toolbar: ReactNode = null;
 	if (!popover && !readOnly) {
@@ -265,6 +267,9 @@ export function Thread({
 						className="m-0 min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left"
 					>
 						<QuoteText text={thread.anchor.quote} active={active} />
+						{view?.label ? (
+							<span className="block truncate text-xs text-text-muted">{view.label}</span>
+						) : null}
 					</button>
 					{toolbar}
 				</div>
@@ -281,7 +286,9 @@ export function Thread({
 							reserveTools={popover && index === 0}
 							canEdit={!readOnly && message.author === "human"}
 							editDisabled={writesDisabled}
-							onEdit={async (body) => (await actions.edit(thread.id, message.id, body)) !== null}
+							onEdit={async (body) =>
+								(await actions.edit(thread.id, message.id, body, view?.upgrade)) !== null
+							}
 						/>
 					))}
 				</AnimatePresence>

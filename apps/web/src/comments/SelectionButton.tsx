@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
 import { captureSelection } from "./dom";
-import { useCommentsPanel, type CommentsModel } from "./model";
+import { loadCells, useCommentsPanel, type CommentsModel } from "./model";
 import { draftAtom, popoverThreadAtom } from "./state";
 
 const SETTLE_MS = 60;
@@ -55,21 +55,37 @@ export function SelectionButton({ model }: { model: CommentsModel }) {
 	const pointerType = useRef("mouse");
 	const pointerDown = useRef(false);
 	const enabled = !model.writesDisabled && model.path !== "";
+	const { path } = model;
+	/** Counts selections, so a table cell's anchor that arrives late never shows for a newer one. */
+	const generation = useRef(0);
 
 	const refresh = useCallback(() => {
+		const asked = ++generation.current;
 		const selection = window.getSelection();
 		const anchor = enabled && !pointerDown.current ? captureSelection(selection) : null;
-		if (!anchor || !selection) {
-			setPending(null);
-			return;
-		}
-		const touch = pointerType.current === "touch" || window.matchMedia("(pointer: coarse)").matches;
-		setPending({
-			anchor,
-			range: selection.getRangeAt(0).cloneRange(),
-			dock: touch ? dockOffset() : null,
-		});
-	}, [enabled]);
+		const show = (shown: AnchorFields | null) => {
+			if (!shown || !selection) {
+				setPending(null);
+				return;
+			}
+			const touch =
+				pointerType.current === "touch" || window.matchMedia("(pointer: coarse)").matches;
+			setPending({
+				anchor: shown,
+				range: selection.getRangeAt(0).cloneRange(),
+				dock: touch ? dockOffset() : null,
+			});
+		};
+		// A selection that starts in a table cell comments on the whole cell, by its row and column.
+		const start = anchor && selection?.getRangeAt(0).startContainer;
+		const element = start instanceof Element ? start : start?.parentElement;
+		if (element?.closest("[data-table-id] td, [data-table-id] th"))
+			void loadCells().then((cells) => {
+				if (asked === generation.current)
+					show(cells.captureCellSelection(selection, path) ?? anchor);
+			});
+		else show(anchor);
+	}, [enabled, path]);
 
 	useEffect(() => {
 		if (!enabled) {

@@ -1,3 +1,4 @@
+import type { CellAnchor } from "@mdxserve/shared/cell-anchor";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { CommentThread } from "@karimsa/mdxserve/src/comments/schema";
@@ -26,12 +27,28 @@ function errorText(error: unknown): string {
 export interface CommentActions {
 	/** Resolves to the id of the thread it created, or null when the write failed. */
 	addThread(anchor: CommentAnchorInput, body: string): Promise<string | null>;
-	reply(threadId: string, body: string): Promise<CommentThread[] | null>;
-	edit(threadId: string, messageId: string, body: string): Promise<CommentThread[] | null>;
-	setResolved(threadId: string, resolved: boolean): Promise<CommentThread[] | null>;
+	/** `upgrade`, on each write: the table cell a thread anchored by text was found on. */
+	reply(threadId: string, body: string, upgrade?: CellUpgrade): Promise<CommentThread[] | null>;
+	edit(
+		threadId: string,
+		messageId: string,
+		body: string,
+		upgrade?: CellUpgrade,
+	): Promise<CommentThread[] | null>;
+	setResolved(
+		threadId: string,
+		resolved: boolean,
+		upgrade?: CellUpgrade,
+	): Promise<CommentThread[] | null>;
 }
 
-type CommentAnchorInput = { heading: string | null; block: string; quote: string };
+type CommentAnchorInput = {
+	heading: string | null;
+	block: string;
+	quote: string;
+	cell?: CellAnchor;
+};
+type CellUpgrade = { cell: CellAnchor; value: string };
 
 /**
  * Runs one comment mutation. The response carries the full thread list, which
@@ -82,11 +99,28 @@ export function commentActions(path: string): CommentActions {
 			});
 			return threads ? created : null;
 		},
-		reply: (threadId, body) =>
-			write(path, () => trpcClient.addCommentReply.mutate({ path, threadId, body })),
-		edit: (threadId, messageId, body) =>
-			write(path, () => trpcClient.editComment.mutate({ path, threadId, messageId, body })),
-		setResolved: (threadId, resolved) =>
-			write(path, () => trpcClient.setCommentThreadResolved.mutate({ path, threadId, resolved })),
+		// The web is served by its own server, which stores cell anchors: no version check. An
+		// absent `upgrade` is left out of the request's JSON.
+		reply: (threadId, body, upgrade) =>
+			write(path, () => trpcClient.addCommentReply.mutate({ path, threadId, body, upgrade })),
+		edit: (threadId, messageId, body, upgrade) =>
+			write(path, () =>
+				trpcClient.editComment.mutate({
+					path,
+					threadId,
+					messageId,
+					body,
+					upgrade,
+				}),
+			),
+		setResolved: (threadId, resolved, upgrade) =>
+			write(path, () =>
+				trpcClient.setCommentThreadResolved.mutate({
+					path,
+					threadId,
+					resolved,
+					upgrade,
+				}),
+			),
 	};
 }
