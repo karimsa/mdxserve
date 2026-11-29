@@ -12,7 +12,7 @@ import {
 } from "../data-table/cell-menu";
 import { ALIGN, CELL_PADDING, columnWidths, fitColumnWidths, TABULAR } from "../data-table/layout";
 import { columnAlignment, formatValue } from "../data-table/model";
-import { TableNumbersContext } from "../data-table/number-display";
+import { TableNumbersContext, unitTestPlaces } from "../data-table/number-display";
 import { validateTableProps, type DataTableViewProps } from "../data-table/props";
 import {
 	clearFilter,
@@ -98,9 +98,15 @@ function TableGrid({
 	scope,
 }: DataTableViewProps & { scope: BlockStateScope }) {
 	const [state, setState] = useTableState(scope, columns, persistState);
-	const { units, errors, rows, bounds, groups } = deriveTableView(columns, data, state);
-	// The reader's Tables settings: how the numbers are rounded, and which units the menu offers.
+	// The reader's Tables settings: how the numbers are rounded, the unit a column is shown in
+	// when the reader has not picked one, and which units the menu offers.
 	const numbers = useContext(TableNumbersContext);
+	const { units, errors, rows, bounds, groups } = deriveTableView(
+		columns,
+		data,
+		state,
+		unitTestPlaces(numbers),
+	);
 	const natural = columnWidths(columns, data, units, numbers);
 	const naturalTotal = natural.reduce((sum, width) => sum + width, 0);
 	// The width the grid is shown in, once laid out. A table that may be narrower than that is

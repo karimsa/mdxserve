@@ -1,5 +1,6 @@
-import type { Dispatch, SetStateAction } from "react";
+import { useContext, type Dispatch, type SetStateAction } from "react";
 import { autoUnit, byteUnits, timeUnits, type Column, type Row, type TableState } from "./model";
+import { TableNumbersContext, unitTestPlaces } from "./number-display";
 import { changeUnit, clearFilter, hasFilter, updateFilter } from "./table-state";
 
 interface ColumnOptionsProps {
@@ -23,6 +24,7 @@ export function ColumnOptions({
 }: ColumnOptionsProps) {
 	const sorted = state.sort?.key === column.key;
 	const filtered = hasFilter(state.filters[column.key]);
+	const places = unitTestPlaces(useContext(TableNumbersContext));
 
 	return (
 		<>
@@ -105,7 +107,9 @@ export function ColumnOptions({
 						aria-label={`${column.label} display unit`}
 						value={state.units[column.key] ?? "auto"}
 						onChange={(event) =>
-							setState((previous) => changeUnit(previous, column, event.target.value, data, unit))
+							setState((previous) =>
+								changeUnit(previous, column, event.target.value, data, unit, places),
+							)
 						}
 					>
 						<option value="auto">
@@ -113,6 +117,7 @@ export function ColumnOptions({
 							{autoUnit(
 								column,
 								data.map((row) => row[column.key] ?? null),
+								places,
 							)}
 							)
 						</option>

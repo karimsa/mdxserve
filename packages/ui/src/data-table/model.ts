@@ -2,7 +2,7 @@ import ms from "ms";
 import bytes from "bytes";
 import type { z } from "zod";
 import { columnSchema } from "@mdxserve/shared/builtins/data-table";
-import { roundNumber, UNROUNDED, type TableNumbers } from "./number-display";
+import { roundNumber, roundsToNonZero, UNROUNDED, type TableNumbers } from "./number-display";
 
 export type Column = z.infer<typeof columnSchema>;
 export type Value = string | number | null;
@@ -79,20 +79,33 @@ export function parseBound(
 		throw new Error("Enter a valid number or supported unit.");
 	return result;
 }
-export function autoUnit(column: Column, values: Value[]): string {
+/**
+ * The unit a time or bytes column is shown in when the reader has not picked one: the largest
+ * unit, up to the one its biggest value is at least one of, in which every non-zero value is
+ * still non-zero once rounded to `places` decimal places (the Tables setting; 2 when rounding is
+ * off), so no value reads as 0. Zeros and empty cells do not count, and negative values count by
+ * their size. When even the smallest unit shows a value as 0, the smallest unit. It reads every
+ * value of the column, so the order and the filter of the rows never change it.
+ */
+export function autoUnit(column: Column, values: Value[], places = 2): string {
 	if (column.type !== "time" && column.type !== "bytes") return "";
-	const magnitude = Math.max(
-		0,
-		...values
-			.filter((value): value is number => typeof value === "number")
-			.map((value) => Math.abs(value) * unitFactor(column.type as "time" | "bytes", column.unit)),
+	const { type } = column;
+	const base = unitFactor(type, column.unit);
+	const magnitudes = values.flatMap((value) =>
+		typeof value === "number" && value !== 0 && Number.isFinite(value)
+			? [Math.abs(value) * base]
+			: [],
 	);
-	const units = column.type === "time" ? timeUnits : byteUnits;
-	return (
-		[...units]
-			.reverse()
-			.find((unit) => magnitude >= unitFactor(column.type as "time" | "bytes", unit)) ?? units[0]
-	);
+	const units = type === "time" ? timeUnits : byteUnits;
+	const largest = Math.max(0, ...magnitudes);
+	let ceiling = units.length - 1;
+	while (ceiling > 0 && largest < unitFactor(type, units[ceiling])) ceiling--;
+	for (let index = ceiling; index > 0; index--) {
+		const factor = unitFactor(type, units[index]);
+		if (magnitudes.every((magnitude) => roundsToNonZero(magnitude / factor, places)))
+			return units[index];
+	}
+	return units[0];
 }
 /**
  * The text a cell shows for `value`. `display` is the reader's Tables settings: rounding on, a

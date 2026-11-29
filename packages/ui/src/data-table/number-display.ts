@@ -53,8 +53,9 @@ export function formatTableNumbers(value: TableNumbers): string {
 }
 
 /**
- * The places the cell menu tests a unit at: the chosen places when rounding, else 2 (the
- * request's own number), so the menu never lists a unit a value is nothing in.
+ * The places a unit is tested at: the chosen places when rounding, else 2 (the request's own
+ * number). The cell menu offers only units a value is something in at these places, and the
+ * automatic display unit (`autoUnit`) is one in which no non-zero value of the column is 0.
  */
 export function unitTestPlaces(display: TableNumbers): number {
 	return display.round ? display.places : 2;
