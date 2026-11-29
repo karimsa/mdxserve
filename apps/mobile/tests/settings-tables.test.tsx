@@ -12,6 +12,7 @@ import { TABLE_NUMBERS_STORAGE_KEY } from "@mdxserve/ui/data-table/number-displa
 import TablesSettings from "../app/(tabs)/settings/tables";
 import { TableNumbersProvider } from "../src/preferences/TableNumbersProvider";
 import { deviceStorage } from "../src/servers/device-storage";
+import type { KeyValueStorage } from "../src/servers/storage";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme, unusable } from "./stylesheet/analyze.js";
 import { classesInAppSource } from "./stylesheet/source-classes.js";
@@ -104,6 +105,7 @@ describe.each(["light", "dark"] as const)("Settings > Tables (%s)", (theme) => {
 		expect(cellText(0)).toBe("3");
 		expect(cellText(1)).toBe("1 s");
 		await waitFor(async () => expect(await stored()).toEqual({ round: true, places: 0 }));
+		await waitFor(() => expect(screen.queryByTestId("tables-saving")).toBeNull());
 
 		await act(async () => fireEvent(screen.getByTestId("tables-round"), "valueChange", false));
 		expect(cellText(0)).toBe("3.14159");
@@ -112,6 +114,40 @@ describe.each(["light", "dark"] as const)("Settings > Tables (%s)", (theme) => {
 		expect(screen.getByTestId("tables-places").props.enabled).toBe(false);
 		expect(screen.getByText("Turn on Round numbers to choose.")).toBeOnTheScreen();
 		await waitFor(async () => expect(await stored()).toEqual({ round: false, places: 0 }));
+	});
+
+	it("says it is saving until the write lands, and why a write failed", async () => {
+		// Writes that wait for the test, then one that fails.
+		let finish!: () => void;
+		const writes: (() => Promise<void>)[] = [
+			() => new Promise<void>((resolve) => (finish = resolve)),
+			async () => {
+				throw new Error("disk full");
+			},
+		];
+		const storage: KeyValueStorage = {
+			getItem: async () => null,
+			setItem: () => writes.shift()!(),
+		};
+		function Flaky() {
+			return (
+				<TableNumbersProvider storage={storage}>
+					<Slot />
+				</TableNumbersProvider>
+			);
+		}
+		await renderRouter({ _layout: Flaky, index: TablesSettings }, { initialUrl: "/" });
+		await screen.findByTestId("tables-content");
+		await act(async () => fireEvent(screen.getByTestId("tables-round"), "valueChange", false));
+		expect(screen.getByText("Saving the table setting…")).toBeOnTheScreen();
+		await act(async () => finish());
+		await waitFor(() => expect(screen.queryByTestId("tables-saving")).toBeNull());
+		await act(async () => fireEvent(screen.getByTestId("tables-round"), "valueChange", true));
+		expect(
+			await screen.findByText(/The table setting was not saved on this device: Error: disk full/),
+		).toBeOnTheScreen();
+		// The last saved choice comes back.
+		expect(screen.getByTestId("tables-round").props.value).toBe(false);
 	});
 
 	it("keeps the choice across a restart", async () => {

@@ -22,7 +22,7 @@ const EXAMPLE = 3.14159;
  */
 export default function TablesSettings() {
 	const sideInsets = useSideInsets();
-	const { value, set, problem } = useTableNumbers();
+	const { value, set, saving, problem } = useTableNumbers();
 	return (
 		<ScrollView
 			contentInsetAdjustmentBehavior="automatic"
@@ -70,7 +70,13 @@ export default function TablesSettings() {
 						: "Turn on Round numbers to choose."}
 				</Text>
 			</View>
-			{problem === undefined ? null : (
+			{problem === undefined ? (
+				saving ? (
+					<Text size="sm" tone="muted" testID="tables-saving">
+						Saving the table setting…
+					</Text>
+				) : null
+			) : (
 				<Text size="sm" accessibilityRole="alert">
 					{problem}
 				</Text>
