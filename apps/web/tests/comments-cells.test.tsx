@@ -176,7 +176,7 @@ describe.each(CASES)("a comment on a table cell, for $path", ({ file, path }) =>
 							)?.textContent ?? ""
 						).trim(),
 					);
-					const fromWeb = captureCellSelection(selectInside(element!), doc, path);
+					const fromWeb = captureCellSelection(selectInside(element!), path, article);
 					expect(fromWeb?.cell).toEqual(fromApp.cell);
 					expect(resolveThread(fromWeb!, treeBlocks.index)).toMatchObject({
 						state: "cell",
@@ -225,7 +225,7 @@ describe.each([".md", ".mdx"])("table cells on the web (%s)", (extension) => {
 		const cell = cellOf(article, markdown.model.id, 0, 1)!;
 		expect(cell.querySelector(".data-table-value")?.textContent).toBe("1.5 s");
 		const doc = collectDoc(article);
-		const anchor = captureCellSelection(selectInside(cell), doc, path);
+		const anchor = captureCellSelection(selectInside(cell), path, article);
 		expect(anchor).toMatchObject({ heading: "Costs", quote: "1500ms", block: "1500ms" });
 		// A comment made by text on the cell before it was converted.
 		const legacy = { heading: "Costs", block: "1500ms", quote: "1500ms" };

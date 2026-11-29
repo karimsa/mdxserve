@@ -8,7 +8,14 @@ import {
 	resolveThread,
 } from "@mdxserve/client/comments/cells";
 import { queryClient, trpc } from "../api";
-import { resolveIndexOf, resolveInDom, type DomDoc, type DomResolution } from "./dom";
+import {
+	collectDoc,
+	findArticle,
+	resolveIndexOf,
+	resolveInDom,
+	type DomDoc,
+	type DomResolution,
+} from "./dom";
 
 /*
  * Comments on table cells in the browser, loaded only once a document with a table has threads
@@ -131,10 +138,11 @@ export function resolveWithCells(
  */
 export function captureCellSelection(
 	selection: Selection | null,
-	doc: DomDoc,
 	path: string,
+	article = findArticle(),
 ): AnchorFields | null | undefined {
-	if (!selection || selection.rangeCount === 0) return undefined;
+	if (!selection || selection.rangeCount === 0 || !article) return undefined;
+	const doc = collectDoc(article);
 	const range = selection.getRangeAt(0);
 	if (range.collapsed || !doc.article.contains(range.startContainer)) return undefined;
 	const start =
@@ -150,4 +158,14 @@ export function captureCellSelection(
 	const id = wrapper.getAttribute("data-table-id");
 	const table = cellsIndexOf(doc, path).tables?.find((candidate) => candidate.model.id === id);
 	return table ? cellAnchorFields(table, row, column) : null;
+}
+
+/** Calls `changed` whenever a table's body rows change: the reader's sort and filter move or replace them. */
+export function watchTables(article: Element, changed: () => void): () => void {
+	const observer = new MutationObserver((records) => {
+		if (records.some((record) => (record.target as Element).closest?.("[data-table-id] tbody")))
+			changed();
+	});
+	observer.observe(article, { childList: true, subtree: true });
+	return () => observer.disconnect();
 }

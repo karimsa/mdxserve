@@ -44,17 +44,23 @@ export function loadCells(): Promise<Cells> {
 	return cellsChunk;
 }
 
-/** Resolves one thread: with the page's tables once `cells.ts` is here, by its text until then. */
-function viewOf(
+/** Each thread's view: with the page's tables once `cells.ts` is here, by its text until then. */
+function viewsOf(
 	cells: Cells | null,
-	doc: ReturnType<typeof collectDoc>,
-	index: ReturnType<typeof resolveIndexOf>,
-	anchor: CommentThread["anchor"],
-): ThreadView {
-	const found = cells
-		? cells.resolveWithCells(doc, index, anchor)
-		: resolveInDom(doc, index, anchor);
-	return { ...found, position: resolutionPosition(found.resolution) };
+	article: Element,
+	path: string,
+	threads: readonly CommentThread[],
+): Map<string, ThreadView> {
+	const doc = collectDoc(article);
+	const index = cells ? cells.cellsIndexOf(doc, path) : resolveIndexOf(doc);
+	return new Map(
+		threads.map((thread) => {
+			const found = cells
+				? cells.resolveWithCells(doc, index, thread.anchor)
+				: resolveInDom(doc, index, thread.anchor);
+			return [thread.id, { ...found, position: resolutionPosition(found.resolution) }];
+		}),
+	);
 }
 
 export interface CommentsModel {
@@ -142,26 +148,21 @@ export function useCommentsModel(path: string | null, renderVersion: number): Co
 	useEffect(() => {
 		const article = findArticle();
 		if (!article) return;
-		// A table's rows also change on the reader's sort and filter, which move or replace the
-		// cells a thread's highlight is on.
-		const observer = new MutationObserver((records) => {
-			if (
-				records.some(
-					(record) =>
-						record.type === "attributes" ||
-						(record.target as Element).closest?.("[data-table-id] tbody"),
-				)
-			)
-				setVisibility((count) => count + 1);
-		});
+		const observer = new MutationObserver(() => setVisibility((count) => count + 1));
 		observer.observe(article, {
 			attributes: true,
 			attributeFilter: ["inert", "aria-hidden", "hidden"],
-			childList: true,
 			subtree: true,
 		});
 		return () => observer.disconnect();
 	}, [path, renderVersion]);
+	// A table's rows change on the reader's sort and filter, which move or replace the cells
+	// a thread's highlight is on (watched by the cell chunk, once it is here).
+	useEffect(() => {
+		const article = findArticle();
+		if (cells && article)
+			return cells.watchTables(article, () => setVisibility((count) => count + 1));
+	}, [cells, path, renderVersion]);
 
 	// Resolve after the thread list changes, after DocumentView renders, and when a
 	// section editor closes. While one is open its DOM is the editor's, so keep
@@ -182,11 +183,7 @@ export function useCommentsModel(path: string | null, renderVersion: number): Co
 			(open.some((thread) => thread.anchor.cell) || article.querySelector("[data-table-id]"))
 		)
 			void loadCells().then((loaded) => setCells(() => loaded));
-		const doc = collectDoc(article);
-		const index = cells ? cells.cellsIndexOf(doc, path) : resolveIndexOf(doc);
-		const next = new Map<string, ThreadView>();
-		for (const thread of open) next.set(thread.id, viewOf(cells, doc, index, thread.anchor));
-		setViews(next);
+		setViews(viewsOf(cells, article, path, open));
 	}, [path, threads, renderVersion, editing, visibility, cells]);
 
 	useEffect(() => {
@@ -224,31 +221,21 @@ export function useCommentsModel(path: string | null, renderVersion: number): Co
 
 	const actions = useMemo(() => commentActions(path ?? ""), [path]);
 	const selectThread = useCallback(
-		(id: string) => {
+		async (id: string) => {
 			setActiveId(id);
-			const reveal = (view: ThreadView | undefined) => {
-				// An anchor in an unselected tab has no box until its tab is shown.
-				const target = view?.scrollTarget;
-				if (target) revealElement(target, () => scrollToView(view, isDesktop));
-				else scrollToView(view, isDesktop);
-			};
-			const known = views.get(id);
-			// Resolved threads are not kept in `views`; find this one on demand.
+			let view = views.get(id);
 			const thread = threads.find((candidate) => candidate.id === id);
 			const article = findArticle();
-			if (known || !thread || !article || path === null) return reveal(known);
-			const find = (loaded: Cells | null) => {
-				const doc = collectDoc(article);
-				const index = loaded ? loaded.cellsIndexOf(doc, path) : resolveIndexOf(doc);
-				reveal(viewOf(loaded, doc, index, thread.anchor));
-			};
-			// A cell's thread is found by its row and column, never by its text alone.
-			if (cells || !thread.anchor.cell) find(cells);
-			else
-				void loadCells().then((loaded) => {
-					setCells(() => loaded);
-					find(loaded);
-				});
+			// Resolved threads are not kept in `views`; find this one on demand. A cell's thread is
+			// found by its row and column, never by its text alone.
+			if (!view && thread && article && path !== null)
+				view = viewsOf(cells ?? (thread.anchor.cell ? await loadCells() : null), article, path, [
+					thread,
+				]).get(id);
+			// An anchor in an unselected tab has no box until its tab is shown.
+			const target = view?.scrollTarget;
+			if (target) revealElement(target, () => scrollToView(view, isDesktop));
+			else scrollToView(view, isDesktop);
 		},
 		[setActiveId, views, threads, isDesktop, cells, path],
 	);

@@ -3,7 +3,7 @@ import { useAtom, useSetAtom } from "jotai";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
-import { captureSelection, collectDoc, findArticle } from "./dom";
+import { captureSelection } from "./dom";
 import { loadCells, useCommentsPanel, type CommentsModel } from "./model";
 import { draftAtom, popoverThreadAtom } from "./state";
 
@@ -60,39 +60,31 @@ export function SelectionButton({ model }: { model: CommentsModel }) {
 	const generation = useRef(0);
 
 	const refresh = useCallback(() => {
-		generation.current += 1;
+		const asked = ++generation.current;
 		const selection = window.getSelection();
-		const show = (anchor: AnchorFields | null) => {
-			if (!anchor || !selection || selection.rangeCount === 0) {
+		const anchor = enabled && !pointerDown.current ? captureSelection(selection) : null;
+		const show = (shown: AnchorFields | null) => {
+			if (!shown || !selection) {
 				setPending(null);
 				return;
 			}
 			const touch =
 				pointerType.current === "touch" || window.matchMedia("(pointer: coarse)").matches;
 			setPending({
-				anchor,
+				anchor: shown,
 				range: selection.getRangeAt(0).cloneRange(),
 				dock: touch ? dockOffset() : null,
 			});
 		};
-		if (!enabled || pointerDown.current || !selection || selection.rangeCount === 0) {
-			show(null);
-			return;
-		}
 		// A selection that starts in a table cell comments on the whole cell, by its row and column.
-		const start = selection.getRangeAt(0).startContainer;
-		const element = start instanceof Element ? start : start.parentElement;
-		const article = findArticle();
-		if (article && element?.closest("[data-table-id] td, [data-table-id] th")) {
-			const asked = generation.current;
+		const start = anchor && selection?.getRangeAt(0).startContainer;
+		const element = start instanceof Element ? start : start?.parentElement;
+		if (element?.closest("[data-table-id] td, [data-table-id] th"))
 			void loadCells().then((cells) => {
-				if (asked !== generation.current) return;
-				const anchor = cells.captureCellSelection(selection, collectDoc(article), path);
-				show(anchor === undefined ? captureSelection(selection, article) : anchor);
+				if (asked === generation.current)
+					show(cells.captureCellSelection(selection, path) ?? anchor);
 			});
-			return;
-		}
-		show(captureSelection(selection));
+		else show(anchor);
 	}, [enabled, path]);
 
 	useEffect(() => {
