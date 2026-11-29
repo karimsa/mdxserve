@@ -1,6 +1,7 @@
 import { TAILNET_URLS_MAX, type ServerInfo } from "@mdxserve/shared/server-info";
 import { DOCUMENT_SCHEMA_VERSION } from "../document/schema.js";
 import type { PermissionMode } from "../servers/bind-host.js";
+import type { AuthMode } from "../auth/open.js";
 
 /** What a server is, fixed for the life of the process. */
 export interface ServerIdentity {
@@ -9,6 +10,8 @@ export interface ServerIdentity {
 	version: string;
 	permissions: PermissionMode;
 	mermaidVersion: string;
+	/** `serve --auth`. */
+	auth: AuthMode;
 }
 
 /** The `Host` values `tailscale serve` publishes the server under (`TailnetHosts`). */

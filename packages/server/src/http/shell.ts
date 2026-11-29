@@ -18,7 +18,11 @@ export type Route =
 			mtime?: number;
 			metadata?: DocumentMetadata;
 	  }
-	| { kind: "notfound"; path: string; rootName?: string; rootDir?: string };
+	| { kind: "notfound"; path: string; rootName?: string; rootDir?: string }
+	/** The pairing page (`/pair`), open in both auth modes. */
+	| { kind: "pair" }
+	/** Auth mode jwt, no valid auth token: the same data-free page for every path. */
+	| { kind: "locked" };
 
 /** The two places in the built `index.html` (apps/web/src/index.html) the server fills per request. */
 const MARKERS = ["head", "body"] as const;
@@ -67,6 +71,10 @@ function titleFor(route: Route): string {
 			return path.basename(route.path);
 		case "notfound":
 			return "Not found";
+		case "pair":
+			return "Pair with mdxserve";
+		case "locked":
+			return "mdxserve";
 	}
 }
 
@@ -97,6 +105,12 @@ export interface ShellOptions {
 	sameMachine?: boolean;
 	permissions?: PermissionMode;
 	metadata?: DocumentMetadata;
+	/** `serve --auth`. */
+	auth?: "jwt" | "none";
+	/** What apps call this server; the pairing and locked pages name it. */
+	serverName?: string;
+	/** Seconds the request's auth token has left, when it had one. */
+	authSecondsLeft?: number;
 }
 
 /**
@@ -107,13 +121,21 @@ export interface ShellOptions {
  * (apps/web/scripts/dev-shell.ts) reads to move them into the source page.
  */
 export function renderShell(template: string, route: Route, options: ShellOptions = {}): string {
-	const { rootCount = 1, sameMachine = false, permissions = "full", metadata } = options;
+	const {
+		rootCount = 1,
+		sameMachine = false,
+		permissions = "full",
+		metadata,
+		auth = "none",
+		serverName = "mdxserve",
+		authSecondsLeft,
+	} = options;
 	const routeJson = escapeForInlineScript(
 		JSON.stringify(route.kind === "doc" && metadata ? { ...route, metadata } : route),
 	);
 	const blocks: Record<Marker, string> = {
 		head: headTags(titleFor(route), metadata),
-		body: `<script id="__mdxserve_route" type="application/json" data-root-count="${rootCount}" data-same-machine="${sameMachine ? "1" : "0"}" data-permissions="${permissions}">${routeJson}</script>`,
+		body: `<script id="__mdxserve_route" type="application/json" data-root-count="${rootCount}" data-same-machine="${sameMachine ? "1" : "0"}" data-permissions="${permissions}" data-auth="${auth}" data-server-name="${escapeHtml(serverName)}"${authSecondsLeft === undefined ? "" : ` data-auth-seconds-left="${authSecondsLeft}"`}>${routeJson}</script>`,
 	};
 	let html = template;
 	for (const name of MARKERS) {

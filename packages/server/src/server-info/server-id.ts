@@ -37,3 +37,13 @@ export function readOrCreateServerId(
 		};
 	}
 }
+
+/** The server id in the config file, without creating one; undefined when there is none. */
+export function readServerId(configFile: string): string | undefined {
+	try {
+		const parsed = serverIdSchema.safeParse(readConfig(configFile).value.serverId);
+		return parsed.success ? parsed.data : undefined;
+	} catch {
+		return undefined;
+	}
+}

@@ -43,6 +43,13 @@ import { mdnsPublisher } from "../discovery/adapters/mdns-publisher.js";
 import { discoveryReport } from "../discovery/startup.js";
 import { listenerHost } from "../discovery/advert.js";
 import type { TailnetAddress } from "../tailscale/serve-config.js";
+import { openAuth, parseAuthMode, type AuthMode, type KeyStores } from "../auth/open.js";
+import { keychainStore } from "../auth/adapters/keychain.js";
+import { keyFileStore } from "../auth/adapters/key-file.js";
+import { sessionFileStore } from "../auth/session-file.js";
+import type { AuthService } from "../auth/service.js";
+import { cookieNames, readSocketCredential } from "./credentials.js";
+import { plainHttpWarning } from "./warnings.js";
 
 export interface StartServerOptions {
 	roots: string[];
@@ -58,6 +65,20 @@ export interface StartServerOptions {
 	advertise?: boolean;
 	/** `--allow-host`: names this server answers besides the ones it finds itself. */
 	allowHosts?: string[];
+	/** `--auth`: `jwt` or `none` (the default until pairing ships in every client). */
+	auth?: string;
+	/** Where the signing key is kept; tests pass memory stores. */
+	keyStores?: KeyStores;
+}
+
+/** How often expired pairings and sessions are dropped from the list. */
+const AUTH_PRUNE_MS = 60_000;
+
+/** What the banner says about auth mode `jwt`. */
+interface BannerAuth {
+	mode: AuthMode;
+	paired?: number;
+	keyLocation?: string;
 }
 
 /** How often the advert is checked against the machine's network interfaces (Wi-Fi changes). */
@@ -95,6 +116,7 @@ export function printBanner(
 	fallbackUsed: boolean,
 	rootInfos: RootInfo[],
 	permissions: PermissionMode = "full",
+	auth: BannerAuth = { mode: "none" },
 ): void {
 	const localUrl = serverBaseUrl({ host, port });
 	const ip = networkAddress(host);
@@ -103,6 +125,10 @@ export function printBanner(
 	const lines = ["mdxserve", "", `- Local:    ${localUrl}`];
 	if (networkUrl) lines.push(`- Network:  ${networkUrl}`);
 	lines.push(`- Permissions: ${permissions}`);
+	lines.push(
+		auth.mode === "jwt" ? `- Auth:     jwt (${auth.paired ?? 0} paired)` : "- Auth:     none",
+	);
+	if (auth.keyLocation) lines.push(`- Key:      ${auth.keyLocation}`);
 	lines.push(`- API:      ${localUrl}/__mdxserve/trpc`);
 	lines.push("");
 	if (rootInfos.length === 0) {
@@ -113,6 +139,7 @@ export function printBanner(
 		}
 	}
 	if (fallbackUsed) lines.push("", "(port was in use; fell back to a free port)");
+	if (auth.mode === "jwt") lines.push("", "Pair this computer's browser: mdxserve pair --open");
 
 	const width = Math.max(...lines.map((line) => line.length)) + 2;
 	const border = "─".repeat(width);
@@ -173,6 +200,8 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			? { kind: "ok" as const, name: defaultServerName(os.hostname()) }
 			: parseServerName(options.name);
 	if (named.kind !== "ok") return named;
+	const authMode = parseAuthMode(options.auth);
+	if (authMode.kind !== "ok") return authMode;
 	const allowHosts: ParsedHost[] = [];
 	for (const value of options.allowHosts ?? []) {
 		const parsed = parseAllowHost(value);
@@ -207,6 +236,28 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		return serverId;
 	}
 
+	// Per-process state, under the lock: auth mode jwt's key and paired devices. A key that no
+	// store can hold stops the start (K9).
+	const opened = await openAuth({
+		mode: authMode.mode,
+		serverId: serverId.id,
+		platform: process.platform,
+		env: process.env,
+		stores: options.keyStores ?? {
+			keychain: keychainStore(),
+			file: keyFileStore(mdxserveHome()),
+		},
+		sessions: sessionFileStore(mdxserveHome(), (line) => console.error(line)),
+	});
+	if (opened.kind === "error") {
+		lock.release();
+		return opened;
+	}
+	const auth: AuthService | undefined = opened.kind === "ok" ? opened.auth : undefined;
+	if (opened.kind === "ok") for (const warning of opened.warnings) console.error(warning);
+	const authPrune = auth ? setInterval(() => auth.prune(), AUTH_PRUNE_MS) : undefined;
+	authPrune?.unref();
+
 	// Per-process state: the one mutable set of directories this server
 	// serves. Restore the configured roots and persist explicit startup additions;
 	// root procedures and external config edits share the same change listeners.
@@ -218,6 +269,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	);
 	const initialized = await rootsService.initialize(roots);
 	if (initialized.kind !== "ok") {
+		if (authPrune) clearInterval(authPrune);
 		lock.release();
 		return { kind: "error", message: initialized.message };
 	}
@@ -295,6 +347,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			version: readPackageVersion(),
 			permissions,
 			mermaidVersion: readMermaidVersion(),
+			auth: authMode.mode,
 		},
 		tailnetHosts,
 	);
@@ -311,6 +364,8 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			permissions,
 			serverInfo,
 			hostCheck,
+			auth,
+			tailnetHosts,
 		}).catch((error) => {
 			console.error(error);
 			if (!res.headersSent) {
@@ -322,10 +377,18 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 
 	// After the request listener: engine.io takes over the listeners already
 	// registered and forwards every request outside its own path to them.
+	const names = cookieNames(serverId.id);
 	const realtime = attachRealtime(httpServer, {
 		docs,
 		permissions,
 		acceptsPeer: realtimePeerCheck(hostCheck),
+		auth: auth && {
+			// The app sends its token in the handshake; a browser sends its cookie. A CLI token
+			// never opens a socket.
+			authenticate: (req, handshakeToken) =>
+				auth.authenticate(readSocketCredential(req, handshakeToken, names), { sameMachine: false }),
+			onSessionEnded: (listener) => auth.onSessionEnded(listener),
+		},
 	});
 
 	// Auto-refresh open listings and docs.
@@ -360,7 +423,13 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	);
 
 	const actualPort = await listenWithFallback(httpServer, options.port, host);
-	printBanner(actualPort, host, actualPort !== options.port, rootsService.list(), permissions);
+	printBanner(actualPort, host, actualPort !== options.port, rootsService.list(), permissions, {
+		mode: authMode.mode,
+		paired: auth?.activeCount(),
+		keyLocation: opened.kind === "ok" ? opened.location : undefined,
+	});
+	const networkWarning = plainHttpWarning(host, actualPort);
+	if (networkWarning.length > 0) console.error(networkWarning.join("\n"));
 	serverRegistry.register({
 		port: actualPort,
 		pid: process.pid,
@@ -426,6 +495,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	async function shutdown(): Promise<void> {
 		if (shuttingDown) return;
 		shuttingDown = true;
+		if (authPrune) clearInterval(authPrune);
 		if (diagramWatch) clearInterval(diagramWatch);
 		diagrams?.dispose();
 		console.log("\n  Shutting down…");

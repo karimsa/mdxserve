@@ -1,6 +1,7 @@
 import { setupDiagrams } from "./cli/setup-diagrams.js";
 import os from "node:os";
-import { Command } from "commander";
+import path from "node:path";
+import { Command, Option } from "commander";
 import { startServer } from "./http/start.js";
 import { loadRegistry, formatComponent, formatComponentTable } from "./components/registry.js";
 import { ComponentsService } from "./components/service.js";
@@ -21,6 +22,16 @@ import { getPackageRoot } from "./infra/pkg.js";
 import { SetupService } from "./setup/service.js";
 import { zxCommandRunner } from "./setup/runner.js";
 import { notifyAboutUpdates } from "./cli/updates.js";
+import { runPair } from "./cli/pair.js";
+import { runDevices, runUnpair } from "./cli/devices.js";
+import { runRotateKey } from "./cli/rotate-key.js";
+import { defaultBrowserOpener } from "./cli/open-browser.js";
+import { mdxserveHome } from "./servers/server-registry.js";
+import { readServerId } from "./server-info/server-id.js";
+import { rotateOffline } from "./auth/open.js";
+import { keychainStore } from "./auth/adapters/keychain.js";
+import { keyFileStore } from "./auth/adapters/key-file.js";
+import { sessionFileStore } from "./auth/session-file.js";
 
 const program = new Command();
 
@@ -63,6 +74,8 @@ program
 		(value: string, acc: string[]) => acc.concat(value),
 		[] as string[],
 	)
+	// Hidden until every client can pair: the default stays `none` so main is never half-locked.
+	.addOption(new Option("--auth <mode>", "auth mode: jwt (pairing) or none").hideHelp())
 	.action(
 		async (opts: {
 			port: string;
@@ -74,6 +87,7 @@ program
 			advertise: boolean;
 			name?: string;
 			allowHost: string[];
+			auth?: string;
 		}) => {
 			const inputs = opts.watch;
 
@@ -104,6 +118,7 @@ program
 				advertise: opts.advertise,
 				name: opts.name,
 				allowHosts: opts.allowHost,
+				auth: opts.auth,
 			});
 			if (outcome.kind === "ok") return;
 			process.exitCode = 1;
@@ -261,6 +276,88 @@ program
 		} else {
 			for (const dir of record.roots) console.log(`  ${dir}`);
 		}
+	});
+
+program
+	.command("pair")
+	.description(
+		"Pair a browser or device with the running server: prints a link that works once, for 10 minutes",
+	)
+	.option("--open", "open the link in this computer's default browser instead of printing it")
+	.option("--origin <url>", "the origin the link names, e.g. a reverse proxy's")
+	.option("--name <label>", "what `mdxserve devices` calls the device")
+	.option("--no-wait", "print the link and exit without waiting for the device")
+	.option("--json", "print { url, sessionId, expiresInSeconds } and exit")
+	.action(
+		async (opts: {
+			open?: boolean;
+			origin?: string;
+			name?: string;
+			wait: boolean;
+			json?: boolean;
+		}) => {
+			const serverRegistry = new ServerRegistry();
+			printOutcome(
+				await runPair(opts, {
+					server: liveServerFrom(serverRegistry),
+					localUrl: () => {
+						const record = serverRegistry.current();
+						return record ? serverBaseUrl(record) : undefined;
+					},
+					open: defaultBrowserOpener(),
+					write: (line) => console.log(line),
+					sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+					now: () => Date.now(),
+				}),
+			);
+		},
+	);
+
+program
+	.command("devices")
+	.description("List the devices and browsers paired with the running server")
+	.option("--json", "print the list as JSON")
+	.action(async (opts: { json?: boolean }) => {
+		printOutcome(await runDevices(opts, { server: liveServerFrom(new ServerRegistry()) }));
+	});
+
+program
+	.command("unpair [ids...]")
+	.description(
+		"End the pairing of one or more devices (ids from `mdxserve devices`), or of every device",
+	)
+	.option("--all", "unpair every device and browser")
+	.action(async (ids: string[], opts: { all?: boolean }) => {
+		printOutcome(await runUnpair(ids, opts, { server: liveServerFrom(new ServerRegistry()) }));
+	});
+
+const auth = program.command("auth").description("Manage the server's signing key");
+
+auth
+	.command("rotate-key")
+	.description("Replace the signing key; every device and browser must pair again")
+	.action(async () => {
+		const home = mdxserveHome();
+		printOutcome(
+			await runRotateKey({
+				server: liveServerFrom(new ServerRegistry()),
+				offline: async () => {
+					const serverId = readServerId(path.join(home, "config.json"));
+					if (serverId === undefined) {
+						return {
+							kind: "error",
+							message: "no server has started here yet, so there is no key to replace",
+						};
+					}
+					return rotateOffline({
+						serverId,
+						env: process.env,
+						stores: { keychain: keychainStore(), file: keyFileStore(home) },
+						sessions: sessionFileStore(home, (line) => console.error(line)),
+					});
+				},
+			}),
+		);
 	});
 
 const components = program

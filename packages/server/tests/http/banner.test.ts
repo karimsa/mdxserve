@@ -25,3 +25,23 @@ it.each([
 	if (host === "127.0.0.2" || host === "::1") expect(banner).not.toContain("- Network:");
 	if (host === "2001:db8::1") expect(banner).toContain(`- Network:  ${baseUrl}`);
 });
+
+it("names the auth mode, the paired count and where the key is", () => {
+	const output: string[] = [];
+	vi.spyOn(console, "log").mockImplementation((line: string) => {
+		output.push(line);
+	});
+	printBanner(4040, "127.0.0.1", false, [], "full", {
+		mode: "jwt",
+		paired: 3,
+		keyLocation: "macOS keychain",
+	});
+	const banner = output.join("\n");
+	expect(banner).toContain("- Auth:     jwt (3 paired)");
+	expect(banner).toContain("- Key:      macOS keychain");
+	expect(banner).toContain("Pair this computer's browser: mdxserve pair --open");
+	output.length = 0;
+	printBanner(4040, "127.0.0.1", false, [], "full");
+	expect(output.join("\n")).toContain("- Auth:     none");
+	expect(output.join("\n")).not.toContain("mdxserve pair");
+});

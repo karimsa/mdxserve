@@ -34,7 +34,7 @@ export async function runProcess(
 	command: string,
 	args: string[],
 	options: ProcessOptions,
-): Promise<{ code: number; stdout: string }> {
+): Promise<{ code: number; stdout: string; stderr: string }> {
 	if (options.signal.aborted) throw new Error("Conversion cancelled");
 	return new Promise((resolve, reject) => {
 		const child = spawn(command, args, {
@@ -46,6 +46,7 @@ export async function runProcess(
 			shell: false,
 		}) as ChildProcessWithoutNullStreams;
 		const output: Buffer[] = [];
+		const errorOutput: Buffer[] = [];
 		let bytes = 0;
 		let buffered = "";
 		const decoder = new StringDecoder("utf8");
@@ -80,6 +81,7 @@ export async function runProcess(
 				terminate();
 				return;
 			}
+			if (!retain) errorOutput.push(chunk);
 			if (retain) {
 				output.push(chunk);
 				if (options.onLine && !completed && !failure) {
@@ -134,6 +136,7 @@ export async function runProcess(
 				resolve({
 					code: completed ? 0 : (code ?? 1),
 					stdout: Buffer.concat(output).toString("utf8"),
+					stderr: Buffer.concat(errorOutput).toString("utf8"),
 				});
 		});
 		if (options.signal.aborted) abort();

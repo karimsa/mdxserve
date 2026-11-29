@@ -1,4 +1,5 @@
 import { createRealtime, type RealtimeClient } from "@mdxserve/client/realtime";
+import { isAuthRoute, shellRouteKind } from "./auth/page";
 
 /**
  * One connection per tab, kept on `window` like the query client in api.ts
@@ -23,4 +24,8 @@ const offline: RealtimeClient = {
 	close() {},
 };
 
-export const realtime: RealtimeClient = typeof window === "undefined" ? offline : browserClient();
+// The pairing and "not paired" pages have no session to connect with.
+const authPage = typeof window !== "undefined" && isAuthRoute({ kind: shellRouteKind() ?? "" });
+
+export const realtime: RealtimeClient =
+	typeof window === "undefined" || authPage ? offline : browserClient();

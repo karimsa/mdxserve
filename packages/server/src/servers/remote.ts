@@ -1,22 +1,30 @@
 import { createTRPCClient, httpLink, isTRPCClientError } from "@trpc/client";
+import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../api/router.js";
 import type { DocTreeRoot } from "../listing/controller.js";
 import type { AddRootsOutput, ListRootsOutput, RemoveRootsOutput } from "../roots/controller.js";
 import type { ServerRecord } from "./server-registry.js";
 import type { ValidationResult } from "../validation/validate.js";
 import type { SearchResult } from "../search/service.js";
+import { localCliCredentials, type CliCredentials } from "./cli-credentials.js";
 
 export type RemoteOutcome<Value> =
 	{ kind: "ok"; value: Value } | { kind: "error"; message: string } | { kind: "unavailable" };
 
+type Outputs = inferRouterOutputs<AppRouter>;
+type Inputs = inferRouterInputs<AppRouter>;
+export type ServerInfoOutput = Outputs["getServerInfo"];
+export type CreatePairingOutput = Outputs["createPairing"];
+export type PairingStatusOutput = Outputs["getPairingStatus"];
+export type ListSessionsOutput = Outputs["listSessions"];
+
 /**
- * The CLI's view of the server: proxies `validate`, `search`, `docs` and the
- * roots procedures to the single running `mdxserve serve` instance, over a
- * tRPC client (see `getServer` below), so the server's warm search index
+ * The CLI's view of the server: proxies the CLI verbs to the single running `mdxserve serve`
+ * instance, over a tRPC client (see `getServer` below), so the server's warm search index
  * and mounted roots are the single source of truth.
- * `{ kind: "unavailable" }` means no server is running, or the request
- * itself failed to reach it; `validate`'s caller falls back to local,
- * static-only handling in that case.
+ * `{ kind: "unavailable" }` means no server is running, the request itself failed to reach
+ * it, or the server needs a CLI token and no signing key could be read; `validate`'s caller
+ * falls back to local, static-only handling in that case.
  */
 export interface Remote {
 	validateDoc(absPath: string): Promise<RemoteOutcome<ValidationResult>>;
@@ -25,6 +33,12 @@ export interface Remote {
 	listRoots(): Promise<RemoteOutcome<ListRootsOutput>>;
 	addRoots(dirs: string[]): Promise<RemoteOutcome<AddRootsOutput>>;
 	removeRoots(dirs: string[]): Promise<RemoteOutcome<RemoveRootsOutput>>;
+	serverInfo(): Promise<RemoteOutcome<ServerInfoOutput>>;
+	createPairing(label: string | undefined): Promise<RemoteOutcome<CreatePairingOutput>>;
+	pairingStatus(sessionId: string): Promise<RemoteOutcome<PairingStatusOutput>>;
+	listSessions(): Promise<RemoteOutcome<ListSessionsOutput>>;
+	revokeSessions(target: Inputs["revokeSessions"]): Promise<RemoteOutcome<{ ended: string[] }>>;
+	rotateSigningKey(): Promise<RemoteOutcome<{ keyId: string }>>;
 }
 
 /**
@@ -58,99 +72,171 @@ export function toOutcome<Value>(error: unknown): RemoteOutcome<Value> {
 	return { kind: "unavailable" };
 }
 
+function isUnauthorized(error: unknown): boolean {
+	return isTRPCClientError(error) && error.data?.code === "UNAUTHORIZED";
+}
+
+/** What `RemoteClient` needs to reach a server in auth mode jwt. */
+export interface RemoteOptions {
+	credentials?: CliCredentials;
+	/** Where the one "could not read the signing key" line goes. */
+	warn?: (line: string) => void;
+}
+
 /**
  * A tRPC client (over `fetch`) of the single running `mdxserve serve`
- * instance, used by the CLI to back `validate`,
- * `search`, `docs`, and the `roots` commands with the server's live
+ * instance, used by the CLI to back its verbs with the server's live
  * state instead of re-walking the filesystem locally. `getServer` is
  * injected by the caller — `liveServerFrom` passes `() => serverRegistry.current()`;
- * tests pass a fake. The underlying tRPC client is cached and only rebuilt
- * when `getServer()` reports a different host:port than the one currently
- * cached (e.g. the server restarted on a new port).
+ * tests pass a fake. The first call to a server asks `getServerInfo` for its auth mode; in
+ * mode jwt every call carries a CLI token (`CliCredentials`), and a 401 is tried once more with
+ * the other signing key when there are two (a server on its key file while this shell can read
+ * the keychain).
  */
 export class RemoteClient implements Remote {
-	private client: Client | undefined;
-	private clientKey: string | undefined;
+	private readonly clients = new Map<string, Client>();
+	private readonly modes = new Map<string, Promise<string | undefined>>();
+	private readonly credentials: CliCredentials;
+	private readonly warn: (line: string) => void;
+	private warned = false;
 
-	constructor(private readonly getServer: () => ServerRecord | undefined) {}
-
-	private clientFor(record: ServerRecord): Client {
-		const key = `${record.host}:${record.port}`;
-		if (!this.client || this.clientKey !== key) {
-			this.client = createTRPCClient<AppRouter>({
-				links: [httpLink({ url: `${serverBaseUrl(record)}/__mdxserve/trpc` })],
-			});
-			this.clientKey = key;
-		}
-		return this.client;
+	constructor(
+		private readonly getServer: () => ServerRecord | undefined,
+		options: RemoteOptions = {},
+	) {
+		this.credentials = options.credentials ?? localCliCredentials();
+		this.warn = options.warn ?? ((line) => console.error(line));
 	}
 
-	async validateDoc(absPath: string): Promise<RemoteOutcome<ValidationResult>> {
+	/** A client of `record`, signing with key `keyIndex`, or none for `undefined`. */
+	private clientFor(record: ServerRecord, keyIndex: number | undefined): Client {
+		const key = `${record.host}:${record.port}:${keyIndex ?? "open"}`;
+		let client = this.clients.get(key);
+		if (!client) {
+			const credentials = this.credentials;
+			client = createTRPCClient<AppRouter>({
+				links: [
+					httpLink({
+						url: `${serverBaseUrl(record)}/__mdxserve/trpc`,
+						headers: async () => {
+							if (keyIndex === undefined) return {};
+							const token = await credentials.token(keyIndex);
+							return token ? { authorization: `Bearer ${token}` } : {};
+						},
+					}),
+				],
+			});
+			this.clients.set(key, client);
+		}
+		return client;
+	}
+
+	/** The server's auth mode, asked once per host and port; undefined when it did not answer. */
+	private modeOf(record: ServerRecord): Promise<string | undefined> {
+		const key = `${record.host}:${record.port}`;
+		let mode = this.modes.get(key);
+		if (!mode) {
+			mode = this.clientFor(record, undefined)
+				.getServerInfo.query()
+				.then(
+					(info) => info.auth ?? "none",
+					// A server that answers with an error predates the procedure: it has no auth mode.
+					(error: unknown) => {
+						if (isTRPCClientError(error) && error.data?.code !== undefined) return "none";
+						this.modes.delete(key);
+						return undefined;
+					},
+				);
+			this.modes.set(key, mode);
+		}
+		return mode;
+	}
+
+	private async call<Value>(
+		run: (client: Client) => Promise<Value>,
+	): Promise<RemoteOutcome<Value>> {
 		const server = this.getServer();
 		if (!server) return { kind: "unavailable" };
-		try {
-			const value = await this.clientFor(server).validateDoc.mutate({ path: absPath });
-			return { kind: "ok", value };
-		} catch (error) {
-			return toOutcome(error);
+		const mode = await this.modeOf(server);
+		if (mode === undefined) return { kind: "unavailable" };
+		if (mode !== "jwt") {
+			try {
+				return { kind: "ok", value: await run(this.clientFor(server, undefined)) };
+			} catch (error) {
+				return toOutcome(error);
+			}
 		}
+		const keyCount = await this.credentials.count();
+		if (keyCount === 0) {
+			if (!this.warned)
+				this.warn("mdxserve: could not read the signing key, so the running server was not asked");
+			this.warned = true;
+			return { kind: "unavailable" };
+		}
+		for (let index = 0; ; index += 1) {
+			try {
+				return { kind: "ok", value: await run(this.clientFor(server, index)) };
+			} catch (error) {
+				if (isUnauthorized(error) && index + 1 < keyCount) continue;
+				return toOutcome(error);
+			}
+		}
+	}
+
+	validateDoc(absPath: string): Promise<RemoteOutcome<ValidationResult>> {
+		return this.call((client) => client.validateDoc.mutate({ path: absPath }));
 	}
 
 	async searchDocs(query: string): Promise<RemoteOutcome<SearchResult[]>> {
-		const server = this.getServer();
-		if (!server) return { kind: "unavailable" };
-		try {
-			const data = await this.clientFor(server).searchDocs.query({ query });
-			return { kind: "ok", value: data.results };
-		} catch (error) {
-			return toOutcome(error);
-		}
+		const outcome = await this.call((client) => client.searchDocs.query({ query }));
+		return outcome.kind === "ok" ? { kind: "ok", value: outcome.value.results } : outcome;
 	}
 
 	async listDocs(
 		dirPath: string | undefined,
 		maxDepth: number,
 	): Promise<RemoteOutcome<DocTreeRoot[]>> {
-		const server = this.getServer();
-		if (!server) return { kind: "unavailable" };
-		try {
-			const data = await this.clientFor(server).getDocTree.query({ path: dirPath, maxDepth });
-			return { kind: "ok", value: data.roots };
-		} catch (error) {
-			return toOutcome(error);
-		}
+		const outcome = await this.call((client) =>
+			client.getDocTree.query({ path: dirPath, maxDepth }),
+		);
+		return outcome.kind === "ok" ? { kind: "ok", value: outcome.value.roots } : outcome;
 	}
 
-	async listRoots(): Promise<RemoteOutcome<ListRootsOutput>> {
-		const server = this.getServer();
-		if (!server) return { kind: "unavailable" };
-		try {
-			const value = await this.clientFor(server).listRoots.query();
-			return { kind: "ok", value };
-		} catch (error) {
-			return toOutcome(error);
-		}
+	listRoots(): Promise<RemoteOutcome<ListRootsOutput>> {
+		return this.call((client) => client.listRoots.query());
 	}
 
-	async addRoots(dirs: string[]): Promise<RemoteOutcome<AddRootsOutput>> {
-		const server = this.getServer();
-		if (!server) return { kind: "unavailable" };
-		try {
-			const value = await this.clientFor(server).addRoots.mutate({ dirs });
-			return { kind: "ok", value };
-		} catch (error) {
-			return toOutcome(error);
-		}
+	addRoots(dirs: string[]): Promise<RemoteOutcome<AddRootsOutput>> {
+		return this.call((client) => client.addRoots.mutate({ dirs }));
 	}
 
-	async removeRoots(dirs: string[]): Promise<RemoteOutcome<RemoveRootsOutput>> {
-		const server = this.getServer();
-		if (!server) return { kind: "unavailable" };
-		try {
-			const value = await this.clientFor(server).removeRoots.mutate({ dirs });
-			return { kind: "ok", value };
-		} catch (error) {
-			return toOutcome(error);
-		}
+	removeRoots(dirs: string[]): Promise<RemoteOutcome<RemoveRootsOutput>> {
+		return this.call((client) => client.removeRoots.mutate({ dirs }));
+	}
+
+	serverInfo(): Promise<RemoteOutcome<ServerInfoOutput>> {
+		return this.call((client) => client.getServerInfo.query());
+	}
+
+	createPairing(label: string | undefined): Promise<RemoteOutcome<CreatePairingOutput>> {
+		return this.call((client) =>
+			client.createPairing.mutate(label === undefined ? undefined : { label }),
+		);
+	}
+
+	pairingStatus(sessionId: string): Promise<RemoteOutcome<PairingStatusOutput>> {
+		return this.call((client) => client.getPairingStatus.query({ sessionId }));
+	}
+
+	listSessions(): Promise<RemoteOutcome<ListSessionsOutput>> {
+		return this.call((client) => client.listSessions.query());
+	}
+
+	revokeSessions(target: Inputs["revokeSessions"]): Promise<RemoteOutcome<{ ended: string[] }>> {
+		return this.call((client) => client.revokeSessions.mutate(target));
+	}
+
+	rotateSigningKey(): Promise<RemoteOutcome<{ keyId: string }>> {
+		return this.call((client) => client.rotateSigningKey.mutate());
 	}
 }
