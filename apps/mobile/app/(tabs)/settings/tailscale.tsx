@@ -300,6 +300,11 @@ export default function TailscaleSettings() {
 				{status.kind === "connected" || status.kind === "rejected" ? (
 					<SavedKey status={status} />
 				) : null}
+				{status.kind === "loading" ? null : (
+					<Text size="xs" tone="muted" paragraph={true}>
+						Tailscale is a registered trademark of Tailscale Inc.
+					</Text>
+				)}
 			</View>
 		</ScrollView>
 	);

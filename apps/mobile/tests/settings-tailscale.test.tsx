@@ -183,6 +183,7 @@ describe.each(["light", "dark"] as const)("Settings, Tailscale (%s)", (theme) =>
 			"Kept in this phone's keychain",
 			"Sent only to Tailscale, never to an mdxserve server",
 			"Keys page of the Tailscale admin console",
+			TRADEMARK,
 		]);
 		expect(
 			page.getByText(
@@ -324,7 +325,20 @@ describe.each(["light", "dark"] as const)("Settings, Tailscale (%s)", (theme) =>
 		expect(page.getByText(/Tailscale rejected the saved key/)).toBeOnTheScreen();
 		expect(renderedText()).not.toContain("API token expired");
 	});
+
+	it("ends with Tailscale's trademark notice with a key saved too", async () => {
+		keychain().set(KEYCHAIN_ITEM, KEY);
+		tailscaleAnswer = { status: 401, body: { message: "API token expired" } };
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		const page = await settingsPage();
+		expect(await page.findByText("Key rejected")).toBeOnTheScreen();
+		const texts = page.getAllByText(/./);
+		expect(texts.at(-1)).toHaveTextContent(TRADEMARK);
+	});
 });
+
+/** The notice Tailscale's own site carries, for the mark the page shows. */
+const TRADEMARK = "Tailscale is a registered trademark of Tailscale Inc.";
 
 describe("the Tailscale API key", () => {
 	it("is never logged or written to AsyncStorage", async () => {
