@@ -146,6 +146,11 @@ export function TableMenuCheck() {
 						? `Settings > Tables rounds to ${numbers.places} places: the cells and Copy text are rounded, and a duration or size offers only the units it is something in at ${numbers.places} places (at 2: 1500 ms offers ms, s and m).`
 						: "Settings > Tables has rounding off: every digit shows, and units are offered when they are something at 2 places."}
 				</Text>
+				<Text size="sm" tone="muted" testID="table-menu-check-units">
+					Time and Size show in the largest unit, up to the one their biggest value is at least one
+					of, in which no value reads 0 at those places: the Markdown table reads s and KB at 2
+					places, and ms and KB at 0.
+				</Text>
 				<Text size="sm" testID="table-menu-check-items">
 					{menuSummary(numbers)}
 				</Text>

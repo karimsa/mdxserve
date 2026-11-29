@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { TableHeaderCell } from "../data-table/TableHeaderCell.web";
 import { useTableState } from "../data-table/useTableState";
@@ -13,6 +13,7 @@ import { TableCell } from "../data-table/TableCell.web";
 import { useDocumentBlockScope } from "../block-state/useBlockState";
 import { blockStateKey, type BlockStateScope } from "../block-state/storage";
 import { validateTableProps, type DataTableViewProps } from "../data-table/props";
+import { TableNumbersContext, unitTestPlaces } from "../data-table/number-display";
 
 /**
  * The web's `DataTable`: a real `<table>`, so it keeps its semantics, copies as a table and
@@ -57,7 +58,9 @@ function TableView({
 	const tableRef = useRef<HTMLTableElement>(null);
 	const reducedMotion = useReducedMotion();
 
-	const { units, errors, rows, bounds, groups } = deriveTableView(columns, data, state);
+	// The automatic unit keeps every non-zero value visible at the reader's decimal places.
+	const places = unitTestPlaces(useContext(TableNumbersContext));
+	const { units, errors, rows, bounds, groups } = deriveTableView(columns, data, state, places);
 	const activeVisible =
 		active &&
 		(active.row === -1 || rows.some(({ index }) => index === active.row)) &&

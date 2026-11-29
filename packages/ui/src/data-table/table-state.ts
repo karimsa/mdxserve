@@ -61,7 +61,11 @@ export function normalizeTableState(state: TableState, columns: Column[]): Table
 	return JSON.stringify(normalized) === JSON.stringify(state) ? state : normalized;
 }
 
-export function deriveTableView(columns: Column[], data: Row[], state: TableState) {
+/**
+ * What a table shows for `state`: each column's unit (the reader's pick, else `autoUnit` over all
+ * the column's rows at `places`), the filtered and sorted rows, the bars' bounds and the groups.
+ */
+export function deriveTableView(columns: Column[], data: Row[], state: TableState, places = 2) {
 	const units = Object.fromEntries(
 		columns.map((column) => {
 			const options = column.type === "time" ? timeUnits : column.type === "bytes" ? byteUnits : [];
@@ -72,6 +76,7 @@ export function deriveTableView(columns: Column[], data: Row[], state: TableStat
 					: autoUnit(
 							column,
 							data.map((row) => row[column.key] ?? null),
+							places,
 						),
 			];
 		}),
@@ -159,6 +164,7 @@ export function changeUnit(
 	selected: string,
 	data: Row[],
 	displayUnit: string,
+	places = 2,
 ): TableState {
 	if (column.type !== "time" && column.type !== "bytes") return state;
 	const nextUnit =
@@ -166,6 +172,7 @@ export function changeUnit(
 			? autoUnit(
 					column,
 					data.map((row) => row[column.key] ?? null),
+					places,
 				)
 			: selected;
 	const nextFilter = { ...state.filters[column.key] };

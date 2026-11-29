@@ -122,11 +122,15 @@ it("rounds to 2 places by default, and leaves currency and Markdown numbers as w
 it("takes effect at once and is kept in this browser, with no Save button", async () => {
 	await render();
 	await select("#table-places", "0");
-	expect(cells()[0][0]).toEqual(["Alpha", "3.14159", "12.3456%", "1 s"]);
+	// At 0 places 7 ms would read 0 s: the Time column falls to ms, and its header says so.
+	expect(cells()[0].map((row) => row[3])).toEqual(["1,234 ms", "90 ms", "7 ms"]);
+	expect(document.querySelectorAll("table")[0].querySelector("thead")!.textContent).toContain(
+		"· ms",
+	);
 	expect(cells()[1][0]).toEqual(["1,235", "$10.00", "1 KB"]);
 	expect(JSON.parse(storage.getItem(KEY)!)).toEqual({ round: true, places: 0 });
 	await select("#table-places", "4");
-	expect(cells()[0][0]).toEqual(["Alpha", "3.14159", "12.3456%", "1.234 s"]);
+	expect(cells()[0].map((row) => row[3])).toEqual(["1.234 s", "0.09 s", "0.007 s"]);
 	expect(cells()[1][0]).toEqual(["1,234.5678", "$10.00", "1.4648 KB"]);
 	expect(
 		[...document.querySelectorAll("button")].filter((button) =>
