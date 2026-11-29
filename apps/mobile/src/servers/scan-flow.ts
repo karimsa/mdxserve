@@ -80,9 +80,15 @@ export async function checkScan(scanned: ServerCode, probe: Probe): Promise<Scan
 /** What finishing a pairing needs from the app: each is the real one in the scanner. */
 export interface PairingSteps {
 	redeem: (check: ConfirmedCandidate, origin: string, code: string) => Promise<PairResult>;
-	/** Keep the tokens in the keychain; throws when the keychain refuses. */
-	saveSession: (serverId: string, answer: TokenAnswer, origin: string) => Promise<void>;
-	forgetSession: (serverId: string) => Promise<void>;
+	/**
+	 * Keep the tokens in the keychain; throws when the keychain refuses. Resolves to an undo that
+	 * puts back the session they replaced (a working earlier pairing), or forgets them.
+	 */
+	saveSession: (
+		serverId: string,
+		answer: TokenAnswer,
+		origin: string,
+	) => Promise<() => Promise<void>>;
 	/** Save the server in the list, marked paired, once it is written; an error saved nothing. */
 	addServer: (check: ConfirmedCandidate) => Promise<AddResult>;
 	/** Tell the server to end the session these tokens belong to; throws when it cannot. */
@@ -116,8 +122,9 @@ export async function completePairing(
 		};
 	}
 	const authToken = result.answer.tokens.authToken;
+	let undoSave: () => Promise<void>;
 	try {
-		await steps.saveSession(id, result.answer, origin);
+		undoSave = await steps.saveSession(id, result.answer, origin);
 	} catch {
 		const ended = await endQuietly(steps, origin, authToken);
 		return {
@@ -128,7 +135,8 @@ export async function completePairing(
 	}
 	const added = await steps.addServer(check);
 	if (added.kind === "error") {
-		await steps.forgetSession(id);
+		// The list was not changed: put back the session it still points at, end only the new one.
+		await undoSave();
 		const ended = await endQuietly(steps, origin, authToken);
 		return {
 			kind: "failed",

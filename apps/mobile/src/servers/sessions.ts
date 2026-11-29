@@ -151,9 +151,19 @@ export function createServerSessions(
 		token,
 		refresh,
 		end,
-		/** Keep the tokens a pairing gave, for the server and the address it was paired at. */
-		save: (serverId: string, answer: TokenAnswer, origin: string) =>
-			store.set(serverId, toSession(answer, origin.startsWith("https:") ? "https" : "http")),
+		/**
+		 * Keep the tokens a pairing gave, for the server and the address it was paired at. Resolves
+		 * to an undo that puts back the session this one replaced, or forgets it when there was none.
+		 */
+		async save(
+			serverId: string,
+			answer: TokenAnswer,
+			origin: string,
+		): Promise<() => Promise<void>> {
+			const previous = await store.get(serverId);
+			await store.set(serverId, toSession(answer, origin.startsWith("https:") ? "https" : "http"));
+			return () => (previous === null ? forget(serverId) : store.set(serverId, previous));
+		},
 		/** Whether the app holds a session for the server. */
 		has: async (serverId: string) => (await store.get(serverId)) !== null,
 		/** Forget the server's session (the server was removed, or the pairing ended). */

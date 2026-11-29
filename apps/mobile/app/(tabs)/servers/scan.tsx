@@ -113,11 +113,11 @@ export default function ScanServer() {
 			redeem: (check, origin, code) => redeemCode(check, origin, code, deviceName()),
 			saveSession: async (serverId, answer, origin) => {
 				// The tokens go to the keychain before the server is saved with their address.
-				await serverSessions.save(serverId, answer, origin);
+				const undo = await serverSessions.save(serverId, answer, origin);
 				// A socket from an earlier pairing was closed for good by the server: start a new one.
 				closeRealtime(serverId);
+				return undo;
 			},
-			forgetSession: (serverId) => serverSessions.forget(serverId),
 			addServer: addPaired,
 			endRemotely: endSessionAt,
 		});
