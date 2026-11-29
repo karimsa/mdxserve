@@ -70,12 +70,35 @@ describe("parseApiKey", () => {
 		expect(parseApiKey(input).kind).toBe("error");
 	});
 
+	// The message is one of two fixed sentences, whatever was pasted. "Does not contain the
+	// trimmed input" was too strict: a paste of spaces trims to "", which every string contains,
+	// and a one-letter paste can be a letter of the sentence (seed -1151113920 found "    ").
+	const fixedMessages = [parseApiKey(""), parseApiKey("hello")].map((result) =>
+		result.kind === "error" ? result.message : "",
+	);
+
 	it("never quotes what was pasted in its message", () => {
 		assert(
 			property(string({ minLength: 4 }), (input) => {
 				const result = parseApiKey(input);
-				if (result.kind === "error") expect(result.message).not.toContain(input.trim());
+				if (result.kind === "error") expect(fixedMessages).toContain(result.message);
 			}),
+		);
+	});
+
+	it.each(["    ", "a   ", "  tskey-api-oops  "])("answers %j with a fixed message", (input) => {
+		const result = parseApiKey(input);
+		expect(result.kind).toBe("error");
+		if (result.kind === "error") expect(fixedMessages).toContain(result.message);
+	});
+
+	it("passes the run of seed -1151113920", () => {
+		assert(
+			property(string({ minLength: 4 }), (input) => {
+				const result = parseApiKey(input);
+				if (result.kind === "error") expect(fixedMessages).toContain(result.message);
+			}),
+			{ seed: -1151113920 },
 		);
 	});
 });
