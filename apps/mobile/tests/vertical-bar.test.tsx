@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { router } from "expo-router";
 import { act, renderRouter } from "expo-router/testing-library";
+import { verticalBarBehavior } from "../src/vertical-bar";
 import { APP_ROUTES } from "./app-routes";
 
 jest.mock("expo-constants", () => ({
@@ -75,16 +76,18 @@ describe("the vertical bar on a folding display", () => {
 		expect(setVerticalBarBehavior).toHaveBeenLastCalledWith("automatic");
 	});
 
-	it("keeps the bars at the top while the comments sheet is open, as it covers the vertical bar", async () => {
+	it("leaves the vertical bar to iOS when the comments sheet opens at its first height", async () => {
 		resize(FOLDED);
 		await renderRouter(APP_ROUTES);
-		expect(setVerticalBarBehavior).not.toHaveBeenCalled();
-
 		await act(async () => router.push("/comments"));
-		expect(setVerticalBarBehavior).toHaveBeenLastCalledWith("disabled");
+		expect(setVerticalBarBehavior).not.toHaveBeenCalled();
+	});
 
-		await act(async () => router.back());
-		expect(setVerticalBarBehavior).toHaveBeenLastCalledWith("automatic");
+	it("keeps the bars at the top while a sheet covers the vertical bar, in a narrow window too", () => {
+		expect(verticalBarBehavior(FOLDED.width, true, true)).toBe("disabled");
+		expect(verticalBarBehavior(FOLDED.width, false, true)).toBe("automatic");
+		expect(verticalBarBehavior(UNFOLDED.width, false, true)).toBe("disabled");
+		expect(verticalBarBehavior(FOLDED.width, true, false)).toBe("automatic");
 	});
 
 	it("does nothing when the native module cannot set the behavior", async () => {

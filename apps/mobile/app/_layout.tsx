@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
@@ -15,7 +15,7 @@ import { Opening } from "../src/opening/Opening";
 import { deviceStorage } from "../src/servers/device-storage";
 import { initialDetent } from "../src/comments/sheet";
 import { contentsInitialDetent } from "../src/document/contents";
-import { glassSheetOptions } from "../src/glass-sheet";
+import { FULL_DETENT, glassSheetOptions } from "../src/glass-sheet";
 import { recheckOnNetworkError, wireQueryLifecycle } from "../src/servers/lifecycle";
 import { createProbe } from "../src/servers/probe";
 import { ServersProvider } from "../src/servers/ServersProvider";
@@ -51,7 +51,13 @@ export default function RootLayout() {
 	const [blockStorage] = useState(createMemoryBlockStorage);
 	const colorScheme = useColorScheme();
 	const statusBarStyle = useStatusBarStyle();
-	const verticalBarBehavior = useVerticalBarBehavior();
+	// The comments sheet's height as iOS last reported it (null: not moved since it opened). Lifted to full height
+	// it covers a folded display's vertical bar, and the clock moves to the top (src/vertical-bar.ts).
+	const [commentsDetent, setCommentsDetent] = useState<number | null>(null);
+	const pathname = usePathname();
+	const verticalBarBehavior = useVerticalBarBehavior(
+		pathname === "/comments" && commentsDetent === FULL_DETENT,
+	);
 	const fontsReady = useAppFonts();
 	useEffect(wireQueryLifecycle, []);
 	if (!fontsReady) return null;
@@ -85,6 +91,11 @@ export default function RootLayout() {
 													title: "Comments",
 													headerShown: false,
 												})}
+												listeners={{
+													sheetDetentChange: (event) => setCommentsDetent(event.data.index),
+													// Each opening starts at its first height, never the full one.
+													focus: () => setCommentsDetent(null),
+												}}
 											/>
 											{/* Contents: the system's own bar with its title, sized by iOS, and none of
 									    the tabs' wordmark header. Not translucent, as iOS 27 can minimise a
