@@ -185,3 +185,23 @@ describe("a refresh that ends after a new pairing", () => {
 		expect((await sessionStore.get(ID))?.authToken).toBe(TOKEN("auth-new"));
 	});
 });
+
+describe("a token read while the session is replaced", () => {
+	it("never sends over plain HTTP a session paired again over HTTPS meanwhile (A2)", async () => {
+		let answerRefresh: (value: TokenAnswer | undefined) => void = () => {};
+		const now = 1_000_000;
+		const sessions = createServerSessions(
+			sessionStore,
+			() => new Promise<TokenAnswer | undefined>((resolve) => (answerRefresh = resolve)),
+			() => now,
+		);
+		// Paired over the LAN, with under a minute left: the read refreshes first.
+		await sessions.save(ID, answer("lan", 30), LAN);
+		const reading = sessions.token(server([TAILNET, LAN]), LAN);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		// The reader pairs again over HTTPS while that refresh is out.
+		await sessions.save(ID, answer("tailnet"), TAILNET);
+		answerRefresh(answer("late"));
+		expect(await reading).toBeUndefined();
+	});
+});
