@@ -95,6 +95,14 @@ describe("rowKeyProblems", () => {
 		]);
 	});
 
+	it("stays linear in the number of rows that share a key", () => {
+		const many = Array.from({ length: 80_000 }, () => ({ service: "Same", cost: 1 }));
+		const started = performance.now();
+		const [problem] = rowKeyProblems("perf", { columns, data: many, rowKey: "service" });
+		expect(problem.message).toContain('rows 1, 2, 3 and 79997 more all have "Same"');
+		expect(performance.now() - started).toBeLessThan(1500);
+	});
+
 	it("says nothing for props that do not form a table", () => {
 		expect(rowKeyProblems("perf", { columns: "nope", data })).toEqual([]);
 	});

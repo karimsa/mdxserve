@@ -91,7 +91,11 @@ export function rowKeyProblems(id: string, props: Record<string, unknown>): RowK
 	const byId = new Map<string, number[]>();
 	model.rows.forEach((row, index) => {
 		if (row.id === "") empty.push(index);
-		else byId.set(row.id, [...(byId.get(row.id) ?? []), index]);
+		else {
+			const rows = byId.get(row.id);
+			if (rows) rows.push(index);
+			else byId.set(row.id, [index]);
+		}
 	});
 	if (empty.length > 0)
 		problems.push({
