@@ -22,7 +22,7 @@ export const commentAnchorSchema = z.object({
 	/** The highlighted text, normalized. */
 	quote: z.string().min(1).max(MAX_ANCHOR_TEXT),
 	/**
-	 * A table cell's anchor (`@mdxserve/shared/cell-anchor`); `block` and `quote` then hold the
+	 * A table cell's anchor (`packages/shared/cell-anchor.ts`); `block` and `quote` then hold the
 	 * cell's value as written. One this server does not understand is dropped from what it
 	 * returns, never from the file, and the thread is shown by its text.
 	 */
