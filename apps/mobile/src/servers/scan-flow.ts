@@ -83,9 +83,8 @@ export interface PairingSteps {
 	/** Keep the tokens in the keychain; throws when the keychain refuses. */
 	saveSession: (serverId: string, answer: TokenAnswer, origin: string) => Promise<void>;
 	forgetSession: (serverId: string) => Promise<void>;
-	/** Save the server in the list; an error leaves the list as it was. */
-	addServer: (check: ConfirmedCandidate) => AddResult;
-	markPaired: (serverId: string) => void;
+	/** Save the server in the list, marked paired, once it is written; an error saved nothing. */
+	addServer: (check: ConfirmedCandidate) => Promise<AddResult>;
 	/** Tell the server to end the session these tokens belong to; throws when it cannot. */
 	endRemotely: (origin: string, authToken: string) => Promise<void>;
 }
@@ -127,7 +126,7 @@ export async function completePairing(
 			retry: false,
 		};
 	}
-	const added = steps.addServer(check);
+	const added = await steps.addServer(check);
 	if (added.kind === "error") {
 		await steps.forgetSession(id);
 		const ended = await endQuietly(steps, origin, authToken);
@@ -137,7 +136,6 @@ export async function completePairing(
 			retry: false,
 		};
 	}
-	steps.markPaired(id);
 	return { kind: "paired", name };
 }
 

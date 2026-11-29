@@ -129,8 +129,7 @@ describe("scanning codes", () => {
 							forgetSession: async (serverId) => {
 								sessions.delete(serverId);
 							},
-							addServer: add,
-							markPaired: () => {},
+							addServer: async (check) => add(check),
 							endRemotely: async () => {
 								if (scan.endRemote === "fails") throw new Error("offline");
 							},
