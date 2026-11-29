@@ -26,18 +26,22 @@ const COPY = {
 	] satisfies Step[],
 	scan: "Scan the pairing code",
 	other: "Add another way",
+	sampleLead: "Don't have a server yet?",
+	sample: "Try the sample server",
 };
 
 export interface FirstOpenProps {
 	onScan: () => void;
 	onAddAnotherWay: () => void;
+	/** Opens Add a server, where the sample server is added. */
+	onTrySample: () => void;
 }
 
 /**
  * The home screen before any server is added: how to start one and pair with it. The content
  * stays a readable column on a wide (unfolded) screen instead of stretching the card.
  */
-export function FirstOpen({ onScan, onAddAnotherWay }: FirstOpenProps) {
+export function FirstOpen({ onScan, onAddAnotherWay, onTrySample }: FirstOpenProps) {
 	const total = COPY.steps.length;
 	return (
 		<View style={styles.column} testID="first-open">
@@ -69,6 +73,24 @@ export function FirstOpen({ onScan, onAddAnotherWay }: FirstOpenProps) {
 			>
 				<Text weight="semibold" tone="accent">
 					{COPY.other}
+				</Text>
+			</Pressable>
+			{/* A1: the sample server, one quiet line under the ways to add a real one. The whole line
+			    is the link, so its target is 44 points tall like the others. */}
+			<Pressable
+				role="link"
+				onPress={onTrySample}
+				accessibilityLabel={COPY.sample}
+				accessibilityHint="Opens Add a server, where you can add the sample server"
+				style={styles.sample}
+				className="min-h-[44px] justify-center px-4"
+			>
+				<Text size="sm" tone="muted" paragraph={true} className="text-center">
+					{`${COPY.sampleLead} `}
+					<Text size="sm" weight="semibold" tone="accent">
+						{COPY.sample}
+					</Text>
+					.
 				</Text>
 			</Pressable>
 		</View>
@@ -123,4 +145,6 @@ const styles = StyleSheet.create({
 	column: { gap: 14, width: "100%", maxWidth: 480, alignSelf: "center", paddingTop: 8 },
 	intro: { gap: 6 },
 	stepText: { flex: 1, minWidth: 0, gap: 8 },
+	// Close under "Add another way", whose 44 pt tap target already leaves room.
+	sample: { marginTop: -14 },
 });

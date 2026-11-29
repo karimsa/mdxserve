@@ -9,6 +9,9 @@ import { useSideInsets } from "../../../src/side-insets";
 import { NotEncryptedBadge } from "../../../src/servers/NotEncryptedBadge";
 import { isPlainHttp } from "../../../src/servers/plain-http";
 import { useHasSession } from "../../../src/servers/use-session";
+import { isSampleServer } from "../../../src/sample-server/identity";
+import { Card } from "../../../src/discovery/FoundCard";
+import { Icon } from "@mdxserve/ui/primitives/Icon";
 
 /**
  * One server: the reader's name for it, which saves as it is typed, its addresses, and Remove
@@ -44,10 +47,14 @@ function ServerForm({ server }: { server: KnownServer }) {
 	const sideInsets = useSideInsets();
 	const hasSession = useHasSession(server);
 
+	const sample = isSampleServer(server);
+
 	function confirmRemove() {
 		Alert.alert(
 			`Remove ${displayName(server)}?`,
-			"The app forgets the server and its addresses. You can add it again by its address.",
+			sample
+				? "Its comments and changes are deleted from this phone. You can add it again from Add a server."
+				: "The app forgets the server and its addresses. You can add it again by its address.",
 			[
 				{ text: "Cancel", style: "cancel" },
 				{
@@ -93,25 +100,7 @@ function ServerForm({ server }: { server: KnownServer }) {
 					{problem}
 				</Text>
 			)}
-			<Text weight="semibold" className="mt-4">
-				Addresses
-			</Text>
-			{server.addresses.map((address) => (
-				<View key={address.url} style={styles.address}>
-					{/* A field that cannot be changed, so the address can be selected and copied. */}
-					<TextField
-						value={address.url}
-						editable={false}
-						multiline={true}
-						scrollEnabled={false}
-						accessibilityLabel={`Address ${address.url}`}
-					/>
-					<Text size="sm" tone="muted">
-						{SOURCE_WORDS[address.source]}
-					</Text>
-					{isPlainHttp(address.url) ? <NotEncryptedBadge /> : null}
-				</View>
-			))}
+			{sample ? <OnThisPhone /> : <Addresses server={server} />}
 			{server.auth === "jwt" ? (
 				<View style={styles.pairing}>
 					<Text weight="semibold" className="mt-4">
@@ -160,9 +149,58 @@ const SOURCE_WORDS: Record<AddressSource, string> = {
 	sample: "Comes with the app",
 };
 
+/** Where each address of a server came from, as a field the reader can copy. */
+function Addresses({ server }: { server: KnownServer }) {
+	return (
+		<>
+			<Text weight="semibold" className="mt-4">
+				Addresses
+			</Text>
+			{server.addresses.map((address) => (
+				<View key={address.url} style={styles.address}>
+					{/* A field that cannot be changed, so the address can be selected and copied. */}
+					<TextField
+						value={address.url}
+						editable={false}
+						multiline={true}
+						scrollEnabled={false}
+						accessibilityLabel={`Address ${address.url}`}
+					/>
+					<Text size="sm" tone="muted">
+						{SOURCE_WORDS[address.source]}
+					</Text>
+					{isPlainHttp(address.url) ? <NotEncryptedBadge /> : null}
+				</View>
+			))}
+		</>
+	);
+}
+
+/** In place of the addresses, for the sample server (D1): where it is and what it keeps. */
+function OnThisPhone() {
+	return (
+		<View style={styles.pairing}>
+			<Text weight="semibold" className="mt-4">
+				On this phone
+			</Text>
+			<Card>
+				<View style={styles.phone}>
+					<Icon name="smartphone" size={18} className="text-text-accent" />
+					<Text size="sm" paragraph={true} style={styles.grow}>
+						Its documents come with the app. Your comments, ticked boxes and deletions stay on this
+						phone.
+					</Text>
+				</View>
+			</Card>
+		</View>
+	);
+}
+
 const styles = StyleSheet.create({
 	pairing: { gap: 8 },
 	screen: { gap: 8, paddingVertical: 16 },
 	address: { gap: 4 },
+	phone: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14 },
+	grow: { flex: 1 },
 	actions: { marginTop: 16 },
 });

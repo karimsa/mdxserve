@@ -26,6 +26,8 @@ import {
 	type KnownServer,
 } from "./store";
 import type { KeyValueStorage } from "./storage";
+import { SAMPLE_ORIGIN, isSampleServer } from "../sample-server/identity";
+import { forgetSampleServer, sampleServerInfo } from "../sample-server/lifecycle";
 
 export type AddResult =
 	| { kind: "added"; server: KnownServer }
@@ -50,8 +52,16 @@ interface ServersApi {
 	addConfirmed(check: ConfirmedCandidate): AddResult;
 	/** Save a server just paired with, marked paired, once the list is written to storage. */
 	addPaired(check: ConfirmedCandidate): Promise<AddResult>;
+	/**
+	 * Add the sample server, which needs no check and no pairing: nothing leaves the phone. A
+	 * second add merges into the first, so the list holds one (S10). Settles once it is saved.
+	 */
+	addSample(): Promise<AddResult>;
 	rename(id: string, label: string): void;
-	/** Remove the server, and end and forget this phone's session with it. */
+	/**
+	 * Remove the server, and end and forget this phone's session with it; for the sample server,
+	 * delete what it keeps on this phone (S23).
+	 */
 	remove(id: string): void;
 	recordReached(info: ServerInfo, origin: string): void;
 }
@@ -217,6 +227,21 @@ export function ServersProvider({
 		[change],
 	);
 
+	const addSample = useCallback(async (): Promise<AddResult> => {
+		if (!hasLoaded.current) {
+			return { kind: "error", message: "The saved servers are still being read. Try again." };
+		}
+		const info = sampleServerInfo();
+		const known = latest.current.some((server) => server.id === info.id);
+		const failure = await change((current) =>
+			addServer(current, info, [{ url: SAMPLE_ORIGIN, source: "sample" }], new Date()),
+		);
+		if (failure !== undefined) return { kind: "error", message: failure };
+		const server = latest.current.find((candidate) => candidate.id === info.id);
+		if (!server) return { kind: "error", message: "The server was not added." };
+		return { kind: known ? "merged" : "added", server };
+	}, [change]);
+
 	const addByAddress = useCallback(
 		async (input: string): Promise<AddResult> => {
 			const origin = normaliseOrigin(input);
@@ -248,12 +273,15 @@ export function ServersProvider({
 			addByAddress,
 			addConfirmed,
 			addPaired,
+			addSample,
 			rename: (id, label) => void change((current) => renameServer(current, id, label)),
 			remove: (id) => {
 				const server = latest.current.find((candidate) => candidate.id === id);
 				// The pairing ends only once the removal is saved: a list put back keeps its session.
 				void change((current) => removeServer(current, id)).then((failure) => {
-					if (failure === undefined && server) return endSessionWith(server);
+					if (failure !== undefined || !server) return;
+					if (isSampleServer(server)) return forgetSampleServer();
+					return endSessionWith(server);
 				});
 			},
 			recordReached: (info, origin) =>
@@ -269,6 +297,7 @@ export function ServersProvider({
 			addByAddress,
 			addConfirmed,
 			addPaired,
+			addSample,
 			change,
 		],
 	);
