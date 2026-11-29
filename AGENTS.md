@@ -90,7 +90,7 @@ which adapter is calling it. Paths in this section are relative to `packages/ser
 
 Each top-level folder in `src/` with a `service.ts` is a domain module: `roots/`, `docs/`,
 `listing/`, `search/`, `validation/`, `trash/`, `components/`, `setup/`, `diagrams/`,
-`document/`, `assets/`, `comments/`, `preferences/`, `server-info/`, `tailscale/`, `discovery/`, and `host-check/`. `setup/` is
+`document/`, `assets/`, `comments/`, `preferences/`, `server-info/`, `tailscale/`, `discovery/`, `host-check/`, and `auth/`. `setup/` is
 CLI-only (no `controller.ts`), and its `runner.ts` delegates to `src/infra/process-runner.ts`, the only process-spawning
 adapter. Non-interactive diagram agents use that same bounded, cancellable adapter.
 `tailscale/` has no controller either: `TailscaleService.detect` asks the Tailscale CLI (through
@@ -108,6 +108,18 @@ over `node:dgram` (the codec is `dns-message.ts`, the protocol rules `responder.
 `document/` has no controller either: `DocumentService.parse` turns source text into the JSON
 document tree, its diagnostics and its line ranges, and its procedure (`getDocument`) lives in
 `docs/controller.ts`, behind `DocsService.readDocument`.
+`auth/` is auth mode `jwt` (`serve --auth jwt`; the default is `none`): `AuthService` decides who a
+request is (`authenticate`, from a `Bearer` header or the auth cookie, read by
+`src/http/credentials.ts`), and owns pairing, refresh and the session list
+(`auth-sessions-<kid>.json` in `MDXSERVE_HOME`, no secret in it). `openAuth` (`auth/open.ts`)
+picks where the Ed25519 signing key is kept: the macOS keychain through `/usr/bin/security`
+(`auth/adapters/keychain.ts`, secrets on stdin through the process runner), else the key file
+`MDXSERVE_HOME/auth-key` (`auth/adapters/key-file.ts`, 0600 in a 0700 directory);
+`MDXSERVE_KEY_STORE=keychain|file` forces one. `handleRequest` authenticates after the `Host`
+check and before routing; every procedure says who may call it (`procedure`, `sessionProcedure`,
+`openProcedure`, `cliProcedure` in `src/api/trpc.ts`), and the CLI signs a 60 second token with
+the signing key (`src/servers/cli-credentials.ts`). Tests never touch a real keychain or
+`MDXSERVE_HOME`: they pass memory stores (`tests/helpers/auth.ts`).
 `assets/` has no controller: `AssetsService.locate` decides which non-document file in a root
 may be served, and its endpoint, `getAsset`, is a plain HTTP GET in `src/http/asset.ts`
 because its result is the file's bytes, not JSON. Its query is still a zod schema.
@@ -144,7 +156,7 @@ refresh, at most once every 30 seconds), `HostCheckService` (it owns the cached 
 which refused hosts it has logged),
 `ServerInfoService` (the server's id, name, version and permissions, and its `TailnetHosts`;
 the id is written once to `MDXSERVE_HOME/config.json` by `server-info/server-id.ts`),
-`DiscoveryService` (whether the advert is out; absent with `--no-advertise`), and `ServerRegistry`. Anything that is per-request rather than per-process — whether the caller
+`DiscoveryService` (whether the advert is out; absent with `--no-advertise`), `AuthService` (the signing key, the session list and its listeners; absent in auth mode `none`), and `ServerRegistry`. Anything that is per-request rather than per-process — whether the caller
 is on loopback, and so whether a root mutation may run (`allowMutation`) — is a method
 argument, not a constructor argument.
 

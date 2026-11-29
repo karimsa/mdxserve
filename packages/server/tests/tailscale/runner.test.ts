@@ -19,7 +19,7 @@ describe.skipIf(process.platform === "win32")("tailscaleRunner", () => {
 	it("tells the binary to act as the CLI", async () => {
 		const cli = path.join(dir, "print-env");
 		await fs.writeFile(cli, "#!/bin/sh\nprintf '%s' \"$TAILSCALE_BE_CLI\"\n", { mode: 0o755 });
-		expect(await tailscaleRunner()(cli, [])).toEqual({ code: 0, stdout: "1" });
+		expect(await tailscaleRunner()(cli, [])).toEqual({ code: 0, stdout: "1", stderr: "" });
 	});
 
 	it("keeps ENOENT for a missing executable", async () => {

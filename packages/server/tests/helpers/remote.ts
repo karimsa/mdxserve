@@ -11,6 +11,12 @@ function unavailableRemote(): Remote {
 		listRoots: async () => ({ kind: "unavailable" }),
 		addRoots: async () => ({ kind: "unavailable" }),
 		removeRoots: async () => ({ kind: "unavailable" }),
+		serverInfo: async () => ({ kind: "unavailable" }),
+		createPairing: async () => ({ kind: "unavailable" }),
+		pairingStatus: async () => ({ kind: "unavailable" }),
+		listSessions: async () => ({ kind: "unavailable" }),
+		revokeSessions: async () => ({ kind: "unavailable" }),
+		rotateSigningKey: async () => ({ kind: "unavailable" }),
 	};
 }
 

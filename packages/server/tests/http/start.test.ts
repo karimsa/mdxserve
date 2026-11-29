@@ -195,3 +195,43 @@ it("refuses a serverId that is not a UUID, releases the lock and leaves the conf
 	}
 	expect(await fs.readFile(path.join(tmpDir, "config.json"), "utf8")).toBe(content);
 });
+
+describe("auth mode jwt", () => {
+	it("rejects an unknown --auth before taking the lock", async () => {
+		const outcome = await startServer({ roots: [], port: 0, host: "127.0.0.1", auth: "basic" });
+		expect(outcome).toEqual({
+			kind: "error",
+			message: 'invalid auth mode "basic"; use jwt or none',
+		});
+	});
+
+	it("exits with one message naming the cause when neither store can hold the key, and releases the lock (K9)", async () => {
+		const { memoryKeyStore } = await import("../helpers/auth.js");
+		const started = Date.now();
+		const outcome = await startServer({
+			roots: [],
+			port: 0,
+			host: "127.0.0.1",
+			auth: "jwt",
+			keyStores: {
+				keychain: memoryKeyStore({ failure: "User interaction is not allowed. (exit 36)" }),
+				file: memoryKeyStore({
+					location: "/x/auth-key",
+					failure: "could not write the signing key file /x/auth-key (EACCES)",
+				}),
+			},
+		});
+		expect(Date.now() - started).toBeLessThan(10_000);
+		expect(outcome.kind).toBe("error");
+		if (outcome.kind === "error") {
+			expect(outcome.message).toContain("/x/auth-key (EACCES)");
+			expect(outcome.message).toContain("--auth none");
+		}
+		const lock = new ServerLock(defaultLockPath());
+		try {
+			expect(lock.acquire()).toEqual({ kind: "ok" });
+		} finally {
+			lock.release();
+		}
+	});
+});

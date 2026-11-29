@@ -57,10 +57,19 @@ export const shellInfo: {
 	rootCount: number | null;
 	sameMachine: boolean;
 	permissions: "full" | "restricted";
+	/** `serve --auth`: `jwt` when this browser had to pair. */
+	auth: "jwt" | "none";
+	/** What apps call this server. */
+	serverName: string;
+	/** Seconds this page's auth token had left when the shell was served. */
+	authSecondsLeft: number | null;
 } = {
 	rootCount: null,
 	sameMachine: false,
 	permissions: "full",
+	auth: "none",
+	serverName: "mdxserve",
+	authSecondsLeft: null,
 };
 
 function mapRoots(data: DocTreeOutput): RootTree[] {

@@ -26,6 +26,12 @@ export const serverInfoSchema = z.object({
 	treeSchemaVersion: z.number().int(),
 	/** The `https://` origins `tailscale serve` publishes this server under. */
 	tailnetUrls: z.array(z.url()).max(TAILNET_URLS_MAX),
+	/**
+	 * `"jwt"`: every other procedure needs pairing. `"none"`: none does. Absent from older
+	 * servers, which is `"none"`. A string, not an enum, so a later mode does not make an older
+	 * client reject the whole answer.
+	 */
+	auth: z.string().max(16).optional(),
 });
 
 export type ServerInfo = z.infer<typeof serverInfoSchema>;
