@@ -91,6 +91,11 @@ export function createServerSessions(
 				} catch {
 					return "unreachable";
 				}
+				// A pairing made while this was out replaced the session: its result is not ours to
+				// apply, and the new session's tokens are what the next request uses.
+				const current = await store.get(server.id);
+				if (current === null) return "unauthorized";
+				if (current.refreshToken !== session.refreshToken) return "ok";
 				if (!answer) {
 					await forget(server.id);
 					return "unauthorized";

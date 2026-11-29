@@ -164,3 +164,24 @@ describe("ending a session when its server is removed", () => {
 		expect((await sessionStore.get(ID))?.authToken).toBe(TOKEN("auth-new"));
 	});
 });
+
+describe("a refresh that ends after a new pairing", () => {
+	it.each([
+		["refused", undefined],
+		["answered", "late"],
+	])("is ignored when %s, so the new pairing's tokens stay", async (_, lateName) => {
+		let answerRefresh: (value: TokenAnswer | undefined) => void = () => {};
+		const sessions = createServerSessions(
+			sessionStore,
+			() => new Promise<TokenAnswer | undefined>((resolve) => (answerRefresh = resolve)),
+		);
+		await sessions.save(ID, answer("old"), TAILNET);
+		const refreshing = sessions.refresh(server([TAILNET]), TAILNET);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		// The reader pairs again while the old session's refresh is still out.
+		await sessions.save(ID, answer("new"), TAILNET);
+		answerRefresh(lateName === undefined ? undefined : answer(lateName));
+		await refreshing;
+		expect((await sessionStore.get(ID))?.authToken).toBe(TOKEN("auth-new"));
+	});
+});
