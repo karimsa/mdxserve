@@ -6,6 +6,9 @@ import { Text } from "@mdxserve/ui/primitives/Text";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { displayName, type AddressSource, type KnownServer } from "../../../src/servers/store";
 import { useSideInsets } from "../../../src/side-insets";
+import { NotEncryptedBadge } from "../../../src/servers/NotEncryptedBadge";
+import { isPlainHttp } from "../../../src/servers/plain-http";
+import { useHasSession } from "../../../src/servers/use-session";
 
 /**
  * One server: the reader's name for it, which saves as it is typed, its addresses, and Remove
@@ -39,6 +42,7 @@ function ServerForm({ server }: { server: KnownServer }) {
 	const { problem, saving, rename, remove } = useServers();
 	const [label, setLabel] = useState(server.label ?? "");
 	const sideInsets = useSideInsets();
+	const hasSession = useHasSession(server);
 
 	function confirmRemove() {
 		Alert.alert(
@@ -107,8 +111,35 @@ function ServerForm({ server }: { server: KnownServer }) {
 					<Text size="sm" tone="muted">
 						{SOURCE_WORDS[address.source]}
 					</Text>
+					{isPlainHttp(address.url) ? <NotEncryptedBadge /> : null}
 				</View>
 			))}
+			{server.auth === "jwt" ? (
+				<View style={styles.pairing}>
+					<Text weight="semibold" className="mt-4">
+						Pairing
+					</Text>
+					<Text size="sm" tone="muted" paragraph={true}>
+						{hasSession === false
+							? server.pairedAt === undefined
+								? "Not paired. Pair at your computer: run mdxserve pair there and scan the code."
+								: "The pairing ended. Pair again at your computer: run mdxserve pair there and scan the code."
+							: "Paired. Every use of the app keeps the pairing for another 30 days."}
+					</Text>
+					{hasSession === false ? (
+						<Pressable
+							onPress={() =>
+								router.push({ pathname: "/servers/pair", params: { name: displayName(server) } })
+							}
+							className="self-start rounded-md bg-surface-accent-soft px-4 py-2"
+						>
+							<Text weight="semibold" tone="accent">
+								Pair
+							</Text>
+						</Pressable>
+					) : null}
+				</View>
+			) : null}
 			<Text size="sm" tone="muted" paragraph={true}>
 				{`mdxserve ${server.version}, ${server.permissions} permissions`}
 			</Text>
@@ -142,6 +173,7 @@ const SOURCE_WORDS: Record<AddressSource, string> = {
 };
 
 const styles = StyleSheet.create({
+	pairing: { gap: 8 },
 	screen: { gap: 8, paddingVertical: 16 },
 	address: { gap: 4 },
 	actions: { flexDirection: "row", marginTop: 16 },

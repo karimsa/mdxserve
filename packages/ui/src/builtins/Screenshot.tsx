@@ -15,6 +15,8 @@ export interface ExpandedScreenshot {
 	alt: string;
 	title?: string;
 	caption?: string;
+	/** Headers the image request carries (the app's session with a server that needs pairing). */
+	headers?: Record<string, string>;
 }
 
 interface Props extends ScreenshotProps {
@@ -23,6 +25,8 @@ interface Props extends ScreenshotProps {
 	 * without one the app's `ScreenshotViewer` is used.
 	 */
 	renderExpanded?(view: ExpandedScreenshot): ReactNode;
+	/** Headers the image request carries; the app sets them for a server that needs pairing. */
+	headers?: Record<string, string>;
 }
 
 /** React Native's `maxWidth` takes a number or a percentage; the web takes any CSS length. */
@@ -45,6 +49,7 @@ export default function Screenshot({
 	caption,
 	width,
 	renderExpanded,
+	headers,
 }: Props) {
 	const [expanded, setExpanded] = useState(false);
 	const view: ExpandedScreenshot = {
@@ -54,6 +59,7 @@ export default function Screenshot({
 		alt,
 		title,
 		caption,
+		headers,
 	};
 
 	return (
@@ -84,6 +90,7 @@ export default function Screenshot({
 			</View>
 			<ScreenshotImage
 				src={src}
+				headers={headers}
 				alt={alt}
 				name={alt || caption || title || "Screenshot"}
 				onPress={() => setExpanded(true)}

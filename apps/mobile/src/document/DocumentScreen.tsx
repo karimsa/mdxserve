@@ -1,4 +1,5 @@
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import { sessionHeadersFor } from "./asset-headers";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import {
@@ -13,6 +14,7 @@ import {
 } from "react";
 import {
 	ActivityIndicator,
+	Alert,
 	KeyboardAvoidingView,
 	Linking,
 	Pressable,
@@ -66,6 +68,7 @@ import { baseName, pathFromSegments, pathSegments } from "../library/paths";
 import { realtimeFor } from "../servers/realtime";
 import { ServerName } from "../servers/ServerName";
 import { UnreachableServerError, useServerQueryOptions } from "../servers/server-query";
+import { useImageToken } from "../servers/use-session";
 import { useServers } from "../servers/ServersProvider";
 import { displayName, type KnownServer } from "../servers/store";
 import { TREE_SCHEMA_VERSION } from "../servers/tree-schema";
@@ -232,8 +235,9 @@ function DocumentCard({ href, ...props }: ComponentProps<typeof Card>) {
 
 /** A screenshot whose file loads from the server, as a Markdown image does. */
 function DocumentScreenshot(props: ComponentProps<typeof Screenshot>) {
-	const { assetUrl } = useDocumentEnvironment();
-	return <Screenshot {...props} src={assetUrl(props.src)} />;
+	const { assetUrl, assetHeaders } = useDocumentEnvironment();
+	const src = assetUrl(props.src);
+	return <Screenshot {...props} src={src} headers={assetHeaders?.(src)} />;
 }
 
 const SCREEN_COMPONENTS = {
@@ -300,6 +304,7 @@ function DocumentReader({
 	const sideInsets = useSideInsets();
 	const connection = useConnection(server);
 	const origin = connection.data?.kind === "reachable" ? connection.data.origin : undefined;
+	const imageToken = useImageToken(server, origin);
 	const query = useQuery({
 		// Highlighting is asked for outside the query key, which stays the one every
 		// invalidation names. A server older than highlighting ignores the flag.
@@ -317,8 +322,9 @@ function DocumentReader({
 	// front. A refetch keeps every unchanged subtree's object, so only what changed redraws and
 	// the list keeps its place.
 	const realtime = useMemo(
-		() => (origin === undefined ? null : realtimeFor(server.id, origin, queryClient)),
-		[origin, server.id, queryClient],
+		() => (origin === undefined ? null : realtimeFor(server, origin, queryClient)),
+		// realtimeFor keeps one socket per server and address, so a new server object reuses it.
+		[origin, server, queryClient],
 	);
 	// The listener comes first: joining a document this socket joined before signals "stale" at
 	// once, and that signal is what fetches the edits made while the screen was closed. The
@@ -548,6 +554,14 @@ function DocumentReader({
 					});
 					return;
 				case "file":
+					// Safari holds no session, so a server that needs pairing would refuse it.
+					if (server.auth === "jwt") {
+						Alert.alert(
+							"Open this file on your computer",
+							"This server needs pairing, and the browser this file would open in is not paired with it.",
+						);
+						return;
+					}
 					if (origin !== undefined) void Linking.openURL(fileUrl(origin, link.path));
 					return;
 				case "web":
@@ -558,15 +572,18 @@ function DocumentReader({
 			}
 		}
 		const assetUrl = (src: string) => assetUrlOn(origin, src);
+		// Only the server's own address gets its session, never another site's image (A2).
+		const assetHeaders = sessionHeadersFor(origin, imageToken);
 		return {
 			...appDocumentEnvironment,
 			components: SCREEN_COMPONENTS,
 			// A new address makes a new environment, so every image reloads from it.
 			assetUrl,
+			assetHeaders,
 			renderTaskBox: (item) => <DocumentTaskBox item={item} />,
 			openLink,
 		};
-	}, [origin, path, router, documentRoute, server.id]);
+	}, [origin, path, router, documentRoute, server.id, server.auth, imageToken]);
 	const docContext = useMemo(() => ({ path }), [path]);
 	// Selected text starts a thread, except on a restricted server, which takes no writes (KA14).
 	const { blocks: treeBlocks, startDraft } = model;

@@ -46,9 +46,11 @@ function Notice({
 function NetworkBody({
 	section,
 	onAdd,
+	onPair,
 }: {
 	section: NetworkSection;
 	onAdd: (row: FoundRow) => void;
+	onPair: (row: FoundRow) => void;
 }) {
 	switch (section.kind) {
 		case "unavailable":
@@ -73,7 +75,7 @@ function NetworkBody({
 					No servers found yet. A server shows up here when it is running on the same Wi-Fi.
 				</Notice>
 			) : (
-				<FoundList rows={section.rows} onAdd={onAdd} />
+				<FoundList rows={section.rows} onAdd={onAdd} onPair={onPair} />
 			);
 	}
 }
@@ -81,10 +83,12 @@ function NetworkBody({
 function TailnetBody({
 	section,
 	onAdd,
+	onPair,
 	onConnect,
 }: {
 	section: TailnetSection;
 	onAdd: (row: FoundRow) => void;
+	onPair: (row: FoundRow) => void;
 	onConnect: () => void;
 }) {
 	const connect = { label: "Connect Tailscale in Settings", onPress: onConnect };
@@ -107,7 +111,9 @@ function TailnetBody({
 		case "failed":
 			return <Notice>{section.message}</Notice>;
 		case "ok":
-			if (section.rows.length > 0) return <FoundList rows={section.rows} onAdd={onAdd} />;
+			if (section.rows.length > 0) {
+				return <FoundList rows={section.rows} onAdd={onAdd} onPair={onPair} />;
+			}
 			if (section.looking) return null;
 			return (
 				<Notice>
@@ -137,6 +143,11 @@ export default function AddServer() {
 		setError(result.kind === "error" ? result.message : undefined);
 	}
 
+	// A server that needs pairing is added by pairing with it: say how, then scan its code.
+	function pair(row: FoundRow) {
+		router.push({ pathname: "/servers/pair", params: { name: row.name } });
+	}
+
 	const networkLooking = found.network.kind === "ok" && found.network.looking;
 	const tailnetLooking = found.tailnet.kind === "ok" && found.tailnet.looking;
 	return (
@@ -149,13 +160,14 @@ export default function AddServer() {
 			<View style={styles.column}>
 				<View style={styles.section}>
 					<SectionHeader title="On this network" looking={networkLooking} />
-					<NetworkBody section={found.network} onAdd={add} />
+					<NetworkBody section={found.network} onAdd={add} onPair={pair} />
 				</View>
 				<View style={styles.section}>
 					<SectionHeader title="On your tailnet" looking={tailnetLooking} />
 					<TailnetBody
 						section={found.tailnet}
 						onAdd={add}
+						onPair={pair}
 						onConnect={() => router.push("/settings/tailscale")}
 					/>
 				</View>
@@ -164,6 +176,14 @@ export default function AddServer() {
 						{error}
 					</Text>
 				)}
+				<Pressable
+					onPress={() => router.push("/servers/scan")}
+					accessibilityLabel="Scan a code"
+					accessibilityHint="Scan the code mdxserve pair prints"
+					className="items-center rounded-2xl border border-border-strong py-3"
+				>
+					<Text weight="semibold">Scan a code</Text>
+				</Pressable>
 				<Pressable
 					onPress={() => router.push("/servers/add-address")}
 					accessibilityLabel="Add manually"

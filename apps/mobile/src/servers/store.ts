@@ -44,6 +44,13 @@ const knownServerSchema = z.object({
 	version: z.string(),
 	permissions: serverInfoSchema.shape.permissions,
 	treeSchemaVersion: serverInfoSchema.shape.treeSchemaVersion,
+	/** The server's auth mode (`getServerInfo().auth`): `"jwt"` needs pairing. Absent is `"none"`. */
+	auth: serverInfoSchema.shape.auth,
+	/**
+	 * When this phone last paired with it. A time only: the tokens are in the keychain (A1). Set
+	 * and no session in the keychain means the pairing ended ("Pair again at your computer").
+	 */
+	pairedAt: z.iso.datetime().optional(),
 	addedAt: z.iso.datetime(),
 	addresses: z.array(addressSchema),
 });
@@ -120,6 +127,8 @@ export function addServer(
 		version: info.version,
 		permissions: info.permissions,
 		treeSchemaVersion: info.treeSchemaVersion,
+		...(info.auth === undefined ? {} : { auth: info.auth }),
+		...(existing?.pairedAt === undefined ? {} : { pairedAt: existing.pairedAt }),
 		addedAt: existing?.addedAt ?? now.toISOString(),
 		addresses: existing?.addresses ?? [],
 	};
@@ -150,6 +159,13 @@ export function renameServer(
 	});
 }
 
+/** Note that this phone paired with the server `id` now. */
+export function markPaired(servers: readonly KnownServer[], id: string, now: Date): KnownServer[] {
+	return servers.map((server) =>
+		server.id === id ? { ...server, pairedAt: now.toISOString() } : server,
+	);
+}
+
 export function removeServer(servers: readonly KnownServer[], id: string): KnownServer[] {
 	return servers.filter((server) => server.id !== id);
 }
@@ -173,6 +189,7 @@ export function recordReached(
 		version: info.version,
 		permissions: info.permissions,
 		treeSchemaVersion: info.treeSchemaVersion,
+		auth: info.auth,
 		addresses: server.addresses.map((address) =>
 			address.url === url ? { ...address, lastOkAt: now.toISOString() } : address,
 		),

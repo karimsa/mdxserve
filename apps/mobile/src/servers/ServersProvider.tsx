@@ -12,8 +12,12 @@ import {
 import { checkCandidate, type ConfirmedCandidate } from "./candidate";
 import type { Probe } from "./connection";
 import { normaliseOrigin } from "./origin";
+import { serverSessions } from "./sessions";
+import { endSessionAt } from "./end-session";
 import {
 	addServer,
+	markPaired as markPairedIn,
+	orderedAddresses,
 	loadServers,
 	recordReached as recordReachedIn,
 	removeServer,
@@ -44,7 +48,10 @@ interface ServersApi {
 	addByAddress(input: string): Promise<AddResult>;
 	/** Save a found server the reader tapped Add on, once `checkCandidate` confirmed it (I1). */
 	addConfirmed(check: ConfirmedCandidate): AddResult;
+	/** Save a server just paired with, marked paired, once the list is written to storage. */
+	addPaired(check: ConfirmedCandidate): Promise<AddResult>;
 	rename(id: string, label: string): void;
+	/** Remove the server, and end and forget this phone's session with it. */
 	remove(id: string): void;
 	recordReached(info: ServerInfo, origin: string): void;
 }
@@ -55,6 +62,15 @@ export function useServers(): ServersApi {
 	const api = use(ServersContext);
 	if (api === null) throw new Error("useServers needs a ServersProvider");
 	return api;
+}
+
+/**
+ * Forget the server's session, then tell the server this phone is done with it (best effort,
+ * not awaited by anyone).
+ */
+async function endSessionWith(server: KnownServer): Promise<void> {
+	const ordered = { ...server, addresses: orderedAddresses(server) };
+	await serverSessions.end(ordered, endSessionAt);
 }
 
 /**
@@ -81,6 +97,11 @@ export function ServersProvider({
 	/** The list as storage last accepted it. */
 	const saved = useRef<KnownServer[]>([]);
 	const writing = useRef<Promise<void>>(Promise.resolve());
+	/** How many changes were made, and the ones whose write has not settled yet. */
+	const changes = useRef(0);
+	const waiting = useRef<
+		Array<{ generation: number; resolve: (failure: string | undefined) => void }>
+	>([]);
 	const hasLoaded = useRef(false);
 
 	useEffect(() => {
@@ -105,20 +126,42 @@ export function ServersProvider({
 		};
 	}, [storage]);
 
+	/**
+	 * Apply a change and queue its write. The promise settles once the change's fate is known:
+	 * undefined when a write that carries it is saved, or why not when it was put back. A failed
+	 * write with a newer change queued settles nothing yet, since that write carries this change too.
+	 */
 	const change = useCallback(
-		(next: (current: KnownServer[]) => KnownServer[]) => {
+		(next: (current: KnownServer[]) => KnownServer[]): Promise<string | undefined> => {
 			latest.current = next(latest.current);
+			const generation = ++changes.current;
 			setServers(latest.current);
 			setPendingWrites((count) => count + 1);
+			const settled = new Promise<string | undefined>((resolve) => {
+				waiting.current.push({ generation, resolve });
+			});
+			/** Settle every change up to `upTo`, the newest one the write carried. */
+			const settle = (upTo: number, failure: string | undefined) => {
+				const [done, rest] = [
+					waiting.current.filter((waiter) => waiter.generation <= upTo),
+					waiting.current.filter((waiter) => waiter.generation > upTo),
+				];
+				waiting.current = rest;
+				for (const waiter of done) waiter.resolve(failure);
+			};
 			writing.current = writing.current.then(() => {
 				const list = latest.current;
+				const carried = changes.current;
 				return saveServers(storage, list)
 					.then(
 						() => {
 							saved.current = list;
 							setProblem(undefined);
+							settle(carried, undefined);
 						},
 						(error: unknown) => {
+							const failure = `The change was not saved on this device: ${String(error)}`;
+							setProblem(failure);
 							// A newer change is queued: its write carries this one too, so keep both on
 							// screen and let it try. Otherwise go back to what storage holds, so the
 							// screen never shows a change a restart would lose.
@@ -126,12 +169,13 @@ export function ServersProvider({
 								latest.current = saved.current;
 								setServers(saved.current);
 								setRevertCount((count) => count + 1);
+								settle(carried, failure);
 							}
-							setProblem(`The change was not saved on this device: ${String(error)}`);
 						},
 					)
 					.finally(() => setPendingWrites((count) => count - 1));
 			});
+			return settled;
 		},
 		[storage],
 	);
@@ -144,7 +188,28 @@ export function ServersProvider({
 				return { kind: "error", message: "The saved servers are still being read. Try again." };
 			}
 			const known = latest.current.some((server) => server.id === check.info.id);
-			change((current) => addServer(current, check.info, check.answered, new Date()));
+			void change((current) => addServer(current, check.info, check.answered, new Date()));
+			const server = latest.current.find((candidate) => candidate.id === check.info.id);
+			if (!server) return { kind: "error", message: "The server was not added." };
+			return { kind: known ? "merged" : "added", server };
+		},
+		[change],
+	);
+
+	const addPaired = useCallback(
+		async (check: ConfirmedCandidate): Promise<AddResult> => {
+			if (!hasLoaded.current) {
+				return { kind: "error", message: "The saved servers are still being read. Try again." };
+			}
+			const known = latest.current.some((server) => server.id === check.info.id);
+			const failure = await change((current) =>
+				markPairedIn(
+					addServer(current, check.info, check.answered, new Date()),
+					check.info.id,
+					new Date(),
+				),
+			);
+			if (failure !== undefined) return { kind: "error", message: failure };
 			const server = latest.current.find((candidate) => candidate.id === check.info.id);
 			if (!server) return { kind: "error", message: "The server was not added." };
 			return { kind: known ? "merged" : "added", server };
@@ -182,10 +247,17 @@ export function ServersProvider({
 			probe,
 			addByAddress,
 			addConfirmed,
-			rename: (id, label) => change((current) => renameServer(current, id, label)),
-			remove: (id) => change((current) => removeServer(current, id)),
+			addPaired,
+			rename: (id, label) => void change((current) => renameServer(current, id, label)),
+			remove: (id) => {
+				const server = latest.current.find((candidate) => candidate.id === id);
+				// The pairing ends only once the removal is saved: a list put back keeps its session.
+				void change((current) => removeServer(current, id)).then((failure) => {
+					if (failure === undefined && server) return endSessionWith(server);
+				});
+			},
 			recordReached: (info, origin) =>
-				change((current) => recordReachedIn(current, info, origin, new Date())),
+				void change((current) => recordReachedIn(current, info, origin, new Date())),
 		}),
 		[
 			loaded,
@@ -196,6 +268,7 @@ export function ServersProvider({
 			probe,
 			addByAddress,
 			addConfirmed,
+			addPaired,
 			change,
 		],
 	);

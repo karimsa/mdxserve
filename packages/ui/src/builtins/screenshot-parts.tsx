@@ -10,11 +10,13 @@ import { Pressable } from "../primitives/Pressable";
  */
 export function ScreenshotImage({
 	src,
+	headers,
 	alt,
 	name,
 	onPress,
 }: {
 	src: string;
+	headers?: Record<string, string>;
 	alt: string;
 	name: string;
 	onPress(): void;
@@ -23,7 +25,7 @@ export function ScreenshotImage({
 	return (
 		<Pressable accessibilityLabel={`${name}. Opens full screen`} onPress={onPress}>
 			<Image
-				source={{ uri: src }}
+				source={{ uri: src, headers }}
 				alt={alt}
 				accessibilityLabel={alt}
 				resizeMode="contain"

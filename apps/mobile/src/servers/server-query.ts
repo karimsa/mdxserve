@@ -6,6 +6,7 @@ import { realtimeFor } from "./realtime";
 import { useServers } from "./ServersProvider";
 import type { KnownServer } from "./store";
 import { connectionOptions } from "./use-connection";
+import { serverSessions } from "./sessions";
 
 type ApiClient = ReturnType<typeof createApiClient>;
 
@@ -19,6 +20,21 @@ function clientFor(origin: string): ApiClient {
 		clients.set(origin, client);
 	}
 	return client;
+}
+
+/**
+ * A server in auth mode jwt this phone holds no session with, as a query error: it was never
+ * paired, or its pairing ended.
+ */
+class NeedsPairingError extends Error {
+	constructor(readonly server: KnownServer) {
+		super(
+			server.pairedAt === undefined
+				? `Pair at your computer: on ${server.label ?? server.name}, run mdxserve pair and scan the code it shows.`
+				: `Pair again at your computer: on ${server.label ?? server.name}, run mdxserve pair and scan the code it shows.`,
+		);
+		this.name = "NeedsPairingError";
+	}
 }
 
 /** A server none of whose addresses answered with its id, as a query error. */
@@ -35,7 +51,8 @@ export class UnreachableServerError extends Error {
 
 /**
  * The client for the address that reaches `server` now, from its connection check; fails with
- * `UnreachableServerError` when none does. The server's live update socket opens the first time
+ * `UnreachableServerError` when none does, and with `NeedsPairingError` when the server needs
+ * pairing and this phone holds no session with it. The server's live update socket opens the first time
  * a request reaches it.
  */
 export function useServerClient() {
@@ -47,8 +64,16 @@ export function useServerClient() {
 				connectionOptions(server, probe, recordReached),
 			);
 			if (connection.kind !== "reachable") throw new UnreachableServerError(connection);
-			realtimeFor(server.id, connection.origin, queryClient);
-			return clientFor(connection.origin);
+			if (connection.info.auth !== "jwt") {
+				realtimeFor(server, connection.origin, queryClient);
+				return clientFor(connection.origin);
+			}
+			if (!(await serverSessions.has(server.id))) throw new NeedsPairingError(server);
+			realtimeFor(server, connection.origin, queryClient);
+			// Every request carries the session's auth token, refreshed when it runs out.
+			return createApiClient(connection.origin, {
+				fetch: serverSessions.fetchFor(server, connection.origin),
+			});
 		},
 		[queryClient, probe, recordReached],
 	);

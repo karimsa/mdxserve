@@ -81,6 +81,11 @@ function isUnauthorized(error: unknown): boolean {
 
 /** What the live update connection needs from a session in auth mode jwt. */
 export interface RealtimeOptions {
+	/**
+	 * The auth token the app sends in each handshake (a browser sends its cookie instead);
+	 * undefined sends none.
+	 */
+	auth?: () => Promise<string | undefined>;
 	/** Called when the server refuses the handshake's token: refresh the session. */
 	onUnauthorized?: () => Promise<RefreshOutcome>;
 }
@@ -234,7 +239,19 @@ export function createRealtime(
 	baseUrl: string,
 	realtimeOptions: RealtimeOptions = {},
 ): RealtimeClient {
+	const { auth } = realtimeOptions;
 	const options = {
+		// socket.io calls it before every handshake, so a reconnect sends the current token.
+		...(auth
+			? {
+					auth: (callback: (data: object) => void) => {
+						void auth().then(
+							(token) => callback(token === undefined ? {} : { token }),
+							() => callback({}),
+						);
+					},
+				}
+			: {}),
 		path: REALTIME_PATH,
 		reconnectionDelay: RETRY_DELAY_MS,
 		reconnectionDelayMax: RETRY_DELAY_MAX_MS,

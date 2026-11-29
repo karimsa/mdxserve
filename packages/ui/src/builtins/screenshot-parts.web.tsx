@@ -6,7 +6,15 @@ import { Icon } from "../primitives/Icon";
  * expand control as a `<button>` whose `title` is the browser's tooltip, as the web client's
  * icon buttons have.
  */
-export function ScreenshotImage({ src, alt }: { src: string; alt: string }) {
+export function ScreenshotImage({
+	src,
+	alt,
+}: {
+	src: string;
+	/** The browser sends its cookie; it takes no headers. */
+	headers?: Record<string, string>;
+	alt: string;
+}) {
 	return <img src={src} alt={alt} className="block w-full" />;
 }
 

@@ -1,4 +1,5 @@
 import { advertHostname, advertTxtSchema, type AdvertTxt } from "@mdxserve/shared/discovery";
+import { isPlainHttp } from "../servers/plain-http";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { Candidate, CandidateCheck, ConfirmedCandidate } from "../servers/candidate";
 import type { SourcedOrigin } from "../servers/store";
@@ -172,6 +173,10 @@ export interface FoundRow {
 	host: string;
 	permissions: ServerInfo["permissions"] | undefined;
 	status: FoundStatus;
+	/** The server is in auth mode jwt: it is paired, not added (Pair instead of Add). */
+	needsPairing: boolean;
+	/** The address it answered at is plain HTTP to another machine (A5). */
+	insecure: boolean;
 }
 
 export interface FoundRows {
@@ -195,6 +200,8 @@ function rowFor(
 			host: hostOf(check.answered[0]?.url),
 			permissions: check.info.permissions,
 			status: savedIds.has(check.info.id) ? { kind: "added" } : { kind: "addable", check },
+			needsPairing: check.info.auth === "jwt",
+			insecure: isPlainHttp(check.answered[0]?.url),
 		};
 	}
 	return {
@@ -202,6 +209,8 @@ function rowFor(
 		name: candidate.claimedName,
 		host: hostOf(candidate.origins[0]?.url),
 		permissions: undefined,
+		needsPairing: false,
+		insecure: isPlainHttp(candidate.origins[0]?.url),
 		status:
 			check.kind === "different"
 				? { kind: "different" }
