@@ -3,7 +3,6 @@ import {
 	useContext,
 	useEffect,
 	useRef,
-	useState,
 	useSyncExternalStore,
 	type ReactNode,
 } from "react";
@@ -13,7 +12,7 @@ import { useResolveClassNames } from "uniwind";
 import { splitByMarks, type TextMark } from "@mdxserve/client/comments/marks";
 import { cutCodeRuns, type CodeRun } from "@mdxserve/client/document/code-runs";
 import type { ErrorNode } from "@mdxserve/client/document/tree-types";
-import { CellContext } from "../data-table/cell-context";
+import { CellAlignContext } from "../data-table/cell-align";
 import { ALIGN, TABULAR } from "../data-table/layout";
 import Kbd from "../builtins/Kbd";
 import { Heading, headingClasses, Link } from "../primitives/Text";
@@ -238,40 +237,17 @@ export function TightText({ block, children }: Children & Block) {
 
 /**
  * A Markdown table cell's content, in the table's type: small, the header muted, aligned as its
- * column is (`CellContext`, from the table) with digits of equal width. Where the development
- * build has selectable text it is selectable like a paragraph; in a large table a body cell
- * becomes so on its first long press, which selects the word under the finger.
+ * column is (`CellAlignContext`, from the table) with digits of equal width.
  */
-export function CellText({ header, block, children }: Children & Block & { header: boolean }) {
-	const { align, lazy } = useContext(CellContext);
-	const Selectable = useContext(SelectableBlockContext);
-	// True: selectable from the first draw; a point: armed by a long press there; null: not yet.
-	const [armed, setArmed] = useState<true | { x: number; y: number } | null>(
-		lazy && !header ? null : true,
-	);
-	const classes = `${ALIGN[align]} font-sans leading-normal ${header ? "text-[length:var(--size-xs)] font-semibold text-text-muted" : "text-[length:var(--size-sm)] text-text-body"}`;
-	const canArm = Selectable !== null && block !== undefined && armed === null;
-	const text = (
+export function CellText({ header, children }: Children & Block & { header: boolean }) {
+	const align = useContext(CellAlignContext);
+	return (
 		<Text
 			style={TABULAR}
-			className={`shrink ${classes}`}
-			onLongPress={
-				canArm
-					? (event) => setArmed({ x: event.nativeEvent.locationX, y: event.nativeEvent.locationY })
-					: undefined
-			}
+			className={`shrink ${ALIGN[align]} font-sans leading-normal ${header ? "text-[length:var(--size-xs)] font-semibold text-text-muted" : "text-[length:var(--size-sm)] text-text-body"}`}
 		>
 			{children}
 		</Text>
-	);
-	if (!Selectable || !block || armed === null) return text;
-	return (
-		<Selectable
-			block={block}
-			fallback={text}
-			selectAt={armed === true ? undefined : armed}
-			look={{ text: classes, spacing: "shrink", align, tabular: true }}
-		/>
 	);
 }
 

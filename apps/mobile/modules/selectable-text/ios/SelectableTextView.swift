@@ -1,4 +1,3 @@
-import CoreText
 import ExpoModulesCore
 import React
 import UIKit
@@ -92,12 +91,6 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
   /// False for code: lines break only at the text's own line breaks.
   var wraps = true
   var copiesPlainText = false
-  /// "left", "center" or "right".
-  var textAlign = "left"
-  var tabularNumbers = false
-  /// Where to select a word once laid out; each distinct point is applied once.
-  var selectAt: SelectPoint?
-  private var appliedSelectAt: SelectPoint?
   var lineHeight: Double = 0
   var fontScale: Double = 1
   var commentTitle: String?
@@ -182,11 +175,6 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
     let paragraph = NSMutableParagraphStyle()
     // Code never wraps: a line ends only at its own line break, whatever the container's width.
     paragraph.lineBreakMode = wraps ? .byWordWrapping : .byClipping
-    switch textAlign {
-    case "center": paragraph.alignment = .center
-    case "right": paragraph.alignment = .right
-    default: paragraph.alignment = .left
-    }
     if line > 0 {
       paragraph.minimumLineHeight = line
       paragraph.maximumLineHeight = line
@@ -200,8 +188,7 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
         family: run.fontFamily,
         size: CGFloat(run.fontSize) * scale,
         weight: run.fontWeight,
-        italic: run.italic,
-        tabular: tabularNumbers
+        italic: run.italic
       )
       tallest = max(tallest, font.lineHeight)
       var attributes: [NSAttributedString.Key: Any] = [
@@ -259,8 +246,8 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
 
   /// The face React Native's text picks for a family, weight and style (RCTFontWithFontProperties):
   /// the family's face of that style closest in weight, else its first face.
-  private static func font(family: String, size: CGFloat, weight: Int, italic: Bool, tabular: Bool) -> UIFont {
-    let key = "\(family)/\(size)/\(weight)/\(italic)/\(tabular)"
+  private static func font(family: String, size: CGFloat, weight: Int, italic: Bool) -> UIFont {
+    let key = "\(family)/\(size)/\(weight)/\(italic)"
     if let cached = fonts[key] {
       return cached
     }
@@ -284,24 +271,9 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
         closest = candidateWeight
       }
     }
-    let face =
+    let font =
       best ?? names.first.flatMap { UIFont(name: $0, size: size) }
       ?? UIFont.systemFont(ofSize: size, weight: wanted)
-    // Tabular figures, as React Native applies `fontVariant: ["tabular-nums"]` (RCTFont).
-    let font =
-      tabular
-      ? UIFont(
-        descriptor: face.fontDescriptor.addingAttributes([
-          .featureSettings: [
-            [
-              UIFontDescriptor.FeatureKey.type: kNumberSpacingType,
-              UIFontDescriptor.FeatureKey.selector: kMonospacedNumbersSelector,
-            ]
-          ]
-        ]),
-        size: size
-      )
-      : face
     fonts[key] = font
     return font
   }
@@ -383,45 +355,6 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
       reportedSize = size
       onTextSize(["width": size.width, "height": size.height])
     }
-    if let point = selectAt, point != appliedSelectAt, storage.length > 0 {
-      appliedSelectAt = point
-      // After this layout pass, once the view is in the window and can become first responder.
-      DispatchQueue.main.async { [weak self] in
-        self?.selectWord(at: CGPoint(x: point.x, y: point.y))
-      }
-    }
-  }
-
-  /// Selects the word at `point` (the whole text where there is no word there) and shows the
-  /// selection menu, as a long press on the text view itself would.
-  private func selectWord(at point: CGPoint) {
-    guard window != nil, let closest = textView.closestPosition(to: point) else {
-      return
-    }
-    let word =
-      textView.tokenizer.rangeEnclosingPosition(
-        closest,
-        with: .word,
-        inDirection: UITextDirection(rawValue: UITextStorageDirection.forward.rawValue)
-      )
-      ?? textView.tokenizer.rangeEnclosingPosition(
-        closest,
-        with: .word,
-        inDirection: UITextDirection(rawValue: UITextStorageDirection.backward.rawValue)
-      )
-      ?? textView.textRange(from: textView.beginningOfDocument, to: textView.endOfDocument)
-    guard let range = word else {
-      return
-    }
-    textView.becomeFirstResponder()
-    textView.selectedTextRange = range
-    let rect = textView.firstRect(for: range)
-    guard !rect.isNull, !rect.isInfinite,
-      let menu = textView.interactions.compactMap({ $0 as? UIEditMenuInteraction }).first
-    else {
-      return
-    }
-    menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: rect.midX, y: rect.minY)))
   }
 
   // MARK: - Selection

@@ -53,6 +53,7 @@ import {
 	NodeList,
 	type FootnoteInfo,
 } from "@mdxserve/ui/document/nodes";
+import { CellMenuContext } from "@mdxserve/ui/data-table/cell-menu";
 import { SelectableBlockContext } from "@mdxserve/ui/document/text-runs";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Heading, Text } from "@mdxserve/ui/primitives/Text";
@@ -79,6 +80,7 @@ import {
 	selectableBlock,
 	type DocumentSelection,
 } from "../selection/SelectableBlock";
+import { CellMenu } from "../table-menu/CellMenu";
 import { useSideInsets } from "../side-insets";
 import { resolveLink } from "./links";
 import { documentRows, rowType, type DocumentRow } from "./rows";
@@ -230,7 +232,13 @@ function DocumentCard({ href, ...props }: ComponentProps<typeof Card>) {
 	const card = (
 		<Card {...props} href={href} onPress={href && openLink ? () => openLink(href) : undefined} />
 	);
-	return href ? <SelectableBlockContext value={null}>{card}</SelectableBlockContext> : card;
+	return href ? (
+		<SelectableBlockContext value={null}>
+			<CellMenuContext value={null}>{card}</CellMenuContext>
+		</SelectableBlockContext>
+	) : (
+		card
+	);
 }
 
 /** A screenshot whose file loads from the server, as a Markdown image does. */
@@ -713,80 +721,86 @@ function DocumentReader({
 							<CommentMarksContext value={model.store}>
 								<DocumentSelectionContext value={selection}>
 									<SelectableBlockContext value={selectableBlock}>
-										<Header
-											title={title}
-											server={server}
-											onContents={lines.length > 0 ? openContents : undefined}
-											comments={
-												commentsAvailable
-													? {
-															open: model.grouped.open.length + model.grouped.detached.length,
-															// Opens the comments, or closes them: the column from here, and the
-															// sheet (the top route while it is up) by going back from it.
-															onPress: () => {
-																if (sheetKey !== null) router.back();
-																else model.setOpen(!model.open);
-															},
+										<CellMenuContext value={CellMenu}>
+											<Header
+												title={title}
+												server={server}
+												onContents={lines.length > 0 ? openContents : undefined}
+												comments={
+													commentsAvailable
+														? {
+																open: model.grouped.open.length + model.grouped.detached.length,
+																// Opens the comments, or closes them: the column from here, and the
+																// sheet (the top route while it is up) by going back from it.
+																onPress: () => {
+																	if (sheetKey !== null) router.back();
+																	else model.setOpen(!model.open);
+																},
+															}
+														: undefined
+												}
+											/>
+											<KeyboardAvoidingView
+												behavior="padding"
+												style={{ flex: 1, flexDirection: "row" }}
+											>
+												<View style={{ flex: 1 }} testID="document-pane">
+													<FlashList
+														ref={listRef}
+														data={items}
+														keyExtractor={(item) =>
+															item.kind === "row" ? item.row.key : "~footnotes"
 														}
-													: undefined
-											}
-										/>
-										<KeyboardAvoidingView
-											behavior="padding"
-											style={{ flex: 1, flexDirection: "row" }}
-										>
-											<View style={{ flex: 1 }} testID="document-pane">
-												<FlashList
-													ref={listRef}
-													data={items}
-													keyExtractor={(item) =>
-														item.kind === "row" ? item.row.key : "~footnotes"
-													}
-													getItemType={(item) =>
-														item.kind === "row" ? rowType(item.row) : "footnotes"
-													}
-													renderItem={({ item, index: position }) =>
-														item.kind === "row" ? (
-															<RowView nodes={item.row.nodes} row={position} store={model.store} />
-														) : index ? (
-															<Footnotes index={index} />
-														) : null
-													}
-													ListHeaderComponent={header}
-													contentInsetAdjustmentBehavior="automatic"
-													contentContainerStyle={{
-														...sideInsets,
-														// Beside the panel the document keeps a gutter from it, not from the window.
-														...(column ? { paddingRight: 16 } : {}),
-														paddingTop: 8,
-														paddingBottom: 32,
-													}}
-													refreshControl={
-														<RefreshControl
-															refreshing={pull.refreshing}
-															onRefresh={pull.onRefresh}
-														/>
-													}
-													testID="document-content"
-												/>
-											</View>
-											{column ? (
-												<Animated.View
-													entering={entering}
-													exiting={exiting}
-													style={{ width: PANEL_WIDTH }}
-													testID="comments-dock"
-												>
-													<CommentsColumn
-														model={model}
-														loading={sheetView.loading}
-														failure={sheetView.failure}
-														onRetry={sheetView.onRetry}
-														actions={sheetView.actions}
+														getItemType={(item) =>
+															item.kind === "row" ? rowType(item.row) : "footnotes"
+														}
+														renderItem={({ item, index: position }) =>
+															item.kind === "row" ? (
+																<RowView
+																	nodes={item.row.nodes}
+																	row={position}
+																	store={model.store}
+																/>
+															) : index ? (
+																<Footnotes index={index} />
+															) : null
+														}
+														ListHeaderComponent={header}
+														contentInsetAdjustmentBehavior="automatic"
+														contentContainerStyle={{
+															...sideInsets,
+															// Beside the panel the document keeps a gutter from it, not from the window.
+															...(column ? { paddingRight: 16 } : {}),
+															paddingTop: 8,
+															paddingBottom: 32,
+														}}
+														refreshControl={
+															<RefreshControl
+																refreshing={pull.refreshing}
+																onRefresh={pull.onRefresh}
+															/>
+														}
+														testID="document-content"
 													/>
-												</Animated.View>
-											) : null}
-										</KeyboardAvoidingView>
+												</View>
+												{column ? (
+													<Animated.View
+														entering={entering}
+														exiting={exiting}
+														style={{ width: PANEL_WIDTH }}
+														testID="comments-dock"
+													>
+														<CommentsColumn
+															model={model}
+															loading={sheetView.loading}
+															failure={sheetView.failure}
+															onRetry={sheetView.onRetry}
+															actions={sheetView.actions}
+														/>
+													</Animated.View>
+												) : null}
+											</KeyboardAvoidingView>
+										</CellMenuContext>
 									</SelectableBlockContext>
 								</DocumentSelectionContext>
 							</CommentMarksContext>

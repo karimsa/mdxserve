@@ -1,8 +1,11 @@
-import { describe, expect, it } from "@jest/globals";
-import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import config from "../app.config";
+import lockup from "../src/opening/lockup.json";
 
 const mobileRoot = path.join(__dirname, "..");
 const logo = readFileSync(path.join(mobileRoot, "../web/src/public/favicon.svg"), "utf8");
@@ -34,13 +37,113 @@ describe("the app icon", () => {
 		expect(icon.corner).toEqual(hex(tileColor ?? ""));
 	});
 
-	it("has the tile's colour behind the adaptive icon and the splash screen", () => {
+	it("has the tile's colour behind the adaptive icon", () => {
 		expect(config.android?.adaptiveIcon?.backgroundColor).toBe(tileColor);
 	});
 
-	it("draws the mark on a transparent canvas for the adaptive icon and the splash screen", async () => {
+	it("draws the mark on a transparent canvas for the adaptive icon", async () => {
 		const mark = await inspect("assets/mark.png");
 		expect([mark.width, mark.height, mark.channels]).toEqual([1024, 1024, 4]);
 		expect(mark.corner[3]).toBe(0);
 	});
 });
+
+/** A PNG's pixels, decoded with an alpha channel. */
+async function pixels(file: string) {
+	return sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+}
+
+/** The colour at a point of a launch image, given in points of the lockup's box. */
+async function colorAt(theme: "light" | "dark", x: number, y: number) {
+	const { data, info } = await pixels(path.join(mobileRoot, `assets/opening-${theme}.png`));
+	const scale = info.width / lockup.box;
+	const offset = (Math.round(y * scale) * info.width + Math.round(x * scale)) * 4;
+	return Array.from(data.subarray(offset, offset + 4));
+}
+
+describe("the launch screen", () => {
+	let generated: string;
+	beforeAll(() => {
+		generated = mkdtempSync(path.join(tmpdir(), "mdxserve-icon-"));
+		execFileSync(process.execPath, [
+			path.join(mobileRoot, "scripts/render-icon.mjs"),
+			"--out",
+			generated,
+		]);
+	});
+	afterAll(() => rmSync(generated, { recursive: true, force: true }));
+
+	it("is what `yarn mobile icon` renders from the logo and the bundled Manrope", async () => {
+		expect(readFileSync(path.join(generated, "src/opening/lockup.json"), "utf8")).toBe(
+			readFileSync(path.join(mobileRoot, "src/opening/lockup.json"), "utf8"),
+		);
+		// Pixels rather than bytes, so another platform's PNG encoder cannot fail it; on one
+		// machine the files are the same byte for byte.
+		for (const file of [
+			"assets/icon.png",
+			"assets/mark.png",
+			"assets/opening-light.png",
+			"assets/opening-dark.png",
+		]) {
+			const committed = await pixels(path.join(mobileRoot, file));
+			const fresh = await pixels(path.join(generated, file));
+			expect(fresh.info).toEqual(committed.info);
+			let largest = 0;
+			for (let index = 0; index < fresh.data.length; index++) {
+				largest = Math.max(largest, Math.abs(fresh.data[index] - committed.data[index]));
+			}
+			expect(largest).toBeLessThanOrEqual(2);
+		}
+	});
+
+	it("is a square at three times the splash image's width, for the 1x, 2x and 3x images", async () => {
+		const splash = config.plugins?.find(
+			(plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen",
+		) as [string, { imageWidth: number }];
+		expect(splash[1].imageWidth).toBe(lockup.box);
+		for (const theme of ["light", "dark"]) {
+			const { info } = await pixels(path.join(mobileRoot, `assets/opening-${theme}.png`));
+			expect([info.width, info.height]).toEqual([lockup.box * 3, lockup.box * 3]);
+		}
+	});
+
+	it("puts the page colour of each theme behind the lockup", () => {
+		const splash = config.plugins?.find(
+			(plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen",
+		) as [string, { backgroundColor: string; dark: { backgroundColor: string; image: string } }];
+		expect(splash[1].backgroundColor).toBe(lockup.themes.light.page);
+		expect(splash[1].dark).toEqual({
+			image: "./assets/opening-dark.png",
+			backgroundColor: lockup.themes.dark.page,
+		});
+	});
+
+	it.each(["light", "dark"] as const)(
+		"draws the tile, the arrow and the wordmark in the %s theme's colours on transparency",
+		async (theme) => {
+			expect(await colorAt(theme, 1, 1)).toEqual([0, 0, 0, 0]);
+			const unit = lockup.tile.size / lockup.mark.grid;
+			// A corner of the tile inside its rounding, the middle of the arrow's bar.
+			expect(await colorAt(theme, lockup.tile.x + 8 * unit, lockup.tile.y + 8 * unit)).toEqual([
+				...hex(lockup.mark.tile.color),
+				255,
+			]);
+			expect(await colorAt(theme, lockup.tile.x + 16 * unit, lockup.tile.y + 40 * unit)).toEqual([
+				...hex(lockup.mark.arrow.color),
+				255,
+			]);
+			// Some of the wordmark is drawn in each of its two colours.
+			const { data } = await pixels(path.join(mobileRoot, `assets/opening-${theme}.png`));
+			const colors = new Set<string>();
+			for (let index = 0; index < data.length; index += 4) {
+				if (data[index + 3] === 255) colors.add(hexOf(data.subarray(index, index + 3)));
+			}
+			expect(colors).toContain(lockup.themes[theme].mdx);
+			expect(colors).toContain(lockup.themes[theme].serve);
+		},
+	);
+});
+
+function hexOf(rgb: Uint8Array) {
+	return `#${Array.from(rgb, (value) => value.toString(16).padStart(2, "0")).join("")}`;
+}

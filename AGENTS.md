@@ -49,16 +49,20 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   so the same bundle runs in Expo Go and the tests with the behaviour from before the module.
   Never let a missing module throw at import
 - `modules/selectable-text` is the document's selectable text: in the development build a
-  paragraph, heading, tight list item, quoted paragraph, code block or Markdown table cell is a
-  `UITextView` the reader selects in, whose menu has Copy and Comment (`src/selection/`); a
-  Mermaid block's source has Copy only, and Copy from code is plain text. A selection never
-  crosses cells. In a table over `EAGER_CELLS` cells a body cell becomes selectable on its first
-  long press, which selects the word there; the `DataTable` builtin and unit columns stay `Text`. In Expo Go those blocks are `Text`, no
+  paragraph, heading, tight list item, quoted paragraph or code block is a `UITextView` the
+  reader selects in, whose menu has Copy and Comment (`src/selection/`); a Mermaid block's
+  source has Copy only, and Copy from code is plain text. In Expo Go those blocks are `Text`, no
   text can be selected, and no thread can be started. Its Swift cannot be built or run without
   the development build: check it in the gallery's "Selection check" on a device
 - The module's `runs` prop is versioned: `RUNS_FORMAT` in its `index.ts` and `runsFormat` in
   its Swift. Change both together whenever the JSON changes, so a development build made before
   the change draws `Text` rather than blank text
+- `modules/context-menu` gives a table cell the system context menu: a touch and hold lifts the
+  cell (`UIContextMenuInteraction`) and the menu acts on the whole cell, never part of it: Copy
+  as shown, the value's other forms, links, the sort orders on a header, and Comment where the
+  web anchors the same text (`src/table-menu/`, items from `@mdxserve/ui/data-table/cell-menu`).
+  Without the module (Expo Go, an older build) a long press on a body cell shows the same items
+  in an action sheet. Table cells are never selectable text
 - `yarn mobile ios` (`expo run:ios`) builds the app and opens it in the iOS simulator, which
   needs Xcode and an iOS simulator runtime
 - Test anything that touches the local network on a device: the iOS simulator does not enforce

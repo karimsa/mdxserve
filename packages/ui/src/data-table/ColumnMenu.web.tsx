@@ -115,8 +115,18 @@ export function ColumnMenu({
 					onKeyDown={(event) => handleHeaderKey(event, onSort, onOpenChange, onNavigate)}
 				>
 					<span>{headerContent ?? label}</span>
-					{unit && <span className="data-table-unit">· {unit}</span>}
-					{indicator && <span className="data-table-indicator">{indicator}</span>}
+					{/* Hidden from comments (the header's text is its label, as in the document's tree) and
+					    from assistive technology, which reads the trigger's aria-label instead. */}
+					{unit && (
+						<span className="data-table-unit" aria-hidden>
+							· {unit}
+						</span>
+					)}
+					{indicator && (
+						<span className="data-table-indicator" aria-hidden>
+							{indicator}
+						</span>
+					)}
 				</div>
 				<button
 					type="button"

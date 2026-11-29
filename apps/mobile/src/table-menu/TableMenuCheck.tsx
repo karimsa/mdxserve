@@ -1,0 +1,149 @@
+import { useMemo, useState } from "react";
+import { View } from "react-native";
+import type { AnchorFields } from "@mdxserve/client/comments/anchor";
+import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
+import type { DocumentTree, InlineNode, TreeNode } from "@mdxserve/client/document/tree-types";
+import DataTable from "@mdxserve/ui/builtins/DataTable";
+import { cellMenuItems, CellMenuContext } from "@mdxserve/ui/data-table/cell-menu";
+import type { Column, Row } from "@mdxserve/ui/data-table/model";
+import { NodeList } from "@mdxserve/ui/document/nodes";
+import { Text } from "@mdxserve/ui/primitives/Text";
+import { ContextMenuView } from "../../modules/context-menu";
+import { DocumentSelectionContext, type DocumentSelection } from "../selection/SelectableBlock";
+import { CellMenu } from "./CellMenu";
+
+const text = (value: string): InlineNode => ({ type: "text", value });
+
+/**
+ * A Markdown table of every kind of column the app infers, with bold, a link, code, a line break
+ * and a key cap in cells. A duration or size cell offers Copy text and then every unit.
+ */
+const MARKDOWN: DocumentTree = {
+	schemaVersion: 1,
+	metadata: { openGraph: [] },
+	toc: [],
+	children: [
+		{
+			type: "section",
+			id: "table-menu-check",
+			level: 3,
+			heading: [text("Table menu check")],
+			children: [
+				{
+					type: "table",
+					id: "table-menu-markdown",
+					persist: false,
+					align: [null, null, null, null, null],
+					head: [[text("Name")], [text("Count")], [text("Share")], [text("Time")], [text("Size")]],
+					rows: [
+						[
+							[
+								{ type: "strong", children: [text("Alpha")] },
+								text(" on "),
+								{
+									type: "link",
+									href: "https://example.com/",
+									title: null,
+									children: [text("the site")],
+								},
+							],
+							[text("1234.5")],
+							[text("12.5%")],
+							[text("1500ms")],
+							[text("2 KB")],
+						],
+						[
+							[{ type: "inlineCode", value: "beta()" }],
+							[text("42")],
+							[text("-15%")],
+							[text("250ms")],
+							[text("512 B")],
+						],
+						[
+							// A line break copies as a new line; a key cap as its label.
+							[
+								text("Alice"),
+								{ type: "element", id: null, tag: "br", attrs: {}, children: [] },
+								text("Bob "),
+								{
+									type: "component",
+									id: null,
+									name: "Kbd",
+									props: { children: "Enter" },
+									children: [],
+								},
+							],
+							[text("7")],
+							[text("0%")],
+							[text("90000ms")],
+							[text("1.5 MB")],
+						],
+					],
+				},
+			],
+		},
+	],
+} as unknown as DocumentTree;
+
+/** The builtin's columns: each type the `DataTable` builtin has, with a value whose forms differ. */
+const COLUMNS: Column[] = [
+	{ key: "name", label: "Name", type: "text" },
+	{ key: "count", label: "Count", type: "number" },
+	{ key: "price", label: "Price", type: "currency", currency: "USD" },
+	{ key: "share", label: "Share", type: "percent" },
+	{ key: "time", label: "Time", type: "time", unit: "ms" },
+	{ key: "size", label: "Size", type: "bytes", unit: "B" },
+];
+const ROWS: Row[] = [
+	{ name: "Gamma", count: 1234567.891, price: 1234.5, share: 0.125, time: 1500, size: 2048 },
+	{ name: "Delta", count: 7, price: -3, share: 0.123456789012345, time: 90000, size: null },
+];
+
+/** What a touch and hold on each builtin column's first cell offers, as the menu lists it. */
+function menuSummary(): string {
+	return COLUMNS.map((column) => {
+		const items = cellMenuItems({ column, value: ROWS[0][column.key] ?? null });
+		return `${column.label} (${column.type}): ${items.map((item) => `${item.title} “${item.subtitle ?? ""}”`).join(" · ")}`;
+	}).join("\n");
+}
+
+/**
+ * The table half of the gallery's selection check: a Markdown table and a `DataTable` builtin
+ * with every column type, each cell with its menu; what each column's menu offers, as text; and
+ * the anchor the last Comment made. Choosing Comment here makes no thread.
+ */
+export function TableMenuCheck() {
+	const [anchor, setAnchor] = useState<AnchorFields | null>(null);
+	const selection = useMemo<DocumentSelection>(
+		() => ({ blocks: collectTreeBlocks(MARKDOWN), startThread: setAnchor }),
+		[],
+	);
+	return (
+		<DocumentSelectionContext value={selection}>
+			<CellMenuContext value={CellMenu}>
+				<Text size="sm" tone="muted" testID="table-menu-check-kind">
+					{ContextMenuView
+						? "Touch and hold a cell: the system menu lifts it (this build has the ContextMenu module)."
+						: "Long press a cell: its menu opens as an action sheet (this app has no ContextMenu module; the development build lifts the cell instead)."}
+				</Text>
+				<View>
+					<NodeList nodes={MARKDOWN.children as TreeNode[]} />
+				</View>
+				<DataTable
+					id="table-menu-builtin"
+					caption="Builtin, every column type"
+					columns={COLUMNS}
+					data={ROWS}
+				/>
+				<Text size="sm" testID="table-menu-check-items">
+					{menuSummary()}
+				</Text>
+				<Text size="sm" testID="table-menu-check-anchor">
+					{anchor
+						? `Last Comment on a cell: heading ${JSON.stringify(anchor.heading)}, block ${JSON.stringify(anchor.block)}, quote ${JSON.stringify(anchor.quote)}`
+						: "Touch and hold a Markdown cell or header and choose Comment: the anchor it would store shows here."}
+				</Text>
+			</CellMenuContext>
+		</DocumentSelectionContext>
+	);
+}

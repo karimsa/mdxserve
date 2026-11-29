@@ -1,0 +1,242 @@
+import { createContext, type ComponentType, type ReactNode } from "react";
+import type { InlineNode } from "@mdxserve/client/document/tree-types";
+import { visibleText } from "../document/visible-text";
+import { byteUnits, formatValue, timeUnits, unitFactor, type Column, type Value } from "./model";
+
+/*
+ * The menu a touch and hold on a table cell raises in the app: it acts on the whole cell. What
+ * it offers depends only on the cell's column, its value and, for a Markdown cell, its inline
+ * nodes; this file decides that, and the app's `CellMenuContext` component shows it (the system
+ * context menu in the development build, an action sheet elsewhere). The web never imports it.
+ */
+
+/** What choosing an item does. */
+export type CellMenuAction =
+	| { kind: "copy"; text: string }
+	| { kind: "open"; href: string }
+	| { kind: "sort"; descending: boolean | null }
+	| { kind: "comment" }
+	| { kind: "show-comment"; threadIds: readonly string[] };
+
+export interface CellMenuItem {
+	title: string;
+	/** A second line: what the item copies or opens. */
+	subtitle?: string;
+	/** An SF Symbol's name. */
+	icon: string;
+	/** Shown with a checkmark (the column's current sort order). */
+	checked?: boolean;
+	action: CellMenuAction;
+}
+
+/** Where a link node goes: a Markdown link's `href`, or an HTML anchor's. */
+function hrefOf(node: InlineNode): string | null {
+	if (node.type === "link") return node.href;
+	if (node.type === "element" && node.tag === "a" && typeof node.attrs.href === "string")
+		return node.attrs.href;
+	return null;
+}
+
+/** Each distinct link in `nodes`, in order, with the text it is drawn with. */
+function linksOf(
+	nodes: readonly InlineNode[],
+	footnotes: ReadonlyMap<string, number>,
+	found: { href: string; text: string }[] = [],
+) {
+	for (const node of nodes) {
+		const href = hrefOf(node);
+		if (href !== null && "children" in node) {
+			if (href !== "" && !found.some((link) => link.href === href))
+				found.push({
+					href,
+					text: visibleText(node.children, footnotes).trim() || href,
+				});
+		} else if ("children" in node && Array.isArray(node.children))
+			linksOf(node.children as readonly InlineNode[], footnotes, found);
+	}
+	return found;
+}
+
+/**
+ * A value copied in a form of its own: up to 12 significant digits (the table's percent
+ * precision, which keeps floating point noise such as 0.30000000000000004 out), no grouping, never
+ * in scientific notation, trailing zeros dropped.
+ */
+const PLAIN_NUMBER = new Intl.NumberFormat("en-US", {
+	maximumSignificantDigits: 12,
+	useGrouping: false,
+});
+
+/**
+ * The time units a duration is copied in, by the name its item spells out. Weeks and years are
+ * left out: nobody counts a table's durations in them, and `ms` takes a year as 365.25 days.
+ */
+const TIME_UNIT_NAMES: Record<string, string> = {
+	ms: "milliseconds",
+	s: "seconds",
+	m: "minutes",
+	h: "hours",
+	d: "days",
+};
+
+/**
+ * The value's other forms, after the text the cell shows, each with what it is called and
+ * whether it is offered even when it copies what an earlier item does: the number as JavaScript
+ * writes it (no grouping, no currency sign); for a percent, the percentage as shown without its
+ * sign and then the fraction the data holds; for time and bytes, the value in every unit, smallest
+ * first, converted with the table's own factors (`unitFactor`), so each unit is always there.
+ * None for text.
+ */
+function rawForms(
+	value: number,
+	column: Column,
+): { title: string; text: string; always?: boolean }[] {
+	switch (column.type) {
+		case "text":
+			return [];
+		case "time":
+		case "bytes": {
+			const { type } = column;
+			const base = unitFactor(type, column.unit);
+			const units =
+				type === "time" ? timeUnits.filter((unit) => unit in TIME_UNIT_NAMES) : byteUnits;
+			return units.map((unit) => ({
+				title:
+					type === "time"
+						? `Copy ${TIME_UNIT_NAMES[unit]}`
+						: unit === "B"
+							? "Copy bytes"
+							: `Copy ${unit}`,
+				text: `${PLAIN_NUMBER.format((value * base) / unitFactor(type, unit))} ${unit}`,
+				always: true,
+			}));
+		}
+		case "percent":
+			return [
+				{ title: "Copy percentage", text: PLAIN_NUMBER.format(value * 100) },
+				{ title: "Copy fraction", text: String(value) },
+			];
+		default:
+			return [{ title: "Copy number", text: String(value) }];
+	}
+}
+
+/**
+ * The menu of a body cell: Copy text (the text the cell shows), the value's other forms
+ * (`rawForms`), and Open link and Copy link for each link. Empty (no menu) for a cell that shows
+ * nothing. `nodes` are a Markdown cell's inline nodes when the cell draws them, its Copy their
+ * `visibleText` (`footnotes` are the document's footnote numbers); `unit` is the unit a time or
+ * bytes column is shown in.
+ */
+export function cellMenuItems({
+	column,
+	value,
+	unit,
+	nodes,
+	footnotes = new Map(),
+}: {
+	column: Column;
+	value: Value;
+	unit?: string;
+	nodes?: readonly InlineNode[] | null;
+	footnotes?: ReadonlyMap<string, number>;
+}): CellMenuItem[] {
+	const shown = (
+		nodes ? visibleText(nodes, footnotes) : value === null ? "" : formatValue(value, column, unit)
+	).trim();
+	if (shown === "") return [];
+	const items: CellMenuItem[] = [
+		{
+			title: "Copy text",
+			subtitle: shown,
+			icon: "doc.on.doc",
+			action: { kind: "copy", text: shown },
+		},
+	];
+	// Each form once: one that copies what an earlier item copies is left out.
+	for (const form of typeof value === "number" ? rawForms(value, column) : []) {
+		if (
+			!form.always &&
+			items.some((item) => item.action.kind === "copy" && item.action.text === form.text)
+		)
+			continue;
+		items.push({
+			title: form.title,
+			subtitle: form.text,
+			icon: "number",
+			action: { kind: "copy", text: form.text },
+		});
+	}
+	for (const link of nodes ? linksOf(nodes, footnotes) : []) {
+		items.push(
+			{
+				title: "Open link",
+				subtitle: link.text,
+				icon: "safari",
+				action: { kind: "open", href: link.href },
+			},
+			{
+				title: "Copy link",
+				subtitle: link.href,
+				icon: "link",
+				action: { kind: "copy", text: link.href },
+			},
+		);
+	}
+	return items;
+}
+
+/**
+ * The menu of a header cell: Copy text (`shown`, the text the header draws; none when that is
+ * empty) and the sort orders, the current one checked, with Clear sort when the column is sorted. A tap
+ * still cycles the sort.
+ */
+export function headerMenuItems(
+	shown: string,
+	sort: { descending: boolean } | null,
+): CellMenuItem[] {
+	const items: CellMenuItem[] = [];
+	if (shown !== "")
+		items.push({
+			title: "Copy text",
+			subtitle: shown,
+			icon: "doc.on.doc",
+			action: { kind: "copy", text: shown },
+		});
+	items.push(
+		{
+			title: "Sort ascending",
+			icon: "arrow.up",
+			checked: sort !== null && !sort.descending,
+			action: { kind: "sort", descending: false },
+		},
+		{
+			title: "Sort descending",
+			icon: "arrow.down",
+			checked: sort?.descending === true,
+			action: { kind: "sort", descending: true },
+		},
+	);
+	if (sort !== null)
+		items.push({ title: "Clear sort", icon: "xmark", action: { kind: "sort", descending: null } });
+	return items;
+}
+
+export interface CellMenuProps {
+	/** The menu's items, as the table computed them. */
+	items: readonly CellMenuItem[];
+	/** Runs an item the table handles (copy, sort); the app opens links and comments itself. */
+	onAction: (action: CellMenuAction) => void;
+	/** A Markdown cell whose text the web anchors as shown: its inline nodes, the key of its block for Comment. */
+	block?: object;
+	/** A header cell: what VoiceOver calls it, and what activating it does (sort). */
+	header?: { label: string; onActivate: () => void };
+	/** The cell's box, which the menu lifts. */
+	children: ReactNode;
+}
+
+/**
+ * The app's cell menu, set only in the app (the system context menu in the development build,
+ * an action sheet in Expo Go). Null, as on the web and in the tests, gives cells no menu.
+ */
+export const CellMenuContext = createContext<ComponentType<CellMenuProps> | null>(null);
