@@ -58,6 +58,7 @@ describe("createPairing (P2)", () => {
 			sessionId: created.sessionId,
 			via: "cookie",
 			expiresAt: 0,
+			sessionExpiresAt: 0,
 		};
 		expect(await codeOf(api({ auth, caller: session }).createPairing({}))).toBe("FORBIDDEN");
 		expect(await codeOf(api({ caller: { kind: "unrestricted" } }).createPairing({}))).toBe(
@@ -200,6 +201,7 @@ describe("endSession", () => {
 			sessionId: redeemed.sessionId,
 			via: "cookie",
 			expiresAt: 0,
+			sessionExpiresAt: 0,
 		};
 		const { cookies, record } = recordingCookies();
 		expect(await api({ auth, caller: session, cookies }).endSession()).toEqual({ ended: true });
@@ -216,6 +218,7 @@ describe("endSession", () => {
 			sessionId: redeemed.sessionId,
 			via: "cookie",
 			expiresAt: 0,
+			sessionExpiresAt: 0,
 		};
 		expect(await api({ auth, caller: session, permissions: "restricted" }).endSession()).toEqual({
 			ended: true,

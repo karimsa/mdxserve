@@ -217,3 +217,39 @@ describe("createRealtimeClient", () => {
 		expect(listener).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe("a handshake refused for its token", () => {
+	const unauthorized = Object.assign(new Error("unauthorized"), { data: { code: "unauthorized" } });
+
+	it("refreshes the session and connects again at once", async () => {
+		const socket = new FakeSocket();
+		const onUnauthorized = vi.fn(async () => "ok" as const);
+		createRealtimeClient(socket, { onUnauthorized });
+		socket.fire("connect_error", unauthorized);
+		await vi.waitFor(() => expect(socket.connected).toBe(true));
+		expect(onUnauthorized).toHaveBeenCalledTimes(1);
+		// Not the slow retry of a handshake refused for its Host or Origin.
+		expect(socket.delays.min).toBe(RETRY_DELAY_MS);
+	});
+
+	it("does not connect again when the refresh is refused, and tries later when it got no answer", async () => {
+		vi.useFakeTimers();
+		try {
+			const refused = new FakeSocket();
+			createRealtimeClient(refused, { onUnauthorized: async () => "unauthorized" });
+			refused.fire("connect_error", unauthorized);
+			await vi.advanceTimersByTimeAsync(RETRY_DELAY_MAX_MS * 2);
+			expect(refused.connected).toBe(false);
+
+			const offline = new FakeSocket();
+			createRealtimeClient(offline, { onUnauthorized: async () => "unreachable" });
+			offline.fire("connect_error", unauthorized);
+			await vi.advanceTimersByTimeAsync(RETRY_DELAY_MAX_MS - 1);
+			expect(offline.connected).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(offline.connected).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+});

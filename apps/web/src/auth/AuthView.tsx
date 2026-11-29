@@ -4,7 +4,7 @@ import { readPairQuery } from "@mdxserve/shared/pairing";
 import type { TRPCClient } from "@trpc/client";
 // Type-only: see the comment in apps/web/src/api.ts.
 import type { AppRouter } from "@karimsa/mdxserve/src/api/router";
-import type { AuthRoute } from "./page";
+import { SESSION_ENDED_KEY, type AuthRoute } from "./page";
 
 /** The two procedures these pages call. The entry hands over the app's client. */
 type AuthApi = Pick<TRPCClient<AppRouter>, "redeemPairing" | "refreshSession">;
@@ -181,6 +181,17 @@ function markReload(): void {
 	}
 }
 
+/** Whether this tab's session ended before this load, forgetting it once read. */
+function takeSessionEnded(): boolean {
+	try {
+		const ended = sessionStorage.getItem(SESSION_ENDED_KEY) !== null;
+		sessionStorage.removeItem(SESSION_ENDED_KEY);
+		return ended;
+	} catch {
+		return false;
+	}
+}
+
 type LockedState = { kind: "checking" } | { kind: "unpaired" } | { kind: "ended" };
 
 function LockedView({ api, serverName }: { api: AuthApi; serverName: string }) {
@@ -197,8 +208,11 @@ function LockedView({ api, serverName }: { api: AuthApi; serverName: string }) {
 				location.reload();
 			},
 			(error: unknown) => {
+				// A pairing ended in this tab (the page's session found it), or the server says the
+				// refresh token it was sent belongs to a pairing that ended.
 				const ended =
-					isTRPCClientError(error) && error.message.startsWith("This pairing has ended");
+					takeSessionEnded() ||
+					(isTRPCClientError(error) && error.message.startsWith("This pairing has ended"));
 				setState({ kind: ended ? "ended" : "unpaired" });
 			},
 		);

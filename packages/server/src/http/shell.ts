@@ -111,6 +111,8 @@ export interface ShellOptions {
 	serverName?: string;
 	/** Seconds the request's auth token has left, when it had one. */
 	authSecondsLeft?: number;
+	/** Seconds the request's session has left before it must pair again. */
+	sessionSecondsLeft?: number;
 }
 
 /**
@@ -129,13 +131,14 @@ export function renderShell(template: string, route: Route, options: ShellOption
 		auth = "none",
 		serverName = "mdxserve",
 		authSecondsLeft,
+		sessionSecondsLeft,
 	} = options;
 	const routeJson = escapeForInlineScript(
 		JSON.stringify(route.kind === "doc" && metadata ? { ...route, metadata } : route),
 	);
 	const blocks: Record<Marker, string> = {
 		head: headTags(titleFor(route), metadata),
-		body: `<script id="__mdxserve_route" type="application/json" data-root-count="${rootCount}" data-same-machine="${sameMachine ? "1" : "0"}" data-permissions="${permissions}" data-auth="${auth}" data-server-name="${escapeHtml(serverName)}"${authSecondsLeft === undefined ? "" : ` data-auth-seconds-left="${authSecondsLeft}"`}>${routeJson}</script>`,
+		body: `<script id="__mdxserve_route" type="application/json" data-root-count="${rootCount}" data-same-machine="${sameMachine ? "1" : "0"}" data-permissions="${permissions}" data-auth="${auth}" data-server-name="${escapeHtml(serverName)}"${authSecondsLeft === undefined ? "" : ` data-auth-seconds-left="${authSecondsLeft}"`}${sessionSecondsLeft === undefined ? "" : ` data-session-seconds-left="${sessionSecondsLeft}"`}>${routeJson}</script>`,
 	};
 	let html = template;
 	for (const name of MARKERS) {

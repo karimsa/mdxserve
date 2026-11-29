@@ -17,6 +17,12 @@ function isNavigation(req: Connect.IncomingMessage): boolean {
 	return (req.headers.accept ?? "").includes("text/html");
 }
 
+/**
+ * The backend's headers the filled shell keeps: its session cookies (a refreshed auth token
+ * rides on a navigation's answer too), and the auth mode's cache and referrer rules.
+ */
+const SHELL_HEADERS = ["set-cookie", "cache-control", "referrer-policy"] as const;
+
 /** Forward one request to the backend as is, keeping its `Host` so the backend's checks see the dev origin. */
 function requestBackend(
 	backend: URL,
@@ -92,6 +98,10 @@ export function devShell(): Plugin {
 					);
 					const html = await server.transformIndexHtml(req.url ?? "/", filled);
 					res.statusCode = response.status;
+					for (const name of SHELL_HEADERS) {
+						const value = response.headers[name];
+						if (value !== undefined) res.setHeader(name, value);
+					}
 					res.setHeader("Content-Type", "text/html; charset=utf-8");
 					res.end(html);
 				})().catch(next);

@@ -17,7 +17,15 @@ export type Caller =
 	/** Auth mode `none`: there is nothing to prove. */
 	| { kind: "unrestricted" }
 	| { kind: "anonymous"; reason: "missing" | "invalid" | "expired" | "ended" }
-	| { kind: "session"; sessionId: string; via: CredentialSource; expiresAt: number }
+	| {
+			kind: "session";
+			sessionId: string;
+			via: CredentialSource;
+			/** When the auth token expires, in seconds since the epoch. */
+			expiresAt: number;
+			/** When the session itself ends (its refresh token's expiry). */
+			sessionExpiresAt: number;
+	  }
 	/** A CLI verb on this machine, with a token it signed with the signing key. */
 	| { kind: "cli" };
 
@@ -165,7 +173,13 @@ export class AuthService {
 		if (claims.use !== "a" || claims.gen !== 1) return { kind: "anonymous", reason: "invalid" };
 		const session = this.activeSession(claims.sid, now);
 		if (!session) return { kind: "anonymous", reason: "ended" };
-		return { kind: "session", sessionId: session.id, via: credential.via, expiresAt: claims.exp };
+		return {
+			kind: "session",
+			sessionId: session.id,
+			via: credential.via,
+			expiresAt: claims.exp,
+			sessionExpiresAt: session.refreshExpiresAt,
+		};
 	}
 
 	/** Start a pairing: a pending session and the pair of tokens for its link (P3, P4). */

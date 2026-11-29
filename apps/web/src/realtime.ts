@@ -1,5 +1,6 @@
 import { createRealtime, type RealtimeClient } from "@mdxserve/client/realtime";
 import { isAuthRoute, shellRouteKind } from "./auth/page";
+import { browserSession } from "./auth/session";
 
 /**
  * One connection per tab, kept on `window` like the query client in api.ts
@@ -11,7 +12,9 @@ interface RealtimeWindow extends Window {
 
 function browserClient(): RealtimeClient {
 	const realtimeWindow = window as RealtimeWindow;
-	return (realtimeWindow.__mdxserveRealtime ??= createRealtime(""));
+	return (realtimeWindow.__mdxserveRealtime ??= createRealtime("", {
+		onUnauthorized: () => browserSession.refresh(),
+	}));
 }
 
 /** A client that never connects, for code that runs where there is no `window`. */
