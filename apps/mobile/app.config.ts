@@ -24,6 +24,14 @@ function sourceCommit(): string | undefined {
 	}
 }
 
+/**
+ * A release build (TestFlight, the App Store): eas.json sets `EXPO_PUBLIC_APP_VARIANT` to
+ * "release" for the `preview` and `production` profiles. It leaves out what only developers use
+ * (the component gallery, app/(tabs)/settings/gallery.tsx); Metro for Expo Go and the
+ * `development` profile keep everything.
+ */
+const release = process.env.EXPO_PUBLIC_APP_VARIANT === "release";
+
 const config: ExpoConfig = {
 	name: "mdxserve",
 	slug: "mdxserve",
@@ -39,7 +47,8 @@ const config: ExpoConfig = {
 	ios: {
 		bundleIdentifier: "co.alibhai.mdxserve",
 		appleTeamId: "2C843H3ZG6",
-		supportsTablet: true,
+		// iPhone only for now. An iPad runs the app in iPhone compatibility mode.
+		supportsTablet: false,
 		// Expo Go has its own Info.plist, so these apply only to a development or TestFlight build.
 		infoPlist: {
 			// Plain HTTP to a server on the local network (`http://192.168.1.10:4040`,
@@ -75,6 +84,11 @@ const config: ExpoConfig = {
 	},
 	plugins: [
 		"expo-router",
+		// Expo applies expo-dev-client on its own; it is named here so that a release build leaves
+		// out the `exp+mdxserve` URL scheme, which only opens a development build from Metro.
+		// The `_expo._tcp` Bonjour type it adds is stripped from a Release-configuration build by
+		// expo-dev-launcher's own build phase.
+		["expo-dev-client", { addGeneratedScheme: !release }],
 		// The camera prompt's text, for scanning the code `mdxserve pair` prints. Expo Go shows its
 		// own; a development or TestFlight build shows this. The scanner records no sound.
 		[

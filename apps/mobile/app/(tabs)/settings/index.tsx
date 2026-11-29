@@ -16,7 +16,9 @@ interface Category {
 
 /**
  * The categories of settings, in order. Each opens its own screen in the Settings stack; the
- * list itself holds no settings. The component gallery is a page for developers, so it is last.
+ * list itself holds no settings. The component gallery is a page for developers, so it is last,
+ * and a release build has none (app/(tabs)/settings/gallery.tsx): the variable is tested here
+ * so that Metro, which inlines it, leaves the row out of a release bundle.
  */
 const CATEGORIES: Category[] = [
 	{
@@ -35,11 +37,15 @@ const CATEGORIES: Category[] = [
 		description: "Version and device details for a bug report",
 		href: "/settings/about",
 	},
-	{
-		title: "Component gallery",
-		description: "The components the app shares with the web client",
-		href: "/settings/gallery",
-	},
+	...(process.env.EXPO_PUBLIC_APP_VARIANT === "release"
+		? []
+		: [
+				{
+					title: "Component gallery",
+					description: "The components the app shares with the web client",
+					href: "/settings/gallery" as const,
+				},
+			]),
 ];
 
 /** The Settings tab: a list of categories. */

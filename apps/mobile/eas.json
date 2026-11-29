@@ -6,14 +6,17 @@
 	"build": {
 		"development": {
 			"developmentClient": true,
-			"distribution": "internal"
+			"distribution": "internal",
+			"env": { "EXPO_PUBLIC_APP_VARIANT": "development" }
 		},
 		"preview": {
 			"distribution": "store",
-			"autoIncrement": true
+			"autoIncrement": true,
+			"env": { "EXPO_PUBLIC_APP_VARIANT": "release" }
 		},
 		"production": {
-			"autoIncrement": true
+			"autoIncrement": true,
+			"env": { "EXPO_PUBLIC_APP_VARIANT": "release" }
 		}
 	},
 	"submit": {
