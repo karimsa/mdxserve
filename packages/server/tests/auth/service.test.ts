@@ -229,6 +229,20 @@ describe("refresh", () => {
 		).toBe("anonymous");
 	});
 
+	it("ends the session when a refresh token two or more refreshes old comes back (R5)", async () => {
+		const { auth, clock } = testAuth();
+		const { redeemed } = await pairDevice(auth);
+		const first = await auth.refresh(redeemed.refreshToken);
+		if (first.kind !== "ok") throw new Error();
+		const second = await auth.refresh(first.refreshToken);
+		if (second.kind !== "ok") throw new Error();
+		clock.advance(1);
+		// Still inside the grace of the latest refresh, but the oldest token is not the one it replaced.
+		expect((await auth.refresh(redeemed.refreshToken)).kind).toBe("unauthorized");
+		expect(auth.list()).toEqual([]);
+		expect((await auth.refresh(second.refreshToken)).kind).toBe("unauthorized");
+	});
+
 	it("never issues an auth token past the refresh token's expiry", async () => {
 		const { auth, clock } = testAuth();
 		const { redeemed } = await pairDevice(auth);
