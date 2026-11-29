@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, StyleSheet } from "react-native";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
-import { buildAddressUrl, buildPairUrl } from "@mdxserve/shared/pairing";
+import { buildAddressUrl, buildAppPairUrl, buildPairUrl } from "@mdxserve/shared/pairing";
+import { router } from "expo-router";
+import { redirectSystemPath } from "../app/+native-intent";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { APP_ROUTES } from "./app-routes";
 import type { ProbeResult } from "../src/servers/connection";
@@ -529,5 +531,87 @@ describe("pairing from the home screen", () => {
 		const library = within(await screen.findByTestId("library-content"));
 		expect(library.queryByTestId("first-open")).toBeNull();
 		expect((await library.findAllByText("box", { exact: false })).length).toBeGreaterThan(0);
+	});
+});
+
+describe("an mdxserve://pair link opened from Safari or another app", () => {
+	const link = (origin: string, code = CODE) => buildAppPairUrl(origin, code);
+
+	async function openCold(url: string) {
+		const initialUrl = redirectSystemPath({ path: url, initial: true });
+		expect(initialUrl).toBe("/open-link");
+		await renderRouter(APP_ROUTES, { initialUrl: initialUrl ?? "/" });
+	}
+
+	it("shows the server's card from a cold start, pairs on Pair, and keeps the code out of the route", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => redeemed();
+		await openCold(link(TAILNET));
+		// Any page or app can open the link: the reader confirms what answered first.
+		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
+		expect(await screen.findByText("Paired with box")).toBeOnTheScreen();
+		expect(mockRedeem.asked).toEqual([expect.objectContaining({ code: CODE })]);
+		expect(screen).toHavePathname("/open-link");
+		expect(screen).toHaveSearchParams({});
+		expect(screen.queryByText(CODE, { exact: false })).toBeNull();
+		await fireEvent.press(screen.getByRole("button", { name: "Done" }));
+		expect(screen).toHavePathname("/");
+	});
+
+	it("opens while the app is running too", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers" });
+		const target = redirectSystemPath({ path: link(TAILNET), initial: false });
+		await act(async () => router.push(target as "/open-link"));
+		expect(await screen.findByRole("button", { name: "Pair with box" })).toBeOnTheScreen();
+	});
+
+	it("uses a link once: opening the screen again finds no code", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		await openCold(link(TAILNET));
+		await screen.findByRole("button", { name: "Pair with box" });
+		await fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
+		expect(screen).toHavePathname("/");
+		await act(async () => router.push("/open-link"));
+		expect(await screen.findByText(/already used/)).toBeOnTheScreen();
+		expect(mockRedeem.asked).toEqual([]);
+	});
+
+	it("refuses a loopback link before asking anything", async () => {
+		await openCold(link("http://127.0.0.1:4040"));
+		expect(await screen.findByText(/only works on the computer itself/)).toBeOnTheScreen();
+		expect(mockProbed).toEqual([]);
+	});
+
+	it("saves nothing when the server does not answer", async () => {
+		await openCold(link(TAILNET));
+		expect(await screen.findByText(/No mdxserve server answered/)).toBeOnTheScreen();
+		expect(
+			JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? '{"servers":[]}').servers,
+		).toEqual([]);
+	});
+
+	it("pairs a server already added without a second copy", async () => {
+		const { pairedAt: _, ...unpaired } = known();
+		await AsyncStorage.setItem(SERVERS_KEY, JSON.stringify({ servers: [unpaired] }));
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => redeemed();
+		await openCold(link(TAILNET));
+		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
+		await screen.findByText("Paired with box");
+		const servers = JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? "{}").servers;
+		expect(servers).toHaveLength(1);
+	});
+
+	it("refuses a malformed pairing link, and leaves every other link alone", async () => {
+		expect(redirectSystemPath({ path: "mdxserve://pair?code=short", initial: true })).toBe(
+			"/open-link",
+		);
+		expect(redirectSystemPath({ path: "mdxserve://s/abc/browse/x", initial: false })).toBe(
+			"mdxserve://s/abc/browse/x",
+		);
+		await renderRouter(APP_ROUTES, { initialUrl: "/open-link" });
+		expect(await screen.findByText("That link is not one mdxserve makes.")).toBeOnTheScreen();
+		expect(mockProbed).toEqual([]);
 	});
 });

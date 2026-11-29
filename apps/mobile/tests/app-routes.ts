@@ -9,6 +9,7 @@ import LibraryScan from "../app/(tabs)/(library)/scan";
 import LibraryAdd from "../app/(tabs)/(library)/add";
 import LibraryAddAddress from "../app/(tabs)/(library)/add-address";
 import LibraryPair from "../app/(tabs)/(library)/pair";
+import OpenLink from "../app/(tabs)/(library)/open-link";
 import SearchStack from "../app/(tabs)/search/_layout";
 import Search from "../app/(tabs)/search/index";
 import SearchDocument from "../app/(tabs)/search/s/[serverId]/doc/[...path]";
@@ -39,6 +40,7 @@ export const APP_ROUTES = {
 	"(tabs)/(library)/add": LibraryAdd,
 	"(tabs)/(library)/add-address": LibraryAddAddress,
 	"(tabs)/(library)/pair": LibraryPair,
+	"(tabs)/(library)/open-link": OpenLink,
 	"(tabs)/search/_layout": SearchStack,
 	"(tabs)/search/index": Search,
 	"(tabs)/search/s/[serverId]/doc/[...path]": SearchDocument,
