@@ -102,6 +102,15 @@ Tailscale is running, startup prints the exact command. Run it, restart the serv
 tailnet address and live updates work through it. See
 [Through `tailscale serve`](docs/advanced.md#through-tailscale-serve).
 
+## Security on a network
+
+mdxserve does not encrypt its traffic. Serving it beyond this computer over plain HTTP (LAN
+mode: `--host` with a network address) lets anyone on that network path read everything sent
+and change it on the way, a man-in-the-middle attack. LAN mode is not recommended. To reach
+the server from your other devices, keep it on `127.0.0.1` and publish it with
+`tailscale serve`, which serves it over HTTPS on your tailnet; open the `https://` address it
+gives. When the server listens on a network address, startup prints this warning.
+
 ## Hosting a public reader
 
 Permission mode defaults to `full` on loopback and `restricted` on other interfaces.
@@ -111,6 +120,9 @@ public reader restrictions explicitly, including behind a proxy connected over l
 ```bash
 MDXSERVE_HOME=/tmp/mdxserve-public mdxserve serve --permissions restricted -w ./public --host 0.0.0.0 -p "${PORT:-4040}"
 ```
+
+Put HTTPS in front of a public reader: over plain HTTP, anyone on the network path can read and
+change what it sends (see [Security on a network](#security-on-a-network)).
 
 Behind a reverse proxy or a DNS name of your own, add `--allow-host <name>` (for example
 `--allow-host docs.example.com`). The server answers only requests whose `Host` is one of its
