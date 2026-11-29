@@ -45,8 +45,12 @@ function shownText(nodes: readonly InlineNode[]): string {
 			case "delete":
 			case "link":
 			case "element":
-			case "component":
 				text += shownText(node.children as readonly InlineNode[]);
+				break;
+			case "component":
+				// An inline builtin (`<Kbd children="Enter" />`) draws a string `children` prop.
+				if (node.children.length > 0) text += shownText(node.children as readonly InlineNode[]);
+				else if (typeof node.props.children === "string") text += node.props.children;
 				break;
 			default:
 				break;
@@ -55,12 +59,24 @@ function shownText(nodes: readonly InlineNode[]): string {
 	return text;
 }
 
+/** Where a link node goes: a Markdown link's `href`, or an HTML anchor's. */
+function hrefOf(node: InlineNode): string | null {
+	if (node.type === "link") return node.href;
+	if (node.type === "element" && node.tag === "a" && typeof node.attrs.href === "string")
+		return node.attrs.href;
+	return null;
+}
+
 /** Each distinct link in `nodes`, in order, with the text it is drawn with. */
 function linksOf(nodes: readonly InlineNode[], found: { href: string; text: string }[] = []) {
 	for (const node of nodes) {
-		if (node.type === "link") {
-			if (node.href !== "" && !found.some((link) => link.href === node.href))
-				found.push({ href: node.href, text: shownText(node.children).trim() || node.href });
+		const href = hrefOf(node);
+		if (href !== null && "children" in node) {
+			if (href !== "" && !found.some((link) => link.href === href))
+				found.push({
+					href,
+					text: shownText(node.children as readonly InlineNode[]).trim() || href,
+				});
 		} else if ("children" in node && Array.isArray(node.children))
 			linksOf(node.children as readonly InlineNode[], found);
 	}

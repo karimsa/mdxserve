@@ -111,6 +111,45 @@ describe("cellMenuItems for a Markdown cell", () => {
 		expect(items[1].action).toEqual({ kind: "open", href: "https://example.com/" });
 	});
 
+	it("copies an inline builtin's literal children, as the renderer draws them", () => {
+		const kbd = {
+			type: "component",
+			id: null,
+			name: "Kbd",
+			props: { children: "Enter" },
+			children: [],
+		};
+		expect(
+			listed(
+				cellMenuItems({
+					column: column("text"),
+					value: "",
+					nodes: [text("Press "), kbd as unknown as InlineNode],
+				}),
+			),
+		).toEqual(["Copy: Press Enter"]);
+		expect(
+			listed(
+				cellMenuItems({ column: column("text"), value: "", nodes: [kbd as unknown as InlineNode] }),
+			),
+		).toEqual(["Copy: Enter"]);
+	});
+
+	it("opens and copies an HTML anchor's link as a Markdown link's", () => {
+		const anchor = {
+			type: "element",
+			id: null,
+			tag: "a",
+			attrs: { href: "https://example.com/a" },
+			children: [text("Example")],
+		} as unknown as InlineNode;
+		expect(listed(cellMenuItems({ column: column("text"), value: "", nodes: [anchor] }))).toEqual([
+			"Copy: Example",
+			"Open Link: Example",
+			"Copy Link: https://example.com/a",
+		]);
+	});
+
 	it("offers a typed cell's other forms beside its own text", () => {
 		expect(
 			listed(cellMenuItems({ column: column("percent"), value: 0.125, nodes: [text("12.5%")] })),
