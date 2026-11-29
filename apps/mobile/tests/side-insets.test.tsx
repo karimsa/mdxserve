@@ -93,14 +93,14 @@ describe("layout beside the system's vertical bar", () => {
 		expect(contentPadding("settings-content")).toEqual({ left: 16, right: 16 + 84 });
 	});
 
-	it("opens the table menu check from Settings, and pads it for the display, folded or not", async () => {
+	it("opens Tables from Settings, and pads it for the display, folded or not", async () => {
 		await renderRouter(routes, { initialUrl: "/settings" });
 		await setInsets(FOLDED);
-		await fireEvent.press(screen.getByLabelText("Table menu check"));
-		expect(screen).toHavePathname("/settings/gallery");
-		expect(contentPadding("gallery-content")).toEqual({ left: 16, right: 16 + 84 });
+		await fireEvent.press(screen.getByLabelText("Tables"));
+		expect(screen).toHavePathname("/settings/tables");
+		expect(contentPadding("tables-content")).toEqual({ left: 16, right: 16 + 84 });
 
 		await setInsets(UNFOLDED);
-		expect(contentPadding("gallery-content")).toEqual({ left: 16, right: 16 });
+		expect(contentPadding("tables-content")).toEqual({ left: 16, right: 16 });
 	});
 });

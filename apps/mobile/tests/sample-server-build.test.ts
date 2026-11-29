@@ -90,6 +90,7 @@ describe("the sample server's generated data", () => {
 			"/sample/Developer checks/code.md",
 			"/sample/Developer checks/diagrams.md",
 			"/sample/Developer checks/selection.md",
+			"/sample/Developer checks/tables.mdx",
 			"/sample/Developer checks/variants.mdx",
 		]);
 		const examples = fs.readFileSync(path.join(out, "examples.json"), "utf8");

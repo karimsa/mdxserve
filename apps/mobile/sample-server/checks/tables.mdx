@@ -1,0 +1,105 @@
+---
+comments:
+  - id: delta-price
+    anchor:
+      heading: The DataTable builtin
+      block: "-3"
+      quote: "-3"
+      cell:
+        version: 1
+        table: table-menu-builtin
+        column:
+          key: price
+          label: Price
+          index: 2
+        row:
+          id: Delta
+          index: 1
+        context:
+          - column: Count
+            value: "7"
+          - column: Share
+            value: "0.123456789012345"
+          - column: Time
+            value: "90000"
+    resolved: false
+    messages:
+      - id: deltamsg
+        author: human
+        body: A thread on the builtin's Delta price. Its menu has Show comment.
+        createdAt: 2026-11-29T12:00:00Z
+  - id: time-header
+    anchor:
+      heading: A Markdown table
+      block: Time
+      quote: Time
+      cell:
+        version: 1
+        table: markdown-table-v2-8gumpp
+        column:
+          label: Time
+          index: 3
+        context:
+          - column: Name
+          - column: Count
+          - column: Share
+    resolved: false
+    messages:
+      - id: timemsg
+        author: human
+        body: A thread on the Markdown table's Time header.
+        createdAt: 2026-11-29T12:00:00Z
+---
+
+# Table menu check
+
+Touch and hold a cell: in the development build the system menu lifts it (the ContextMenu
+module, whose menu format About shows); without the module its menu opens as an action sheet.
+The menu acts on the whole cell: Copy as shown, the value's other forms, links, Comment, and
+Show comment on a cell with a thread. A header's menu has the sort orders, and for a duration or
+size, Change unit.
+
+## A Markdown table
+
+Every kind of column the app infers, with bold, a link, code, a line break and a key cap in
+cells. A duration or size cell offers Copy text and then every unit.
+
+| Name                                          | Count  | Share | Time    | Size   |
+| --------------------------------------------- | ------ | ----- | ------- | ------ |
+| **Alpha** on [the site](https://example.com/) | 1234.5 | 12.5% | 1500ms  | 2 KB   |
+| `beta()`                                      | 42     | -15%  | 250ms   | 512 B  |
+| Alice<br />Bob <Kbd>Enter</Kbd>               | 7      | 0%    | 90000ms | 1.5 MB |
+
+Time and Size show in the largest unit, up to the one their biggest value is at least one of,
+in which no value reads 0 at the chosen places: at 2 places this table reads s and KB, and at 0,
+ms and KB. Touch and hold the Time or Size header and choose Change unit to show the column in a
+unit of your own, or Automatic again; the choice stays on this device.
+
+## The DataTable builtin
+
+<DataTable
+	id="table-menu-builtin"
+	rowKey="name"
+	caption="Builtin, every column type"
+	columns={[
+		{ key: "name", label: "Name", type: "text" },
+		{ key: "count", label: "Count", type: "number" },
+		{ key: "price", label: "Price", type: "currency", currency: "USD" },
+		{ key: "share", label: "Share", type: "percent" },
+		{ key: "time", label: "Time", type: "time", unit: "ms" },
+		{ key: "size", label: "Size", type: "bytes", unit: "B" },
+	]}
+	data={[
+		{ name: "Gamma", count: 1234567.891, price: 1234.5, share: 0.123456, time: 1500, size: 2048 },
+		{ name: "Delta", count: 7, price: -3, share: 0.123456789012345, time: 90000, size: null },
+	]}
+/>
+
+Settings > Tables rounds the cells and Copy text, and a duration or size offers only the units
+it is something in at the chosen places (at 2, 1500 ms offers ms, s and m).
+
+## Threads on cells
+
+The builtin's Delta price and the Markdown table's Time header each have a thread: both are drawn
+in the highlight's colour, and a tap on one makes it the active thread. Their menus have Show
+comment, and Comments lists them with their cells.

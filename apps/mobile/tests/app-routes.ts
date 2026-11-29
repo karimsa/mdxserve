@@ -27,7 +27,6 @@ import Settings from "../app/(tabs)/settings/index";
 import About from "../app/(tabs)/settings/about";
 import TailscaleSettings from "../app/(tabs)/settings/tailscale";
 import TablesSettings from "../app/(tabs)/settings/tables";
-import Gallery from "../app/(tabs)/settings/gallery";
 import Diagram from "../app/diagram";
 
 export const APP_ROUTES = {
@@ -59,6 +58,5 @@ export const APP_ROUTES = {
 	"(tabs)/settings/about": About,
 	"(tabs)/settings/tailscale": TailscaleSettings,
 	"(tabs)/settings/tables": TablesSettings,
-	"(tabs)/settings/gallery": Gallery,
 	diagram: Diagram,
 };
