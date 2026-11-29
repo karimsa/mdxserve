@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { router } from "expo-router";
 import { act, renderRouter } from "expo-router/testing-library";
 import { APP_ROUTES } from "./app-routes";
 
@@ -71,6 +72,18 @@ describe("the vertical bar on a folding display", () => {
 		expect(setVerticalBarBehavior).toHaveBeenLastCalledWith("disabled");
 
 		await act(async () => resize(FOLDED));
+		expect(setVerticalBarBehavior).toHaveBeenLastCalledWith("automatic");
+	});
+
+	it("keeps the bars at the top while the comments sheet is open, as it covers the vertical bar", async () => {
+		resize(FOLDED);
+		await renderRouter(APP_ROUTES);
+		expect(setVerticalBarBehavior).not.toHaveBeenCalled();
+
+		await act(async () => router.push("/comments"));
+		expect(setVerticalBarBehavior).toHaveBeenLastCalledWith("disabled");
+
+		await act(async () => router.back());
 		expect(setVerticalBarBehavior).toHaveBeenLastCalledWith("automatic");
 	});
 
