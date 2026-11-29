@@ -124,8 +124,11 @@ export function createServerSessions(
 		if (session.authExpiresAt - now() < validForMs) {
 			if ((await refresh(server, origin)) !== "ok") return undefined;
 			session = await store.get(server.id);
+			// A pairing made meanwhile may have replaced the session with one this origin must not
+			// carry (paired over HTTPS, asked for over HTTP): check it again.
+			if (!session || !mayCarrySession(server, origin, session)) return undefined;
 		}
-		return session?.authToken;
+		return session.authToken;
 	}
 
 	/**
