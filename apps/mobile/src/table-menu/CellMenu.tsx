@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from "react";
+import { cloneElement, isValidElement, useContext, useMemo, useState } from "react";
 import { ActionSheetIOS, Linking, Platform, Pressable, processColor } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type {
@@ -21,8 +21,8 @@ const CORNER_RADIUS = 8;
  * the value's other forms, links, the sort orders), then Show comment on a highlighted cell and Comment on a
  * Markdown cell the web anchors as shown, where the reader may write. In the development build a
  * touch and hold lifts the cell into the system context menu; elsewhere (Expo Go, an older
- * build) a long press on a body cell shows the same items in an action sheet. VoiceOver gets
- * them as the cell's actions.
+ * build) a long press shows the same items in an action sheet, a header's too (a tap still sorts
+ * it), so a unit can be chosen there. VoiceOver gets them as the cell's actions.
  */
 export function CellMenu({ items, onAction, block, header, children }: CellMenuProps) {
 	const selection = useContext(DocumentSelectionContext);
@@ -120,30 +120,31 @@ export function CellMenu({ items, onAction, block, header, children }: CellMenuP
 			</NativeMenu>
 		);
 	}
-	// A header's own press sorts it; the action sheet is for body cells only.
-	if (header || Platform.OS !== "ios") return children;
+	if (Platform.OS !== "ios") return children;
+	const showSheet = () =>
+		ActionSheetIOS.showActionSheetWithOptions(
+			{
+				options: [
+					...all.map(
+						(item) =>
+							`${item.subtitle ? `${item.title}: ${item.subtitle}` : item.title}${item.checked ? " ✓" : ""}`,
+					),
+					"Cancel",
+				],
+				cancelButtonIndex: all.length,
+			},
+			(index) => {
+				const item = all[index];
+				if (item) run(item.action);
+			},
+		);
+	// A header is its own sort button: its tap still sorts, and a long press on it opens the sheet.
+	if (header)
+		return isValidElement<{ onLongPress?: () => void }>(children)
+			? cloneElement(children, { onLongPress: showSheet, ...accessibility })
+			: children;
 	return (
-		<Pressable
-			testID="cell-menu"
-			onLongPress={() =>
-				ActionSheetIOS.showActionSheetWithOptions(
-					{
-						options: [
-							...all.map((item) =>
-								item.subtitle ? `${item.title}: ${item.subtitle}` : item.title,
-							),
-							"Cancel",
-						],
-						cancelButtonIndex: all.length,
-					},
-					(index) => {
-						const item = all[index];
-						if (item) run(item.action);
-					},
-				)
-			}
-			{...accessibility}
-		>
+		<Pressable testID="cell-menu" onLongPress={showSheet} {...accessibility}>
 			{children}
 		</Pressable>
 	);

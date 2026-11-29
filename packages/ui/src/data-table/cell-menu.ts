@@ -16,6 +16,8 @@ export type CellMenuAction =
 	| { kind: "copy"; text: string }
 	| { kind: "open"; href: string }
 	| { kind: "sort"; descending: boolean | null }
+	/** Show a time or bytes column in `unit`; null puts it back to the automatic unit. */
+	| { kind: "unit"; unit: string | null }
 	| { kind: "comment" }
 	| { kind: "show-comment"; threadIds: readonly string[] };
 
@@ -69,8 +71,9 @@ const PLAIN_NUMBER = new Intl.NumberFormat("en-US", {
 });
 
 /**
- * The time units a duration is copied in, by the name its item spells out. Weeks and years are
- * left out: nobody counts a table's durations in them, and `ms` takes a year as 365.25 days.
+ * The time units a duration is copied or shown in, by the name its item spells out. Weeks and
+ * years are left out: nobody counts a table's durations in them, and `ms` takes a year as 365.25
+ * days.
  */
 const TIME_UNIT_NAMES: Record<string, string> = {
 	ms: "milliseconds",
@@ -103,9 +106,7 @@ function rawForms(
 		case "bytes": {
 			const { type } = column;
 			const base = unitFactor(type, column.unit);
-			const units =
-				type === "time" ? timeUnits.filter((unit) => unit in TIME_UNIT_NAMES) : byteUnits;
-			return units.flatMap((unit) => {
+			return shownUnits(type).flatMap((unit) => {
 				const converted = (value * base) / unitFactor(type, unit);
 				if (
 					unit !== column.unit &&
@@ -114,12 +115,7 @@ function rawForms(
 				)
 					return [];
 				return {
-					title:
-						type === "time"
-							? `Copy ${TIME_UNIT_NAMES[unit]}`
-							: unit === "B"
-								? "Copy bytes"
-								: `Copy ${unit}`,
+					title: `Copy ${unitName(type, unit)}`,
 					text: `${PLAIN_NUMBER.format(converted)} ${unit}`,
 					always: true,
 				};
@@ -210,14 +206,31 @@ export function cellMenuItems({
 	return items;
 }
 
+/** What a unit is called where it is shown: "seconds", "bytes", "KB". */
+export function unitName(type: "time" | "bytes", unit: string): string {
+	if (type === "time") return TIME_UNIT_NAMES[unit] ?? unit;
+	return unit === "B" ? "bytes" : unit;
+}
+
+/**
+ * The display units a header offers: every time unit a duration is copied in (milliseconds to
+ * days), every byte unit.
+ */
+function shownUnits(type: "time" | "bytes"): string[] {
+	return type === "time" ? timeUnits.filter((unit) => unit in TIME_UNIT_NAMES) : byteUnits;
+}
+
 /**
  * The menu of a header cell: Copy text (`shown`, the text the header draws; none when that is
- * empty) and the sort orders, the current one checked, with Clear sort when the column is sorted. A tap
- * still cycles the sort.
+ * empty) and the sort orders, the current one checked, with Clear sort when the column is sorted.
+ * A time or bytes column (`unit`) then offers Automatic, whose subtitle is the unit the automatic
+ * rule gives now, and Show in each unit; the reader's pick is checked, or Automatic when there is
+ * none. A tap still cycles the sort.
  */
 export function headerMenuItems(
 	shown: string,
 	sort: { descending: boolean } | null,
+	unit?: { type: "time" | "bytes"; picked: string | null; automatic: string },
 ): CellMenuItem[] {
 	const items: CellMenuItem[] = [];
 	if (shown !== "")
@@ -243,6 +256,22 @@ export function headerMenuItems(
 	);
 	if (sort !== null)
 		items.push({ title: "Clear sort", icon: "xmark", action: { kind: "sort", descending: null } });
+	if (unit) {
+		items.push({
+			title: "Automatic",
+			subtitle: `Now ${unitName(unit.type, unit.automatic)}`,
+			icon: "wand.and.stars",
+			checked: unit.picked === null,
+			action: { kind: "unit", unit: null },
+		});
+		for (const choice of shownUnits(unit.type))
+			items.push({
+				title: `Show in ${unitName(unit.type, choice)}`,
+				icon: "ruler",
+				checked: unit.picked === choice,
+				action: { kind: "unit", unit: choice },
+			});
+	}
 	return items;
 }
 

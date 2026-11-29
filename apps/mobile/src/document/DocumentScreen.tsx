@@ -40,6 +40,7 @@ import type { DocumentTree, TreeNode } from "@mdxserve/client/document/tree-type
 import Card from "@mdxserve/ui/builtins/Card";
 import Screenshot from "@mdxserve/ui/builtins/Screenshot";
 import { CommentMarksContext } from "@mdxserve/ui/document/comment-marks";
+import { BlockStateStorageContext } from "@mdxserve/ui/block-state/useBlockState";
 import { DocContext } from "@mdxserve/ui/document/DocContext";
 import { SectionHeading } from "@mdxserve/ui/document/elements";
 import {
@@ -66,7 +67,9 @@ import { RowMarker } from "../comments/RowMarker";
 import { useCommentsViews, type CommentsView } from "../comments/sheet";
 import { appDocumentEnvironment } from "../document-environment";
 import { baseName, pathFromSegments, pathSegments } from "../library/paths";
+import { deviceStorage } from "../servers/device-storage";
 import { realtimeFor } from "../servers/realtime";
+import { serverBlockStorage } from "./table-storage";
 import { ServerName } from "../servers/ServerName";
 import { UnreachableServerError, useServerQueryOptions } from "../servers/server-query";
 import { useImageToken } from "../servers/use-session";
@@ -593,6 +596,8 @@ function DocumentReader({
 		};
 	}, [origin, path, router, documentRoute, server.id, server.auth, imageToken]);
 	const docContext = useMemo(() => ({ path }), [path]);
+	// The tables' sort, filters and units, kept on this device per server (never in the document).
+	const tableStorage = useMemo(() => serverBlockStorage(deviceStorage, server.id), [server.id]);
 	// Selected text starts a thread, except on a restricted server, which takes no writes (KA14).
 	const { blocks: treeBlocks, startDraft } = model;
 	const restricted = server.permissions === "restricted";
@@ -714,100 +719,102 @@ function DocumentReader({
 
 	return (
 		<DocumentEnvironmentProvider value={environment}>
-			<DocContext value={docContext}>
-				<FootnoteContext value={footnotes ?? EMPTY_FOOTNOTES}>
-					<TabSelectionContext value={tabSelection}>
-						<TaskTogglesProvider value={toggles}>
-							<CommentMarksContext value={model.store}>
-								<DocumentSelectionContext value={selection}>
-									<SelectableBlockContext value={selectableBlock}>
-										<CellMenuContext value={CellMenu}>
-											<Header
-												title={title}
-												server={server}
-												onContents={lines.length > 0 ? openContents : undefined}
-												comments={
-													commentsAvailable
-														? {
-																open: model.grouped.open.length + model.grouped.detached.length,
-																// Opens the comments, or closes them: the column from here, and the
-																// sheet (the top route while it is up) by going back from it.
-																onPress: () => {
-																	if (sheetKey !== null) router.back();
-																	else model.setOpen(!model.open);
-																},
+			<BlockStateStorageContext value={tableStorage}>
+				<DocContext value={docContext}>
+					<FootnoteContext value={footnotes ?? EMPTY_FOOTNOTES}>
+						<TabSelectionContext value={tabSelection}>
+							<TaskTogglesProvider value={toggles}>
+								<CommentMarksContext value={model.store}>
+									<DocumentSelectionContext value={selection}>
+										<SelectableBlockContext value={selectableBlock}>
+											<CellMenuContext value={CellMenu}>
+												<Header
+													title={title}
+													server={server}
+													onContents={lines.length > 0 ? openContents : undefined}
+													comments={
+														commentsAvailable
+															? {
+																	open: model.grouped.open.length + model.grouped.detached.length,
+																	// Opens the comments, or closes them: the column from here, and the
+																	// sheet (the top route while it is up) by going back from it.
+																	onPress: () => {
+																		if (sheetKey !== null) router.back();
+																		else model.setOpen(!model.open);
+																	},
+																}
+															: undefined
+													}
+												/>
+												<KeyboardAvoidingView
+													behavior="padding"
+													style={{ flex: 1, flexDirection: "row" }}
+												>
+													<View style={{ flex: 1 }} testID="document-pane">
+														<FlashList
+															ref={listRef}
+															data={items}
+															keyExtractor={(item) =>
+																item.kind === "row" ? item.row.key : "~footnotes"
 															}
-														: undefined
-												}
-											/>
-											<KeyboardAvoidingView
-												behavior="padding"
-												style={{ flex: 1, flexDirection: "row" }}
-											>
-												<View style={{ flex: 1 }} testID="document-pane">
-													<FlashList
-														ref={listRef}
-														data={items}
-														keyExtractor={(item) =>
-															item.kind === "row" ? item.row.key : "~footnotes"
-														}
-														getItemType={(item) =>
-															item.kind === "row" ? rowType(item.row) : "footnotes"
-														}
-														renderItem={({ item, index: position }) =>
-															item.kind === "row" ? (
-																<RowView
-																	nodes={item.row.nodes}
-																	row={position}
-																	store={model.store}
+															getItemType={(item) =>
+																item.kind === "row" ? rowType(item.row) : "footnotes"
+															}
+															renderItem={({ item, index: position }) =>
+																item.kind === "row" ? (
+																	<RowView
+																		nodes={item.row.nodes}
+																		row={position}
+																		store={model.store}
+																	/>
+																) : index ? (
+																	<Footnotes index={index} />
+																) : null
+															}
+															ListHeaderComponent={header}
+															contentInsetAdjustmentBehavior="automatic"
+															contentContainerStyle={{
+																...sideInsets,
+																// Beside the panel the document keeps a gutter from it, not from the window.
+																...(column ? { paddingRight: 16 } : {}),
+																paddingTop: 8,
+																paddingBottom: 32,
+															}}
+															refreshControl={
+																<RefreshControl
+																	refreshing={pull.refreshing}
+																	onRefresh={pull.onRefresh}
 																/>
-															) : index ? (
-																<Footnotes index={index} />
-															) : null
-														}
-														ListHeaderComponent={header}
-														contentInsetAdjustmentBehavior="automatic"
-														contentContainerStyle={{
-															...sideInsets,
-															// Beside the panel the document keeps a gutter from it, not from the window.
-															...(column ? { paddingRight: 16 } : {}),
-															paddingTop: 8,
-															paddingBottom: 32,
-														}}
-														refreshControl={
-															<RefreshControl
-																refreshing={pull.refreshing}
-																onRefresh={pull.onRefresh}
-															/>
-														}
-														testID="document-content"
-													/>
-												</View>
-												{column ? (
-													<Animated.View
-														entering={entering}
-														exiting={exiting}
-														style={{ width: PANEL_WIDTH }}
-														testID="comments-dock"
-													>
-														<CommentsColumn
-															model={model}
-															loading={sheetView.loading}
-															failure={sheetView.failure}
-															onRetry={sheetView.onRetry}
-															actions={sheetView.actions}
+															}
+															testID="document-content"
 														/>
-													</Animated.View>
-												) : null}
-											</KeyboardAvoidingView>
-										</CellMenuContext>
-									</SelectableBlockContext>
-								</DocumentSelectionContext>
-							</CommentMarksContext>
-						</TaskTogglesProvider>
-					</TabSelectionContext>
-				</FootnoteContext>
-			</DocContext>
+													</View>
+													{column ? (
+														<Animated.View
+															entering={entering}
+															exiting={exiting}
+															style={{ width: PANEL_WIDTH }}
+															testID="comments-dock"
+														>
+															<CommentsColumn
+																model={model}
+																loading={sheetView.loading}
+																failure={sheetView.failure}
+																onRetry={sheetView.onRetry}
+																actions={sheetView.actions}
+															/>
+														</Animated.View>
+													) : null}
+												</KeyboardAvoidingView>
+											</CellMenuContext>
+										</SelectableBlockContext>
+									</DocumentSelectionContext>
+								</CommentMarksContext>
+							</TaskTogglesProvider>
+						</TabSelectionContext>
+					</FootnoteContext>
+				</DocContext>
+			</BlockStateStorageContext>
 		</DocumentEnvironmentProvider>
 	);
 }

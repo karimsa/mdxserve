@@ -308,6 +308,54 @@ describe("headerMenuItems", () => {
 		expect(headerMenuItems("Count", null)[0].action).toEqual({ kind: "copy", text: "Count" });
 	});
 
+	it("offers a duration or size column's units after the sort orders, the reader's pick checked", () => {
+		const titles = (items: ReturnType<typeof headerMenuItems>) =>
+			items.map(
+				(item) =>
+					`${item.checked ? "✓ " : ""}${item.title}${item.subtitle ? `: ${item.subtitle}` : ""}`,
+			);
+		expect(
+			titles(headerMenuItems("Time", null, { type: "time", picked: null, automatic: "s" })),
+		).toEqual([
+			"Copy text: Time",
+			"Sort ascending",
+			"Sort descending",
+			"✓ Automatic: Now seconds",
+			"Show in milliseconds",
+			"Show in seconds",
+			"Show in minutes",
+			"Show in hours",
+			"Show in days",
+		]);
+		const size = headerMenuItems(
+			"Size",
+			{ descending: false },
+			{
+				type: "bytes",
+				picked: "MB",
+				automatic: "KB",
+			},
+		);
+		expect(titles(size).slice(3)).toEqual([
+			"Clear sort",
+			"Automatic: Now KB",
+			"Show in bytes",
+			"Show in KB",
+			"✓ Show in MB",
+			"Show in GB",
+			"Show in TB",
+			"Show in PB",
+		]);
+		expect(size.find((item) => item.title === "Automatic")?.action).toEqual({
+			kind: "unit",
+			unit: null,
+		});
+		expect(size.find((item) => item.title === "Show in bytes")?.action).toEqual({
+			kind: "unit",
+			unit: "B",
+		});
+	});
+
 	it("has no Copy for a header that shows no text, and still sorts", () => {
 		expect(headerMenuItems("", null).map((item) => item.title)).toEqual([
 			"Sort ascending",

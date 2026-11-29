@@ -149,7 +149,8 @@ export function TableMenuCheck() {
 				<Text size="sm" tone="muted" testID="table-menu-check-units">
 					Time and Size show in the largest unit, up to the one their biggest value is at least one
 					of, in which no value reads 0 at those places: the Markdown table reads s and KB at 2
-					places, and ms and KB at 0.
+					places, and ms and KB at 0. Touch and hold the Time or Size header to show the column in a
+					unit of your own, or Automatic again; the choice stays on this device.
 				</Text>
 				<Text size="sm" testID="table-menu-check-items">
 					{menuSummary(numbers)}

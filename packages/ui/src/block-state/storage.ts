@@ -30,7 +30,7 @@ export function blockStateKey(scope: BlockStateScope): string {
 	return `mdxserve:block:${JSON.stringify([scope.version, scope.kind, scope.documentPath, scope.blockId])}`;
 }
 
-/** Storage that lasts as long as the process: the app's, until it keeps state on the device. */
+/** Storage that lasts as long as the process: the app's outside a document (a document keeps its tables' state on the device). */
 export function createMemoryBlockStorage(): BlockStateStorage {
 	const values = new Map<string, string>();
 	return {
