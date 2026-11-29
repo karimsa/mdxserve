@@ -48,7 +48,7 @@ import { cliCredentialFile } from "../auth/adapters/cli-credential.js";
 import { hashSecret, newCliSecret } from "../auth/secrets.js";
 import type { AuthService } from "../auth/service.js";
 import { cookieNames, readSocketCredential } from "./credentials.js";
-import { plainHttpWarning } from "./warnings.js";
+import { pairingNotice, plainHttpWarning } from "./warnings.js";
 
 export interface StartServerOptions {
 	roots: string[];
@@ -64,7 +64,10 @@ export interface StartServerOptions {
 	advertise?: boolean;
 	/** `--allow-host`: names this server answers besides the ones it finds itself. */
 	allowHosts?: string[];
-	/** `--auth`: `jwt` or `none` (the default until pairing ships in every client). */
+	/**
+	 * `--auth`: `jwt` or `none`. Left out it is `none`, for tests and embedders that build their
+	 * own server; the CLI's `serve` passes `jwt` unless told otherwise.
+	 */
 	auth?: string;
 	/** Where the signing key is kept; tests pass memory stores. */
 	keyStores?: KeyStores;
@@ -420,7 +423,10 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		paired: auth?.activeCount(),
 		keyLocation: opened.kind === "ok" ? opened.location : undefined,
 	});
-	const networkWarning = plainHttpWarning(host, actualPort);
+	const networkWarning = [
+		...plainHttpWarning(host, actualPort),
+		...pairingNotice(authMode.mode, permissions),
+	];
 	if (networkWarning.length > 0) console.error(networkWarning.join("\n"));
 	serverRegistry.register({
 		port: actualPort,
@@ -437,6 +443,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			port: actualPort,
 			boundHost: host,
 			permissions,
+			auth: authMode.mode,
 			debug: Boolean(process.env.MDXSERVE_DEBUG),
 		});
 	}
@@ -451,6 +458,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	listenAddress =
 		listening !== null && typeof listening === "object" ? listening.address : undefined;
 	const advertBoundHost = listenerHost(host, listenAddress);
+	const advertAuth = authMode.mode;
 	async function syncDiscovery(): Promise<void> {
 		if (!discovery) return;
 		const result = await discovery.sync({
@@ -460,7 +468,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			tailnetAddresses,
 			interfaces: os.networkInterfaces(),
 		});
-		const lines = discoveryReport(result, permissions);
+		const lines = discoveryReport(result, permissions, advertAuth);
 		if (lines.length > 0) console.error(lines.join("\n"));
 	}
 	const advertPoll = discovery

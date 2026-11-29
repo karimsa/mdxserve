@@ -30,14 +30,15 @@ export function SectionHeader({ title, looking }: { title: string; looking: bool
 	);
 }
 
+/**
+ * The row's second line: where it was found. Pair or Add says the rest; only a server that
+ * takes no changes says so ("read only"), since that limits what the reader can do with it.
+ */
 function detail(row: FoundRow): string {
 	switch (row.status.kind) {
 		case "addable":
-			return row.needsPairing
-				? `${row.host} · Needs pairing`
-				: `${row.host} · ${row.permissions === "restricted" ? "restricted" : "full permissions"}`;
 		case "added":
-			return `${row.host} · ${row.permissions === "restricted" ? "restricted" : "full permissions"}`;
+			return row.permissions === "restricted" ? `${row.host} · read only` : row.host;
 		case "different":
 			return `${row.host} answered as a different server`;
 		case "unreachable":
@@ -48,8 +49,9 @@ function detail(row: FoundRow): string {
 }
 
 /**
- * One found server: its name, host and permissions, and Add, or Pair for a server that needs
- * pairing, or "Added" when it is saved; "Not encrypted" for a plain HTTP address (A5).
+ * One found server: its name and host, and Add, or Pair for a server that needs pairing, or
+ * "Added" when it is saved; a "Not encrypted" line for a plain HTTP address (A5). The name and
+ * host stay on one line each, so the button never moves off the row.
  */
 function FoundServerRow({
 	row,
@@ -66,7 +68,8 @@ function FoundServerRow({
 				<Text weight="semibold" numberOfLines={1}>
 					{row.name}
 				</Text>
-				<Text size="sm" tone="muted" numberOfLines={2}>
+				{/* One line, cut in the middle: an address's start and its domain both matter. */}
+				<Text size="sm" tone="muted" numberOfLines={1} ellipsizeMode="middle">
 					{detail(row)}
 				</Text>
 				{row.insecure ? <NotEncryptedBadge /> : null}
@@ -75,7 +78,7 @@ function FoundServerRow({
 				<Pressable
 					onPress={() => onPair(row)}
 					accessibilityLabel={`Pair with ${row.name}`}
-					className="rounded-full bg-surface-accent px-4 py-2"
+					className="min-h-[44px] justify-center rounded-full bg-surface-accent px-[18px]"
 				>
 					<Text size="sm" weight="bold" className="text-white">
 						Pair
@@ -86,7 +89,7 @@ function FoundServerRow({
 				<Pressable
 					onPress={() => onAdd(row)}
 					accessibilityLabel={`Add ${row.name}`}
-					className="rounded-full bg-surface-accent px-4 py-2"
+					className="min-h-[44px] justify-center rounded-full bg-surface-accent px-[18px]"
 				>
 					<Text size="sm" weight="bold" className="text-white">
 						Add

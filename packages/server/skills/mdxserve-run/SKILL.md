@@ -32,9 +32,13 @@ mdxserve serve -w <dir>
   later (step 3).
 - `-p <n>` picks the port. When the port is taken, the server falls back to a free one and
   says so; read the port it printed, or `mdxserve status`.
+- Pairing is on by default (`--auth jwt`): a browser or phone reads only after it is paired
+  (section 6). The `mdxserve` verbs on this computer need nothing. `--auth none` turns pairing
+  off; use it only when the user asks for an open server or a public reader.
 - `--permissions full` (the default on loopback) lets the reader edit, comment and mount
   folders. `--permissions restricted` is read-only, serves exactly one `-w` folder, and needs
-  its own `MDXSERVE_HOME` when another server is running.
+  its own `MDXSERVE_HOME` when another server is running. A public reader anyone can open also
+  needs `--auth none`; without it every reader must pair, and startup says so.
 - `--host <addr>` binds another interface. A non-loopback host defaults to restricted.
 - The server answers only requests whose `Host` is one of its own addresses (loopback, its LAN
   and tailnet addresses, `<hostname>.local`, its `tailscale serve` addresses). Anything else
@@ -121,3 +125,23 @@ itself on the local network with Bonjour (`_mdxserve._tcp`) so the mdxserve app 
 says so in one stderr line. It announces the server's name, id, port and tailnet address,
 never a folder. Pass `--no-advertise` to turn it off. Changing the Tailscale configuration is the user's
 call: show them the command rather than running it unasked.
+
+## 6. Pairing
+
+A server in the default mode answers a browser or a phone only once it is paired. The
+`mdxserve` verbs (`status`, `roots`, `docs`, `search`, `validate`) work without pairing: the
+running server writes a credential to `~/.mdxserve/cli-credential` that they send. Never read,
+print or copy that file, and never send its contents anywhere.
+
+- A link you hand the user opens the "not paired" page until their browser is paired. When the
+  user asks to pair, run `mdxserve pair --open`: it opens a paired browser on this computer.
+- For a phone or another device, run `mdxserve pair` and let the user scan the QR code it
+  prints, or open the link on that device. The code works once, for ten minutes.
+- Never paste a pairing link or code into a document, a commit, an issue or a message. It lets
+  whoever has it pair.
+- `mdxserve devices` lists paired devices; `mdxserve unpair <id>` (or `--all`) ends pairings.
+  Ask the user before unpairing anything.
+- Startup prints `- Auth: jwt (N paired)` and `- Key:` with where the signing key is kept. On a
+  Mac, a server started over SSH or before login keeps the key in a file and says why; devices
+  paired under the keychain key do not work in that run. Start it from a logged-in session
+  (oxmgr from the user's terminal does).

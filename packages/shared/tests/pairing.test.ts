@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import { assert, property, stringMatching, constantFrom } from "fast-check";
-import { buildAddressUrl, buildPairUrl, parseScannedCode, readPairQuery } from "../pairing";
+import {
+	buildAddressUrl,
+	buildAppPairUrl,
+	buildPairUrl,
+	parseAppLink,
+	parseScannedCode,
+	readPairQuery,
+} from "../pairing";
 
 const code = stringMatching(/^[A-Za-z0-9_-]{22}$/);
 
@@ -127,6 +134,96 @@ describe("parseScannedCode, read by the scanner and by Add by address", () => {
 				const parsed = parseScannedCode(`${base}/pair?code=${encodeURIComponent(value)}`);
 				expect(parsed.kind).toBe(/^[A-Za-z0-9_-]{22}$/.test(value) ? "pair" : "error");
 			}),
+		);
+	});
+});
+
+describe("the app's pairing link (mdxserve://pair)", () => {
+	const origin = fc
+		.record({
+			scheme: fc.constantFrom("http", "https"),
+			host: fc.oneof(fc.domain(), fc.ipV4()),
+			port: fc.option(fc.integer({ min: 1, max: 65_535 }), { nil: undefined }),
+		})
+		.map(
+			({ scheme, host, port }) =>
+				new URL(`${scheme}://${host}${port === undefined ? "" : `:${port}`}`).origin,
+		);
+
+	it("reads back the origin and code it was built from", () => {
+		fc.assert(
+			fc.property(origin, code, (base, value) => {
+				const link = buildAppPairUrl(base, value);
+				expect(link.startsWith("mdxserve://pair?")).toBe(true);
+				expect(parseAppLink(link)).toEqual({ kind: "pair", origin: base, code: value });
+			}),
+		);
+	});
+
+	it("builds the link from an origin only, dropping any path, query or credentials", () => {
+		const value = "Abcdefghijklmnopqrstuv";
+		expect(buildAppPairUrl("https://box.tail1.ts.net:4040", value)).toBe(
+			`mdxserve://pair?origin=https%3A%2F%2Fbox.tail1.ts.net%3A4040&code=${value}`,
+		);
+	});
+
+	it.each([
+		["another scheme", "https://pair?origin=https%3A%2F%2Fbox.ts.net&code=Abcdefghijklmnopqrstuv"],
+		[
+			"another action",
+			"mdxserve://add?origin=https%3A%2F%2Fbox.ts.net&code=Abcdefghijklmnopqrstuv",
+		],
+		["a path", "mdxserve://pair/x?origin=https%3A%2F%2Fbox.ts.net&code=Abcdefghijklmnopqrstuv"],
+		["no origin", "mdxserve://pair?code=Abcdefghijklmnopqrstuv"],
+		["no code", "mdxserve://pair?origin=https%3A%2F%2Fbox.ts.net"],
+		["a short code", "mdxserve://pair?origin=https%3A%2F%2Fbox.ts.net&code=short"],
+		[
+			"two codes",
+			"mdxserve://pair?origin=https%3A%2F%2Fbox.ts.net&code=Abcdefghijklmnopqrstuv&code=Bbcdefghijklmnopqrstuv",
+		],
+		[
+			"two origins",
+			"mdxserve://pair?origin=https%3A%2F%2Fa.ts.net&origin=https%3A%2F%2Fb.ts.net&code=Abcdefghijklmnopqrstuv",
+		],
+		[
+			"another parameter",
+			"mdxserve://pair?origin=https%3A%2F%2Fbox.ts.net&code=Abcdefghijklmnopqrstuv&next=x",
+		],
+		["a fragment", "mdxserve://pair?origin=https%3A%2F%2Fbox.ts.net&code=Abcdefghijklmnopqrstuv#x"],
+		[
+			"credentials",
+			"mdxserve://me@pair?origin=https%3A%2F%2Fbox.ts.net&code=Abcdefghijklmnopqrstuv",
+		],
+		[
+			"a javascript origin",
+			"mdxserve://pair?origin=javascript%3Aalert(1)&code=Abcdefghijklmnopqrstuv",
+		],
+		["a file origin", "mdxserve://pair?origin=file%3A%2F%2F%2Fetc&code=Abcdefghijklmnopqrstuv"],
+		[
+			"an origin with credentials",
+			"mdxserve://pair?origin=https%3A%2F%2Fme%3Apw%40box.ts.net&code=Abcdefghijklmnopqrstuv",
+		],
+		[
+			"an origin with a path",
+			"mdxserve://pair?origin=https%3A%2F%2Fbox.ts.net%2Fx&code=Abcdefghijklmnopqrstuv",
+		],
+		[
+			"too long",
+			`mdxserve://pair?origin=https%3A%2F%2F${"a".repeat(1100)}.ts.net&code=Abcdefghijklmnopqrstuv`,
+		],
+		["not a URL", "pair me"],
+	])("refuses %s", (_, text) => {
+		expect(parseAppLink(text).kind).toBe("error");
+	});
+
+	it("takes nothing else for a pairing link", () => {
+		fc.assert(
+			fc.property(
+				fc.oneof(fc.string(), fc.webUrl({ withQueryParameters: true, withFragments: true })),
+				(text) => {
+					expect(parseAppLink(text).kind).toBe("error");
+				},
+			),
 		);
 	});
 });

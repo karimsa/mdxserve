@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, renderHook } from "@testing-library/react-native";
+import * as fc from "fast-check";
 import type { BonjourBrowserNative } from "../modules/bonjour-browser";
 import { parseServices, useBonjour } from "../src/discovery/bonjour";
 
@@ -59,7 +60,7 @@ describe("useBonjour", () => {
 			({ active }: { active: boolean }) => useBonjour(active, fake.native),
 			{ initialProps: { active: false } },
 		);
-		expect(result.current).toEqual({ kind: "idle" });
+		expect(result.current).toEqual({ kind: "idle", services: [] });
 		expect(fake.calls).toEqual([]);
 		await rerender({ active: true });
 		expect(fake.calls).toEqual(["start _mdxserve._tcp"]);
@@ -123,5 +124,136 @@ describe("useBonjour shared between screens", () => {
 		expect(add.result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
 		await add.unmount();
 		await home.unmount();
+	});
+});
+
+describe("useBonjour when the network fails, and when it succeeds with nothing", () => {
+	it("keeps what it found through a failure, and shows an empty list once the browse is ready and finds nothing", async () => {
+		const fake = fakeNative();
+		const { result } = await renderHook(() => useBonjour(true, fake.native));
+		await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+		await fake.emit("onServices", { services: '[{"name":"box","txt":{}}]' });
+		// Wi-Fi drops: NWBrowser waits, and may report the services gone meanwhile.
+		await fake.emit("onState", { state: "failed", message: "network down", code: 50 });
+		await fake.emit("onServices", { services: "[]" });
+		expect(result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
+		// Ready again: what it reports now is the answer, even nothing.
+		await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+		await fake.emit("onServices", { services: "[]" });
+		expect(result.current).toEqual({ kind: "browsing", services: [] });
+	});
+
+	it("drops the services that left while it was failing, once it is ready again with no new report", async () => {
+		const fake = fakeNative();
+		const { result } = await renderHook(() => useBonjour(true, fake.native));
+		await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+		await fake.emit("onServices", { services: '[{"name":"box","txt":{}}]' });
+		await fake.emit("onState", { state: "failed", message: "network down", code: 50 });
+		await fake.emit("onServices", { services: "[]" });
+		expect(result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
+		// Ready again with nothing new to report: what it last reported is the answer.
+		await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+		expect(result.current).toEqual({ kind: "browsing", services: [] });
+	});
+
+	it("shows the failure when there was nothing to keep", async () => {
+		const fake = fakeNative();
+		const { result } = await renderHook(() => useBonjour(true, fake.native));
+		await fake.emit("onState", { state: "failed", message: "network down", code: 50 });
+		expect(result.current).toEqual({ kind: "failed", message: "network down" });
+	});
+});
+
+describe("useBonjour when we stop looking", () => {
+	it("keeps what it found while the screen is not looking, and shows it again when looking resumes", async () => {
+		const fake = fakeNative();
+		const { result, rerender } = await renderHook(
+			({ active }: { active: boolean }) => useBonjour(active, fake.native),
+			{ initialProps: { active: true } },
+		);
+		await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+		await fake.emit("onServices", { services: '[{"name":"box","txt":{}}]' });
+		// The app goes to the background (or the screen loses focus): we stop the browse.
+		await rerender({ active: false });
+		await afterLastScreen();
+		expect(fake.calls.at(-1)).toBe("stop");
+		expect(result.current).toEqual({ kind: "idle", services: [{ name: "box", txt: {} }] });
+		await rerender({ active: true });
+		expect(result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
+	});
+
+	it("never shows an empty list between two lists, whatever stops, starts and failures come between, unless a ready browse reports none", async () => {
+		type Step =
+			| { kind: "active"; value: boolean }
+			| { kind: "report"; names: string[] }
+			| { kind: "ready" }
+			| { kind: "failed" };
+		const step: fc.Arbitrary<Step> = fc.oneof(
+			fc.record({ kind: fc.constant("active" as const), value: fc.boolean() }),
+			fc.record({
+				kind: fc.constant("report" as const),
+				names: fc.subarray(["box", "mini", "studio"]),
+			}),
+			fc.constant({ kind: "ready" as const }),
+			fc.constant({ kind: "failed" as const }),
+		);
+		await fc.assert(
+			fc.asyncProperty(fc.array(step, { maxLength: 25 }), async (steps) => {
+				const fake = fakeNative();
+				const { result, rerender, unmount } = await renderHook(
+					({ active }: { active: boolean }) => useBonjour(active, fake.native),
+					{ initialProps: { active: true } },
+				);
+				let active = true;
+				let ready = false;
+				let shownNonEmpty = false;
+				for (const next of steps) {
+					let emptyAllowed = false;
+					if (next.kind === "active") {
+						// Only a stopped browse that starts again is not ready yet: a repeated "active"
+						// changes nothing.
+						const restarts = next.value && !active;
+						active = next.value;
+						await rerender({ active });
+						if (!active) await afterLastScreen();
+						if (restarts) ready = false;
+					} else if (active && next.kind === "report") {
+						await fake.emit("onServices", {
+							services: JSON.stringify(next.names.map((name) => ({ name, txt: {} }))),
+						});
+						emptyAllowed = ready && next.names.length === 0;
+					} else if (active && next.kind === "ready") {
+						await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+						ready = true;
+						emptyAllowed = true;
+					} else if (active && next.kind === "failed") {
+						await fake.emit("onState", { state: "failed", message: "down", code: 50 });
+						ready = false;
+					}
+					const current = result.current;
+					const services = "services" in current ? current.services : [];
+					if (shownNonEmpty && services.length === 0) expect(emptyAllowed).toBe(true);
+					if (services.length > 0) shownNonEmpty = true;
+					else if (emptyAllowed) shownNonEmpty = false;
+				}
+				await unmount();
+				await afterLastScreen();
+			}),
+			{
+				numRuns: 100,
+				// A repeated "active" while looking leaves a ready browse ready, so its empty report
+				// is the answer.
+				examples: [
+					[
+						[
+							{ kind: "ready" },
+							{ kind: "active", value: true },
+							{ kind: "report", names: ["studio"] },
+							{ kind: "report", names: [] },
+						],
+					],
+				],
+			},
+		);
 	});
 });

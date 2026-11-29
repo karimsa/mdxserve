@@ -43,6 +43,8 @@ describe("createProbe", () => {
 		expect(await createProbe(clientFor)("https://box")).toEqual({
 			kind: "failed",
 			cause: "it answered, but not as an mdxserve server",
+			// Something answered, and said no: not a failure that may pass.
+			answered: true,
 		});
 	});
 
@@ -63,6 +65,8 @@ describe("createProbe", () => {
 		expect(await createProbe(clientFor)("https://example.com")).toEqual({
 			kind: "failed",
 			cause: "it answered, but not as an mdxserve server",
+			// Something answered, and said no: not a failure that may pass.
+			answered: true,
 		});
 	});
 

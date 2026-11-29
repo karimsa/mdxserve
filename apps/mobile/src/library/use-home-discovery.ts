@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useIsFocused, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo } from "react-native";
@@ -44,13 +45,19 @@ export function useHomeDiscovery(): { interact: () => void } {
 
 	// What the state machine says, and what is known this render: the list and the focus may
 	// have changed before the machine heard of it.
-	const found = useFoundServers(scanning && loaded && empty && focused && appActive);
-	const rows = [
-		...(found.network.kind === "ok" ? found.network.rows : []),
-		...(found.tailnet.kind === "ok" ? found.tailnet.rows : []),
-	];
+	const looking = scanning && loaded && empty && focused && appActive;
+	const found = useFoundServers(looking);
+	// Each time it starts looking, every found server is asked again, and only answers from now
+	// count: a server confirmed before the network dropped, kept on screen, is not a hit.
+	const queryClient = useQueryClient();
+	const [since, setSince] = useState(Number.POSITIVE_INFINITY);
+	useEffect(() => {
+		if (!looking) return;
+		setSince(Date.now());
+		void queryClient.invalidateQueries({ queryKey: ["found-check"] });
+	}, [looking, queryClient]);
 	// A hit is a server that answered as mdxserve, not an advert or a device that never did.
-	const hits = rows.filter((row) => row.status.kind === "addable").length;
+	const hits = found.confirmedSince(since);
 	useEffect(() => {
 		if (scanning) dispatch({ kind: "hits", count: hits });
 	}, [hits, scanning, dispatch]);

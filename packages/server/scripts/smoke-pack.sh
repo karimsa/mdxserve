@@ -50,9 +50,10 @@ test "$("$bin" --version)" = "$(node -p "require('./package.json').version")"
 "$bin" components show Callout --json | node -e 'JSON.parse(require("fs").readFileSync(0,"utf8"))'
 MDXSERVE_HOME="$tmp/home" "$bin" validate "$examples/01-markdown.md"     # static checks, no server
 
-# Serve example/ and fetch what a browser does: the shell, a built asset, a document and an image.
+# Serve example/ with --auth none (as before pairing) and fetch what a browser does: the shell, a
+# built asset, a document and an image.
 port="$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
-MDXSERVE_HOME="$tmp/home" "$bin" serve -p "$port" -w "$examples" >"$tmp/serve.log" 2>&1 &
+MDXSERVE_HOME="$tmp/home" "$bin" serve -p "$port" -w "$examples" --auth none >"$tmp/serve.log" 2>&1 &
 server_pid=$!
 base="http://127.0.0.1:$port"
 for _ in $(seq 1 100); do
@@ -93,4 +94,26 @@ node -e '
   });
   if (highlighted === 0) throw new Error("no highlighted code block");
 ' "$tmp/highlighted.json"
+kill "$server_pid"; wait "$server_pid" 2>/dev/null || true; server_pid=""
+
+# The default, pairing: started with no --auth and a key file (never the keychain here), it
+# refuses an unpaired read, lets the CLI verbs in through the credential file, and reads for a
+# device that redeemed a code from `mdxserve pair`.
+export MDXSERVE_HOME="$tmp/home-jwt" MDXSERVE_KEY_STORE=file
+"$bin" serve -p "$port" -w "$examples" --no-tailscale --no-advertise >"$tmp/serve-jwt.log" 2>&1 &
+server_pid=$!
+for _ in $(seq 1 100); do
+  curl -sf -o /dev/null "$base/__mdxserve/trpc/getServerInfo" && break
+  sleep 0.2
+done
+curl -sf "$base/__mdxserve/trpc/getServerInfo" | grep -q '"auth":"jwt"'
+test "$(curl -s -o /dev/null -w '%{http_code}' "$base/__mdxserve/trpc/listRoots")" = 401
+"$bin" docs >/dev/null
+link="$("$bin" pair --json | node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).url)')"
+code="$(node -e 'console.log(new URL(process.argv[1]).searchParams.get("code"))' "$link")"
+token="$(curl -sf -X POST -H 'Content-Type: application/json' \
+  -d "{\"code\":\"$code\",\"respondWith\":\"body\"}" "$base/__mdxserve/trpc/redeemPairing" |
+  node -e 'console.log(JSON.parse(require("fs").readFileSync(0,"utf8")).result.data.tokens.authToken)')"
+test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$base/__mdxserve/trpc/listRoots")" = 200
+grep -q 'mdxserve pair --open' "$tmp/serve-jwt.log"
 echo "smoke ok"

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { plainHttpWarning } from "../../src/http/warnings.js";
+import { pairingNotice, plainHttpWarning } from "../../src/http/warnings.js";
 
 it("warns about plain HTTP on a non-loopback address and recommends tailscale serve (W2)", () => {
 	expect(plainHttpWarning("0.0.0.0", 4040)).toEqual([
@@ -9,4 +9,13 @@ it("warns about plain HTTP on a non-loopback address and recommends tailscale se
 	]);
 	for (const host of ["127.0.0.1", "::1", "localhost", "127.0.0.2"])
 		expect(plainHttpWarning(host, 4040)).toEqual([]);
+});
+
+it("tells a read-only server that needs pairing how to be a public reader instead", () => {
+	expect(pairingNotice("jwt", "restricted")).toEqual([
+		"mdxserve: this read-only server requires pairing: each browser and phone must be paired with mdxserve pair before it can read.",
+		"  For a public reader anyone can open, start it with --auth none.",
+	]);
+	expect(pairingNotice("jwt", "full")).toEqual([]);
+	expect(pairingNotice("none", "restricted")).toEqual([]);
 });

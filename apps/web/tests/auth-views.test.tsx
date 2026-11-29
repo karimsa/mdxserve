@@ -95,6 +95,123 @@ describe("the pairing page", () => {
 	});
 });
 
+const IPHONE =
+	"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const MAC_SAFARI =
+	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+const ANDROID =
+	"Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
+const PAIRED = {
+	serverName: "Karim's Mac",
+	serverId: "x",
+	authTokenExpiresIn: 3600,
+	refreshTokenExpiresIn: 86_400,
+	tokens: null,
+};
+
+function userAgent(value: string) {
+	vi.spyOn(navigator, "userAgent", "get").mockReturnValue(value);
+}
+
+function press(name: string) {
+	const target = [...host.querySelectorAll("a, button")].find(
+		(element) => element.textContent === name,
+	);
+	if (!(target instanceof HTMLElement)) throw new Error(`no ${name}`);
+	return act(async () => {
+		target.click();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	});
+}
+
+function setHidden(hidden: boolean) {
+	vi.spyOn(document, "visibilityState", "get").mockReturnValue(hidden ? "hidden" : "visible");
+	return act(async () => {
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
+}
+
+describe("the pairing page on a phone with the app", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("offers Open in app and Continue on web, redeeming nothing until one is chosen, with the code off the URL", async () => {
+		userAgent(IPHONE);
+		history.replaceState(null, "", `/pair?code=${CODE}`);
+		const text = await render("pair");
+		expect(text).toContain("Open in app");
+		expect(text).toContain("Continue on web");
+		expect(text).not.toContain("If the app did not open");
+		expect(redeemPairing).not.toHaveBeenCalled();
+		expect(location.pathname).toBe("/pair");
+		expect(location.search).toBe("");
+		const open = [...host.querySelectorAll("button")].find(
+			(element) => element.textContent === "Open in app",
+		);
+		expect(open).toBeDefined();
+		const web = [...host.querySelectorAll("a")].find(
+			(element) => element.textContent === "Continue on web",
+		);
+		expect(web).toBeDefined();
+	});
+
+	it("pairs this browser on Continue on web", async () => {
+		userAgent(IPHONE);
+		history.replaceState(null, "", `/pair?code=${CODE}`);
+		redeemPairing.mockResolvedValue(PAIRED);
+		await render("pair");
+		await press("Continue on web");
+		expect(redeemPairing).toHaveBeenCalledWith({ code: CODE, respondWith: "cookie" });
+		expect(host.textContent).toContain("Paired with Karim's Mac");
+	});
+
+	it("opens the app's link, built from this page's own origin, and redeems nothing", async () => {
+		userAgent(IPHONE);
+		const assign = vi.fn();
+		history.replaceState(null, "", `/pair?code=${CODE}`);
+		await render("pair");
+		vi.stubGlobal("location", { ...location, assign, origin: location.origin });
+		await press("Open in app");
+		expect(assign).toHaveBeenCalledWith(
+			`mdxserve://pair?origin=${encodeURIComponent(location.origin)}&code=${CODE}`,
+		);
+		expect(redeemPairing).not.toHaveBeenCalled();
+		expect(host.textContent).not.toContain("If the app did not open");
+		// The app did not open (the page never went to the background): the web is still there.
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 2100));
+		});
+		expect(host.textContent).toContain("If the app did not open");
+		expect(host.textContent).toContain("Continue on web");
+	});
+
+	it("leaves the code to the app once it opened, and says so when the reader comes back", async () => {
+		userAgent(IPHONE);
+		history.replaceState(null, "", `/pair?code=${CODE}`);
+		await render("pair");
+		vi.stubGlobal("location", { ...location, assign: vi.fn(), origin: location.origin });
+		await press("Open in app");
+		await setHidden(true);
+		await setHidden(false);
+		expect(host.textContent).toContain("Continue in the mdxserve app");
+		expect(host.textContent).not.toContain("Continue on web");
+		expect(redeemPairing).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["a Mac, or an iPad asking for desktop sites", MAC_SAFARI],
+		["an Android phone, which has no app", ANDROID],
+	])("pairs at once on %s", async (_, agent) => {
+		userAgent(agent);
+		history.replaceState(null, "", `/pair?code=${CODE}`);
+		redeemPairing.mockResolvedValue(PAIRED);
+		const text = await render("pair");
+		expect(redeemPairing).toHaveBeenCalledTimes(1);
+		expect(text).not.toContain("Open in app");
+	});
+});
+
 describe("the locked page", () => {
 	it("refreshes once and reloads when the refresh cookie still works (R2)", async () => {
 		const reload = vi.fn();
