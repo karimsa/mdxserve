@@ -11,7 +11,6 @@ import { Text } from "@mdxserve/ui/primitives/Text";
 import { runsFormats } from "../../modules/selectable-text";
 import { appDocumentEnvironment } from "../document-environment";
 import { CodeSelectionCheck } from "./CodeSelectionCheck";
-import { TableSelectionCheck } from "./TableSelectionCheck";
 import {
 	DocumentSelectionContext,
 	selectableBlock,
@@ -169,7 +168,6 @@ export function SelectionCheck() {
 						{`Runs format ${runsFormats.script}, read by this build's module.`}
 					</Text>
 					<CodeSelectionCheck />
-					<TableSelectionCheck />
 				</DocumentSelectionContext>
 			</FootnoteContext>
 		</DocumentEnvironmentProvider>

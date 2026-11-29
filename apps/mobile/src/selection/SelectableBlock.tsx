@@ -25,11 +25,7 @@ import {
 	STRONG,
 	type SelectableBlockProps,
 } from "@mdxserve/ui/document/text-runs";
-import {
-	selectableCells,
-	SelectableTextView,
-	type NativeTextRun,
-} from "../../modules/selectable-text";
+import { SelectableTextView, type NativeTextRun } from "../../modules/selectable-text";
 import { useBlockMarks } from "./block-marks";
 import { anchorFromSelection, blockRuns, blockSelectionText, runActions } from "./block-runs";
 import { layoutStyle, nativeRuns, type RunTheme } from "./native-runs";
@@ -130,7 +126,7 @@ function useRunTheme(text: string): RunTheme | null {
  * more room, the block grows to the height it reports. A block runs cannot draw (an image, a
  * builtin) or that is not one of the web's blocks is `fallback`, the `Text` it always was.
  */
-function SelectableBlock({ block, look, fallback, selectAt }: SelectableBlockProps) {
+function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 	const selection = useContext(DocumentSelectionContext);
 	const marks = useContext(CommentMarksContext);
 	const { openLink } = useDocumentEnvironment();
@@ -176,8 +172,7 @@ function SelectableBlock({ block, look, fallback, selectAt }: SelectableBlockPro
 		!text ||
 		!runs ||
 		!theme ||
-		unreadable === runs ||
-		(look.align !== undefined && !selectableCells)
+		unreadable === runs
 	)
 		return fallback;
 	const NativeText = SelectableTextView;
@@ -193,7 +188,7 @@ function SelectableBlock({ block, look, fallback, selectAt }: SelectableBlockPro
 			<Text
 				aria-hidden={true}
 				className={look.text}
-				style={look.tabular ? { opacity: 0, fontVariant: ["tabular-nums"] } : { opacity: 0 }}
+				style={{ opacity: 0 }}
 				onLayout={(event) => setTwinHeight(event.nativeEvent.layout.height)}
 			>
 				{runs.map((run, index) => (
@@ -210,9 +205,6 @@ function SelectableBlock({ block, look, fallback, selectAt }: SelectableBlockPro
 				commentTitle={startThread ? COMMENT : undefined}
 				actions={actions}
 				heading={look.heading !== undefined}
-				textAlign={look.align}
-				tabularNumbers={look.tabular}
-				selectAt={selectAt}
 				onTextSize={(event) => setNativeHeight(event.nativeEvent.height)}
 				onRunsError={() => setUnreadable(runs)}
 				onPressRun={(event) => {
