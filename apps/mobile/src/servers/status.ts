@@ -2,6 +2,7 @@ import type { Connection } from "./connection";
 import { TREE_SCHEMA_VERSION } from "./tree-schema";
 import type { KnownServer } from "./store";
 import { isPlainHttp } from "./plain-http";
+import { isSampleOrigin } from "../sample-server/identity";
 
 export interface ServerStatus {
 	tone: "ok" | "warn" | "danger" | "muted";
@@ -35,6 +36,7 @@ export function describeServer(
 	}
 	switch (connection.kind) {
 		case "reachable":
+			if (isSampleOrigin(connection.origin)) return { tone: "ok", text: "On this phone" };
 			return {
 				tone: "ok",
 				text: `Reachable at ${new URL(connection.origin).host}${isPlainHttp(connection.origin) ? " · Not encrypted" : ""}`,

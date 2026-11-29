@@ -86,7 +86,7 @@ describe.each(["light", "dark"] as const)("the home screen with no server (%s)",
 		await act(() => Uniwind.setTheme(theme));
 	});
 
-	it("shows the three steps, the scan button and one other way to add a server", async () => {
+	it("shows the three steps, the scan button, one other way to add a server and the sample server", async () => {
 		await renderRouter(APP_ROUTES);
 		await screen.findByTestId("first-open");
 		expect(firstOpen().getByText("Set up in three steps")).toBeOnTheScreen();
@@ -111,7 +111,10 @@ describe.each(["light", "dark"] as const)("the home screen with no server (%s)",
 		const other = firstOpen().getByRole("link", { name: "Add another way" });
 		// A touch target of at least 44 points.
 		expect(StyleSheet.flatten(other.props.style)).toMatchObject({ minHeight: 44 });
-		expect(firstOpen().queryAllByRole("link")).toHaveLength(1);
+		// And the sample server's line, with a target as tall.
+		const sample = firstOpen().getByRole("link", { name: "Try the sample server" });
+		expect(StyleSheet.flatten(sample.props.style)).toMatchObject({ minHeight: 44 });
+		expect(firstOpen().queryAllByRole("link")).toHaveLength(2);
 	});
 
 	it("opens the scanner from Scan the pairing code, and Back returns to it", async () => {

@@ -9,7 +9,6 @@ export const SAMPLE_SERVER_ID = "4d8f2a6e-1c3b-4e5f-9a7d-2b6c8e0f1a3d";
 
 /**
  * Its one address. `.invalid` never resolves (RFC 6761), so a request that escaped reaches no one.
- * @internal Exported for its tests until Add a server adds the sample.
  */
 export const SAMPLE_ORIGIN = "https://sample.mdxserve.invalid";
 
