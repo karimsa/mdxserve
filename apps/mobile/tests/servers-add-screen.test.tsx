@@ -335,6 +335,55 @@ describe.each(["light", "dark"] as const)("Add a server (%s)", (theme) => {
 		expect((await content()).getByRole("button", { name: `Add ${long}` })).toBeOnTheScreen();
 	});
 
+	it("keeps the tailnet's servers through a failed listing, and empties the list on a successful one without them", async () => {
+		(globalThis as { mdxserveSecureStore?: Map<string, string> }).mdxserveSecureStore?.set(
+			"mdxserve.tailscale-api-key",
+			KEY,
+		);
+		const mini = {
+			name: "mini.tail1.ts.net",
+			hostname: "mini",
+			os: "linux",
+			connectedToControl: true,
+		};
+		tailscaleAnswers(200, { devices: [mini] });
+		mockAnswers.set("https://mini.tail1.ts.net:4040", { kind: "ok", info: info(MINI, "mini") });
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		expect(await (await content()).findByText("mini")).toBeOnTheScreen();
+		// The Tailscale API is unreachable on the next listing: the row stays as it was.
+		tailscaleAnswers(503, { message: "unavailable" });
+		await act(async () => {
+			jest.advanceTimersByTime(61_000);
+		});
+		await waitFor(() => expect(tailscaleCalls.length).toBeGreaterThan(1));
+		await act(async () => {});
+		expect((await content()).getByText("mini")).toBeOnTheScreen();
+		// A listing that succeeds without it is the answer: the section is empty.
+		tailscaleAnswers(200, { devices: [] });
+		await act(async () => {
+			jest.advanceTimersByTime(61_000);
+		});
+		await waitFor(async () => expect((await content()).queryByText("mini")).toBeNull());
+		expect(
+			(await content()).getByText("No computers on your tailnet are online."),
+		).toBeOnTheScreen();
+	});
+
+	it("asks a found server again on Add, and saves nothing when it no longer answers", async () => {
+		mockAnswers.set(LAN, { kind: "ok", info: info(ID, "Studio iMac") });
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		await advertise({ name: "studio", txt: { v: "1", id: ID, lan: LAN } });
+		const add = await (await content()).findByRole("button", { name: "Add Studio iMac" });
+		mockAnswers.delete(LAN);
+		await fireEvent.press(add);
+		expect(
+			await (
+				await content()
+			).findByText(/No mdxserve server answered at http:\/\/mdxserve-5b0c7a4e.local:4040/),
+		).toBeOnTheScreen();
+		expect(await AsyncStorage.getItem(SERVERS_KEY)).toBeNull();
+	});
+
 	it("opens the address form from Add manually", async () => {
 		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
 		await fireEvent.press(await (await content()).findByRole("button", { name: "Add manually" }));

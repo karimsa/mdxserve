@@ -63,6 +63,12 @@ interface Session {
 	stop?: () => void;
 	stopping?: ReturnType<typeof setTimeout>;
 	found?: { services: BonjourService[]; at: number };
+	/**
+	 * The browse is ready (NWBrowser `.ready`), so what it reports is the answer, even nothing.
+	 * Waiting on the network or failed (`.waiting`, `.failed`) it is not: services it reports
+	 * gone then are kept, since a network that dropped is not a server that left.
+	 */
+	healthy: boolean;
 }
 
 const sessions = new WeakMap<BonjourBrowserNative, Session>();
@@ -70,7 +76,7 @@ const sessions = new WeakMap<BonjourBrowserNative, Session>();
 function sessionFor(native: BonjourBrowserNative): Session {
 	let session = sessions.get(native);
 	if (session === undefined) {
-		session = { users: 0, state: { kind: "idle" }, listeners: new Set() };
+		session = { users: 0, state: { kind: "idle" }, listeners: new Set(), healthy: false };
 		sessions.set(native, session);
 	}
 	return session;
@@ -90,15 +96,27 @@ function begin(native: BonjourBrowserNative, session: Session): void {
 			? session.found.services
 			: [];
 	session.state = { kind: "browsing", services: kept };
+	session.healthy = false;
 	const onServices = native.addListener("onServices", (event) => {
 		const parsed = parseServices(event.services);
-		publish(session, () =>
-			parsed.kind === "ok"
-				? { kind: "browsing", services: parsed.services }
-				: { kind: "failed", message: parsed.message },
-		);
+		publish(session, (current) => {
+			if (parsed.kind !== "ok") return { kind: "failed", message: parsed.message };
+			if (session.healthy || current.kind !== "browsing") {
+				return { kind: "browsing", services: parsed.services };
+			}
+			// Not ready: add what it reports, drop nothing.
+			const names = new Set(parsed.services.map((service) => service.name));
+			return {
+				kind: "browsing",
+				services: [
+					...parsed.services,
+					...current.services.filter((service) => !names.has(service.name)),
+				],
+			};
+		});
 	});
 	const onState = native.addListener("onState", (event) => {
+		session.healthy = event.state === "browsing";
 		if (event.state === "denied") publish(session, () => ({ kind: "denied" }));
 		else if (event.state === "failed") {
 			const message = event.message.length > 0 ? event.message : `error ${event.code}`;

@@ -171,8 +171,8 @@ export default function AddServer() {
 	const found = useFoundServers(focused && appActive);
 	const [error, setError] = useState<string | undefined>();
 
-	function add(row: FoundRow) {
-		const result = found.add(row);
+	async function add(row: FoundRow) {
+		const result = await found.add(row);
 		setError(result.kind === "error" ? result.message : undefined);
 	}
 
@@ -211,14 +211,14 @@ export default function AddServer() {
 				</View>
 				<View style={styles.section}>
 					<SectionHeader title="On this network" looking={networkLooking} />
-					<NetworkBody section={found.network} onAdd={add} onPair={pair} />
+					<NetworkBody section={found.network} onAdd={(row) => void add(row)} onPair={pair} />
 				</View>
 				{found.tailnet.kind === "not-connected" ? null : (
 					<View style={styles.section}>
 						<SectionHeader title="On your tailnet" looking={tailnetLooking} />
 						<TailnetBody
 							section={found.tailnet}
-							onAdd={add}
+							onAdd={(row) => void add(row)}
 							onPair={pair}
 							onConnect={() => router.push("/settings/tailscale")}
 						/>

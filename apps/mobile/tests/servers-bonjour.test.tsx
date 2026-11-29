@@ -125,3 +125,27 @@ describe("useBonjour shared between screens", () => {
 		await home.unmount();
 	});
 });
+
+describe("useBonjour when the network fails, and when it succeeds with nothing", () => {
+	it("keeps what it found through a failure, and shows an empty list once the browse is ready and finds nothing", async () => {
+		const fake = fakeNative();
+		const { result } = await renderHook(() => useBonjour(true, fake.native));
+		await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+		await fake.emit("onServices", { services: '[{"name":"box","txt":{}}]' });
+		// Wi-Fi drops: NWBrowser waits, and may report the services gone meanwhile.
+		await fake.emit("onState", { state: "failed", message: "network down", code: 50 });
+		await fake.emit("onServices", { services: "[]" });
+		expect(result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
+		// Ready again: what it reports now is the answer, even nothing.
+		await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+		await fake.emit("onServices", { services: "[]" });
+		expect(result.current).toEqual({ kind: "browsing", services: [] });
+	});
+
+	it("shows the failure when there was nothing to keep", async () => {
+		const fake = fakeNative();
+		const { result } = await renderHook(() => useBonjour(true, fake.native));
+		await fake.emit("onState", { state: "failed", message: "network down", code: 50 });
+		expect(result.current).toEqual({ kind: "failed", message: "network down" });
+	});
+});
