@@ -1,10 +1,188 @@
-v0.5.1
+v0.6.0
+
+What's new
+
+- feat(comments): Read and validate comment threads in frontmatter ([#33](https://github.com/karimsa/mdxserve/pull/33))
+
+- feat(comments): Rewrite a doc's frontmatter without touching its body ([#34](https://github.com/karimsa/mdxserve/pull/34))
+
+- feat(comments): Add the comment thread API ([#35](https://github.com/karimsa/mdxserve/pull/35))
+
+- feat(comments): Highlight commented text in the doc ([#36](https://github.com/karimsa/mdxserve/pull/36))
+
+- feat(comments): Reply to, edit and resolve threads ([#38](https://github.com/karimsa/mdxserve/pull/38))
+
+- feat(comments): Open a thread in a popover on its highlight ([#39](https://github.com/karimsa/mdxserve/pull/39))
+
+- feat(comments): Add comments by selecting text ([#31](https://github.com/karimsa/mdxserve/pull/31))
+
+- feat(comments): Animate the comments sidebar and sent comments ([#44](https://github.com/karimsa/mdxserve/pull/44))
+
+- feat(mobile): Open panels as bottom sheets and add table of contents placements ([#48](https://github.com/karimsa/mdxserve/pull/48))
+
+- feat!: Remove HTML export ([#49](https://github.com/karimsa/mdxserve/pull/49))
+
+- feat!: Limit documents to builtin components and literal values ([#51](https://github.com/karimsa/mdxserve/pull/51))
+
+- feat!: Serve documents as a JSON tree with stable ids ([#54](https://github.com/karimsa/mdxserve/pull/54))
+
+- feat: Render documents from the JSON tree ([#55](https://github.com/karimsa/mdxserve/pull/55))
+
+- feat: Ship a prebuilt client and remove Vite from the server ([#57](https://github.com/karimsa/mdxserve/pull/57))
+
+- feat: Work through tailscale serve and say how to set it up ([#62](https://github.com/karimsa/mdxserve/pull/62))
+
+- feat(mobile): Add the Expo iOS app workspace with a starter screen ([#74](https://github.com/karimsa/mdxserve/pull/74))
+
+- feat(ui): Render Badge, Callout and Tabs from one shared package in the web client and the app ([#76](https://github.com/karimsa/mdxserve/pull/76))
+
+- feat(mobile): Show the wordmark in the app header and keep content beside iPhone Duo's vertical bar ([#77](https://github.com/karimsa/mdxserve/pull/77))
+
+- feat(ui): Share the design tokens with the app and load Manrope and JetBrains Mono on iOS ([#78](https://github.com/karimsa/mdxserve/pull/78))
+
+- feat(ui): Add shared Text, Heading, Link, Code, List, Pressable and Icon primitives ([#79](https://github.com/karimsa/mdxserve/pull/79))
+
+- feat(mobile): Give the app its icon ([#81](https://github.com/karimsa/mdxserve/pull/81))
+
+- feat(mobile): Build a development client for a registered iPhone from the EAS development profile ([#82](https://github.com/karimsa/mdxserve/pull/82))
+
+- feat(ui): Render Kbd, Card and FileTree from one shared package in the web client and the app ([#83](https://github.com/karimsa/mdxserve/pull/83))
+
+- feat(ui): Share the DataTable builtin with the app ([#84](https://github.com/karimsa/mdxserve/pull/84))
+
+- feat(ui): Share the Sparkline and Chart builtins with the app ([#85](https://github.com/karimsa/mdxserve/pull/85))
+
+- feat(server): Give each server a persistent id and name that apps read with getServerInfo ([#89](https://github.com/karimsa/mdxserve/pull/89))
+
+- feat(ui): Render Tooltip and Screenshot from one shared package in the web client and the app ([#86](https://github.com/karimsa/mdxserve/pull/86))
+
+- feat(ui): Render Diff from one shared package in the web client and the app ([#87](https://github.com/karimsa/mdxserve/pull/87))
+
+- feat(mobile): Add, rename and remove mdxserve servers in the app by their address ([#91](https://github.com/karimsa/mdxserve/pull/91))
+
+- feat(mobile): Show every shared component on a gallery screen ([#95](https://github.com/karimsa/mdxserve/pull/95))
+
+- feat(mobile): List every server's folders in one Library and browse into them ([#94](https://github.com/karimsa/mdxserve/pull/94))
+
+- feat(mobile): Move listing rows with a spring when folders change or are re-sorted ([#97](https://github.com/karimsa/mdxserve/pull/97))
+
+- feat(mobile): Search every server at once, with results grouped by server ([#98](https://github.com/karimsa/mdxserve/pull/98))
+
+- feat(ui): Render documents from one shared set of node renderers in the web client and the app ([#96](https://github.com/karimsa/mdxserve/pull/96))
+
+- feat(mobile): Choose which servers to search, and clear the search field with its own control ([#100](https://github.com/karimsa/mdxserve/pull/100))
+
+- feat(mobile): Open and read documents in the app, with live updates ([#99](https://github.com/karimsa/mdxserve/pull/99))
+
+- feat(mobile): Check every address at once when connecting to a server ([#103](https://github.com/karimsa/mdxserve/pull/103))
+
+- feat(mobile): Show a document's comment threads and highlights in the app ([#104](https://github.com/karimsa/mdxserve/pull/104))
+
+- feat(mobile): Reply to, edit, resolve and reopen comment threads in the app ([#107](https://github.com/karimsa/mdxserve/pull/107))
+
+- feat(mobile): Draw Mermaid diagrams in documents, with a full screen view to pan and zoom ([#106](https://github.com/karimsa/mdxserve/pull/106))
+
+- feat(mobile): Draw the search field as a Liquid Glass capsule, and its filter as a bare glyph ([#109](https://github.com/karimsa/mdxserve/pull/109))
+
+- feat(mobile): Select document text to copy it or comment on it ([#114](https://github.com/karimsa/mdxserve/pull/114))
+
+- feat(mobile): Show version and device details on an About screen in Settings ([#119](https://github.com/karimsa/mdxserve/pull/119))
+
+- feat(mobile): Move a document to the Trash from its folder listing ([#120](https://github.com/karimsa/mdxserve/pull/120))
+
+- feat(discovery): Advertise the server on the local network with Bonjour ([#121](https://github.com/karimsa/mdxserve/pull/121))
+
+- feat(mobile): Find servers on your Wi-Fi and your tailnet when adding a server ([#122](https://github.com/karimsa/mdxserve/pull/122))
+
+- feat(mobile): Highlight code blocks by language ([#128](https://github.com/karimsa/mdxserve/pull/128))
+
+- feat(server): Add auth mode jwt with pairing from the CLI ([#130](https://github.com/karimsa/mdxserve/pull/130))
+
+- feat(web): Keep a paired browser signed in and say when it is not ([#131](https://github.com/karimsa/mdxserve/pull/131))
+
+- feat(auth): Pair with a one-time code and keep a device paired while it is used ([#135](https://github.com/karimsa/mdxserve/pull/135))
+
+- feat(mobile): Select part of a code block to copy it or comment on it ([#127](https://github.com/karimsa/mdxserve/pull/127))
+
+- feat(mobile): Select text in a table cell to copy it or comment on it ([#129](https://github.com/karimsa/mdxserve/pull/129))
+
+- feat(cli): Print the pairing link as a QR code ([#136](https://github.com/karimsa/mdxserve/pull/136))
+
+- feat(mobile): Pair with a server by scanning its code ([#138](https://github.com/karimsa/mdxserve/pull/138))
+
+- feat(mobile): Show how to set up a server on the home screen before one is added ([#139](https://github.com/karimsa/mdxserve/pull/139))
+
+- feat: Replace the logo with a Markdown heading hash whose lower bar is an arrow ([#140](https://github.com/karimsa/mdxserve/pull/140))
 
 Bug fixes
 
-- Restore section editing in installed packages ([#25](https://github.com/karimsa/mdxserve/pull/25)).
-- Promote site releases using project-scoped Vercel credentials ([#21](https://github.com/karimsa/mdxserve/pull/21)).
-- Retain production and the newest other site image using short-lived registry credentials, with safe authentication diagnostics ([#26](https://github.com/karimsa/mdxserve/pull/26), [#27](https://github.com/karimsa/mdxserve/pull/27), [#28](https://github.com/karimsa/mdxserve/pull/28)).
+- fix(mobile): Stop page drift and stuck sidebar state on phones ([#30](https://github.com/karimsa/mdxserve/pull/30))
+
+- fix(deployment): Build the site container with site/ as its context ([#41](https://github.com/karimsa/mdxserve/pull/41))
+
+- fix(viewer): Update an open doc in place instead of reloading the page ([#43](https://github.com/karimsa/mdxserve/pull/43))
+
+- fix(comments): Slide the comments sidebar over a reserved track ([#46](https://github.com/karimsa/mdxserve/pull/46))
+
+- fix(data-table): Let documents declare currency columns without a function ([#52](https://github.com/karimsa/mdxserve/pull/52))
+
+- fix: Keep attribute values intact when a tag spans lines or spaces its equals sign ([#53](https://github.com/karimsa/mdxserve/pull/53))
+
+- fix: Keep stray content in Tabs and report every problem on unsupported tags ([#59](https://github.com/karimsa/mdxserve/pull/59))
+
+- fix: Stop a killed process from locking the server registry for good ([#60](https://github.com/karimsa/mdxserve/pull/60))
+
+- fix: Detect Tailscale when the server runs under a process manager ([#64](https://github.com/karimsa/mdxserve/pull/64))
+
+- fix: Reload a page left open across a server update instead of going blank ([#66](https://github.com/karimsa/mdxserve/pull/66))
+
+- fix: Show the error and a Reload button instead of a blank page ([#68](https://github.com/karimsa/mdxserve/pull/68))
+
+- fix: Stop the section editor crashing when it opens on iOS and Safari ([#69](https://github.com/karimsa/mdxserve/pull/69))
+
+- fix(watcher): Skip hidden folders and keep serving when the watcher runs out of file handles ([#75](https://github.com/karimsa/mdxserve/pull/75))
+
+- fix(mobile): Line up table columns like an HTML table in the app ([#101](https://github.com/karimsa/mdxserve/pull/101))
+
+- fix(mobile): Open screenshots from the image and close the full view without a Done button ([#108](https://github.com/karimsa/mdxserve/pull/108))
+
+- fix(mobile): Show the table of contents under the system's navigation bar ([#110](https://github.com/karimsa/mdxserve/pull/110))
+
+- fix(mobile): Drop the Done item from the table of contents sheet ([#111](https://github.com/karimsa/mdxserve/pull/111))
+
+- fix(mobile): Tidy the server page: read-only address fields, a red Remove button, no name in the header ([#113](https://github.com/karimsa/mdxserve/pull/113))
+
+- fix(mobile): Show comments in a native sheet over the document on a narrow screen ([#112](https://github.com/karimsa/mdxserve/pull/112))
+
+- fix(mobile): Keep a diagram's full view clear of the top bar on an unfolded display ([#115](https://github.com/karimsa/mdxserve/pull/115))
+
+- fix(mobile): Keep the status area in a folded display's vertical bar after returning from the background ([#116](https://github.com/karimsa/mdxserve/pull/116))
+
+- fix(mobile): Dim the document behind the comments sheet, so a tap outside closes it ([#117](https://github.com/karimsa/mdxserve/pull/117))
+
+- fix(mobile): Remove the selection diagnostics from the component gallery ([#118](https://github.com/karimsa/mdxserve/pull/118))
+
+- fix(mobile): Go back to Settings from the component gallery ([#123](https://github.com/karimsa/mdxserve/pull/123))
+
+- fix(network)!: Refuse requests whose Host is not one of the server's own addresses ([#126](https://github.com/karimsa/mdxserve/pull/126))
+
+- fix(server): Never send a stack trace in an API error ([#132](https://github.com/karimsa/mdxserve/pull/132))
+
+v0.5.1
+
+What's new
+
+Bug fixes
+
+- fix(release): Promote with project-scoped Vercel token ([#21](https://github.com/karimsa/mdxserve/pull/21))
+
+- fix(editor): Restore section editing in installed packages ([#25](https://github.com/karimsa/mdxserve/pull/25))
+
+- fix(deployment): Authenticate registry cleanup with the project token ([#26](https://github.com/karimsa/mdxserve/pull/26))
+
+- fix(deployment): Use short-lived registry credentials for cleanup ([#27](https://github.com/karimsa/mdxserve/pull/27))
+
+- fix(deployment): Report safe registry authentication errors ([#28](https://github.com/karimsa/mdxserve/pull/28))
 
 v0.5.0
 
