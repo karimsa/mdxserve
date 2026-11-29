@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, StyleSheet } from "react-native";
-import { act, fireEvent, renderRouter, screen, within } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import { buildAddressUrl, buildPairUrl } from "@mdxserve/shared/pairing";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { APP_ROUTES } from "./app-routes";
@@ -421,22 +421,66 @@ describe("a pairing link pasted into Add by address", () => {
 		await fireEvent.press(screen.getByRole("button", { name: "Add" }));
 	}
 
-	it("pairs as a scanned code does, and clears the code from the field and the route", async () => {
+	it("pairs on Add with no card to confirm, and keeps the code off the screen and the route", async () => {
 		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
 		mockRedeem.answer = async () => redeemed();
 		await paste(`  ${buildPairUrl(TAILNET, CODE)}\n`);
-		// The link is read: the field and the code in it are gone.
-		expect(screen.queryByLabelText("Server address")).toBeNull();
-		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
 		expect(await screen.findByText("Paired with box")).toBeOnTheScreen();
+		expect(screen.queryByRole("button", { name: "Pair with box" })).toBeNull();
 		// Only the link's origin is asked, never its path or code.
 		expect(new Set(mockProbed)).toEqual(new Set([TAILNET]));
 		expect(mockRedeem.asked).toEqual([expect.objectContaining({ code: CODE })]);
 		expect(keychain()?.get(`mdxserve.session.${ID}`)).toContain(TOKEN("refresh"));
+		// Encrypted: no note about plain HTTP.
+		expect(screen.queryByText(/plain HTTP/)).toBeNull();
 		expect(screen).toHavePathname("/servers/add-address");
 		expect(screen).toHaveSearchParams({});
 		expect(screen.queryByText(CODE, { exact: false })).toBeNull();
 		expect(screen.queryByDisplayValue(CODE, { exact: false })).toBeNull();
+	});
+
+	it("says a plain HTTP pairing is not encrypted when it succeeds", async () => {
+		mockAnswers.set(LAN, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => redeemed();
+		await paste(buildPairUrl(LAN, CODE));
+		expect(await screen.findByText("Paired with box")).toBeOnTheScreen();
+		expect(screen.getByText(/This address is plain HTTP/)).toBeOnTheScreen();
+	});
+
+	it("shows it is busy on the entry screen while it pairs", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		let answer: (value: unknown) => void = () => {};
+		mockRedeem.answer = () => new Promise((resolve) => (answer = resolve));
+		await paste(buildPairUrl(TAILNET, CODE));
+		const busy = await screen.findByRole("button", { name: "Pairing…" });
+		expect(busy.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+		expect(screen.getByLabelText("Server address").props.editable).toBe(false);
+		await act(async () => answer(redeemed()));
+		expect(await screen.findByText("Paired with box")).toBeOnTheScreen();
+	});
+
+	it.each([
+		["the server does not answer", () => {}, /No mdxserve server answered/, true],
+		[
+			"the code was used",
+			() => {
+				mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+				mockRedeem.answer = async () => {
+					throw refusal("CONFLICT");
+				};
+			},
+			/This code was already used/,
+			false,
+		],
+	])("stays on the entry screen with the message when %s", async (_, given, message, retry) => {
+		given();
+		await paste(buildPairUrl(TAILNET, CODE));
+		expect(await screen.findByText(message)).toBeOnTheScreen();
+		expect(screen.getByLabelText("Server address")).toBeOnTheScreen();
+		expect(screen.queryByRole("button", { name: "Try again" }) !== null).toBe(retry);
+		expect(
+			JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? '{"servers":[]}').servers,
+		).toEqual([]);
 	});
 
 	it("pairs a server already added but not paired, without a second copy", async () => {
@@ -445,7 +489,6 @@ describe("a pairing link pasted into Add by address", () => {
 		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
 		mockRedeem.answer = async () => redeemed();
 		await paste(buildPairUrl(TAILNET, CODE));
-		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
 		await screen.findByText("Paired with box");
 		const servers = JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? "{}").servers;
 		expect(servers).toHaveLength(1);
@@ -458,11 +501,10 @@ describe("a pairing link pasted into Add by address", () => {
 		expect(mockProbed).toEqual([]);
 	});
 
-	it("adds a server that needs no pairing from its address code", async () => {
+	it("adds a server that needs no pairing from its address code, with no card to confirm", async () => {
 		mockAnswers.set(LAN, { kind: "ok", info: info({ auth: "none" }) });
 		await paste(buildAddressUrl({ origin: LAN, serverId: ID }));
-		await fireEvent.press(await screen.findByRole("button", { name: "Add" }));
-		expect(screen).toHavePathname("/servers");
+		await waitFor(() => expect(screen).toHavePathname("/servers"));
 		const servers = JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? "{}").servers;
 		expect(servers).toEqual([expect.objectContaining({ id: ID })]);
 	});

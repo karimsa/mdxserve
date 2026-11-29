@@ -10,7 +10,7 @@ import type { ConfirmedCandidate } from "./candidate";
 import { endSessionAt } from "./end-session";
 import { NotEncryptedBadge } from "./NotEncryptedBadge";
 import { redeemCode } from "./pair-with";
-import { isPlainHttp } from "./plain-http";
+import { isPlainHttp, PLAIN_HTTP_EXPLANATION } from "./plain-http";
 import { closeRealtime } from "./realtime";
 import { checkScan, completePairing, type ServerCode } from "./scan-flow";
 import { useServers } from "./ServersProvider";
@@ -27,7 +27,10 @@ export type CodeStage =
 	| { kind: "confirmed"; check: ConfirmedCandidate }
 	/** A pairing code at a server that answered as itself: Pair redeems it. */
 	| { kind: "pairable"; check: ConfirmedCandidate; origin: string; code: string; pairing: boolean }
-	| { kind: "paired"; name: string }
+	/** Paired; `plainHttp` when over plain HTTP, which the confirmation says (A5). */
+	| { kind: "paired"; name: string; plainHttp: boolean }
+	/** An address code's server, added without a card (Add by address). */
+	| { kind: "added" }
 	/** Nothing was added; `again` tries the same step once more, when that may help. */
 	| { kind: "failed"; message: string; again?: () => void };
 
@@ -46,16 +49,25 @@ export function useCodeFlow() {
 	const queryClient = useQueryClient();
 	const [stage, setStage] = useState<CodeStage | undefined>(undefined);
 
-	async function start(code: ServerCode) {
+	/**
+	 * Check the code's address. With `confirm` (the scanner) the server's card waits for Pair or
+	 * Add; without it (a link pasted and added by the reader) it pairs or adds at once.
+	 */
+	async function start(code: ServerCode, { confirm }: { confirm: boolean }) {
 		setStage({ kind: "checking", host: new URL(code.origin).host });
 		const result = await checkScan(code, probe);
-		if (result.kind === "pairable") setStage({ ...result, pairing: false });
-		else if (result.kind === "addable") setStage({ kind: "confirmed", check: result.check });
-		else {
+		if (result.kind === "pairable") {
+			const pairable = { ...result, pairing: false };
+			if (confirm) setStage(pairable);
+			else await pair(pairable);
+		} else if (result.kind === "addable") {
+			if (confirm) setStage({ kind: "confirmed", check: result.check });
+			else if (add(result.check)) setStage({ kind: "added" });
+		} else {
 			setStage({
 				kind: "failed",
 				message: result.message,
-				...(result.retry ? { again: () => void start(code) } : {}),
+				...(result.retry ? { again: () => void start(code, { confirm }) } : {}),
 			});
 		}
 	}
@@ -83,7 +95,7 @@ export function useCodeFlow() {
 			return;
 		}
 		void queryClient.invalidateQueries({ queryKey: [pairable.check.info.id] });
-		setStage({ kind: "paired", name: outcome.name });
+		setStage({ kind: "paired", name: outcome.name, plainHttp: isPlainHttp(pairable.origin) });
 	}
 
 	/** Add an address code's server; true when it was added. */
@@ -112,7 +124,7 @@ export function CodeStageView({
 	resetLabel,
 	onReset,
 }: {
-	stage: Exclude<CodeStage, { kind: "checking" }>;
+	stage: Exclude<CodeStage, { kind: "checking" } | { kind: "added" }>;
 	flow: CodeFlow;
 	resetLabel: string;
 	onReset: () => void;
@@ -169,6 +181,11 @@ export function CodeStageView({
 		return (
 			<>
 				<Text weight="semibold" accessibilityRole="alert">{`Paired with ${stage.name}`}</Text>
+				{stage.plainHttp ? (
+					<Text size="sm" tone="muted" paragraph={true}>
+						{PLAIN_HTTP_EXPLANATION}
+					</Text>
+				) : null}
 				<View style={styles.actions}>
 					<Pressable
 						onPress={() => router.dismissTo(routes.home)}
