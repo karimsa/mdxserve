@@ -1,5 +1,14 @@
-import { buildPairUrl } from "@mdxserve/shared/pairing";
+import { buildAddressUrl, buildPairUrl } from "@mdxserve/shared/pairing";
 import type { LiveServer } from "../servers/mounted-roots.js";
+import type { ServerRecord } from "../servers/server-registry.js";
+import { serverBaseUrl } from "../servers/remote.js";
+import {
+	reachableOrigins,
+	shareOrigin,
+	type NetworkInterfaces,
+	type ReachableOrigin,
+} from "../discovery/addresses.js";
+import { drawQr, qrSize, type TerminalSize } from "./qr-render.js";
 import type { BrowserOpener } from "./open-browser.js";
 import { NO_SERVER_MESSAGE } from "./format.js";
 import { fail, ok, type CommandOutcome } from "./outcome.js";
@@ -7,6 +16,10 @@ import { fail, ok, type CommandOutcome } from "./outcome.js";
 export interface PairOptions {
 	open?: boolean;
 	origin?: string;
+	/** Use the LAN address even when there is a tailnet one. */
+	lan?: boolean;
+	/** Print the code even when the terminal looks too small for it. */
+	force?: boolean;
 	name?: string;
 	wait?: boolean;
 	json?: boolean;
@@ -14,8 +27,13 @@ export interface PairOptions {
 
 export interface PairDeps {
 	server: LiveServer;
-	/** The loopback URL the banner prints, when a server is registered. */
-	localUrl: () => string | undefined;
+	/** The registry row of the running server: where it listens. */
+	record: () => ServerRecord | undefined;
+	interfaces: NetworkInterfaces;
+	/** The terminal's size, or undefined when stdout is not one. */
+	terminal: TerminalSize | undefined;
+	/** Whether the code may be drawn in colour (a colour terminal, no NO_COLOR). */
+	color: boolean;
 	open: BrowserOpener;
 	/** Prints a line as soon as it is known, before the wait. */
 	write: (line: string) => void;
@@ -25,6 +43,27 @@ export interface PairDeps {
 }
 
 const POLL_MS = 1000;
+/** As long as every pairing code, for measuring a link before the pairing exists. */
+const CODE_PLACEHOLDER = "A".repeat(22);
+/** Lines printed around the code: the instruction, the link and the wait. */
+const LINES_AROUND_CODE = 5;
+
+const NO_LAN_MESSAGE =
+	"this server listens only on this computer, so it has no LAN address. Start it with --host to listen on the network, or leave out --lan.";
+
+/** W1/W2: a plain HTTP link on the network can be read and used by a device in the middle. */
+const PLAIN_HTTP_WARNING = [
+	"Not encrypted: this link is plain HTTP on your network. A device on the network path can read",
+	"it and pair before you do, and read what is sent after. Prefer the https:// address of",
+	"tailscale serve, which the server prints at startup.",
+];
+
+const HINTS: Record<ReachableOrigin["via"] | "local", string> = {
+	tailnet: "Scan it with the mdxserve app or the camera of a device on your tailnet.",
+	lan: "Scan it with the mdxserve app or the camera of a device on the same network.",
+	local:
+		"Only this computer can open this link: the server listens on loopback and no tailscale serve address reaches it.",
+};
 
 /** `--origin`: an `http` or `https` origin with no user, password, path, query or fragment. */
 function parseOrigin(value: string): string | undefined {
@@ -63,13 +102,56 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 	if (info.kind === "unavailable")
 		return fail("the running server did not answer; is it still starting?");
 	if (info.kind === "error") return fail(info.message);
-	const localUrl = deps.localUrl();
+	const record = deps.record();
+	if (record === undefined) return fail(NO_SERVER_MESSAGE);
+	const localUrl = serverBaseUrl(record);
+	const origins = reachableOrigins({
+		boundHost: record.host,
+		port: record.port,
+		tailnetUrls: info.value.tailnetUrls,
+		interfaces: deps.interfaces,
+	});
+
 	if ((info.value.auth ?? "none") !== "jwt") {
-		return ok(["This server needs no pairing.", ...(localUrl ? [`Open ${localUrl}`] : [])]);
+		// Mode none: the plain address, with the server id, for the app to add (no secret in it).
+		const chosen = shareOrigin(origins, { preferLan: options.lan === true });
+		const address = chosen.kind === "ok" ? chosen.origin.url : localUrl;
+		const code = buildAddressUrl({ origin: address, serverId: info.value.id });
+		return ok([
+			"This server needs no pairing.",
+			...(options.json || options.open ? [] : ["", ...drawQr(code, deps.color), ""]),
+			`Open ${address}`,
+		]);
 	}
-	const origin =
-		explicitOrigin ?? (options.open ? localUrl : (info.value.tailnetUrls[0] ?? localUrl));
-	if (origin === undefined) return fail(NO_SERVER_MESSAGE);
+
+	let origin: string;
+	let via: ReachableOrigin["via"] | "local" | "given";
+	if (explicitOrigin !== undefined) {
+		origin = explicitOrigin;
+		via = "given";
+	} else if (options.open) {
+		origin = localUrl;
+		via = "local";
+	} else {
+		const chosen = shareOrigin(origins, { preferLan: options.lan === true });
+		if (chosen.kind === "no-lan") return fail(NO_LAN_MESSAGE);
+		origin = chosen.kind === "ok" ? chosen.origin.url : localUrl;
+		via = chosen.kind === "ok" ? chosen.origin.via : "local";
+	}
+
+	// Measured before the pairing exists, so a code that does not fit wastes none.
+	const drawCode = !options.json && !options.open;
+	if (drawCode && deps.terminal && !options.force) {
+		const size = qrSize(buildPairUrl(origin, CODE_PLACEHOLDER));
+		if (
+			size.columns > deps.terminal.columns ||
+			size.lines + LINES_AROUND_CODE > deps.terminal.rows
+		) {
+			return fail(
+				`the code needs ${size.columns} columns by ${size.lines + LINES_AROUND_CODE} lines and this terminal has ${deps.terminal.columns} by ${deps.terminal.rows}. Enlarge the window, or run with --force, or --json for the link alone`,
+			);
+		}
+	}
 
 	const created = await deps.server.remote.createPairing(options.name);
 	if (created.kind === "unavailable") {
@@ -90,9 +172,20 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 		}
 		deps.write(`Opened the pairing page in this computer's browser (${origin}).`);
 	} else {
-		deps.write("Open this link on the device to pair. It works once, for 10 minutes:");
+		deps.write(
+			"Scan this code, or open the link, on the device to pair. It works once, for 10 minutes.",
+		);
+		deps.write("");
+		for (const line of drawQr(url, deps.color)) deps.write(line);
 		deps.write("");
 		deps.write(url);
+		if (
+			via === "lan" ||
+			(via === "given" && origin.startsWith("http:") && !isLocalOrigin(origin))
+		) {
+			for (const line of PLAIN_HTTP_WARNING) deps.write(line);
+		}
+		if (via === "tailnet" || via === "lan" || via === "local") deps.write(HINTS[via]);
 		deps.write("");
 	}
 	if (options.wait === false) return ok([]);
@@ -112,4 +205,10 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 		if (state === "expired") break;
 	}
 	return fail("Nobody used the code. Run `mdxserve pair` again.");
+}
+
+/** Whether `origin` names this computer (loopback), where plain HTTP crosses no network. */
+function isLocalOrigin(origin: string): boolean {
+	const host = new URL(origin).hostname;
+	return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }

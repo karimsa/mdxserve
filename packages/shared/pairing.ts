@@ -27,6 +27,19 @@ export function buildPairUrl(origin: string, code: string): string {
 	return url.toString();
 }
 
+/** The fragment key that carries the server id in an address code: `<origin>/#mdxserve=<id>`. */
+const ADDRESS_SERVER_ID_KEY = "mdxserve";
+
+/**
+ * An address code, for a server that needs no pairing (auth mode `none`): its origin and its
+ * id, and nothing secret. The id sits in the fragment, which a browser never sends; the app
+ * asks the origin for `getServerInfo` and adds the server only when the id matches.
+ */
+export function buildAddressUrl(input: { origin: string; serverId: string }): string {
+	const params = new URLSearchParams({ [ADDRESS_SERVER_ID_KEY]: input.serverId });
+	return `${new URL(input.origin).origin}/#${params.toString()}`;
+}
+
 /** The one-time code in a pairing page's query string (`location.search`), when it is one. */
 export function readPairQuery(search: string): string | undefined {
 	const parsed = pairingCodeSchema.safeParse(
