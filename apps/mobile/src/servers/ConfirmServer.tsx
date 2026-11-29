@@ -1,10 +1,11 @@
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ReactNode } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Heading, Text } from "@mdxserve/ui/primitives/Text";
+import { PillButton } from "../controls";
 import { useSideInsets } from "../side-insets";
 import { NotEncryptedBadge } from "./NotEncryptedBadge";
 import { isPlainHttp, PLAIN_HTTP_EXPLANATION } from "./plain-http";
@@ -88,12 +89,12 @@ export function ConfirmServer({
 			buttons={
 				<>
 					{state.kind === "done" ? (
-						<Primary label="Done" onPress={onDone} />
+						<PillButton label="Done" onPress={onDone} />
 					) : state.kind === "failed" ? (
 						// Kept empty, so Cancel and the server above stay where they were.
 						<View style={styles.primary} />
 					) : (
-						<Primary
+						<PillButton
 							label={state.kind === "busy" ? "Pairing…" : action}
 							accessibilityLabel={
 								state.kind === "busy"
@@ -175,34 +176,6 @@ export function ConfirmServer({
 	);
 }
 
-function Primary({
-	label,
-	accessibilityLabel,
-	busy = false,
-	onPress,
-}: {
-	label: string;
-	accessibilityLabel?: string;
-	busy?: boolean;
-	onPress: () => void;
-}) {
-	return (
-		<Pressable
-			onPress={onPress}
-			disabled={busy}
-			accessibilityLabel={accessibilityLabel ?? label}
-			accessibilityState={{ disabled: busy, busy }}
-			style={styles.primary}
-			className="rounded-full bg-surface-accent"
-		>
-			{busy ? <ActivityIndicator size="small" color="white" /> : null}
-			<Text weight="bold" className="text-white">
-				{label}
-			</Text>
-		</Pressable>
-	);
-}
-
 /** Space under the buttons, above the home indicator or the tab bar. */
 const BELOW_BUTTONS = 8;
 
@@ -269,12 +242,7 @@ const styles = StyleSheet.create({
 	// A readable width on a wide (unfolded) display.
 	buttons: { gap: 4, width: "100%", maxWidth: 480, alignSelf: "center" },
 	retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: 16 },
-	primary: {
-		minHeight: 50,
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: 8,
-	},
+	// As tall as a large PillButton, kept empty in its place.
+	primary: { minHeight: 50 },
 	cancel: { minHeight: 44, alignItems: "center", justifyContent: "center" },
 });

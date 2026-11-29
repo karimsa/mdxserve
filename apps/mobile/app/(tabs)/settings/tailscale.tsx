@@ -1,8 +1,9 @@
 import { Stack, useFocusEffect } from "expo-router";
 import { Fragment, useCallback, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
+import { PillButton, TextField } from "../../../src/controls";
 import { Card } from "../../../src/discovery/FoundCard";
 import { useSideInsets } from "../../../src/side-insets";
 import { useTailscale, type TailscaleStatus } from "../../../src/tailscale/TailscaleProvider";
@@ -41,7 +42,7 @@ function KeyForm() {
 						API key
 					</Text>
 					<View style={styles.field}>
-						<TextInput
+						<TextField
 							value={input}
 							onChangeText={setInput}
 							onSubmitEditing={() => {
@@ -59,30 +60,26 @@ function KeyForm() {
 							returnKeyType="done"
 							editable={!saving}
 							style={styles.grow}
-							className="rounded-md border border-border-default bg-surface-page px-3 py-2 font-mono text-text-body"
+							mono={true}
+							onCard={true}
 						/>
 						<Pressable
 							onPress={() => setShown((value) => !value)}
 							accessibilityLabel={shown ? "Hide the key" : "Show the key"}
-							className="rounded-md px-2 py-2"
+							style={styles.textAction}
 						>
 							<Text size="sm" weight="semibold" tone="accent">
 								{shown ? "Hide" : "Show"}
 							</Text>
 						</Pressable>
 					</View>
-					<Pressable
-						onPress={() => void submit()}
-						disabled={!canSave}
+					<PillButton
+						label={saving ? "Checking with Tailscale…" : "Save key"}
 						accessibilityLabel="Save key"
-						accessibilityState={{ disabled: !canSave, busy: saving }}
-						className={`flex-row items-center justify-center gap-2 rounded-xl py-3 ${canSave ? "bg-surface-accent" : "bg-surface-hover"}`}
-					>
-						{saving ? <ActivityIndicator size="small" /> : null}
-						<Text weight="semibold" className={canSave ? "text-white" : "text-text-subtle"}>
-							{saving ? "Checking with Tailscale…" : "Save key"}
-						</Text>
-					</Pressable>
+						onPress={() => void submit()}
+						busy={saving}
+						disabled={!canSave}
+					/>
 				</View>
 			</Card>
 			{error === undefined ? null : (
@@ -167,15 +164,7 @@ function SavedKey({
 					</Fragment>
 				))}
 			</Card>
-			<Pressable
-				onPress={confirmRemove}
-				accessibilityLabel="Remove key"
-				className="items-center rounded-xl bg-status-danger-solid py-3"
-			>
-				<Text weight="semibold" className="text-white">
-					Remove key
-				</Text>
-			</Pressable>
+			<PillButton label="Remove key" tone="destructive" onPress={confirmRemove} />
 			{error === undefined ? null : (
 				<Text paragraph={true} accessibilityRole="alert">
 					{error}
@@ -243,6 +232,7 @@ const styles = StyleSheet.create({
 	form: { gap: 10, padding: 14 },
 	field: { flexDirection: "row", alignItems: "center", gap: 8 },
 	grow: { flex: 1 },
+	textAction: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
 	detail: {
 		flexDirection: "row",
 		alignItems: "center",

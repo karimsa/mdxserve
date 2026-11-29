@@ -1,12 +1,13 @@
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { PAIR_PATH, parseScannedCode } from "@mdxserve/shared/pairing";
 import { CodeStageView, useCodeFlow } from "../../../src/servers/code-flow";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { useAddRoutes } from "../../../src/servers/add-routes";
+import { PillButton, TextField } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 
 /**
@@ -84,7 +85,7 @@ export default function AddByAddress() {
 			<Stack.Screen options={{ title: "Add by address" }} />
 			<>
 				<Text weight="semibold">Address</Text>
-				<TextInput
+				<TextField
 					value={address}
 					onChangeText={setAddress}
 					onSubmitEditing={() => {
@@ -99,7 +100,6 @@ export default function AddByAddress() {
 					returnKeyType="go"
 					textContentType="URL"
 					editable={!busy}
-					className="rounded-md border border-border-default bg-surface-card px-3 py-2 font-sans text-text-body"
 				/>
 				<Text size="sm" tone="muted" paragraph={true}>
 					The tailnet address that tailscale serve prints, or http:// with the Mac's LAN address and
@@ -116,20 +116,14 @@ export default function AddByAddress() {
 					</Text>
 				) : null}
 				<View style={styles.actions}>
-					<Pressable
+					<PillButton
+						label={busy ? (linkBusy ? busyWords : "Checking…") : "Add"}
 						onPress={() => void add()}
+						busy={busy}
 						disabled={!canAdd}
-						accessibilityLabel={busy ? (linkBusy ? busyWords : "Checking…") : "Add"}
-						accessibilityState={{ disabled: !canAdd, busy }}
-						className="flex-row items-center gap-2 rounded-md bg-surface-accent-soft px-4 py-2"
-					>
-						{busy ? <ActivityIndicator size="small" /> : null}
-						<Text weight="semibold" tone="accent">
-							{busy ? (linkBusy ? busyWords : "Checking…") : "Add"}
-						</Text>
-					</Pressable>
+					/>
 					{stage?.kind === "failed" && stage.again !== undefined ? (
-						<Pressable onPress={stage.again} className="rounded-md px-4 py-2">
+						<Pressable onPress={stage.again} style={styles.textAction}>
 							<Text weight="semibold">Try again</Text>
 						</Pressable>
 					) : null}
@@ -141,5 +135,6 @@ export default function AddByAddress() {
 
 const styles = StyleSheet.create({
 	screen: { gap: 8, paddingVertical: 16 },
-	actions: { flexDirection: "row", marginTop: 8 },
+	actions: { gap: 4, marginTop: 8 },
+	textAction: { minHeight: 44, alignItems: "center", justifyContent: "center" },
 });

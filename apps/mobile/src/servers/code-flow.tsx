@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
+import { PillButton } from "../controls";
 import { ConfirmServer } from "./ConfirmServer";
 import type { ConfirmedCandidate } from "./candidate";
 import { endSessionAt } from "./end-session";
@@ -245,22 +246,17 @@ export function CodeStageView({
 			<Text paragraph={true} accessibilityRole="alert">
 				{stage.message}
 			</Text>
-			<View style={styles.actions}>
-				{stage.again === undefined ? null : (
-					<Pressable onPress={stage.again} className="rounded-md bg-surface-accent-soft px-4 py-2">
-						<Text weight="semibold" tone="accent">
-							Try again
-						</Text>
-					</Pressable>
+			<View style={styles.stack}>
+				{stage.again === undefined ? (
+					<PillButton label={resetLabel} onPress={onReset} />
+				) : (
+					<>
+						<PillButton label="Try again" onPress={stage.again} />
+						<Pressable onPress={onReset} style={styles.textAction}>
+							<Text weight="semibold">{resetLabel}</Text>
+						</Pressable>
+					</>
 				)}
-				<Pressable
-					onPress={onReset}
-					className={`rounded-md px-4 py-2 ${stage.again === undefined ? "bg-surface-accent-soft" : ""}`}
-				>
-					<Text weight="semibold" tone={stage.again === undefined ? "accent" : "body"}>
-						{resetLabel}
-					</Text>
-				</Pressable>
 			</View>
 		</>
 	);
@@ -278,4 +274,6 @@ export function CheckingRow({ host }: { host: string }) {
 
 const styles = StyleSheet.create({
 	actions: { flexDirection: "row", alignItems: "center", gap: 8 },
+	stack: { gap: 4 },
+	textAction: { minHeight: 44, alignItems: "center", justifyContent: "center" },
 });

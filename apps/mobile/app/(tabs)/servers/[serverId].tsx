@@ -1,10 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { Pressable } from "@mdxserve/ui/primitives/Pressable";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { displayName, type AddressSource, type KnownServer } from "../../../src/servers/store";
+import { PillButton, TextField } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 import { NotEncryptedBadge } from "../../../src/servers/NotEncryptedBadge";
 import { isPlainHttp } from "../../../src/servers/plain-http";
@@ -73,7 +73,7 @@ function ServerForm({ server }: { server: KnownServer }) {
 			    not repeat the name. */}
 			<Stack.Screen options={{ title: displayName(server) }} />
 			<Text weight="semibold">Name</Text>
-			<TextInput
+			<TextField
 				value={label}
 				onChangeText={(text) => {
 					setLabel(text);
@@ -84,7 +84,6 @@ function ServerForm({ server }: { server: KnownServer }) {
 				maxLength={63}
 				autoCorrect={false}
 				returnKeyType="done"
-				className={FIELD}
 			/>
 			<Text size="sm" tone="muted" paragraph={true}>
 				{saving ? "Saving…" : `Leave it empty to use the server's own name, ${server.name}.`}
@@ -100,13 +99,12 @@ function ServerForm({ server }: { server: KnownServer }) {
 			{server.addresses.map((address) => (
 				<View key={address.url} style={styles.address}>
 					{/* A field that cannot be changed, so the address can be selected and copied. */}
-					<TextInput
+					<TextField
 						value={address.url}
 						editable={false}
 						multiline={true}
 						scrollEnabled={false}
 						accessibilityLabel={`Address ${address.url}`}
-						className={FIELD}
 					/>
 					<Text size="sm" tone="muted">
 						{SOURCE_WORDS[address.source]}
@@ -127,16 +125,12 @@ function ServerForm({ server }: { server: KnownServer }) {
 							: "Paired. Every use of the app keeps the pairing for another 30 days."}
 					</Text>
 					{hasSession === false ? (
-						<Pressable
+						<PillButton
+							label="Pair"
 							onPress={() =>
 								router.push({ pathname: "/servers/pair", params: { name: displayName(server) } })
 							}
-							className="self-start rounded-md bg-surface-accent-soft px-4 py-2"
-						>
-							<Text weight="semibold" tone="accent">
-								Pair
-							</Text>
-						</Pressable>
+						/>
 					) : null}
 				</View>
 			) : null}
@@ -144,23 +138,16 @@ function ServerForm({ server }: { server: KnownServer }) {
 				{`mdxserve ${server.version}, ${server.permissions} permissions`}
 			</Text>
 			<View style={styles.actions}>
-				<Pressable
+				<PillButton
+					label="Remove server"
+					tone="destructive"
 					onPress={confirmRemove}
 					accessibilityLabel={`Remove ${displayName(server)}`}
-					className="rounded-md bg-status-danger-solid px-4 py-2"
-				>
-					<Text weight="semibold" className="text-white">
-						Remove server
-					</Text>
-				</Pressable>
+				/>
 			</View>
 		</ScrollView>
 	);
 }
-
-/** The look of the Name field and of each address, which is the same field made read-only. */
-const FIELD =
-	"rounded-md border border-border-default bg-surface-card px-3 py-2 font-sans text-text-body";
 
 /** Where an address came from, in words. */
 const SOURCE_WORDS: Record<AddressSource, string> = {
@@ -176,5 +163,5 @@ const styles = StyleSheet.create({
 	pairing: { gap: 8 },
 	screen: { gap: 8, paddingVertical: 16 },
 	address: { gap: 4 },
-	actions: { flexDirection: "row", marginTop: 16 },
+	actions: { marginTop: 16 },
 });

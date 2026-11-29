@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { Text as NativeText, StyleSheet, View } from "react-native";
 import { Heading, Text } from "@mdxserve/ui/primitives/Text";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
+import { PillButton } from "../controls";
 import { Card } from "../discovery/FoundCard";
 
 interface Step {
@@ -54,16 +55,11 @@ export function FirstOpen({ onScan, onAddAnotherWay }: FirstOpenProps) {
 					</Fragment>
 				))}
 			</Card>
-			<Pressable
+			<PillButton
+				label={COPY.scan}
 				onPress={onScan}
-				accessibilityLabel={COPY.scan}
 				accessibilityHint="Opens the camera to scan the code mdxserve pair prints"
-				className="min-h-[48px] items-center justify-center rounded-2xl bg-surface-accent px-4"
-			>
-				<Text weight="bold" className="text-white">
-					{COPY.scan}
-				</Text>
-			</Pressable>
+			/>
 			<Pressable
 				role="link"
 				onPress={onAddAnotherWay}

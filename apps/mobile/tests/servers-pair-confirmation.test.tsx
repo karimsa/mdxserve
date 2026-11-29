@@ -157,7 +157,10 @@ describe("the confirmation page's classes", () => {
 		"are all in the compiled stylesheet with usable values (%s)",
 		(theme) => {
 			const { classes } = resolveTheme(loadCompiledStylesheet(), theme);
-			const names = classesInAppSource("src/servers/ConfirmServer.tsx");
+			const names = [
+				...classesInAppSource("src/servers/ConfirmServer.tsx"),
+				...classesInAppSource("src/controls.tsx", ["SIZE_BOX", "TONE_BOX", "TONE_WORDS"]),
+			];
 			expect(names).toEqual(expect.arrayContaining(["bg-surface-accent", "rounded-full"]));
 			expect(names.filter((name) => !(name in classes))).toEqual([]);
 			const problems = names.flatMap((name) =>

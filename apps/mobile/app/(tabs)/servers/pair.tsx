@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
+import { PillButton } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 import { useAddRoutes } from "../../../src/servers/add-routes";
 
@@ -31,15 +31,7 @@ export default function PairAtComputer() {
 					The code works once, for 10 minutes. Pairing lasts 30 days, and every use of the app
 					extends it.
 				</Text>
-				<Pressable
-					onPress={() => router.push(routes.scan)}
-					accessibilityLabel="Scan the code"
-					className="items-center rounded-xl bg-surface-accent px-4 py-3"
-				>
-					<Text weight="semibold" className="text-white">
-						Scan the code
-					</Text>
-				</Pressable>
+				<PillButton label="Scan the code" onPress={() => router.push(routes.scan)} />
 			</View>
 		</ScrollView>
 	);

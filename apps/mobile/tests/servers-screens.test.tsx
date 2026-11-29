@@ -105,6 +105,7 @@ describe("the server screens' classes", () => {
 				...classesInAppSource("src/discovery/FoundCard.tsx"),
 				...classesInAppSource("app/(tabs)/settings/tailscale.tsx"),
 				...classesInAppSource("app/(tabs)/servers/[serverId].tsx"),
+				...classesInAppSource("src/controls.tsx", ["SIZE_BOX", "TONE_BOX", "TONE_WORDS"]),
 			];
 			expect(names.length).toBeGreaterThan(15);
 			expect(names.filter((name) => !(name in classes))).toEqual([]);

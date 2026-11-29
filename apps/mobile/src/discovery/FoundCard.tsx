@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { Pressable } from "@mdxserve/ui/primitives/Pressable";
+import { PillButton } from "../controls";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import type { FoundRow } from "./found";
 import { NotEncryptedBadge } from "../servers/NotEncryptedBadge";
@@ -75,26 +75,20 @@ function FoundServerRow({
 				{row.insecure ? <NotEncryptedBadge /> : null}
 			</View>
 			{row.status.kind === "addable" && row.needsPairing ? (
-				<Pressable
+				<PillButton
+					label="Pair"
+					size="compact"
 					onPress={() => onPair(row)}
 					accessibilityLabel={`Pair with ${row.name}`}
-					className="min-h-[44px] justify-center rounded-full bg-surface-accent px-[18px]"
-				>
-					<Text size="sm" weight="bold" className="text-white">
-						Pair
-					</Text>
-				</Pressable>
+				/>
 			) : null}
 			{row.status.kind === "addable" && !row.needsPairing ? (
-				<Pressable
+				<PillButton
+					label="Add"
+					size="compact"
 					onPress={() => onAdd(row)}
 					accessibilityLabel={`Add ${row.name}`}
-					className="min-h-[44px] justify-center rounded-full bg-surface-accent px-[18px]"
-				>
-					<Text size="sm" weight="bold" className="text-white">
-						Add
-					</Text>
-				</Pressable>
+				/>
 			) : null}
 			{row.status.kind === "added" ? (
 				<Text size="sm" weight="semibold" tone="muted">
