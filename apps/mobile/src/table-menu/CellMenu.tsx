@@ -126,7 +126,8 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 				action: { kind: "show-comment", threadIds: threads.ids },
 			});
 		if (anchor) extra.push({ title: "Comment", icon: "text.bubble", action: { kind: "comment" } });
-		return items.length === 0 ? [] : [...items, ...extra];
+		// An empty cell has no menu, unless a thread is still on it (its value was cleared).
+		return [...items, ...extra];
 	}, [items, threads, anchor]);
 
 	const run = (action: CellMenuAction) => {
