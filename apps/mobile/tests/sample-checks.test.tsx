@@ -8,6 +8,7 @@ import { SAMPLE_ORIGIN } from "../src/sample-server/identity";
 import { sampleServerInfo } from "../src/sample-server/lifecycle";
 import { addServer, SERVERS_KEY } from "../src/servers/store";
 import { apiClientFor } from "../src/servers/transport";
+import { resolveCell, tableModelsOf } from "@mdxserve/shared/cell-anchor";
 import { APP_ROUTES } from "./app-routes";
 
 jest.mock("expo-constants", () => ({
@@ -59,7 +60,32 @@ describe("the developer checks' documents", () => {
 			"code.md",
 			"diagrams.md",
 			"selection.md",
+			"tables.mdx",
 			"variants.mdx",
+		]);
+	});
+
+	it("seed a thread on the builtin's Delta price and one on the Markdown Time header, each on its cell", async () => {
+		const client = apiClientFor(SAMPLE_ORIGIN);
+		const path = `${CHECKS}/tables.mdx`;
+		const { document } = await client.getDocument.query({ path });
+		const { threads, diagnostics } = await client.getDocComments.query({ path });
+		expect(diagnostics).toEqual([]);
+		const tables = tableModelsOf(document as never);
+		const where = threads.map((thread) => {
+			const { cell, quote } = thread.anchor;
+			if (!cell) return { id: thread.id, kind: "text" };
+			const match = resolveCell(cell, quote, tables);
+			return { id: thread.id, kind: match.kind, table: cell.table, row: cell.row?.id ?? null };
+		});
+		expect(where).toEqual([
+			{ id: "delta-price", kind: "cell", table: "table-menu-builtin", row: "Delta" },
+			{
+				id: "time-header",
+				kind: "cell",
+				table: expect.stringMatching(/^markdown-table-/),
+				row: null,
+			},
 		]);
 	});
 

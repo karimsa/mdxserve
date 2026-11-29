@@ -8,7 +8,25 @@ import { TableNumbersContext, type TableNumbers } from "@mdxserve/ui/data-table/
 import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { ClipboardContext } from "@mdxserve/ui/primitives/clipboard";
 import { appDocumentEnvironment } from "../src/document-environment";
-import { TableMenuCheck } from "../src/table-menu/TableMenuCheck";
+import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
+import type { DocumentTree, TreeNode } from "@mdxserve/client/document/tree-types";
+import { CellMenuContext } from "@mdxserve/ui/data-table/cell-menu";
+import { NodeList } from "@mdxserve/ui/document/nodes";
+import { CellMenu } from "../src/table-menu/CellMenu";
+import { DocumentSelectionContext } from "../src/selection/SelectableBlock";
+
+/** The sample server's table check (sample-server/checks/tables.mdx), as the generator recorded it. */
+const TREE = jest.requireActual<{ documents: Record<string, { document: DocumentTree }> }>(
+	"../assets/generated/sample-server/checks.json",
+).documents["/sample/Developer checks/tables.mdx"].document;
+const SELECTION = { blocks: collectTreeBlocks(TREE), startThread: () => {}, cellAnchors: true };
+
+/** The check's Markdown table's id, which the server derives from the table. */
+const MARKDOWN = ((): string => {
+	const found = JSON.stringify(TREE).match(/"type":"table","id":"([^"]+)"/);
+	if (!found) throw new Error("The table check has no Markdown table");
+	return found[1];
+})();
 
 // The development build's context menu view, as a host element, reading menu format 2.
 jest.mock("../modules/context-menu", () => {
@@ -19,14 +37,18 @@ jest.mock("../modules/context-menu", () => {
 	};
 });
 
-/** The gallery's Table menu check under the reader's Tables setting. */
+/** The Developer checks' table check under the reader's Tables setting. */
 async function draw(numbers: TableNumbers) {
 	const view = (value: TableNumbers) => (
 		<ClipboardContext value={jest.fn(async (_text: string) => {})}>
 			<BlockStateStorageContext value={createMemoryBlockStorage()}>
 				<DocumentEnvironmentProvider value={appDocumentEnvironment}>
 					<TableNumbersContext value={value}>
-						<TableMenuCheck />
+						<DocumentSelectionContext value={SELECTION}>
+							<CellMenuContext value={CellMenu}>
+								<NodeList nodes={TREE.children as TreeNode[]} />
+							</CellMenuContext>
+						</DocumentSelectionContext>
 					</TableNumbersContext>
 				</DocumentEnvironmentProvider>
 			</BlockStateStorageContext>
@@ -54,11 +76,11 @@ function table(id: string) {
 	return { header, column };
 }
 
-describe.each(["light", "dark"] as const)("the automatic unit in the gallery (%s)", (theme) => {
+describe.each(["light", "dark"] as const)("the automatic unit in the table check (%s)", (theme) => {
 	it("shows the Markdown table's durations in s and sizes in KB, so no value reads 0", async () => {
 		Uniwind.setTheme(theme);
 		await draw({ round: true, places: 2 });
-		const markdown = table("table-menu-markdown");
+		const markdown = table(MARKDOWN);
 		// Before: 0.02 m, 0 m, 1.5 m and 0 MB, 0 MB, 1.5 MB.
 		expect(markdown.header(3)).toContain("· s");
 		expect(markdown.column(3)).toEqual(["1.5 s", "0.25 s", "90 s"]);
@@ -69,7 +91,7 @@ describe.each(["light", "dark"] as const)("the automatic unit in the gallery (%s
 	it("follows the decimal places live, with 2 when rounding is off", async () => {
 		Uniwind.setTheme(theme);
 		const redraw = await draw({ round: true, places: 2 });
-		const markdown = table("table-menu-markdown");
+		const markdown = table(MARKDOWN);
 		await redraw({ round: true, places: 0 });
 		// 250 ms would read 0 s, so durations fall to ms; 512 B rounds up to 1 KB, so sizes stay.
 		expect(markdown.header(3)).toContain("· ms");
@@ -84,12 +106,9 @@ describe.each(["light", "dark"] as const)("the automatic unit in the gallery (%s
 	it("says how to change a unit, and a header's Change unit is a submenu", async () => {
 		Uniwind.setTheme(theme);
 		await draw({ round: true, places: 2 });
-		expect(screen.getByTestId("table-menu-check-kind").props.children).toContain(
-			"menu format 2: a header's Change unit is a submenu",
-		);
-		expect(screen.getByTestId("table-menu-check-units").props.children).toContain(
-			"choose Change unit",
-		);
+		expect(
+			screen.getByText(/choose Change unit to show the column in a unit of your own/),
+		).toBeOnTheScreen();
 		type Host = { type: string; props: Record<string, any>; children: unknown[] | null };
 		const all = (node: unknown): Host[] =>
 			!node || typeof node !== "object"

@@ -112,14 +112,13 @@ describe.each(["light", "dark"] as const)("Settings (%s)", (theme) => {
 		await act(() => Uniwind.setTheme(theme));
 	});
 
-	it("lists only its categories, Tailscale first and the table menu check last", async () => {
+	it("lists only its categories, Tailscale first and About last", async () => {
 		await renderRouter(APP_ROUTES, { initialUrl: "/settings" });
 		const settings = within(screen.getByTestId("settings-content"));
 		expect(settings.getAllByRole("button").map((row) => row.props.accessibilityLabel)).toEqual([
 			"Tailscale, Not connected",
 			"Tables",
 			"About",
-			"Table menu check",
 		]);
 		expect(settings.queryByText(/theme/i)).toBeNull();
 		expect(settings.queryByText(/0\.1\.0|React Native/)).toBeNull();
