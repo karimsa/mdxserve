@@ -65,22 +65,19 @@ export function useServers(): ServersApi {
 }
 
 /**
- * Tell a server this phone is done with its session (best effort, not awaited by anyone), then
- * forget the session whatever the answer.
+ * Forget the server's session, then tell the server this phone is done with it (best effort,
+ * not awaited by anyone).
  */
 async function endSessionWith(server: KnownServer): Promise<void> {
-	try {
-		if (await serverSessions.has(server.id)) {
-			const origin = orderedAddresses(server)[0]?.url;
-			if (origin !== undefined) {
-				await createApiClient(origin, { fetch: serverSessions.fetchFor(server, origin) })
-					.endSession.mutate()
-					.catch(() => {});
-			}
-		}
-	} finally {
-		await serverSessions.forget(server.id);
-	}
+	const ordered = { ...server, addresses: orderedAddresses(server) };
+	await serverSessions.end(ordered, async (origin, authToken) => {
+		const fetchWithToken: typeof fetch = (input, init) => {
+			const headers = new Headers(init?.headers);
+			headers.set("Authorization", `Bearer ${authToken}`);
+			return fetch(input, { ...init, headers });
+		};
+		await createApiClient(origin, { fetch: fetchWithToken }).endSession.mutate();
+	});
 }
 
 /**
