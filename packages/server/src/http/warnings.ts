@@ -8,7 +8,7 @@ export function plainHttpWarning(host: string, port: number): string[] {
 	if (loopbackBindHost(host) !== undefined) return [];
 	return [
 		`mdxserve: warning: this server listens on ${host} over plain HTTP.`,
-		"  A device on the network path can read and change everything sent, including pairing links and tokens (a man-in-the-middle attack).",
-		`  Recommended: listen on 127.0.0.1 and publish over HTTPS with: tailscale serve --bg --https=443 http://127.0.0.1:${port}`,
+		"  Anyone on that network path can read everything sent and change it on the way, a man-in-the-middle attack.",
+		`  LAN mode is not recommended. Listen on 127.0.0.1 and publish over HTTPS with: tailscale serve --bg --https=443 http://127.0.0.1:${port}`,
 	];
 }

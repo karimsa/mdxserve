@@ -50,6 +50,10 @@ export interface BlockLook {
 	heading?: 1 | 2 | 3 | 4 | 5 | 6;
 	/** A heading's anchor id. */
 	nativeID?: string;
+	/** A table cell: how its lines are aligned. */
+	align?: "left" | "center" | "right";
+	/** A table cell: digits of equal width. */
+	tabular?: boolean;
 }
 
 export interface SelectableBlockProps {
@@ -58,6 +62,11 @@ export interface SelectableBlockProps {
 	look: BlockLook;
 	/** The block drawn with React Native's `Text`, for a block selectable text cannot draw. */
 	fallback: ReactNode;
+	/**
+	 * Select the word at this point of the block (in its own coordinates) when the view first
+	 * appears: a table cell made selectable by a long press there.
+	 */
+	selectAt?: { x: number; y: number };
 }
 
 /**

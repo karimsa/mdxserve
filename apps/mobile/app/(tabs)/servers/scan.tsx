@@ -8,7 +8,9 @@ import { ActivityIndicator, AppState, Linking, ScrollView, StyleSheet, View } fr
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { CandidateCard } from "../../../src/servers/CandidateCard";
-import { checkCandidate, type ConfirmedCandidate } from "../../../src/servers/candidate";
+import type { ConfirmedCandidate } from "../../../src/servers/candidate";
+import { checkScan, completePairing, type ServerCode } from "../../../src/servers/scan-flow";
+import { endSessionAt } from "../../../src/servers/end-session";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { useSideInsets } from "../../../src/side-insets";
 import { NotEncryptedBadge } from "../../../src/servers/NotEncryptedBadge";
@@ -28,7 +30,8 @@ type Stage =
 	/** A pairing code at a server that answered as itself: Pair redeems it. */
 	| { kind: "pairable"; check: ConfirmedCandidate; origin: string; code: string; pairing: boolean }
 	| { kind: "paired"; name: string }
-	| { kind: "failed"; message: string };
+	/** Nothing was added; `again` tries the same step once more, when that may help. */
+	| { kind: "failed"; message: string; again?: () => void };
 
 /** What this phone calls itself in `mdxserve devices`, at most 63 characters. */
 function deviceName(): string | undefined {
@@ -87,62 +90,48 @@ export default function ScanServer() {
 			setStage({ kind: "scanning", notice: scannedCode.message });
 			return;
 		}
-		const { origin } = scannedCode;
-		const host = new URL(origin).host;
-		setStage({ kind: "checking", host });
-		const check = await checkCandidate(
-			{
-				origins: [{ url: origin, source: "qr" }],
-				expectedId: scannedCode.kind === "address" ? scannedCode.serverId : undefined,
-			},
-			probe,
-		);
-		if (check.kind === "confirmed") {
-			if (scannedCode.kind === "pair") {
-				setStage({ kind: "pairable", check, origin, code: scannedCode.code, pairing: false });
-			} else if (check.info.auth === "jwt") {
-				setStage({
-					kind: "failed",
-					message: `${check.info.name} needs pairing. On its computer run mdxserve pair, and scan the code it shows.`,
-				});
-			} else {
-				setStage({ kind: "confirmed", check });
-			}
-		} else if (check.kind === "different") {
+		await checkCode(scannedCode);
+	}
+
+	async function checkCode(scannedCode: ServerCode) {
+		setStage({ kind: "checking", host: new URL(scannedCode.origin).host });
+		const result = await checkScan(scannedCode, probe);
+		if (result.kind === "pairable") setStage({ ...result, pairing: false });
+		else if (result.kind === "addable") setStage({ kind: "confirmed", check: result.check });
+		else {
 			setStage({
 				kind: "failed",
-				message: `${host} answered as a different server than this code was made for.`,
-			});
-		} else {
-			const cause = check.causes[0]?.cause ?? "no answer";
-			const onTailnet = new URL(origin).hostname.endsWith(".ts.net");
-			const tailscale = onTailnet ? " Turn on Tailscale on this phone." : "";
-			setStage({
-				kind: "failed",
-				message: `No mdxserve server answered at ${host}: ${cause}.${tailscale}`,
+				message: result.message,
+				...(result.retry ? { again: () => void checkCode(scannedCode) } : {}),
 			});
 		}
 	}
 
 	async function pair(stageNow: Extract<Stage, { kind: "pairable" }>) {
 		setStage({ ...stageNow, pairing: true });
-		const result = await redeemCode(stageNow.check, stageNow.origin, stageNow.code, deviceName());
-		if (result.kind === "failed") {
-			setStage({ kind: "failed", message: result.message });
+		const outcome = await completePairing(stageNow, {
+			redeem: (check, origin, code) => redeemCode(check, origin, code, deviceName()),
+			saveSession: async (serverId, answer, origin) => {
+				// The tokens go to the keychain before the server is saved with their address.
+				await serverSessions.save(serverId, answer, origin);
+				// A socket from an earlier pairing was closed for good by the server: start a new one.
+				closeRealtime(serverId);
+			},
+			forgetSession: (serverId) => serverSessions.forget(serverId),
+			addServer: addConfirmed,
+			markPaired,
+			endRemotely: endSessionAt,
+		});
+		if (outcome.kind === "failed") {
+			setStage({
+				kind: "failed",
+				message: outcome.message,
+				...(outcome.retry ? { again: () => void pair({ ...stageNow, pairing: false }) } : {}),
+			});
 			return;
 		}
-		// The tokens go to the keychain before the server is saved with the address they belong to.
-		await serverSessions.save(stageNow.check.info.id, result.answer, stageNow.origin);
-		// A socket from an earlier pairing was closed for good by the server: start a new one.
-		closeRealtime(stageNow.check.info.id);
-		const added = addConfirmed(stageNow.check);
-		if (added.kind === "error") {
-			setStage({ kind: "failed", message: added.message });
-			return;
-		}
-		markPaired(stageNow.check.info.id);
 		void queryClient.invalidateQueries({ queryKey: [stageNow.check.info.id] });
-		setStage({ kind: "paired", name: stageNow.check.info.name });
+		setStage({ kind: "paired", name: outcome.name });
 	}
 
 	function scanAgain() {
@@ -253,8 +242,21 @@ export default function ScanServer() {
 						{stage.message}
 					</Text>
 					<View style={styles.actions}>
-						<Pressable onPress={scanAgain} className="rounded-md bg-surface-accent-soft px-4 py-2">
-							<Text weight="semibold" tone="accent">
+						{stage.again === undefined ? null : (
+							<Pressable
+								onPress={stage.again}
+								className="rounded-md bg-surface-accent-soft px-4 py-2"
+							>
+								<Text weight="semibold" tone="accent">
+									Try again
+								</Text>
+							</Pressable>
+						)}
+						<Pressable
+							onPress={scanAgain}
+							className={`rounded-md px-4 py-2 ${stage.again === undefined ? "bg-surface-accent-soft" : ""}`}
+						>
+							<Text weight="semibold" tone={stage.again === undefined ? "accent" : "body"}>
 								Scan again
 							</Text>
 						</Pressable>

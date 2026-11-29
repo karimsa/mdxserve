@@ -5,7 +5,7 @@ import type { CodeColor, CodeRun } from "@mdxserve/client/document/code-runs";
  * the theme. `plain` is the block's own `text-code-fg`, so a plain run needs no class. Kept in
  * the app, not in @mdxserve/ui, whose sources the web's Tailwind build reads.
  */
-const CODE_COLOR_CLASSES: Readonly<Record<CodeColor, string | null>> = {
+export const CODE_COLOR_CLASSES: Readonly<Record<CodeColor, string | null>> = {
 	plain: null,
 	comment: "text-syntax-comment",
 	punct: "text-syntax-punct",

@@ -8,7 +8,10 @@ import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { FootnoteContext, NodeList, type FootnoteInfo } from "@mdxserve/ui/document/nodes";
 import { SelectableBlockContext } from "@mdxserve/ui/document/text-runs";
 import { Text } from "@mdxserve/ui/primitives/Text";
+import { runsFormats } from "../../modules/selectable-text";
 import { appDocumentEnvironment } from "../document-environment";
+import { CodeSelectionCheck } from "./CodeSelectionCheck";
+import { TableSelectionCheck } from "./TableSelectionCheck";
 import {
 	DocumentSelectionContext,
 	selectableBlock,
@@ -121,9 +124,10 @@ export function SelectionCheck() {
 
 	if (!selectableBlock)
 		return (
-			<Text tone="muted" paragraph={true}>
-				Selectable text needs the development build: this app has no SelectableText module, so
-				documents are drawn with Text and no text can be selected.
+			<Text tone="muted" paragraph={true} testID="selection-check-absent">
+				{runsFormats.native === null
+					? "Selectable text needs the development build: this app has no SelectableText module, so documents are drawn with Text and no text can be selected."
+					: `This development build's SelectableText module reads runs format ${String(runsFormats.native)}, and this JavaScript writes format ${runsFormats.script}: documents are drawn with Text until a new build is installed.`}
 			</Text>
 		);
 
@@ -161,6 +165,11 @@ export function SelectionCheck() {
 							? `Last Comment: heading ${JSON.stringify(anchor.heading)}, quote ${JSON.stringify(anchor.quote)}`
 							: "Select some text and choose Comment: the quote it would store shows here."}
 					</Text>
+					<Text size="sm" testID="selection-check-format">
+						{`Runs format ${runsFormats.script}, read by this build's module.`}
+					</Text>
+					<CodeSelectionCheck />
+					<TableSelectionCheck />
 				</DocumentSelectionContext>
 			</FootnoteContext>
 		</DocumentEnvironmentProvider>

@@ -6,7 +6,7 @@ import { unitFactor } from "./model";
 export type DataTableViewProps = DataTableProps & {
 	/**
 	 * A cell's node in place of its formatted value. On native it must be a `Text` or a `View`,
-	 * and it aligns itself as `CellAlignContext` says.
+	 * and it aligns itself as `CellContext` says.
 	 */
 	renderCell?: (row: number, key: string) => ReactNode;
 	/** A header's node in place of its label. The same rule as `renderCell` holds. */
