@@ -212,6 +212,39 @@ describe.each(["light", "dark"] as const)("a table cell's menu (%s)", (theme) =>
 	});
 });
 
+describe("what a cell's Copy puts on the pasteboard", () => {
+	it("is the header's and the cell's drawn text: a builtin's label, a line break as a new line", async () => {
+		const kbd = {
+			type: "component",
+			id: null,
+			name: "Kbd",
+			props: { children: "Enter" },
+			children: [],
+		};
+		const br = { type: "element", id: null, tag: "br", attrs: {}, children: [] };
+		const table = {
+			type: "table",
+			id: "drawn",
+			persist: false,
+			align: [null],
+			head: [[kbd]],
+			rows: [[[text("Alice"), br, text("Bob")]]],
+		} as unknown as BlockNode;
+		const { copyText } = await draw(documentOf(table));
+		const header = menuOf("Enter");
+		expect(titles(header).slice(0, 3)).toEqual([
+			"Copy: Enter",
+			"Sort Ascending: ",
+			"Sort Descending: ",
+		]);
+		expect(header.props.accessibilityLabel).toBe("Enter column header");
+		await choose(header, "Copy");
+		expect(copyText).toHaveBeenLastCalledWith("Enter");
+		await choose(menuOf("Alice\nBob"), "Copy");
+		expect(copyText).toHaveBeenLastCalledWith("Alice\nBob");
+	});
+});
+
 describe("a table cell menu's actions", () => {
 	it("copies the chosen form, and opens a link through the document's handler", async () => {
 		const { copyText, openLink } = await draw(documentOf(TABLE));

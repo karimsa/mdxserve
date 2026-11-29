@@ -21,6 +21,8 @@ import {
 	hasFilter,
 } from "../data-table/table-state";
 import { useTableState } from "../data-table/useTableState";
+import { FootnoteContext } from "../document/nodes";
+import { visibleText } from "../document/visible-text";
 import { useCopyText } from "../primitives/clipboard";
 import { Pressable } from "../primitives/Pressable";
 import { Text, type TextProps } from "../primitives/Text";
@@ -113,6 +115,7 @@ function TableGrid({
 	// The app's menu on a touch and hold; none on the web and in the tests. The table copies and
 	// sorts; the app opens links and comments.
 	const Menu = useContext(CellMenuContext);
+	const footnotes = useContext(FootnoteContext);
 	const copyText = useCopyText();
 	const perform = (key: string, action: CellMenuAction) => {
 		if (action.kind === "copy") void copyText?.(action.text).catch(() => {});
@@ -207,8 +210,13 @@ function TableGrid({
 							const sorted = state.sort?.key === column.key;
 							const direction = state.sort?.descending ? "descending" : "ascending";
 							const indicator = `${sorted ? (state.sort?.descending ? "↓" : "↑") : ""}${hasFilter(state.filters[column.key]) ? " •" : ""}`;
-							const label = `${column.label} column header${sorted ? `, sorted ${direction}` : ""}`;
 							const headerNode = renderHeader?.(column.key);
+							// What the header draws: a Markdown header's own inline nodes, else the label.
+							const headerNodes = cellNodes(headerNode);
+							const shown = headerNodes
+								? visibleText(headerNodes, footnotes.numbers).trim()
+								: column.label;
+							const label = `${shown || column.label} column header${sorted ? `, sorted ${direction}` : ""}`;
 							const header = (
 								<Pressable
 									key={column.key}
@@ -238,7 +246,7 @@ function TableGrid({
 							);
 							if (!Menu) return header;
 							const items = headerMenuItems(
-								column.label,
+								shown,
 								sorted && state.sort ? { descending: state.sort.descending } : null,
 							);
 							return (
@@ -248,7 +256,7 @@ function TableGrid({
 										label,
 										onActivate: () => setState((previous) => cycleSort(previous, column.key)),
 									}}
-									block={cellNodes(headerNode) ?? undefined}
+									block={headerNodes ?? undefined}
 									items={items}
 									onAction={(action) => perform(column.key, action)}
 								>
@@ -300,7 +308,13 @@ function TableGrid({
 								return (
 									<Menu
 										key={column.key}
-										items={cellMenuItems({ column, value, unit: units[column.key], nodes })}
+										items={cellMenuItems({
+											column,
+											value,
+											unit: units[column.key],
+											nodes,
+											footnotes: footnotes.numbers,
+										})}
 										block={nodes ?? undefined}
 										onAction={(action) => perform(column.key, action)}
 									>

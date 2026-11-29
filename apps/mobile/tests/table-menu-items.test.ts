@@ -150,6 +150,41 @@ describe("cellMenuItems for a Markdown cell", () => {
 		]);
 	});
 
+	it("copies explicit line breaks as new lines, as the cell draws them", () => {
+		const br = { type: "element", id: null, tag: "br", attrs: {}, children: [] };
+		expect(
+			cellMenuItems({
+				column: column("text"),
+				value: "",
+				nodes: [text("Alice"), br as unknown as InlineNode, text("Bob")],
+			})[0].action,
+		).toEqual({ kind: "copy", text: "Alice\nBob" });
+		expect(
+			cellMenuItems({
+				column: column("text"),
+				value: "",
+				nodes: [text("Alice"), { type: "break" }, text("Bob")],
+			})[0].action,
+		).toEqual({ kind: "copy", text: "Alice\nBob" });
+	});
+
+	it("copies a footnote reference as its drawn number", () => {
+		const nodes: InlineNode[] = [text("Cited"), { type: "footnoteReference", label: "a" }];
+		expect(
+			listed(
+				cellMenuItems({
+					column: column("text"),
+					value: "",
+					nodes,
+					footnotes: new Map([["a", 2]]),
+				}),
+			),
+		).toEqual(["Copy: Cited[2]"]);
+		expect(listed(cellMenuItems({ column: column("text"), value: "", nodes }))).toEqual([
+			"Copy: Cited[?]",
+		]);
+	});
+
 	it("offers a typed cell's other forms beside its own text", () => {
 		expect(
 			listed(cellMenuItems({ column: column("percent"), value: 0.125, nodes: [text("12.5%")] })),
@@ -181,5 +216,12 @@ describe("headerMenuItems", () => {
 			["Clear Sort", false],
 		]);
 		expect(headerMenuItems("Count", null)[0].action).toEqual({ kind: "copy", text: "Count" });
+	});
+
+	it("has no Copy for a header that shows no text, and still sorts", () => {
+		expect(headerMenuItems("", null).map((item) => item.title)).toEqual([
+			"Sort Ascending",
+			"Sort Descending",
+		]);
 	});
 });

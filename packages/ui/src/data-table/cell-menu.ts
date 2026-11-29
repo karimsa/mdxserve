@@ -1,6 +1,6 @@
 import { createContext, type ComponentType, type ReactNode } from "react";
 import type { InlineNode } from "@mdxserve/client/document/tree-types";
-import { textOf } from "../document/text-runs";
+import { visibleText } from "../document/visible-text";
 import { formatValue, type Column, type Value } from "./model";
 
 /*
@@ -29,36 +29,6 @@ export interface CellMenuItem {
 	action: CellMenuAction;
 }
 
-/** The text a Markdown cell's `Text` shows for `nodes`: runs of whitespace as one space, code as written. */
-function shownText(nodes: readonly InlineNode[]): string {
-	let text = "";
-	for (const node of nodes) {
-		switch (node.type) {
-			case "text":
-				text += textOf(node.value);
-				break;
-			case "inlineCode":
-				text += node.value;
-				break;
-			case "emphasis":
-			case "strong":
-			case "delete":
-			case "link":
-			case "element":
-				text += shownText(node.children as readonly InlineNode[]);
-				break;
-			case "component":
-				// An inline builtin (`<Kbd children="Enter" />`) draws a string `children` prop.
-				if (node.children.length > 0) text += shownText(node.children as readonly InlineNode[]);
-				else if (typeof node.props.children === "string") text += node.props.children;
-				break;
-			default:
-				break;
-		}
-	}
-	return text;
-}
-
 /** Where a link node goes: a Markdown link's `href`, or an HTML anchor's. */
 function hrefOf(node: InlineNode): string | null {
 	if (node.type === "link") return node.href;
@@ -68,17 +38,21 @@ function hrefOf(node: InlineNode): string | null {
 }
 
 /** Each distinct link in `nodes`, in order, with the text it is drawn with. */
-function linksOf(nodes: readonly InlineNode[], found: { href: string; text: string }[] = []) {
+function linksOf(
+	nodes: readonly InlineNode[],
+	footnotes: ReadonlyMap<string, number>,
+	found: { href: string; text: string }[] = [],
+) {
 	for (const node of nodes) {
 		const href = hrefOf(node);
 		if (href !== null && "children" in node) {
 			if (href !== "" && !found.some((link) => link.href === href))
 				found.push({
 					href,
-					text: shownText(node.children as readonly InlineNode[]).trim() || href,
+					text: visibleText(node.children, footnotes).trim() || href,
 				});
 		} else if ("children" in node && Array.isArray(node.children))
-			linksOf(node.children as readonly InlineNode[], found);
+			linksOf(node.children as readonly InlineNode[], footnotes, found);
 	}
 	return found;
 }
@@ -115,22 +89,25 @@ function rawForms(value: number, column: Column): { title: string; text: string 
 /**
  * The menu of a body cell: Copy (the text the cell shows), the value's other forms where they
  * differ from it (`rawForms`), and Open Link and Copy Link for each link. Empty (no menu) for a cell that shows
- * nothing. `nodes` are a Markdown cell's inline nodes when the cell draws them; `unit` is the
- * unit a time or bytes column is shown in.
+ * nothing. `nodes` are a Markdown cell's inline nodes when the cell draws them, its Copy their
+ * `visibleText` (`footnotes` are the document's footnote numbers); `unit` is the unit a time or
+ * bytes column is shown in.
  */
 export function cellMenuItems({
 	column,
 	value,
 	unit,
 	nodes,
+	footnotes = new Map(),
 }: {
 	column: Column;
 	value: Value;
 	unit?: string;
 	nodes?: readonly InlineNode[] | null;
+	footnotes?: ReadonlyMap<string, number>;
 }): CellMenuItem[] {
 	const shown = (
-		nodes ? shownText(nodes) : value === null ? "" : formatValue(value, column, unit)
+		nodes ? visibleText(nodes, footnotes) : value === null ? "" : formatValue(value, column, unit)
 	).trim();
 	if (shown === "") return [];
 	const items: CellMenuItem[] = [
@@ -147,7 +124,7 @@ export function cellMenuItems({
 			action: { kind: "copy", text: form.text },
 		});
 	}
-	for (const link of nodes ? linksOf(nodes) : []) {
+	for (const link of nodes ? linksOf(nodes, footnotes) : []) {
 		items.push(
 			{
 				title: "Open Link",
@@ -167,15 +144,23 @@ export function cellMenuItems({
 }
 
 /**
- * The menu of a header cell: Copy (the column's name) and the sort orders, the current one
- * checked, with Clear Sort when the column is sorted. A tap still cycles the sort.
+ * The menu of a header cell: Copy (`shown`, the text the header draws; none when that is empty)
+ * and the sort orders, the current one checked, with Clear Sort when the column is sorted. A tap
+ * still cycles the sort.
  */
 export function headerMenuItems(
-	label: string,
+	shown: string,
 	sort: { descending: boolean } | null,
 ): CellMenuItem[] {
-	const items: CellMenuItem[] = [
-		{ title: "Copy", subtitle: label, icon: "doc.on.doc", action: { kind: "copy", text: label } },
+	const items: CellMenuItem[] = [];
+	if (shown !== "")
+		items.push({
+			title: "Copy",
+			subtitle: shown,
+			icon: "doc.on.doc",
+			action: { kind: "copy", text: shown },
+		});
+	items.push(
 		{
 			title: "Sort Ascending",
 			icon: "arrow.up",
@@ -188,7 +173,7 @@ export function headerMenuItems(
 			checked: sort?.descending === true,
 			action: { kind: "sort", descending: true },
 		},
-	];
+	);
 	if (sort !== null)
 		items.push({ title: "Clear Sort", icon: "xmark", action: { kind: "sort", descending: null } });
 	return items;
