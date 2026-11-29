@@ -282,9 +282,11 @@ program
 program
 	.command("pair")
 	.description(
-		"Pair a browser or device with the running server: prints a link that works once, for 10 minutes",
+		"Pair a browser or device with the running server: prints a QR code and a link that work once, for 10 minutes",
 	)
 	.option("--open", "open the link in this computer's default browser instead of printing it")
+	.option("--lan", "use the LAN address even when there is a tailnet one")
+	.option("--force", "print the code even when the terminal looks too small for it")
 	.option("--origin <url>", "the origin the link names, e.g. a reverse proxy's")
 	.option("--name <label>", "what `mdxserve devices` calls the device")
 	.option("--no-wait", "print the link and exit without waiting for the device")
@@ -293,6 +295,8 @@ program
 		async (opts: {
 			open?: boolean;
 			origin?: string;
+			lan?: boolean;
+			force?: boolean;
 			name?: string;
 			wait: boolean;
 			json?: boolean;
@@ -301,10 +305,12 @@ program
 			printOutcome(
 				await runPair(opts, {
 					server: liveServerFrom(serverRegistry),
-					localUrl: () => {
-						const record = serverRegistry.current();
-						return record ? serverBaseUrl(record) : undefined;
-					},
+					record: () => serverRegistry.current(),
+					interfaces: os.networkInterfaces(),
+					terminal: process.stdout.isTTY
+						? { columns: process.stdout.columns, rows: process.stdout.rows }
+						: undefined,
+					color: process.stdout.isTTY === true && !("NO_COLOR" in process.env),
 					open: defaultBrowserOpener(),
 					write: (line) => console.log(line),
 					sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
