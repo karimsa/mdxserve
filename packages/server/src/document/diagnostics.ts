@@ -16,6 +16,9 @@ export const DOCUMENT_DIAGNOSTIC_CODES = [
 	"duplicate-tab-value",
 	"invalid-tab-default",
 	"invalid-tabs-structure",
+	"missing-row-key",
+	"invalid-row-key",
+	"duplicate-row-key",
 ] as const;
 
 type DocumentDiagnosticCode = (typeof DOCUMENT_DIAGNOSTIC_CODES)[number];

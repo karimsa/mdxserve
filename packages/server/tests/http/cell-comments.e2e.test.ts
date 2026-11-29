@@ -20,7 +20,7 @@ function source(rows: [string, string, number][]): string {
 	const data = rows.map(
 		([service, region, cost]) => `{ service: "${service}", region: "${region}", cost: ${cost} }`,
 	);
-	return `# Spend\n\n<DataTable id="costs" columns={${columns}} data={[${data.join(", ")}]} />\n\n| Team | Owner |\n| - | - |\n| Search | Ana |\n`;
+	return `# Spend\n\n<DataTable id="costs" rowKey="service" columns={${columns}} data={[${data.join(", ")}]} />\n\n| Team | Owner |\n| - | - |\n| Search | Ana |\n`;
 }
 
 let root: string;

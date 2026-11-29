@@ -26,6 +26,7 @@ import {
 	type FlowNode,
 	type SectionItem,
 } from "./sections.js";
+import { rowKeyProblems } from "./row-keys.js";
 import type { TableIdentity } from "./table-ids.js";
 import type { BlockNode, ComponentNode, ElementNode, InlineNode, TabNode } from "./schema.js";
 
@@ -430,6 +431,11 @@ export function convertDocument(root: Root, options: ConvertOptions): ConvertRes
 		}
 		if (id !== null && position === "flow") nodeRange(id, node as FlowNode);
 		const props = checkProps(name, attributes, node.position);
+		if (name === "DataTable" && id !== null) {
+			const place = placeOf(attributes.get("rowKey")?.position ?? node.position);
+			for (const problem of rowKeyProblems(id, props))
+				report({ ...problem, component: name, prop: "rowKey", ...place });
+		}
 		// Screenshot's `src` resolves like a Markdown image.
 		if (name === "Screenshot" && typeof props.src === "string") props.src = resolveAsset(props.src);
 		return { type: "component", id, name, props, children: jsxChildren(node, scope, position) };

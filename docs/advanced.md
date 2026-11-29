@@ -148,7 +148,8 @@ anchor:
 | `context[].column`, `.value` | 1 to 80 and up to 80 characters; `value` is absent on a header |
 
 A Markdown table's id is the `markdown-table-v2-…` id it has in the document tree, and a row's
-id is the text of its leftmost cell (a `DataTable`'s first column). The cell is found by its
+id is the text of its leftmost cell. A `DataTable` row's id is the value of the field its
+`rowKey` prop names, which may be a field no column shows, or of its first column without one. The cell is found by its
 row's id (rows with the same id are told apart by occurrence, value and context), then, when the
 id was edited, by the closest row whose id, value and context all still agree; a column by its
 key, then its label, then its position. A thread whose cell is not found shows on the table, and
@@ -564,6 +565,16 @@ Each break of these rules is an `error` that names the fix, and the document sti
 | `duplicate-tab-value`       | Two tabs with the same `value` in one `Tabs`                                                                | The later tab, with a generated value                  |
 | `invalid-tab-default`       | A `defaultValue` that matches no tab                                                                        | The first tab selected                                 |
 | `invalid-tabs-structure`    | Content directly inside `Tabs` that is not a `Tab`, a `Tab` outside `Tabs`, or `Tabs` inside a line of text | The content: before the tabs, or in place without tabs |
+
+A `DataTable` names the data field that identifies each row with `rowKey`
+(`rowKey="service"`), so a comment on one of its cells stays on its row when rows are added,
+removed or reordered. These are warnings, and the table renders as before:
+
+| Code                | Raised for                                                                                                   | What happens                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `missing-row-key`   | A `DataTable` with no `rowKey`                                                                               | Rows are identified by the first column                                              |
+| `invalid-row-key`   | A row with no value for `rowKey` (missing, `null` or empty), or a `rowKey` that names no column and no field | Those rows have an empty id; a key that names nothing falls back to the first column |
+| `duplicate-row-key` | Two rows with the same `rowKey` value                                                                        | They are told apart by their order and other cells                                   |
 
 The result also carries `hints`: an array of advisory strings that never affect `ok`. Today
 there is one — a Markdown image whose alt text or path mentions "screen" is probably a

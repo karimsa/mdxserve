@@ -175,10 +175,17 @@ Check `mdxserve components show DataTable` before first use. Supply a stable, de
 `id` unique within the document, and preserve it when updating data. Sorting, filters, and
 unit preferences are saved locally under the document and ID. Give columns stable unique
 `key` values; row objects use those keys. Missing values use `null`, never an invented zero.
+Set `rowKey` to the key of the field whose value identifies each row, unique and never empty
+(`rowKey="endpoint"`); it may be a field no column shows, such as `id`. A comment on a cell is
+found again by its row's key, so keep a row's key when you edit the row, and do not use a
+running number that you would renumber. Without `rowKey` the first column is used and
+`validate` warns (`missing-row-key`); `invalid-row-key` (a row with no value, or a key that
+names nothing) and `duplicate-row-key` (two rows with the same value) are warnings too.
 
 ```mdx
 <DataTable
   id="endpoint-performance"
+  rowKey="endpoint"
   caption="Endpoint performance"
   columns={[
     { key: "endpoint", label: "Endpoint", type: "text" },
@@ -313,7 +320,8 @@ comments:
           value: "12000"
   ```
 
-  A row's id is the text of its leftmost cell (a `DataTable`'s first column). Prefer `cell` for
+  A row's id is the value of a `DataTable`'s `rowKey` field (its first column without one), or
+  the text of a Markdown table row's leftmost cell. Prefer `cell` for
   a comment on a table cell: it follows the row when rows move. When you repair a cell thread,
   update `row.id`, `context` and the value in `block` and `quote`; when you repair a text
   anchor that sits in a table cell, you may convert it to this form. Never change a `cell`
@@ -342,7 +350,8 @@ the document-rule errors above such as `esm-not-supported`, `non-literal-express
 `unknown-component` and `unsupported-attribute`, `invalid-prop` for a prop value of the wrong
 type, the id errors `missing-id`, `invalid-id`, `duplicate-id`, `id-conflicts-with-heading`,
 `duplicate-heading`, `duplicate-tab-value`, `invalid-tab-default` and `invalid-tabs-structure`) and
-any `unknown-prop` warning where a real prop was intended, then re-run until the first line is `OK` with only intended warnings. The
+any `unknown-prop` warning where a real prop was intended, and the `DataTable` row key warnings
+`missing-row-key`, `invalid-row-key` and `duplicate-row-key`, then re-run until the first line is `OK` with only intended warnings. The
 exit code is 1 when any error was reported. A syntax error shows its whole `#`/`##` section as
 source instead of content, and the other errors silently drop what they name — invisible until
 a human opens the page — so this is not optional.
