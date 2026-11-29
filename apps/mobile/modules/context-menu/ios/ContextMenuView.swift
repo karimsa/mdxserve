@@ -88,19 +88,27 @@ final class ContextMenuView: ExpoView, UIContextMenuInteractionDelegate {
   }
 
   private func menu() -> UIMenu {
-    UIMenu(
-      children: items.map { item in
-        let action = UIAction(
-          title: item.title,
-          image: item.icon.flatMap { UIImage(systemName: $0) },
-          state: item.checked == true ? .on : .off
-        ) { [weak self] _ in
-          self?.onAction(["id": item.id])
-        }
-        action.subtitle = item.subtitle
-        return action
-      }
-    )
+    UIMenu(children: items.map(element))
+  }
+
+  /// An item as the menu draws it: an action, or a submenu (the system's nested presentation) of
+  /// its `children`.
+  private func element(_ item: MenuItem) -> UIMenuElement {
+    let image = item.icon.flatMap { UIImage(systemName: $0) }
+    if let children = item.children, !children.isEmpty {
+      let submenu = UIMenu(title: item.title, image: image, children: children.map(element))
+      submenu.subtitle = item.subtitle
+      return submenu
+    }
+    let action = UIAction(
+      title: item.title,
+      image: image,
+      state: item.checked == true ? .on : .off
+    ) { [weak self] _ in
+      self?.onAction(["id": item.id])
+    }
+    action.subtitle = item.subtitle
+    return action
   }
 
   // A press released before the menu presents would still be a tap to React Native (a link in
