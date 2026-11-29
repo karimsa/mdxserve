@@ -65,7 +65,7 @@ it("drops a connection when its auth token expires", async () => {
 	// A clock one second short of the token lifetime, so the token expires a second from now.
 	const clock = testClock(Math.floor(Date.now() / 1000) - 3599);
 	const { auth } = testAuth({ clock });
-	const { redeemed } = pairDevice(auth);
+	const { redeemed } = await pairDevice(auth);
 	const open = await start(auth);
 	const socket = open({ token: redeemed.authToken });
 	await connected(socket);
@@ -79,7 +79,7 @@ const realClock = () => testClock(Math.floor(Date.now() / 1000));
 
 it("drops every connection when the key rotates, and refuses the old token after", async () => {
 	const { auth } = testAuth({ clock: realClock() });
-	const { redeemed } = pairDevice(auth);
+	const { redeemed } = await pairDevice(auth);
 	const open = await start(auth);
 	const first = open({ cookie: redeemed.authToken });
 	const second = open({ token: redeemed.authToken });
@@ -98,8 +98,8 @@ it("drops every connection when the key rotates, and refuses the old token after
 
 it("keeps other sessions connected when one is unpaired", async () => {
 	const { auth } = testAuth({ clock: realClock() });
-	const one = pairDevice(auth).redeemed;
-	const two = pairDevice(auth).redeemed;
+	const one = (await pairDevice(auth)).redeemed;
+	const two = (await pairDevice(auth)).redeemed;
 	const open = await start(auth);
 	const kept = open({ token: two.authToken });
 	const dropped = open({ token: one.authToken });
@@ -116,7 +116,7 @@ it("keeps a connection whose token expires further ahead than a timer can hold",
 	const { auth } = testAuth({
 		clock: testClock(Math.floor(Date.now() / 1000) + 10 * 86_400 * 365),
 	});
-	const { redeemed } = pairDevice(auth);
+	const { redeemed } = await pairDevice(auth);
 	const open = await start(auth);
 	const socket = open({ token: redeemed.authToken });
 	await connected(socket);

@@ -42,7 +42,7 @@ export class CliCredentials {
 		const now = this.now();
 		const cached = this.tokens.get(index);
 		if (cached && cached.exp - now >= RESIGN_BELOW_SECONDS) return cached.token;
-		const token = mintCliToken(key, now);
+		const token = await mintCliToken(key, now);
 		this.tokens.set(index, { token, exp: now + CLI_TOKEN_SECONDS });
 		return token;
 	}

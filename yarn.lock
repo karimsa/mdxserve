@@ -2785,6 +2785,7 @@ __metadata:
     fast-check: "npm:4.9.0"
     github-slugger: "npm:2.0.0"
     hast-util-to-html: "npm:9.0.5"
+    jose: "npm:6.2.18"
     jsdom: "npm:27.4.0"
     lockfile: "npm:1.0.4"
     mdast-util-from-markdown: "npm:2.0.3"
@@ -10492,6 +10493,13 @@ __metadata:
   bin:
     jiti: lib/jiti-cli.mjs
   checksum: 10c0/1b1e2310a490dce1aeea3da5f5dfe18273516c20ce48be2e98eb8ea452d5f3dcc8fd0cfd6d28b4052a24c5dbab6e3089b2d7e79f0bce7915b10d750929563c42
+  languageName: node
+  linkType: hard
+
+"jose@npm:6.2.18":
+  version: 6.2.18
+  resolution: "jose@npm:6.2.18"
+  checksum: 10c0/95144c43dfa0c8206f13f8133ed74ba9106785df81c864d6399af06616ad8fdbdc18937109aac099f560f6159aaf2fe2fca3984a6629c899af396a1e9986008d
   languageName: node
   linkType: hard
 

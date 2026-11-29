@@ -3,19 +3,19 @@ import { generateSigningKey, sign, verify, mintCliToken } from "../../src/auth/j
 import { AuthService } from "../../src/auth/service.js";
 import { memorySessionStore, pairDevice, testAuth, testClock } from "../helpers/auth.js";
 
-function claimsOf(token: string, key: Parameters<typeof verify>[0], now: number) {
-	const verified = verify(key, token, now);
+async function claimsOf(token: string, key: Parameters<typeof verify>[0], now: number) {
+	const verified = await verify(key, token, now);
 	if (verified.kind !== "ok") throw new Error(`token ${verified.kind}`);
 	return verified.claims;
 }
 
 describe("pairing", () => {
-	it("issues a pair of gen 0 tokens that expire 1 hour and 24 hours after issue (P3, P4)", () => {
+	it("issues a pair of gen 0 tokens that expire 1 hour and 24 hours after issue (P3, P4)", async () => {
 		const { auth, key, clock } = testAuth();
-		const pairing = auth.createPairing("Phone");
+		const pairing = await auth.createPairing("Phone");
 		if (pairing.kind !== "ok") throw new Error();
-		const authClaims = claimsOf(pairing.authToken, key, clock.now());
-		const refreshClaims = claimsOf(pairing.refreshToken, key, clock.now());
+		const authClaims = await claimsOf(pairing.authToken, key, clock.now());
+		const refreshClaims = await claimsOf(pairing.refreshToken, key, clock.now());
 		expect(authClaims).toMatchObject({ use: "a", gen: 0, sid: pairing.sessionId });
 		expect(authClaims.exp - authClaims.iat).toBe(3600);
 		expect(refreshClaims).toMatchObject({ use: "r", gen: 0, sid: pairing.sessionId });
@@ -24,13 +24,16 @@ describe("pairing", () => {
 		expect(auth.pairingStatus(pairing.sessionId)).toEqual({ state: "pending", label: "Phone" });
 	});
 
-	it("redeems once: the second redeem of the same link is used (P10)", () => {
+	it("redeems once: the second redeem of the same link is used (P10)", async () => {
 		const { auth, key, clock } = testAuth();
-		const { pairing, redeemed } = pairDevice(auth);
+		const { pairing, redeemed } = await pairDevice(auth);
 		expect(redeemed.authTokenExpiresIn).toBe(3600);
 		expect(redeemed.refreshTokenExpiresIn).toBe(86_400);
-		expect(claimsOf(redeemed.authToken, key, clock.now())).toMatchObject({ use: "a", gen: 1 });
-		const again = auth.redeem({
+		expect(await claimsOf(redeemed.authToken, key, clock.now())).toMatchObject({
+			use: "a",
+			gen: 1,
+		});
+		const again = await auth.redeem({
 			authToken: pairing.authToken,
 			refreshToken: pairing.refreshToken,
 			transport: "body",
@@ -43,12 +46,12 @@ describe("pairing", () => {
 		});
 	});
 
-	it("refuses a link 10 minutes after it was issued (P11), and reports it expired", () => {
+	it("refuses a link 10 minutes after it was issued (P11), and reports it expired", async () => {
 		const { auth, clock } = testAuth();
-		const pairing = auth.createPairing();
+		const pairing = await auth.createPairing();
 		if (pairing.kind !== "ok") throw new Error();
 		clock.advance(600);
-		const result = auth.redeem({
+		const result = await auth.redeem({
 			authToken: pairing.authToken,
 			refreshToken: pairing.refreshToken,
 			transport: "cookie",
@@ -57,94 +60,106 @@ describe("pairing", () => {
 		expect(auth.pairingStatus(pairing.sessionId)).toEqual({ state: "expired" });
 	});
 
-	it("redeems a link one second before its window ends", () => {
+	it("redeems a link one second before its window ends", async () => {
 		const { auth, clock } = testAuth();
-		const pairing = auth.createPairing();
+		const pairing = await auth.createPairing();
 		if (pairing.kind !== "ok") throw new Error();
 		clock.advance(599);
 		expect(
-			auth.redeem({
-				authToken: pairing.authToken,
-				refreshToken: pairing.refreshToken,
-				transport: "cookie",
-			}).kind,
+			(
+				await auth.redeem({
+					authToken: pairing.authToken,
+					refreshToken: pairing.refreshToken,
+					transport: "cookie",
+				})
+			).kind,
 		).toBe("ok");
 	});
 
-	it("refuses two tokens of different pairings, tokens of another key and swapped tokens", () => {
+	it("refuses two tokens of different pairings, tokens of another key and swapped tokens", async () => {
 		const { auth } = testAuth();
-		const first = auth.createPairing();
-		const second = auth.createPairing();
+		const first = await auth.createPairing();
+		const second = await auth.createPairing();
 		if (first.kind !== "ok" || second.kind !== "ok") throw new Error();
 		expect(
-			auth.redeem({
-				authToken: first.authToken,
-				refreshToken: second.refreshToken,
-				transport: "body",
-			}).kind,
+			(
+				await auth.redeem({
+					authToken: first.authToken,
+					refreshToken: second.refreshToken,
+					transport: "body",
+				})
+			).kind,
 		).toBe("invalid");
 		expect(
-			auth.redeem({
-				authToken: first.refreshToken,
-				refreshToken: first.authToken,
-				transport: "body",
-			}).kind,
+			(
+				await auth.redeem({
+					authToken: first.refreshToken,
+					refreshToken: first.authToken,
+					transport: "body",
+				})
+			).kind,
 		).toBe("invalid");
-		const foreign = testAuth().auth.createPairing();
+		const foreign = await testAuth().auth.createPairing();
 		if (foreign.kind !== "ok") throw new Error();
 		expect(
-			auth.redeem({
-				authToken: foreign.authToken,
-				refreshToken: foreign.refreshToken,
-				transport: "body",
-			}).kind,
+			(
+				await auth.redeem({
+					authToken: foreign.authToken,
+					refreshToken: foreign.refreshToken,
+					transport: "body",
+				})
+			).kind,
 		).toBe("invalid");
 		// Both still redeem afterwards: a failed attempt spends nothing.
 		expect(
-			auth.redeem({
-				authToken: first.authToken,
-				refreshToken: first.refreshToken,
-				transport: "body",
-			}).kind,
+			(
+				await auth.redeem({
+					authToken: first.authToken,
+					refreshToken: first.refreshToken,
+					transport: "body",
+				})
+			).kind,
 		).toBe("ok");
 	});
 
-	it("refuses a session's own gen 1 tokens as a pairing", () => {
+	it("refuses a session's own gen 1 tokens as a pairing", async () => {
 		const { auth } = testAuth();
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		expect(
-			auth.redeem({
-				authToken: redeemed.authToken,
-				refreshToken: redeemed.refreshToken,
-				transport: "body",
-			}).kind,
+			(
+				await auth.redeem({
+					authToken: redeemed.authToken,
+					refreshToken: redeemed.refreshToken,
+					transport: "body",
+				})
+			).kind,
 		).toBe("invalid");
 	});
 
-	it("names a browser from the device name it is given, unless the operator named it", () => {
+	it("names a browser from the device name it is given, unless the operator named it", async () => {
 		const { auth } = testAuth();
-		const unnamed = auth.createPairing();
-		const named = auth.createPairing("Kitchen iPad");
+		const unnamed = await auth.createPairing();
+		const named = await auth.createPairing("Kitchen iPad");
 		if (unnamed.kind !== "ok" || named.kind !== "ok") throw new Error();
-		auth.redeem({ ...unnamed, deviceName: "Safari on Mac", transport: "cookie" });
-		auth.redeem({ ...named, deviceName: "Safari on iPad", transport: "cookie" });
+		await auth.redeem({ ...unnamed, deviceName: "Safari on Mac", transport: "cookie" });
+		await auth.redeem({ ...named, deviceName: "Safari on iPad", transport: "cookie" });
 		expect(auth.list().map((session) => session.label)).toEqual(["Safari on Mac", "Kitchen iPad"]);
 	});
 
-	it("stops at 8 waiting pairings", () => {
+	it("stops at 8 waiting pairings", async () => {
 		const { auth } = testAuth();
-		for (let index = 0; index < 8; index += 1) expect(auth.createPairing().kind).toBe("ok");
-		expect(auth.createPairing().kind).toBe("too-many");
+		for (let index = 0; index < 8; index += 1) expect((await auth.createPairing()).kind).toBe("ok");
+		expect((await auth.createPairing()).kind).toBe("too-many");
 	});
 });
 
 describe("authenticate", () => {
-	it("accepts a session's auth token from a cookie, a header or a socket", () => {
+	it("accepts a session's auth token from a cookie, a header or a socket", async () => {
 		const { auth } = testAuth();
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		for (const via of ["cookie", "header", "socket"] as const) {
 			expect(
-				auth.authenticate({ token: redeemed.authToken, via }, { sameMachine: false }),
+				await auth.authenticate({ token: redeemed.authToken, via }, { sameMachine: false }),
 			).toMatchObject({
 				kind: "session",
 				sessionId: redeemed.sessionId,
@@ -153,59 +168,65 @@ describe("authenticate", () => {
 		}
 	});
 
-	it("refuses a pairing link's tokens and a refresh token as an auth token", () => {
+	it("refuses a pairing link's tokens and a refresh token as an auth token", async () => {
 		const { auth } = testAuth();
-		const pairing = auth.createPairing();
+		const pairing = await auth.createPairing();
 		if (pairing.kind !== "ok") throw new Error();
 		expect(
-			auth.authenticate({ token: pairing.authToken, via: "header" }, { sameMachine: true }),
+			await auth.authenticate({ token: pairing.authToken, via: "header" }, { sameMachine: true }),
 		).toEqual({ kind: "anonymous", reason: "invalid" });
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		expect(
-			auth.authenticate({ token: redeemed.refreshToken, via: "cookie" }, { sameMachine: true }),
+			await auth.authenticate(
+				{ token: redeemed.refreshToken, via: "cookie" },
+				{ sameMachine: true },
+			),
 		).toEqual({ kind: "anonymous", reason: "invalid" });
 	});
 
-	it("says missing, expired and ended", () => {
+	it("says missing, expired and ended", async () => {
 		const { auth, clock } = testAuth();
-		const { redeemed } = pairDevice(auth);
-		expect(auth.authenticate(undefined, { sameMachine: true })).toEqual({
+		const { redeemed } = await pairDevice(auth);
+		expect(await auth.authenticate(undefined, { sameMachine: true })).toEqual({
 			kind: "anonymous",
 			reason: "missing",
 		});
 		clock.advance(3600);
 		expect(
-			auth.authenticate({ token: redeemed.authToken, via: "cookie" }, { sameMachine: false }),
+			await auth.authenticate({ token: redeemed.authToken, via: "cookie" }, { sameMachine: false }),
 		).toEqual({ kind: "anonymous", reason: "expired" });
-		const refreshed = auth.refresh(redeemed.refreshToken);
+		const refreshed = await auth.refresh(redeemed.refreshToken);
 		if (refreshed.kind !== "ok") throw new Error();
 		auth.end(redeemed.sessionId);
 		expect(
-			auth.authenticate({ token: refreshed.authToken, via: "cookie" }, { sameMachine: false }),
+			await auth.authenticate(
+				{ token: refreshed.authToken, via: "cookie" },
+				{ sameMachine: false },
+			),
 		).toEqual({ kind: "anonymous", reason: "ended" });
 	});
 
-	it("accepts a CLI token only from the Authorization header on a same-machine connection", () => {
+	it("accepts a CLI token only from the Authorization header on a same-machine connection", async () => {
 		const { auth, key, clock } = testAuth();
-		const token = mintCliToken(key, clock.now());
-		expect(auth.authenticate({ token, via: "header" }, { sameMachine: true })).toEqual({
+		const token = await mintCliToken(key, clock.now());
+		expect(await auth.authenticate({ token, via: "header" }, { sameMachine: true })).toEqual({
 			kind: "cli",
 		});
-		expect(auth.authenticate({ token, via: "header" }, { sameMachine: false }).kind).toBe(
+		expect((await auth.authenticate({ token, via: "header" }, { sameMachine: false })).kind).toBe(
 			"anonymous",
 		);
-		expect(auth.authenticate({ token, via: "cookie" }, { sameMachine: true }).kind).toBe(
+		expect((await auth.authenticate({ token, via: "cookie" }, { sameMachine: true })).kind).toBe(
 			"anonymous",
 		);
-		expect(auth.authenticate({ token, via: "socket" }, { sameMachine: true }).kind).toBe(
+		expect((await auth.authenticate({ token, via: "socket" }, { sameMachine: true })).kind).toBe(
 			"anonymous",
 		);
-		const longLived = sign(key, { use: "c", iat: clock.now(), exp: clock.now() + 3600 });
-		expect(auth.authenticate({ token: longLived, via: "header" }, { sameMachine: true }).kind).toBe(
-			"anonymous",
-		);
+		const longLived = await sign(key, { use: "c", iat: clock.now(), exp: clock.now() + 3600 });
+		expect(
+			(await auth.authenticate({ token: longLived, via: "header" }, { sameMachine: true })).kind,
+		).toBe("anonymous");
 		clock.advance(60);
-		expect(auth.authenticate({ token, via: "header" }, { sameMachine: true })).toEqual({
+		expect(await auth.authenticate({ token, via: "header" }, { sameMachine: true })).toEqual({
 			kind: "anonymous",
 			reason: "expired",
 		});
@@ -213,60 +234,60 @@ describe("authenticate", () => {
 });
 
 describe("refresh", () => {
-	it("returns a new 1 hour auth token and the same refresh token (fixed refresh, R1)", () => {
+	it("returns a new 1 hour auth token and the same refresh token (fixed refresh, R1)", async () => {
 		const { auth, key, clock } = testAuth();
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		clock.advance(3700);
-		const refreshed = auth.refresh(redeemed.refreshToken);
+		const refreshed = await auth.refresh(redeemed.refreshToken);
 		if (refreshed.kind !== "ok") throw new Error(refreshed.kind);
 		expect(refreshed.refreshToken).toBe(redeemed.refreshToken);
 		expect(refreshed.authTokenExpiresIn).toBe(3600);
 		expect(refreshed.refreshTokenExpiresIn).toBe(86_400 - 3700);
-		const claims = claimsOf(refreshed.authToken, key, clock.now());
+		const claims = await claimsOf(refreshed.authToken, key, clock.now());
 		expect(claims.exp - claims.iat).toBe(3600);
 		expect(auth.list()[0].lastRefreshAt).toBe(clock.now());
 	});
 
-	it("never issues an auth token past the refresh token's expiry, and ends 24 hours after pairing", () => {
+	it("never issues an auth token past the refresh token's expiry, and ends 24 hours after pairing", async () => {
 		const { auth, clock } = testAuth();
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		clock.advance(86_400 - 600);
-		const refreshed = auth.refresh(redeemed.refreshToken);
+		const refreshed = await auth.refresh(redeemed.refreshToken);
 		if (refreshed.kind !== "ok") throw new Error();
 		expect(refreshed.authTokenExpiresIn).toBe(600);
 		clock.advance(600);
-		expect(auth.refresh(redeemed.refreshToken).kind).toBe("unauthorized");
+		expect((await auth.refresh(redeemed.refreshToken)).kind).toBe("unauthorized");
 		expect(auth.list()).toEqual([]);
 	});
 
-	it("refuses an auth token, a pairing link's refresh token and an ended session's token", () => {
+	it("refuses an auth token, a pairing link's refresh token and an ended session's token", async () => {
 		const { auth } = testAuth();
-		const pairing = auth.createPairing();
+		const pairing = await auth.createPairing();
 		if (pairing.kind !== "ok") throw new Error();
-		expect(auth.refresh(pairing.refreshToken).kind).toBe("unauthorized");
-		const { redeemed } = pairDevice(auth);
-		expect(auth.refresh(redeemed.authToken).kind).toBe("unauthorized");
+		expect((await auth.refresh(pairing.refreshToken)).kind).toBe("unauthorized");
+		const { redeemed } = await pairDevice(auth);
+		expect((await auth.refresh(redeemed.authToken)).kind).toBe("unauthorized");
 		auth.revoke("all");
-		expect(auth.refresh(redeemed.refreshToken).kind).toBe("unauthorized");
+		expect((await auth.refresh(redeemed.refreshToken)).kind).toBe("unauthorized");
 	});
 
 	describe("sliding refresh", () => {
-		it("rotates the refresh token, accepts the old one for 60 seconds and ends the session on reuse after", () => {
+		it("rotates the refresh token, accepts the old one for 60 seconds and ends the session on reuse after", async () => {
 			const { auth, clock } = testAuth({ slides: true });
 			const ended = vi.fn();
 			auth.onSessionEnded(ended);
-			const { redeemed } = pairDevice(auth);
+			const { redeemed } = await pairDevice(auth);
 			clock.advance(100);
-			const first = auth.refresh(redeemed.refreshToken);
+			const first = await auth.refresh(redeemed.refreshToken);
 			if (first.kind !== "ok") throw new Error();
 			expect(first.refreshToken).not.toBe(redeemed.refreshToken);
 			expect(first.refreshTokenExpiresIn).toBe(86_400);
 			clock.advance(30);
-			expect(auth.refresh(redeemed.refreshToken).kind).toBe("ok");
+			expect((await auth.refresh(redeemed.refreshToken)).kind).toBe("ok");
 			clock.advance(31);
-			expect(auth.refresh(redeemed.refreshToken).kind).toBe("unauthorized");
+			expect((await auth.refresh(redeemed.refreshToken)).kind).toBe("unauthorized");
 			expect(ended).toHaveBeenCalledWith(redeemed.sessionId);
-			expect(auth.refresh(first.refreshToken).kind).toBe("unauthorized");
+			expect((await auth.refresh(first.refreshToken)).kind).toBe("unauthorized");
 		});
 	});
 });
@@ -276,9 +297,9 @@ describe("ending sessions", () => {
 		const { auth } = testAuth();
 		const ended: string[] = [];
 		auth.onSessionEnded((id) => ended.push(id));
-		const one = pairDevice(auth).redeemed.sessionId;
-		const two = pairDevice(auth).redeemed.sessionId;
-		const three = pairDevice(auth).redeemed.sessionId;
+		const one = (await pairDevice(auth)).redeemed.sessionId;
+		const two = (await pairDevice(auth)).redeemed.sessionId;
+		const three = (await pairDevice(auth)).redeemed.sessionId;
 		expect(auth.revoke(new Set([one, "AAAAAAAAAAAAAAAA"]))).toEqual({ ended: [one] });
 		expect(auth.end(two)).toEqual({ ended: true });
 		expect(auth.end(two)).toEqual({ ended: false });
@@ -289,14 +310,15 @@ describe("ending sessions", () => {
 
 	it("rotation replaces the key so old tokens fail, and keeps the old key when the new one cannot be kept", async () => {
 		const { auth, persisted } = testAuth();
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		const oldKid = auth.keyId();
 		const rotated = await auth.rotateKey();
 		if (rotated.kind !== "ok") throw new Error();
 		expect(rotated.keyId).not.toBe(oldKid);
 		expect(persisted).toHaveLength(1);
 		expect(
-			auth.authenticate({ token: redeemed.authToken, via: "header" }, { sameMachine: true }).kind,
+			(await auth.authenticate({ token: redeemed.authToken, via: "header" }, { sameMachine: true }))
+				.kind,
 		).toBe("anonymous");
 
 		const failing = new AuthService({
@@ -311,33 +333,37 @@ describe("ending sessions", () => {
 });
 
 describe("the session list", () => {
-	it("survives a restart with the same key and store (R4)", () => {
+	it("survives a restart with the same key and store (R4)", async () => {
 		const sessions = memorySessionStore();
 		const key = generateSigningKey();
 		const clock = testClock();
 		const first = testAuth({ key, sessions, clock });
-		const { redeemed } = pairDevice(first.auth);
+		const { redeemed } = await pairDevice(first.auth);
 		const second = testAuth({ key, sessions, clock });
 		expect(
-			second.auth.authenticate({ token: redeemed.authToken, via: "cookie" }, { sameMachine: false })
-				.kind,
+			(
+				await second.auth.authenticate(
+					{ token: redeemed.authToken, via: "cookie" },
+					{ sameMachine: false },
+				)
+			).kind,
 		).toBe("session");
-		expect(second.auth.refresh(redeemed.refreshToken).kind).toBe("ok");
+		expect((await second.auth.refresh(redeemed.refreshToken)).kind).toBe("ok");
 	});
 
-	it("keeps one list per key", () => {
+	it("keeps one list per key", async () => {
 		const sessions = memorySessionStore();
 		const first = testAuth({ sessions });
-		pairDevice(first.auth);
+		await pairDevice(first.auth);
 		const other = testAuth({ sessions });
 		expect(other.auth.list()).toEqual([]);
 		expect(sessions.lists.get(first.key.kid)).toHaveLength(1);
 	});
 
-	it("holds no token and no key", () => {
+	it("holds no token and no key", async () => {
 		const sessions = memorySessionStore();
 		const { auth, key } = testAuth({ sessions });
-		const { pairing, redeemed } = pairDevice(auth);
+		const { pairing, redeemed } = await pairDevice(auth);
 		const saved = JSON.stringify([...sessions.lists.values()]);
 		for (const token of [
 			pairing.authToken,
@@ -352,10 +378,10 @@ describe("the session list", () => {
 		);
 	});
 
-	it("drops pairings past their window and sessions past their refresh expiry", () => {
+	it("drops pairings past their window and sessions past their refresh expiry", async () => {
 		const { auth, clock } = testAuth();
-		auth.createPairing();
-		pairDevice(auth);
+		await auth.createPairing();
+		await pairDevice(auth);
 		clock.advance(601);
 		auth.prune();
 		expect(auth.list().map((session) => session.state)).toEqual(["active"]);

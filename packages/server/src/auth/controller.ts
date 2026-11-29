@@ -43,8 +43,8 @@ const redeemPairing = openProcedure(
 		}),
 	)
 	.output(redeemPairingResultSchema)
-	.mutation(({ ctx, input }) => {
-		const result = authOf(ctx).redeem({
+	.mutation(async ({ ctx, input }) => {
+		const result = await authOf(ctx).redeem({
 			authToken: input.authToken,
 			refreshToken: input.refreshToken,
 			deviceName:
@@ -89,11 +89,11 @@ const refreshSession = openProcedure(
 	// with an input parser refuses.
 	.input(z.object({ refreshToken: tokenStringSchema.optional() }))
 	.output(refreshSessionResultSchema)
-	.mutation(({ ctx, input }) => {
+	.mutation(async ({ ctx, input }) => {
 		const auth = authOf(ctx);
 		const fromBody = input.refreshToken;
 		const token = fromBody ?? ctx.cookies.refreshToken();
-		const result = token === undefined ? undefined : auth.refresh(token);
+		const result = token === undefined ? undefined : await auth.refresh(token);
 		if (!result || result.kind !== "ok") {
 			if (fromBody === undefined) ctx.cookies.clear();
 			throw new TRPCError({
@@ -136,8 +136,8 @@ const createPairing = cliProcedure(
 			expiresInSeconds: z.number().int().positive(),
 		}),
 	)
-	.mutation(({ ctx, input }) => {
-		const result = authOf(ctx).createPairing(input.label);
+	.mutation(async ({ ctx, input }) => {
+		const result = await authOf(ctx).createPairing(input.label);
 		if (result.kind === "too-many")
 			throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: result.message });
 		return {

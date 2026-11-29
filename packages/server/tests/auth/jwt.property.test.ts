@@ -4,7 +4,7 @@ import {
 	constantFrom,
 	integer,
 	oneof,
-	property,
+	asyncProperty,
 	record,
 	stringMatching,
 	nat,
@@ -29,36 +29,39 @@ const claimsArbitrary = oneof(
 	times.map((span): TokenClaims => ({ use: "c", ...span })),
 );
 
-it("verify(sign(claims)) returns the claims while the token is live", () => {
-	assert(
-		property(claimsArbitrary, (claims) => {
-			expect(verify(key, sign(key, claims), claims.iat)).toEqual({ kind: "ok", claims });
+it("verify(sign(claims)) returns the claims while the token is live", async () => {
+	await assert(
+		asyncProperty(claimsArbitrary, async (claims) => {
+			expect(await verify(key, await sign(key, claims), claims.iat)).toEqual({
+				kind: "ok",
+				claims,
+			});
 		}),
 	);
 });
 
-it("a token with any one character changed never verifies", () => {
-	assert(
-		property(
+it("a token with any one character changed never verifies", async () => {
+	await assert(
+		asyncProperty(
 			claimsArbitrary,
 			nat(),
 			constantFrom(..."ABCabc012_-."),
-			(claims, position, replacement) => {
-				const token = sign(key, claims);
+			async (claims, position, replacement) => {
+				const token = await sign(key, claims);
 				const index = position % token.length;
 				if (token[index] === replacement) return;
 				const changed = token.slice(0, index) + replacement + token.slice(index + 1);
-				expect(verify(key, changed, claims.iat).kind).toBe("invalid");
+				expect((await verify(key, changed, claims.iat)).kind).toBe("invalid");
 			},
 		),
 	);
 });
 
-it("a token never verifies under another key", () => {
-	assert(
-		property(claimsArbitrary, constantFrom(...otherKeys), (claims, other) => {
-			expect(verify(other, sign(key, claims), claims.iat).kind).toBe("invalid");
-			expect(verify(key, sign(other, claims), claims.iat).kind).toBe("invalid");
+it("a token never verifies under another key", async () => {
+	await assert(
+		asyncProperty(claimsArbitrary, constantFrom(...otherKeys), async (claims, other) => {
+			expect((await verify(other, await sign(key, claims), claims.iat)).kind).toBe("invalid");
+			expect((await verify(key, await sign(other, claims), claims.iat)).kind).toBe("invalid");
 		}),
 	);
 });

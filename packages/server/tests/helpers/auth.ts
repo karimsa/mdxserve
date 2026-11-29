@@ -88,10 +88,10 @@ export function testAuth(
 }
 
 /** Pair a device: create a pairing and redeem it, returning the device's own tokens. */
-export function pairDevice(auth: AuthService, transport: "cookie" | "body" = "body") {
-	const pairing = auth.createPairing("Test device");
+export async function pairDevice(auth: AuthService, transport: "cookie" | "body" = "body") {
+	const pairing = await auth.createPairing("Test device");
 	if (pairing.kind !== "ok") throw new Error("pairing refused");
-	const redeemed = auth.redeem({
+	const redeemed = await auth.redeem({
 		authToken: pairing.authToken,
 		refreshToken: pairing.refreshToken,
 		from: "100.64.0.9",

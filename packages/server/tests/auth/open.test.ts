@@ -237,7 +237,7 @@ describe("rotation", () => {
 		const { result, stores: used, fileKey } = await open("absent", "present");
 		if (result.kind !== "ok") throw new Error();
 		expect(result.auth.keyId()).toBe(fileKey.kid);
-		pairDevice(result.auth);
+		await pairDevice(result.auth);
 		const rotated = await result.auth.rotateKey();
 		if (rotated.kind !== "ok") throw new Error();
 		expect(used.file.secrets.size).toBe(0);

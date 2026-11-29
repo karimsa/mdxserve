@@ -47,6 +47,7 @@
 		"cross-spawn": "7.0.6",
 		"github-slugger": "2.0.0",
 		"hast-util-to-html": "9.0.5",
+		"jose": "6.2.18",
 		"jsdom": "27.4.0",
 		"lockfile": "1.0.4",
 		"mdast-util-from-markdown": "2.0.3",

@@ -134,7 +134,7 @@ export async function handleRequest(
 	const identity = ctx.serverInfo.info().info;
 	const names = cookieNames(identity.id);
 	const caller: Caller = ctx.auth
-		? ctx.auth.authenticate(readCredential(req, names), { sameMachine: isLoopback })
+		? await ctx.auth.authenticate(readCredential(req, names), { sameMachine: isLoopback })
 		: { kind: "unrestricted" };
 	const locked = caller.kind === "anonymous";
 	if (ctx.auth) res.setHeader("Referrer-Policy", "no-referrer");

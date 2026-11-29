@@ -158,7 +158,7 @@ describe("redeemPairing", () => {
 describe("refreshSession", () => {
 	it("refreshes from the body for the app and from the cookie for a browser", async () => {
 		const { auth } = testAuth();
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		const body = await api({ auth, caller: ANON }).refreshSession({
 			refreshToken: redeemed.refreshToken,
 		});
@@ -172,7 +172,7 @@ describe("refreshSession", () => {
 
 	it("is UNAUTHORIZED with no refresh token or an ended one, and clears a browser's cookies", async () => {
 		const { auth } = testAuth();
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		const { cookies, record } = recordingCookies();
 		expect(await codeOf(api({ auth, caller: ANON, cookies }).refreshSession({}))).toBe(
 			"UNAUTHORIZED",
@@ -195,7 +195,7 @@ describe("refreshSession", () => {
 describe("endSession", () => {
 	it("ends the caller's own session and clears its cookies; an anonymous caller is refused", async () => {
 		const { auth } = testAuth();
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		const session: Caller = {
 			kind: "session",
 			sessionId: redeemed.sessionId,
@@ -212,7 +212,7 @@ describe("endSession", () => {
 
 	it("works on a restricted server, where other mutations are refused", async () => {
 		const { auth } = testAuth();
-		const { redeemed } = pairDevice(auth);
+		const { redeemed } = await pairDevice(auth);
 		const session: Caller = {
 			kind: "session",
 			sessionId: redeemed.sessionId,
@@ -254,7 +254,7 @@ describe("devices", () => {
 		expect(await cli.getPairingStatus({ sessionId: pairing.sessionId })).toEqual({
 			state: "ended",
 		});
-		pairDevice(auth);
+		await pairDevice(auth);
 		expect((await cli.revokeSessions({ all: true })).ended).toHaveLength(1);
 	});
 

@@ -68,8 +68,8 @@ it("refuses every other procedure to an anonymous caller with UNAUTHORIZED, befo
 
 it("lets a paired session through to the session procedures, but not the CLI ones", async () => {
 	const { auth } = testAuth();
-	const { redeemed } = pairDevice(auth);
-	const session = auth.authenticate(
+	const { redeemed } = await pairDevice(auth);
+	const session = await auth.authenticate(
 		{ token: redeemed.authToken, via: "cookie" },
 		{ sameMachine: true },
 	);
@@ -82,9 +82,9 @@ it("lets a paired session through to the session procedures, but not the CLI one
 
 it("no token that this service did not issue for an active session reaches a gated procedure", async () => {
 	const { auth, key, clock } = testAuth();
-	const { pairing, redeemed } = pairDevice(auth);
+	const { pairing, redeemed } = await pairDevice(auth);
 	const other = generateSigningKey();
-	const expired = sign(key, {
+	const expired = await sign(key, {
 		use: "a",
 		sid: redeemed.sessionId,
 		gen: 1,
@@ -98,14 +98,14 @@ it("no token that this service did not issue for an active session reaches a gat
 			pairing.refreshToken,
 			redeemed.refreshToken,
 			expired,
-			sign(other, {
+			await sign(other, {
 				use: "a",
 				sid: redeemed.sessionId,
 				gen: 1,
 				iat: clock.now(),
 				exp: clock.now() + 60,
 			}),
-			sign(key, {
+			await sign(key, {
 				use: "a",
 				sid: "AAAAAAAAAAAAAAAA",
 				gen: 1,
@@ -122,7 +122,7 @@ it("no token that this service did not issue for an active session reaches a gat
 			constantFrom("cookie" as const, "header" as const),
 			async (token, name, via) => {
 				// No same-machine connection, so a CLI token cannot be the way in either.
-				const caller = auth.authenticate({ token, via }, { sameMachine: false });
+				const caller = await auth.authenticate({ token, via }, { sameMachine: false });
 				expect(caller.kind).toBe("anonymous");
 				expect(await call(caller, name, auth)).toBe("UNAUTHORIZED");
 			},

@@ -107,6 +107,6 @@ it("signs again when the token has under 10 seconds left", async () => {
 	clock.advance(2);
 	const second = await credentials.token(0);
 	expect(second).not.toBe(first);
-	expect(verify(key, second ?? "", clock.now()).kind).toBe("ok");
+	expect((await verify(key, second ?? "", clock.now())).kind).toBe("ok");
 	expect(await credentials.token(1)).toBeUndefined();
 });
