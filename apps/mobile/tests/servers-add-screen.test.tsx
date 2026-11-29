@@ -453,6 +453,7 @@ describe("the Add a server screen's classes", () => {
 				...classesInAppSource("app/(tabs)/servers/add.tsx"),
 				...classesInAppSource("src/discovery/FoundCard.tsx"),
 				...classesInAppSource("src/servers/NotEncryptedBadge.tsx"),
+				...classesInAppSource("src/controls.tsx", ["SIZE_BOX", "TONE_BOX", "TONE_WORDS"]),
 			];
 			expect(names).toEqual(expect.arrayContaining(["text-status-warn-fg", "min-h-[44px]"]));
 			expect(names.filter((name) => !(name in classes))).toEqual([]);

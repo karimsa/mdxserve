@@ -2,9 +2,9 @@ import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useCopyText } from "@mdxserve/ui/primitives/clipboard";
-import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { formatAboutText, useAboutSections } from "../../../src/app-info";
+import { PillButton } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 
 /** How long the button says "Copied" before it offers to copy again. */
@@ -60,20 +60,16 @@ export default function About() {
 			))}
 			{copyText === null ? null : (
 				<View style={styles.actions}>
-					<Pressable
+					<PillButton
+						label={COPY_WORDS[copyState]}
+						tone="secondary"
 						onPress={() => {
 							copyText(formatAboutText(sections)).then(
 								() => setCopyState("copied"),
 								() => setCopyState("failed"),
 							);
 						}}
-						accessibilityLabel={COPY_WORDS[copyState]}
-						className="rounded-md bg-surface-inverse px-4 py-2"
-					>
-						<Text weight="semibold" className="text-text-inverse">
-							{COPY_WORDS[copyState]}
-						</Text>
-					</Pressable>
+					/>
 				</View>
 			)}
 		</ScrollView>
@@ -85,5 +81,5 @@ const styles = StyleSheet.create({
 	section: { gap: 2 },
 	label: { width: 128 },
 	value: { flex: 1 },
-	actions: { flexDirection: "row" },
+	actions: { marginTop: 8 },
 });

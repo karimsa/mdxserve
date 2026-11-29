@@ -2,7 +2,6 @@ import type { AppLink } from "@mdxserve/shared/pairing";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { appLinkVersion, onAppLink, takeAppLink } from "../../../src/servers/app-link";
 import {
@@ -11,6 +10,7 @@ import {
 	isConfirmation,
 	useCodeFlow,
 } from "../../../src/servers/code-flow";
+import { PillButton } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 
 const USED = "This link was already used. Open it again, or scan the code.";
@@ -83,9 +83,7 @@ function LinkView({ link }: { link: AppLink | undefined }) {
 				<Text paragraph={true} accessibilityRole="alert">
 					{link === undefined ? USED : link.message}
 				</Text>
-				<Pressable onPress={home} className="self-start rounded-md px-4 py-2">
-					<Text weight="semibold">Done</Text>
-				</Pressable>
+				<PillButton label="Done" tone="secondary" onPress={home} />
 			</Plain>
 		);
 	}

@@ -11,6 +11,7 @@ import {
 	isConfirmation,
 	useCodeFlow,
 } from "../../../src/servers/code-flow";
+import { PillButton } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 import { useAddRoutes } from "../../../src/servers/add-routes";
 
@@ -85,16 +86,9 @@ export default function ScanServer() {
 						mdxserve cannot use the camera. Allow it in Settings to scan a code, or type the
 						address.
 					</Text>
-					<View style={styles.actions}>
-						<Pressable
-							onPress={() => void Linking.openSettings()}
-							className="rounded-md bg-surface-accent-soft px-4 py-2"
-						>
-							<Text weight="semibold" tone="accent">
-								Open Settings
-							</Text>
-						</Pressable>
-						<Pressable onPress={() => router.back()} className="rounded-md px-4 py-2">
+					<View style={styles.stack}>
+						<PillButton label="Open Settings" onPress={() => void Linking.openSettings()} />
+						<Pressable onPress={() => router.back()} style={styles.textAction}>
 							<Text weight="semibold">Back</Text>
 						</Pressable>
 					</View>
@@ -111,7 +105,7 @@ export default function ScanServer() {
 		}
 		return (
 			<>
-				<View style={styles.camera} className="rounded-md bg-surface-inverse">
+				<View style={styles.camera} className="rounded-2xl bg-surface-inverse">
 					{focused ? (
 						<CameraView
 							style={StyleSheet.absoluteFill}
@@ -178,5 +172,6 @@ const styles = StyleSheet.create({
 	// Capped and centred, so an unfolded display does not get a camera as wide as itself.
 	column: { gap: 12, width: "100%", maxWidth: 640, alignSelf: "center" },
 	camera: { width: "100%", aspectRatio: 1, overflow: "hidden" },
-	actions: { flexDirection: "row", alignItems: "center", gap: 8 },
+	stack: { gap: 4 },
+	textAction: { minHeight: 44, alignItems: "center", justifyContent: "center" },
 });
