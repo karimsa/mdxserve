@@ -49,7 +49,7 @@ const TREE = {
 } as unknown as DocumentTree;
 
 describe("a table cell's menu without the ContextMenu module", () => {
-	it("opens the same items in an action sheet on a long press of a body cell; headers only sort", async () => {
+	it("opens the same items in an action sheet on a long press of a body cell", async () => {
 		const sheet = jest
 			.spyOn(ActionSheetIOS, "showActionSheetWithOptions")
 			.mockImplementation(() => {});

@@ -1,9 +1,10 @@
 import ExpoModulesCore
 import Foundation
 
-/// The version of the `items` JSON this module reads. JavaScript treats a build that reads
-/// another (`MENU_FORMAT` in ../index.ts) as having no module.
-let menuFormat = 1
+/// The version of the `items` JSON this module reads: 2 adds `children` (a submenu) to the flat
+/// list of 1, which it still reads. JavaScript sends a nested list only to a build that reads 2,
+/// and treats one that reads neither (`MENU_FORMATS` in ../index.ts) as having no module.
+let menuFormat = 2
 
 /// One item of the menu (apps/mobile/modules/context-menu/index.ts `MenuItemSpec`).
 struct MenuItem: Decodable {
@@ -14,8 +15,11 @@ struct MenuItem: Decodable {
   let subtitle: String?
   /// An SF Symbol's name.
   let icon: String?
-  /// Shown with a checkmark (the current sort order).
+  /// Shown with a checkmark (the current sort order, a column's unit).
   let checked: Bool?
+  /// A submenu the system opens from this item, which then sends no `onAction` itself. Any depth
+  /// decodes and is drawn; the app sends one level.
+  let children: [MenuItem]?
 }
 
 /// Decodes the `items` prop. The items come as JSON text, decoded here with the type above, so

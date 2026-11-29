@@ -10,10 +10,13 @@ import { ClipboardContext } from "@mdxserve/ui/primitives/clipboard";
 import { appDocumentEnvironment } from "../src/document-environment";
 import { TableMenuCheck } from "../src/table-menu/TableMenuCheck";
 
-// The development build's context menu view, as a host element.
+// The development build's context menu view, as a host element, reading menu format 2.
 jest.mock("../modules/context-menu", () => {
 	const { createElement } = jest.requireActual<typeof import("react")>("react");
-	return { ContextMenuView: (props: object) => createElement("ContextMenuView", props) };
+	return {
+		ContextMenuView: (props: object) => createElement("ContextMenuView", props),
+		contextMenuFormat: 2,
+	};
 });
 
 /** The gallery's Table menu check under the reader's Tables setting. */
@@ -76,5 +79,30 @@ describe.each(["light", "dark"] as const)("the automatic unit in the gallery (%s
 		expect(markdown.header(3)).toContain("· s");
 		expect(markdown.column(3)).toEqual(["1.5 s", "0.25 s", "90 s"]);
 		expect(markdown.column(4)).toEqual(["2 KB", "0.5 KB", "1,536 KB"]);
+	});
+
+	it("says how to change a unit, and a header's Change unit is a submenu", async () => {
+		Uniwind.setTheme(theme);
+		await draw({ round: true, places: 2 });
+		expect(screen.getByTestId("table-menu-check-kind").props.children).toContain(
+			"menu format 2: a header's Change unit is a submenu",
+		);
+		expect(screen.getByTestId("table-menu-check-units").props.children).toContain(
+			"choose Change unit",
+		);
+		type Host = { type: string; props: Record<string, any>; children: unknown[] | null };
+		const all = (node: unknown): Host[] =>
+			!node || typeof node !== "object"
+				? []
+				: Array.isArray(node)
+					? node.flatMap(all)
+					: [node as Host, ...all((node as Host).children ?? [])];
+		const header = all(screen.toJSON()).find(
+			(host) =>
+				host.type === "ContextMenuView" &&
+				String(host.props.accessibilityLabel).startsWith("Size column header"),
+		)?.props as { items: { title: string; children?: unknown[] }[] } | undefined;
+		const change = header?.items.find((item) => item.title === "Change unit");
+		expect(change?.children).toHaveLength(7);
 	});
 });
