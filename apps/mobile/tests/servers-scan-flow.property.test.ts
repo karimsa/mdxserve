@@ -124,10 +124,12 @@ describe("scanning codes", () => {
 							redeem,
 							saveSession: async (serverId, answer) => {
 								if (scan.keychain === "fails") throw new Error("keychain");
+								const previous = sessions.get(serverId);
 								sessions.set(serverId, answer.tokens.authToken);
-							},
-							forgetSession: async (serverId) => {
-								sessions.delete(serverId);
+								return async () => {
+									if (previous === undefined) sessions.delete(serverId);
+									else sessions.set(serverId, previous);
+								};
 							},
 							addServer: async (check) => add(check),
 							endRemotely: async () => {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Alert } from "react-native";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { buildAddressUrl, buildPairUrl } from "@mdxserve/shared/pairing";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
@@ -95,6 +96,21 @@ async function scan(data: string) {
 
 const keychain = () =>
 	(globalThis as { mdxserveSecureStore?: Map<string, string> }).mdxserveSecureStore;
+
+/** The server as the list keeps it once it was paired. */
+function known() {
+	return {
+		id: ID,
+		name: "box",
+		version: "0.7.0",
+		permissions: "full",
+		treeSchemaVersion: 1,
+		auth: "jwt",
+		addedAt: "2026-11-27T12:00:00.000Z",
+		pairedAt: "2026-11-27T12:00:00.000Z",
+		addresses: [{ url: TAILNET, source: "qr" }],
+	};
+}
 
 function redeemed() {
 	return {
@@ -290,6 +306,52 @@ describe("a code saves a server only once the phone reached it (and redeemed it)
 		expect(await savedServers()).toEqual([]);
 		expect(keychain()?.size ?? 0).toBe(0);
 		expect(mockEnded.count).toBe(1);
+	});
+
+	it("keeps the working pairing when a new one for the same server cannot be saved", async () => {
+		const saved = {
+			authToken: TOKEN("auth-old"),
+			authExpiresAt: Date.now() + 3600_000,
+			refreshToken: TOKEN("refresh-old"),
+			refreshExpiresAt: Date.now() + 86_400_000,
+			pairedOver: "https",
+		};
+		await AsyncStorage.setItem(SERVERS_KEY, JSON.stringify({ servers: [known()] }));
+		keychain()?.set(`mdxserve.session.${ID}`, JSON.stringify(saved));
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => redeemed();
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+		await scan(buildPairUrl(TAILNET, CODE));
+		const pairButton = await screen.findByRole("button", { name: "Pair with box" });
+		jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("disk full"));
+		await fireEvent.press(pairButton);
+		expect(await screen.findByText(/disk full/)).toBeOnTheScreen();
+		expect(JSON.parse(keychain()?.get(`mdxserve.session.${ID}`) ?? "{}")).toEqual(saved);
+		// Only the new pairing is ended on the server.
+		expect(mockEnded.count).toBe(1);
+	});
+
+	it("keeps a server's pairing when its removal cannot be saved", async () => {
+		const saved = {
+			authToken: TOKEN("auth-old"),
+			authExpiresAt: Date.now() + 3600_000,
+			refreshToken: TOKEN("refresh-old"),
+			refreshExpiresAt: Date.now() + 86_400_000,
+			pairedOver: "https",
+		};
+		await AsyncStorage.setItem(SERVERS_KEY, JSON.stringify({ servers: [known()] }));
+		keychain()?.set(`mdxserve.session.${ID}`, JSON.stringify(saved));
+		const alert = jest.spyOn(Alert, "alert").mockImplementation((_title, _message, buttons) => {
+			buttons?.find((button) => button.text === "Remove")?.onPress?.();
+		});
+		await renderRouter(APP_ROUTES, { initialUrl: `/servers/${ID}` });
+		const removeButton = await screen.findByLabelText("Remove box");
+		jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("disk full"));
+		await fireEvent.press(removeButton);
+		expect(await screen.findByText(/disk full/)).toBeOnTheScreen();
+		expect(JSON.parse(keychain()?.get(`mdxserve.session.${ID}`) ?? "{}")).toEqual(saved);
+		expect(mockEnded.count).toBe(0);
+		alert.mockRestore();
 	});
 
 	it("ends the session a different server gave, and saves nothing", async () => {

@@ -227,8 +227,10 @@ export function ServersProvider({
 			rename: (id, label) => void change((current) => renameServer(current, id, label)),
 			remove: (id) => {
 				const server = latest.current.find((candidate) => candidate.id === id);
-				void change((current) => removeServer(current, id));
-				if (server) void endSessionWith(server);
+				// The pairing ends only once the removal is saved: a list put back keeps its session.
+				void change((current) => removeServer(current, id)).then((failure) => {
+					if (failure === undefined && server) return endSessionWith(server);
+				});
 			},
 			recordReached: (info, origin) =>
 				void change((current) => recordReachedIn(current, info, origin, new Date())),
