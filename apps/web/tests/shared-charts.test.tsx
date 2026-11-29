@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Sparkline from "@mdxserve/ui/builtins/Sparkline";
 import Chart from "../src/builtins/Chart";
+import { readoutCentre } from "@mdxserve/ui/charts/chart-data";
 
 // Chart and Sparkline (@mdxserve/ui) as the browser gets them: react-native-svg's web elements
 // through react-native-web, drawing the same SVG the web client drew before they moved.
@@ -142,6 +143,14 @@ describe("Chart", () => {
 		for (const [index, label] of labels.entries())
 			expect(docs[index]!.startsWith(label.replace(/…$/, ""))).toBe(true);
 		expect(labels).toContain("13-last");
+	});
+
+	it("keeps a readout wider than the room at an edge inside the plot", () => {
+		const text = "10-long-file-names · 19";
+		const width = text.length * 0.58 * 10;
+		expect(readoutCentre(599, text, 10, 640)).toBeCloseTo(640 - width / 2);
+		expect(readoutCentre(20, text, 10, 640)).toBeCloseTo(width / 2);
+		expect(readoutCentre(320, text, 10, 640)).toBe(320);
 	});
 
 	it("shows a column's values while the pointer is over it", () => {

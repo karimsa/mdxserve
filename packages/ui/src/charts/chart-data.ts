@@ -146,3 +146,13 @@ export function fitLabel(label: string, maxWidth: number, fontSize: number): str
 	const maxChars = Math.max(1, Math.floor(maxWidth / charWidth) - 1);
 	return `${label.slice(0, maxChars)}…`;
 }
+
+/**
+ * Where a centred readout goes so it stays inside the plot: over its column, moved in from an
+ * edge when it is wider than the room on that side (its width estimated as `fitLabel` does).
+ */
+export function readoutCentre(x: number, text: string, fontSize: number, plotWidth: number) {
+	const half = (text.length * 0.58 * fontSize) / 2;
+	if (half * 2 >= plotWidth) return plotWidth / 2;
+	return Math.min(Math.max(x, half), plotWidth - half);
+}

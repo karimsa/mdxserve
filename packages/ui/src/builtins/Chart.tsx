@@ -9,6 +9,7 @@ import {
 	countTicks,
 	edgeTickIndices,
 	fitLabel,
+	readoutCentre,
 	formatBinEdge,
 	labelColumnWidth,
 	niceMax,
@@ -358,20 +359,25 @@ function VerticalPlot({
 					{fitLabel(datum.label, bandW - 6, fontSize)}
 				</SvgText>
 			))}
-			{hover >= 0 && data[hover] ? (
-				<HoverReadout
-					x={xAt(hover)}
-					y={pad.top - 2}
-					fontSize={fontSize}
-					look={look}
-					text={[
-						...(fitLabel(data[hover].label, bandW - 6, fontSize) === data[hover].label
-							? []
-							: [data[hover].label]),
-						...keys.map((key) => fmt(toNumber(data[hover][key]))),
-					].join(" · ")}
-				/>
-			) : null}
+			{hover >= 0 && data[hover]
+				? (() => {
+						const text = [
+							...(fitLabel(data[hover].label, bandW - 6, fontSize) === data[hover].label
+								? []
+								: [data[hover].label]),
+							...keys.map((key) => fmt(toNumber(data[hover][key]))),
+						].join(" · ");
+						return (
+							<HoverReadout
+								x={readoutCentre(xAt(hover), text, fontSize, plotWidth)}
+								y={pad.top - 2}
+								fontSize={fontSize}
+								look={look}
+								text={text}
+							/>
+						);
+					})()
+				: null}
 			{/* One invisible hit column per x position, on top of every series, so
 			    hover works the same for bars, lines and areas. */}
 			{data.map((_datum, index) => (
