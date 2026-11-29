@@ -15,7 +15,9 @@ extension NSAttributedString.Key {
 /// before its padding, so its middle is the same height above the line's baseline in all three.
 /// The room on each side of a chip is letter spacing on the character before it and on its last
 /// character (JS `CHIP_PADDING`); the run's rect already holds the trailing one, the box reaches
-/// into the leading.
+/// into the leading. A chip that wraps (at a hyphen, say) is a box on each line around its own
+/// glyphs there, cut flat at the break as the web's `<code>` is, never one that runs on to the
+/// end of the line or out past the start of the next.
 final class RunLayoutManager: NSLayoutManager {
   /// `CHIP_PADDING` in native-runs.ts.
   static let chipPadding: CGFloat = 4
@@ -48,10 +50,21 @@ final class RunLayoutManager: NSLayoutManager {
       let hit = glyphIndex(for: CGPoint(x: rect.midX, y: rect.midY), in: container)
       let glyph = min(max(hit, glyphs.location), NSMaxRange(glyphs) - 1)
       let baseline = rect.minY + location(forGlyphAt: glyph).y
+      // The run's glyphs on this line. TextKit fills a run that goes on to the next line up to
+      // the end of this one, so the box ends at the last glyph instead; the room before the
+      // chip is only where the chip starts, not at the start of the line it wraps onto.
+      var line = NSRange(location: 0, length: 0)
+      lineFragmentRect(forGlyphAt: glyph, effectiveRange: &line)
+      let piece = NSIntersectionRange(glyphs, line)
+      let left = piece.location == glyphs.location ? rect.minX - Self.chipPadding : rect.minX
+      let right =
+        NSMaxRange(piece) < NSMaxRange(glyphs)
+        ? min(rect.maxX, boundingRect(forGlyphRange: piece, in: container).maxX)
+        : rect.maxX
       let box = CGRect(
-        x: rect.minX - Self.chipPadding,
+        x: left,
         y: baseline - font.ascender,
-        width: rect.width + Self.chipPadding,
+        width: right - left,
         height: font.ascender - font.descender
       )
       UIBezierPath(roundedRect: box, cornerRadius: Self.radius).fill()
@@ -181,6 +194,8 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
     }
     let text = NSMutableAttributedString()
     var tallest: CGFloat = 0
+    /// The block's own face (its first run that is not a chip), for `chipLift`.
+    var blockFont: UIFont?
     for (index, styled) in runs.enumerated() {
       // decodeContent checked every index.
       let run = styles[styled.style]
@@ -191,6 +206,9 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
         italic: run.italic
       )
       tallest = max(tallest, font.lineHeight)
+      if !run.rounded, blockFont == nil {
+        blockFont = font
+      }
       var attributes: [NSAttributedString.Key: Any] = [
         .font: font,
         .foregroundColor: Self.color(run.color),
@@ -215,10 +233,20 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
       text.append(NSAttributedString(string: styled.text, attributes: attributes))
     }
     // React Native centres the glyphs in a line taller than the font (RCTApplyBaselineOffset).
-    // Every run moves by the same offset, a chip's code too, so all of them share one baseline.
-    if line > 0, line >= tallest, text.length > 0 {
-      let offset = (line - tallest) / 2
+    // Every run moves by the same offset, so all of them share one baseline, and a chip's code
+    // then rises by `chipLift` above it, as the chip view in `Text` does. This moves glyphs (and
+    // the chip's box, drawn from them), not lines: the line height is fixed.
+    if line > 0, text.length > 0 {
+      let offset = line >= tallest ? (line - tallest) / 2 : 0
       text.addAttribute(.baselineOffset, value: offset, range: NSRange(location: 0, length: text.length))
+      if let blockFont {
+        text.enumerateAttribute(.selectableTextRounded, in: NSRange(location: 0, length: text.length)) {
+          value, range, _ in
+          guard value as? Bool == true, let code = text.attribute(.font, at: range.location, effectiveRange: nil) as? UIFont
+          else { return }
+          text.addAttribute(.baselineOffset, value: offset + Self.chipLift(code: code, around: blockFont), range: range)
+        }
+      }
     }
     unwrapped = wraps ? nil : unwrappedSize(of: text)
     fitContainer()
@@ -236,6 +264,14 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
     }
     reportedSize = CGSize(width: -1, height: -1)
     setNeedsLayout()
+  }
+
+  /// How far a chip's code rises above the line's baseline: half the difference of the two
+  /// x-heights, so the code's lowercase is centred on the text's. This is optical, not
+  /// typographic: on a shared baseline the code's shorter lowercase reads as sitting low.
+  /// `chipLift` in packages/ui/src/document/elements.tsx is the same rule for the chip view.
+  private static func chipLift(code: UIFont, around: UIFont) -> CGFloat {
+    max(0, (around.xHeight - code.xHeight) / 2)
   }
 
   /// The face React Native's text picks for a family, weight and style (RCTFontWithFontProperties):

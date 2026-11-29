@@ -388,12 +388,20 @@ export function MarkedText({
 	);
 }
 
-/** JetBrains Mono's ascender and descender, as shares of its size (hhea: 1020 and −300 of 1000). */
+/**
+ * JetBrains Mono's ascender, descender and x-height, as shares of its size (hhea 1020 and −300,
+ * OS/2 x-height 550, of 1000 units).
+ */
 const MONO_ASCENT = 1.02;
 const MONO_DESCENT = 0.3;
-/** Manrope's ascender and descender, as shares of its size (hhea: 2132 and −600 of 2000). */
+const MONO_X_HEIGHT = 0.55;
+/**
+ * Manrope's ascender, descender and x-height, as shares of its size (hhea 2132 and −600, OS/2
+ * x-height 1080, of 2000 units).
+ */
 const SANS_ASCENT = 1.066;
 const SANS_DESCENT = 0.3;
+const SANS_X_HEIGHT = 0.54;
 /**
  * How far below a line's bottom TextKit's default font (Helvetica 12 pt) reaches: React Native
  * gives an inline view's character no font, so TextKit gives it this one.
@@ -407,8 +415,9 @@ const DEFAULT_FONT_DESCENT = 2.76;
 const SurroundingTextContext = createContext(PROSE);
 
 /**
- * How far to move a chip down so its code's baseline is the surrounding text's, in points,
- * rounded to the pixel; the sizes are as drawn, with the reader's text size (`fontScale`) applied.
+ * How far to move a chip down so its code's baseline is the surrounding text's, raised by
+ * `chipLift`, in points rounded to the pixel; the sizes are as drawn, with the reader's text size
+ * (`fontScale`) applied.
  * React Native on iOS (RCTTextLayoutManager) puts an inline view's bottom at the bottom of its
  * line box plus its character's font's descender, the default font's, as TextKit lays the line
  * out:
@@ -420,13 +429,25 @@ const SurroundingTextContext = createContext(PROSE);
  *   as React Native sizes an inline view, and the code's baseline is its ascender below the top.
  */
 function chipShift(code: number, size: number, lineHeight: number | undefined, pixel: number) {
+	const lift = chipLift(code, size);
 	const fontLine = size * (SANS_ASCENT + SANS_DESCENT);
 	const line = lineHeight ?? fontLine;
 	const centring = line >= fontLine ? (line - fontLine) / 2 : 0;
 	const bottomBelowBaseline = Math.round(size * SANS_DESCENT) + centring - DEFAULT_FONT_DESCENT;
 	const chip = Math.ceil((code * (MONO_ASCENT + MONO_DESCENT) + 0.01) * pixel) / pixel;
 	const baselineAboveBottom = chip - code * MONO_ASCENT;
-	return Math.round((baselineAboveBottom - bottomBelowBaseline) * pixel) / pixel;
+	return Math.round((baselineAboveBottom - bottomBelowBaseline - lift) * pixel) / pixel;
+}
+
+/**
+ * How far a chip's code rises above the text's baseline, in points: half the difference of the
+ * two x-heights, so the code's lowercase is centred on the text's. This is optical, not
+ * typographic: on a shared baseline the code's shorter lowercase (7.2 pt against prose's 8.9 pt)
+ * reads as sitting low. The native selectable text lifts a chip by the same rule (`chipLift` in
+ * SelectableTextView.swift).
+ */
+function chipLift(code: number, size: number): number {
+	return Math.max(0, (size * SANS_X_HEIGHT - code * MONO_X_HEIGHT) / 2);
 }
 
 /**

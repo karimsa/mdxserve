@@ -65,13 +65,17 @@ const TEXTKIT_VIEW_BOTTOM = {
 };
 
 /**
- * The shift that puts the code's baseline on the text's: the chip is JetBrains Mono's line
- * (1.32 × 2 × 13 pt) rounded up to the pixel (jest's pixel ratio is 2), and the code's baseline
- * is its ascender (1.02 × 2 × 13 pt) below the chip's top.
+ * The shift that puts the code's baseline on the text's, then lifts it so the code's lowercase
+ * is centred on the text's: half the difference of Manrope's x-height (0.54 em) at the text's
+ * size and JetBrains Mono's (0.55 em) at the code's, never down. The chip is JetBrains Mono's
+ * line (1.32 × 2 × 13 pt) rounded up to the pixel (jest's pixel ratio is 2), and the code's
+ * baseline is its ascender (1.02 × 2 × 13 pt) below the chip's top.
  */
-function onBaseline(viewBottom: number): number {
-	const baselineAboveBottom = Math.ceil((26 * 1.32 + 0.01) * 2) / 2 - 26 * 1.02;
-	return Math.round((baselineAboveBottom - viewBottom) * 2) / 2;
+function onBaseline(viewBottom: number, textSize: number): number {
+	const codeSize = 2 * 13;
+	const baselineAboveBottom = Math.ceil((codeSize * 1.32 + 0.01) * 2) / 2 - codeSize * 1.02;
+	const lift = Math.max(0, (2 * textSize * 0.54 - codeSize * 0.55) / 2);
+	return Math.round((baselineAboveBottom - viewBottom - lift) * 2) / 2;
 }
 
 describe.each(["light", "dark"] as const)("inline text in the app (%s)", (theme) => {
@@ -127,7 +131,7 @@ describe.each(["light", "dark"] as const)("inline text in the app (%s)", (theme)
 			borderRadius: 3,
 		});
 		expect(chip.paddingHorizontal ?? chip.paddingLeft).toBe(4);
-		expect(chip.transform).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.prose) }]);
+		expect(chip.transform).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.prose, 16.5) }]);
 	});
 
 	it("sits a chip on the baseline of the text it is in, a heading's or a table cell's", async () => {
@@ -152,10 +156,12 @@ describe.each(["light", "dark"] as const)("inline text in the app (%s)", (theme)
 			},
 		]);
 		const shift = (word: string) => flat(screen.getByText(word).parent as never).transform;
-		expect(shift("titleChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.h1) }]);
-		expect(shift("headingChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.h2) }]);
-		expect(shift("headChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.headCell) }]);
-		expect(shift("cellChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.cell) }]);
+		expect(shift("titleChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.h1, 32) }]);
+		expect(shift("headingChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.h2, 26) }]);
+		expect(shift("headChip")).toEqual([
+			{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.headCell, 12) },
+		]);
+		expect(shift("cellChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.cell, 13) }]);
 	});
 
 	it("draws long or spaced code as text that wraps, with no background slab", async () => {
