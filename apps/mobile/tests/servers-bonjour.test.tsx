@@ -210,10 +210,13 @@ describe("useBonjour when we stop looking", () => {
 				for (const next of steps) {
 					let emptyAllowed = false;
 					if (next.kind === "active") {
+						// Only a stopped browse that starts again is not ready yet: a repeated "active"
+						// changes nothing.
+						const restarts = next.value && !active;
 						active = next.value;
 						await rerender({ active });
 						if (!active) await afterLastScreen();
-						if (active) ready = false;
+						if (restarts) ready = false;
 					} else if (active && next.kind === "report") {
 						await fake.emit("onServices", {
 							services: JSON.stringify(next.names.map((name) => ({ name, txt: {} }))),
@@ -236,7 +239,21 @@ describe("useBonjour when we stop looking", () => {
 				await unmount();
 				await afterLastScreen();
 			}),
-			{ numRuns: 100 },
+			{
+				numRuns: 100,
+				// A repeated "active" while looking leaves a ready browse ready, so its empty report
+				// is the answer.
+				examples: [
+					[
+						[
+							{ kind: "ready" },
+							{ kind: "active", value: true },
+							{ kind: "report", names: ["studio"] },
+							{ kind: "report", names: [] },
+						],
+					],
+				],
+			},
 		);
 	});
 });

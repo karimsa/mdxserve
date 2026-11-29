@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { router } from "expo-router";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, AppState } from "react-native";
 import { Uniwind } from "uniwind";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { APP_ROUTES } from "./app-routes";
@@ -198,6 +198,36 @@ describe.each(["light", "dark"] as const)(
 			await settle();
 			expect(screen).toHavePathname("/");
 			expect(screen.getByTestId("first-open")).toBeOnTheScreen();
+		});
+
+		it("does not jump for a server kept on screen through the background that no longer answers", async () => {
+			const appStates: Array<(status: string) => void> = [];
+			// AppState is a mock already: wrap its implementation and put it back after.
+			const listen = jest.mocked(AppState.addEventListener);
+			const original = listen.getMockImplementation();
+			listen.mockImplementation((event, listener) => {
+				appStates.push(listener as (status: string) => void);
+				return original?.(event, listener) ?? ({ remove: () => {} } as never);
+			});
+			// Add a server confirms it first (its check is cached), then the app goes away.
+			mockAnswers.set(LAN, { kind: "ok", info: info() });
+			await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+			await emit("onServices", { services: ADVERT });
+			await settle();
+			expect(screen.getByText("box")).toBeOnTheScreen();
+			mockAnswers.clear();
+			await act(async () => router.navigate("/"));
+			await act(async () => {
+				for (const listener of appStates) listener("background");
+			});
+			await settle();
+			await act(async () => {
+				for (const listener of appStates) listener("active");
+			});
+			await settle();
+			expect(screen).toHavePathname("/");
+			expect(screen.getByTestId("first-open")).toBeOnTheScreen();
+			if (original) listen.mockImplementation(original);
 		});
 
 		it("never looks while a server is saved", async () => {
