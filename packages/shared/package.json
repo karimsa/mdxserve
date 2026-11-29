@@ -15,6 +15,7 @@
 		"./mermaid-theme": "./mermaid-theme.ts",
 		"./pairing": "./pairing.ts",
 		"./realtime": "./realtime.ts",
+		"./search": "./search.ts",
 		"./server-info": "./server-info.ts"
 	},
 	"scripts": {
@@ -22,6 +23,7 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"minisearch": "7.2.0",
 		"zod": "4.4.3"
 	},
 	"peerDependencies": {
