@@ -142,10 +142,22 @@ export function useCommentsModel(path: string | null, renderVersion: number): Co
 	useEffect(() => {
 		const article = findArticle();
 		if (!article) return;
-		const observer = new MutationObserver(() => setVisibility((count) => count + 1));
+		// A table's rows also change on the reader's sort and filter, which move or replace the
+		// cells a thread's highlight is on.
+		const observer = new MutationObserver((records) => {
+			if (
+				records.some(
+					(record) =>
+						record.type === "attributes" ||
+						(record.target as Element).closest?.("[data-table-id] tbody"),
+				)
+			)
+				setVisibility((count) => count + 1);
+		});
 		observer.observe(article, {
 			attributes: true,
 			attributeFilter: ["inert", "aria-hidden", "hidden"],
+			childList: true,
 			subtree: true,
 		});
 		return () => observer.disconnect();
@@ -214,21 +226,29 @@ export function useCommentsModel(path: string | null, renderVersion: number): Co
 	const selectThread = useCallback(
 		(id: string) => {
 			setActiveId(id);
-			let view = views.get(id);
-			if (!view) {
-				// Resolved threads are not kept in `views`; find this one on demand.
-				const thread = threads.find((candidate) => candidate.id === id);
-				const article = findArticle();
-				if (thread && article && path !== null) {
-					const doc = collectDoc(article);
-					const index = cells ? cells.cellsIndexOf(doc, path) : resolveIndexOf(doc);
-					view = viewOf(cells, doc, index, thread.anchor);
-				}
-			}
-			// An anchor in an unselected tab has no box until its tab is shown.
-			const target = view?.scrollTarget;
-			if (target) revealElement(target, () => scrollToView(view, isDesktop));
-			else scrollToView(view, isDesktop);
+			const reveal = (view: ThreadView | undefined) => {
+				// An anchor in an unselected tab has no box until its tab is shown.
+				const target = view?.scrollTarget;
+				if (target) revealElement(target, () => scrollToView(view, isDesktop));
+				else scrollToView(view, isDesktop);
+			};
+			const known = views.get(id);
+			// Resolved threads are not kept in `views`; find this one on demand.
+			const thread = threads.find((candidate) => candidate.id === id);
+			const article = findArticle();
+			if (known || !thread || !article || path === null) return reveal(known);
+			const find = (loaded: Cells | null) => {
+				const doc = collectDoc(article);
+				const index = loaded ? loaded.cellsIndexOf(doc, path) : resolveIndexOf(doc);
+				reveal(viewOf(loaded, doc, index, thread.anchor));
+			};
+			// A cell's thread is found by its row and column, never by its text alone.
+			if (cells || !thread.anchor.cell) find(cells);
+			else
+				void loadCells().then((loaded) => {
+					setCells(() => loaded);
+					find(loaded);
+				});
 		},
 		[setActiveId, views, threads, isDesktop, cells, path],
 	);
