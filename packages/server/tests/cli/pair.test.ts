@@ -314,6 +314,26 @@ describe("the QR code (P6)", () => {
 		expect((await run({ wait: false }, fits.deps)).exitCode).toBe(0);
 	});
 
+	it("counts the warning, the hint, the wait and wrapped lines in the height it needs", async () => {
+		// 19 QR lines fit 24 rows with 5 to spare; the LAN warning, the hint and the wait do not,
+		// and some of them wrap at 60 columns.
+		const lan = setup({}, ["paired"], { host: "0.0.0.0", terminal: { columns: 60, rows: 24 } });
+		const outcome = await run({}, lan.deps);
+		expect(outcome.exitCode).toBe(1);
+		expect(outcome.stderr[0]).toContain("this terminal has 60 by 24");
+		expect(lan.created()).toBe(0);
+		// Everything printed before the wait, wrapped at the terminal's width, fits the height it asked for.
+		const roomy = setup({}, ["paired"], { host: "0.0.0.0", terminal: { columns: 60, rows: 60 } });
+		await run({ wait: false }, roomy.deps);
+		const height = roomy.written.reduce(
+			(lines, line) => lines + Math.max(1, Math.ceil([...line].length / 60)),
+			0,
+		);
+		expect(height).toBeLessThanOrEqual(60);
+		const needed = Number(/by (\d+) lines/.exec(outcome.stderr[0])?.[1]);
+		expect(needed).toBeGreaterThanOrEqual(height);
+	});
+
 	it("prints an address code with the server id, and no secret, in mode none", async () => {
 		const { deps } = setup({
 			serverInfo: async () => ({

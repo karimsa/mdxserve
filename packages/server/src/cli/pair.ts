@@ -45,8 +45,7 @@ export interface PairDeps {
 const POLL_MS = 1000;
 /** As long as every pairing code, for measuring a link before the pairing exists. */
 const CODE_PLACEHOLDER = "A".repeat(22);
-/** Lines printed around the code: the instruction, the link and the wait. */
-const LINES_AROUND_CODE = 5;
+const WAITING = "Waiting for the device…";
 
 const NO_LAN_MESSAGE =
 	"this server listens only on this computer, so it has no LAN address. Start it with --host to listen on the network, or leave out --lan.";
@@ -142,13 +141,19 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 	// Measured before the pairing exists, so a code that does not fit wastes none.
 	const drawCode = !options.json && !options.open;
 	if (drawCode && deps.terminal && !options.force) {
-		const size = qrSize(buildPairUrl(origin, CODE_PLACEHOLDER));
-		if (
-			size.columns > deps.terminal.columns ||
-			size.lines + LINES_AROUND_CODE > deps.terminal.rows
-		) {
+		// The very lines that will be printed, wrapped at the terminal's width: the code must not
+		// wrap, and all of it must stay on screen while the command waits.
+		const { columns, rows } = deps.terminal;
+		const lines = codeLines(buildPairUrl(origin, CODE_PLACEHOLDER), origin, via, false);
+		if (options.wait !== false) lines.push(WAITING);
+		const width = qrSize(buildPairUrl(origin, CODE_PLACEHOLDER)).columns;
+		const height = lines.reduce(
+			(total, line) => total + Math.max(1, Math.ceil([...line].length / columns)),
+			0,
+		);
+		if (width > columns || height > rows) {
 			return fail(
-				`the code needs ${size.columns} columns by ${size.lines + LINES_AROUND_CODE} lines and this terminal has ${deps.terminal.columns} by ${deps.terminal.rows}. Enlarge the window, or run with --force, or --json for the link alone`,
+				`the code needs ${width} columns by ${height} lines and this terminal has ${columns} by ${rows}. Enlarge the window, or run with --force, or --json for the link alone`,
 			);
 		}
 	}
@@ -172,25 +177,11 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 		}
 		deps.write(`Opened the pairing page in this computer's browser (${origin}).`);
 	} else {
-		deps.write(
-			"Scan this code, or open the link, on the device to pair. It works once, for 10 minutes.",
-		);
-		deps.write("");
-		for (const line of drawQr(url, deps.color)) deps.write(line);
-		deps.write("");
-		deps.write(url);
-		if (
-			via === "lan" ||
-			(via === "given" && origin.startsWith("http:") && !isLocalOrigin(origin))
-		) {
-			for (const line of PLAIN_HTTP_WARNING) deps.write(line);
-		}
-		if (via === "tailnet" || via === "lan" || via === "local") deps.write(HINTS[via]);
-		deps.write("");
+		for (const line of codeLines(url, origin, via, deps.color)) deps.write(line);
 	}
 	if (options.wait === false) return ok([]);
 
-	deps.write("Waiting for the device…");
+	deps.write(WAITING);
 	const deadline = deps.now() + expiresInSeconds * 1000;
 	while (deps.now() < deadline) {
 		await deps.sleep(POLL_MS);
@@ -205,6 +196,28 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 		if (state === "expired") break;
 	}
 	return fail("Nobody used the code. Run `mdxserve pair` again.");
+}
+
+/** What `pair` prints for a link: the instruction, the code, the link, any warning and the hint. */
+function codeLines(
+	url: string,
+	origin: string,
+	via: ReachableOrigin["via"] | "local" | "given",
+	color: boolean,
+): string[] {
+	const lines = [
+		"Scan this code, or open the link, on the device to pair. It works once, for 10 minutes.",
+		"",
+		...drawQr(url, color),
+		"",
+		url,
+	];
+	if (via === "lan" || (via === "given" && origin.startsWith("http:") && !isLocalOrigin(origin))) {
+		lines.push(...PLAIN_HTTP_WARNING);
+	}
+	if (via === "tailnet" || via === "lan" || via === "local") lines.push(HINTS[via]);
+	lines.push("");
+	return lines;
 }
 
 /** Whether `origin` names this computer (loopback), where plain HTTP crosses no network. */
