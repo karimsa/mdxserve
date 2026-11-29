@@ -61,7 +61,7 @@ export default function ScanServer() {
 			return;
 		}
 		setNotice(undefined);
-		await flow.start(scannedCode);
+		await flow.start(scannedCode, { confirm: true });
 	}
 
 	function scanAgain() {
@@ -97,7 +97,7 @@ export default function ScanServer() {
 		if (cameraError !== undefined) {
 			return <Text paragraph={true}>{`The camera could not start: ${cameraError}`}</Text>;
 		}
-		if (stage !== undefined && stage.kind !== "checking") {
+		if (stage !== undefined && stage.kind !== "checking" && stage.kind !== "added") {
 			return (
 				<CodeStageView stage={stage} flow={flow} resetLabel="Scan again" onReset={scanAgain} />
 			);

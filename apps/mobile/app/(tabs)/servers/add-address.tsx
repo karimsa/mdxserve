@@ -1,10 +1,10 @@
 import { Stack, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { PAIR_PATH, parseScannedCode } from "@mdxserve/shared/pairing";
-import { CheckingRow, CodeStageView, useCodeFlow } from "../../../src/servers/code-flow";
+import { CodeStageView, useCodeFlow } from "../../../src/servers/code-flow";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { useSideInsets } from "../../../src/side-insets";
 
@@ -12,7 +12,8 @@ import { useSideInsets } from "../../../src/side-insets";
  * Add a server by typing its address ("Add manually" on Add a server). The app asks it for
  * `getServerInfo` (five seconds at most) and adds it only when it answers as an mdxserve
  * server (C2). A pairing link (`<origin>/pair?code=…`) or an address code (`#mdxserve=<id>`)
- * pasted here goes through exactly what the scanner does with it, read by the same parser; the
+ * pasted here goes through exactly what the scanner does with it, read by the same parser, but
+ * pairs or adds at once on Add, with no card to confirm: the reader pasted it on purpose. The
  * field is cleared once a link is read, so the code is never on screen or in the route.
  */
 export default function AddByAddress() {
@@ -26,11 +27,13 @@ export default function AddByAddress() {
 
 	async function add() {
 		setError(undefined);
+		flow.reset();
 		const text = address.trim();
 		const code = parseScannedCode(text);
 		if (code.kind === "pair" || (code.kind === "address" && code.serverId !== undefined)) {
+			// The link leaves the field as soon as it is read; Try again works from memory.
 			setAddress("");
-			await flow.start(code);
+			await flow.start(code, { confirm: false });
 			return;
 		}
 		if (code.kind === "error" && URL.canParse(text) && new URL(text).pathname === PAIR_PATH) {
@@ -49,7 +52,17 @@ export default function AddByAddress() {
 		router.dismissTo("/servers");
 	}
 
-	const canAdd = loaded && !adding && address.trim().length > 0;
+	const { stage } = flow;
+	// A link being checked or paired: the screen is busy, as for a typed address.
+	const linkBusy = stage?.kind === "checking" || (stage?.kind === "pairable" && stage.pairing);
+	const busy = adding || linkBusy;
+	const canAdd = loaded && !busy && address.trim().length > 0;
+	const busyWords = stage?.kind === "pairable" ? "Pairing…" : "Checking…";
+
+	// An address code's server was added at once: back where Add was opened from.
+	useEffect(() => {
+		if (stage?.kind === "added") router.dismissTo("/servers");
+	}, [stage, router]);
 	return (
 		<ScrollView
 			contentInsetAdjustmentBehavior="automatic"
@@ -58,7 +71,9 @@ export default function AddByAddress() {
 			testID="add-address-content"
 		>
 			<Stack.Screen options={{ title: "Add by address" }} />
-			{flow.stage === undefined ? (
+			{stage?.kind === "paired" ? (
+				<CodeStageView stage={stage} flow={flow} resetLabel="Add another" onReset={flow.reset} />
+			) : (
 				<>
 					<Text weight="semibold">Address</Text>
 					<TextInput
@@ -75,42 +90,43 @@ export default function AddByAddress() {
 						keyboardType="url"
 						returnKeyType="go"
 						textContentType="URL"
-						editable={!adding}
+						editable={!busy}
 						className="rounded-md border border-border-default bg-surface-card px-3 py-2 font-sans text-text-body"
 					/>
 					<Text size="sm" tone="muted" paragraph={true}>
 						The tailnet address that tailscale serve prints, or http:// with the Mac's LAN address
-						and port.
+						and port. A pairing link that mdxserve pair prints pairs at once.
 					</Text>
 					{error === undefined ? null : (
 						<Text tone="body" paragraph={true} accessibilityRole="alert">
 							{error}
 						</Text>
 					)}
+					{stage?.kind === "failed" ? (
+						<Text tone="body" paragraph={true} accessibilityRole="alert">
+							{stage.message}
+						</Text>
+					) : null}
 					<View style={styles.actions}>
 						<Pressable
 							onPress={() => void add()}
 							disabled={!canAdd}
-							accessibilityState={{ disabled: !canAdd, busy: adding }}
+							accessibilityLabel={busy ? (linkBusy ? busyWords : "Checking…") : "Add"}
+							accessibilityState={{ disabled: !canAdd, busy }}
 							className="flex-row items-center gap-2 rounded-md bg-surface-accent-soft px-4 py-2"
 						>
-							{adding ? <ActivityIndicator size="small" /> : null}
+							{busy ? <ActivityIndicator size="small" /> : null}
 							<Text weight="semibold" tone="accent">
-								{adding ? "Checking…" : "Add"}
+								{busy ? (linkBusy ? busyWords : "Checking…") : "Add"}
 							</Text>
 						</Pressable>
+						{stage?.kind === "failed" && stage.again !== undefined ? (
+							<Pressable onPress={stage.again} className="rounded-md px-4 py-2">
+								<Text weight="semibold">Try again</Text>
+							</Pressable>
+						) : null}
 					</View>
 				</>
-			) : flow.stage.kind === "checking" ? (
-				<CheckingRow host={flow.stage.host} />
-			) : (
-				// A link was read: its server's card, as the scanner shows it, and no field.
-				<CodeStageView
-					stage={flow.stage}
-					flow={flow}
-					resetLabel="Change the address"
-					onReset={flow.reset}
-				/>
 			)}
 		</ScrollView>
 	);
