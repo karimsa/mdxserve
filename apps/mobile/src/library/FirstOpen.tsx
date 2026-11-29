@@ -16,7 +16,10 @@ const COPY = {
 	heading: "Set up in three steps",
 	lead: "Your documents stay on your computer. This app reads them from a server you run there.",
 	steps: [
-		{ title: "Start a server on your computer", command: "npx @karimsa/mdxserve serve" },
+		{
+			title: "In your documents folder, start a server",
+			command: "npx @karimsa/mdxserve serve -w .",
+		},
 		{ title: "Show its pairing code", command: "npx @karimsa/mdxserve pair" },
 		{ title: "Scan the code with this phone", note: "A pairing code works once, for ten minutes." },
 	] satisfies Step[],

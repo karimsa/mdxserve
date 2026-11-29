@@ -89,7 +89,7 @@ describe.each(["light", "dark"] as const)("the home screen with no server (%s)",
 		// Each step is one item for VoiceOver, read with its place in the list.
 		expect(
 			firstOpen().getByLabelText(
-				"Step 1 of 3, Start a server on your computer, npx @karimsa/mdxserve serve",
+				"Step 1 of 3, In your documents folder, start a server, npx @karimsa/mdxserve serve -w .",
 			),
 		).toBeOnTheScreen();
 		expect(
@@ -101,7 +101,7 @@ describe.each(["light", "dark"] as const)("the home screen with no server (%s)",
 			),
 		).toBeOnTheScreen();
 		// The commands can be selected, so they can be copied.
-		expect(firstOpen().getByText("npx @karimsa/mdxserve serve").props.selectable).toBe(true);
+		expect(firstOpen().getByText("npx @karimsa/mdxserve serve -w .").props.selectable).toBe(true);
 		expect(firstOpen().getByText("npx @karimsa/mdxserve pair").props.selectable).toBe(true);
 		expect(firstOpen().getByRole("button", { name: "Scan the pairing code" })).toBeOnTheScreen();
 		const other = firstOpen().getByRole("link", { name: "Add another way" });
