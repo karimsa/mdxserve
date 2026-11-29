@@ -7,6 +7,7 @@ export const TEST_IDENTITY: ServerIdentity = {
 	version: "0.0.0-test",
 	permissions: "full",
 	mermaidVersion: "10.9.8",
+	auth: "none",
 };
 
 /** A `ServerInfoService` with the test identity and no tailnet addresses. */

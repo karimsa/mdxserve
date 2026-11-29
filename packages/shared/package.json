@@ -11,6 +11,7 @@
 		"./mermaid-chart": "./mermaid-chart.ts",
 		"./mermaid-direction": "./mermaid-direction.ts",
 		"./mermaid-theme": "./mermaid-theme.ts",
+		"./pairing": "./pairing.ts",
 		"./realtime": "./realtime.ts",
 		"./server-info": "./server-info.ts"
 	},

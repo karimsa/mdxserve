@@ -9,6 +9,20 @@ import type { DocsService } from "../docs/service.js";
 import type { PermissionMode } from "../servers/bind-host.js";
 import { isSameOrigin } from "../http/host.js";
 import type { ServerInfoService } from "../server-info/service.js";
+import type { AuthService, Caller, IssuedTokens } from "../auth/service.js";
+
+/**
+ * The browser's session cookies, as the request adapter (`src/http/credentials.ts`) reads and
+ * writes them. A procedure never sees a cookie header.
+ */
+export interface SessionCookies {
+	/** The refresh token the browser sent in its refresh cookie, if any. */
+	refreshToken(): string | undefined;
+	/** Set both cookies for a session's tokens. */
+	set(tokens: IssuedTokens): void;
+	/** Clear both cookies. */
+	clear(): void;
+}
 
 /**
  * Everything a procedure resolver needs, built fresh per request by
@@ -39,14 +53,48 @@ export interface ApiContext {
 	host?: string;
 	/** Per-process state, created once in startServer: what this server is (`getServerInfo`). */
 	serverInfo: ServerInfoService;
+	/** Who the caller is, decided once per request; `unrestricted` in auth mode `none`. */
+	caller: Caller;
+	/** Per-process state, created once in startServer; absent in auth mode `none`. */
+	auth?: AuthService;
+	cookies: SessionCookies;
+	/** The connection's remote address, recorded when a pairing is redeemed. */
+	remoteAddress?: string;
+	/** The request's `User-Agent`, which names a browser's session. */
+	userAgent?: string;
 }
+
+/**
+ * Who may call a procedure in auth mode `jwt`: `session` needs a paired device or the CLI,
+ * `open` needs nothing (it is authenticated by its input, or says nothing private), `cli`
+ * needs a CLI token on a same-machine connection.
+ * @internal Exported for its tests.
+ */
+export type ProcedureAccess = "session" | "open" | "cli";
 
 interface ProcedureMeta {
 	/** What this method is used for and by whom — shown in docs and tests. */
 	description: string;
+	access: ProcedureAccess;
+	/** For an `open` procedure: why it needs no token. */
+	openBecause?: string;
 }
 
-const trpc = initTRPC.context<ApiContext>().meta<ProcedureMeta>().create();
+/** The 401 an unpaired caller gets, which an older app or a script shows as is (A6). */
+export const PAIRING_REQUIRED_MESSAGE =
+	"This server requires pairing. On its computer run: mdxserve pair";
+
+// An error answer keeps its message and code and never carries a stack trace: tRPC adds one
+// outside production, and its frames name this machine's files to whoever asked, paired or not.
+const trpc = initTRPC
+	.context<ApiContext>()
+	.meta<ProcedureMeta>()
+	.create({
+		errorFormatter({ shape }) {
+			const { stack: _, ...data } = shape.data;
+			return { ...shape, data };
+		},
+	});
 
 export const router = trpc.router;
 /** @internal Exported for its tests. */
@@ -64,14 +112,49 @@ function isCrossOrigin(ctx: ApiContext): boolean {
 // preflight rules; queries stay reachable since nothing they return can be
 // read cross-origin without CORS headers either.
 const rejectCrossOriginMutations = trpc.middleware(({ ctx, type, next }) => {
+	if (type === "mutation" && isCrossOrigin(ctx)) {
+		throw new TRPCError({ code: "FORBIDDEN", message: "Cross-origin write rejected" });
+	}
+	return next();
+});
+
+const rejectRestrictedMutations = trpc.middleware(({ ctx, type, next }) => {
 	if (type === "mutation" && ctx.permissions === "restricted") {
 		throw new TRPCError({
 			code: "FORBIDDEN",
 			message: "Mutations are disabled in restricted mode",
 		});
 	}
-	if (type === "mutation" && isCrossOrigin(ctx)) {
-		throw new TRPCError({ code: "FORBIDDEN", message: "Cross-origin write rejected" });
+	return next();
+});
+
+// Auth mode jwt: a paired device's session, or a CLI verb on this machine.
+const requireSession = trpc.middleware(({ ctx, next }) => {
+	const { kind } = ctx.caller;
+	if (kind !== "unrestricted" && kind !== "session" && kind !== "cli") {
+		throw new TRPCError({ code: "UNAUTHORIZED", message: PAIRING_REQUIRED_MESSAGE });
+	}
+	return next();
+});
+
+// Pairing and the paired-device list are the operator's, at the computer: a CLI token, which
+// needs the signing key and a same-machine connection (P2).
+const requireCli = trpc.middleware(({ ctx, next }) => {
+	const { kind } = ctx.caller;
+	if (kind === "unrestricted") {
+		throw new TRPCError({
+			code: "PRECONDITION_FAILED",
+			message: "this server runs with --auth none",
+		});
+	}
+	if (kind === "anonymous") {
+		throw new TRPCError({ code: "UNAUTHORIZED", message: PAIRING_REQUIRED_MESSAGE });
+	}
+	if (kind !== "cli") {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Only mdxserve on the server's computer may do this",
+		});
 	}
 	return next();
 });
@@ -90,9 +173,41 @@ export const requireLoopback = trpc.middleware(({ ctx, next }) => {
 	return next();
 });
 
-// The only way to start a procedure: a description is a required argument.
+// The only ways to start a procedure: a description is a required argument.
 // `t.procedure` itself is deliberately not exported, so a description-less
-// procedure doesn't compile.
+// procedure doesn't compile. Each one states who may call it in auth mode jwt.
+
+/** A procedure for a paired device (or the CLI). Every procedure that reads or changes documents. */
 export function procedure(description: string) {
-	return trpc.procedure.meta({ description }).use(rejectCrossOriginMutations);
+	return trpc.procedure
+		.meta({ description, access: "session" })
+		.use(requireSession)
+		.use(rejectRestrictedMutations)
+		.use(rejectCrossOriginMutations);
+}
+
+/**
+ * A paired device's mutation of its own session, which a restricted (read-only) server allows
+ * too: `endSession`.
+ */
+export function sessionProcedure(description: string) {
+	return trpc.procedure
+		.meta({ description, access: "session" })
+		.use(requireSession)
+		.use(rejectCrossOriginMutations);
+}
+
+/** A procedure anyone who can reach the server may call; `because` says why that is safe. */
+export function openProcedure(description: string, because: string) {
+	return trpc.procedure
+		.meta({ description, access: "open", openBecause: because })
+		.use(rejectCrossOriginMutations);
+}
+
+/** A procedure only `mdxserve` on the server's computer may call (pairing, devices, the key). */
+export function cliProcedure(description: string) {
+	return trpc.procedure
+		.meta({ description, access: "cli" })
+		.use(requireCli)
+		.use(rejectCrossOriginMutations);
 }

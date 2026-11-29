@@ -9,7 +9,7 @@ it("passes user input on stdin without interpreting it as shell", async () => {
 		timeoutMs: 2000,
 		input: content,
 	});
-	expect(result).toEqual({ code: 0, stdout: content });
+	expect(result).toEqual({ code: 0, stdout: content, stderr: "" });
 });
 it("keeps the ENOENT code when the executable does not exist", async () => {
 	await expect(
@@ -68,4 +68,16 @@ it("keeps stdin open for a protocol exchange and stops after the response", asyn
 	);
 	expect(received).toEqual(["ready", "done"]);
 	expect(result.code).toBe(0);
+});
+it("returns what the process wrote to stderr", async () => {
+	const result = await runProcess(
+		process.execPath,
+		["-e", "process.stderr.write('locked'); process.exit(36)"],
+		{
+			cwd: os.tmpdir(),
+			signal: new AbortController().signal,
+			timeoutMs: 2000,
+		},
+	);
+	expect(result).toEqual({ code: 36, stdout: "", stderr: "locked" });
 });

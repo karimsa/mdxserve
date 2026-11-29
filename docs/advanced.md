@@ -333,6 +333,12 @@ address reaches a server with full permissions. Turn it off with
 
 ### On a trusted network
 
+Listening on a network address serves plain HTTP: anyone on that network path can read
+everything sent and change it on the way, a man-in-the-middle attack. LAN mode is not
+recommended; use [`tailscale serve`](#through-tailscale-serve), which serves over HTTPS, and
+open the `https://` address it gives. Startup prints a warning whenever the server listens on a
+network address.
+
 To allow full permissions on a trusted network, specify both options:
 
 ```bash

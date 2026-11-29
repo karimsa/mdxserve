@@ -18,7 +18,8 @@
 		"./format": "./format.ts",
 		"./listing-sort": "./listing-sort.ts",
 		"./realtime": "./realtime.ts",
-		"./search-highlight": "./search-highlight.ts"
+		"./search-highlight": "./search-highlight.ts",
+		"./session": "./session.ts"
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit",

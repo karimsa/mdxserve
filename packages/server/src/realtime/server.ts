@@ -11,6 +11,8 @@ import {
 } from "@mdxserve/shared/realtime";
 import type { DocsService } from "../docs/service.js";
 import type { PermissionMode } from "../servers/bind-host.js";
+import type { Caller } from "../auth/service.js";
+import { AUTH_TOKEN_SECONDS } from "../auth/policy.js";
 
 export interface RealtimeDeps {
 	/** Resolves a joined path with the rules `getDocument` applies. */
@@ -19,7 +21,19 @@ export interface RealtimeDeps {
 	permissions: PermissionMode;
 	/** Runs on every handshake; false refuses the connection. */
 	acceptsPeer: (req: http.IncomingMessage) => Promise<boolean>;
+	/**
+	 * Auth mode jwt: who a handshake is, from the app's `auth.token` or the browser's cookie.
+	 * Only a session may connect; the connection is dropped when its auth token expires, and
+	 * when `onSessionEnded` reports its session ended (L9). Absent in auth mode `none`.
+	 */
+	auth?: {
+		authenticate: (req: http.IncomingMessage, handshakeToken: unknown) => Promise<Caller>;
+		onSessionEnded: (listener: (sessionId: string) => void) => () => void;
+	};
 }
+
+/** The `data` of the `connect_error` a client gets when its handshake has no valid token. */
+const UNAUTHORIZED = { code: "unauthorized" } as const;
 
 /** What `start.ts` calls when the watcher or the roots service reports a change. */
 export interface Realtime {
@@ -36,6 +50,10 @@ export interface Realtime {
 interface SocketData {
 	/** Each path this socket joined, mapped to the room it resolved to. */
 	joined: Map<string, string>;
+	/** Auth mode jwt: the session this connection belongs to. */
+	sessionId?: string;
+	/** Auth mode jwt: when its auth token expires, in seconds since the epoch. */
+	expiresAt?: number;
 }
 
 type RealtimeSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
@@ -47,6 +65,11 @@ type RealtimeSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, 
  * @internal Exported for its tests.
  */
 export const MAX_JOINED_PATHS = 16;
+
+/** The room of every connection of one session. */
+function sessionRoom(sessionId: string): string {
+	return `session:${sessionId}`;
+}
 
 /** The room for one document, named from its resolved absolute path. */
 function documentRoom(absPath: string): string {
@@ -79,9 +102,37 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 		},
 	});
 	const publicOnly = deps.permissions === "restricted";
+	const { auth } = deps;
+	let stopEndedListener: (() => void) | undefined;
+	if (auth) {
+		// After `allowRequest` (Host and Origin), before the connection exists.
+		io.use((socket, next) => {
+			const refuse = () => next(Object.assign(new Error("unauthorized"), { data: UNAUTHORIZED }));
+			auth.authenticate(socket.request, socket.handshake.auth?.token).then((caller) => {
+				if (caller.kind === "unrestricted") return next();
+				if (caller.kind !== "session") return refuse();
+				socket.data.sessionId = caller.sessionId;
+				socket.data.expiresAt = caller.expiresAt;
+				return next();
+			}, refuse);
+		});
+		stopEndedListener = auth.onSessionEnded((sessionId) => {
+			io.in(sessionRoom(sessionId)).disconnectSockets(true);
+		});
+	}
 
 	io.on("connection", (socket: RealtimeSocket) => {
 		socket.data.joined = new Map();
+		const { sessionId, expiresAt } = socket.data;
+		if (sessionId !== undefined && expiresAt !== undefined) {
+			void socket.join(sessionRoom(sessionId));
+			// A connection never outlives its token. Dropping the transport (not a server
+			// disconnect) makes the client reconnect, with a fresh token or not at all.
+			// At most a token's lifetime, so a clock far ahead cannot overflow the timer.
+			const left = Math.min(Math.max(0, expiresAt * 1000 - Date.now()), AUTH_TOKEN_SECONDS * 1000);
+			const expiry = setTimeout(() => socket.conn.close(), left);
+			socket.on("disconnect", () => clearTimeout(expiry));
+		}
 		// A join resolves the path asynchronously. Handle one request at a time
 		// so a leave sent right after a join cannot be overtaken by it.
 		let pending: Promise<void> = Promise.resolve();
@@ -138,6 +189,7 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 		// does not reconnect after that; a dropped transport makes it reconnect
 		// to the next server on this port, which is the restart case.
 		close() {
+			stopEndedListener?.();
 			io.engine.close();
 		},
 	};

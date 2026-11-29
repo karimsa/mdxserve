@@ -23,6 +23,10 @@ import { notFound, sendClientAsset, sendFile } from "./files.js";
 import type { PermissionMode } from "../servers/bind-host.js";
 import type { DocumentMetadata } from "../docs/metadata.js";
 import type { ServerInfoService } from "../server-info/service.js";
+import type { AuthService, Caller } from "../auth/service.js";
+import { PAIRING_REQUIRED_MESSAGE } from "../api/trpc.js";
+import { PAIR_PATH } from "@mdxserve/shared/pairing";
+import { cookieNames, isHttpsRequest, readCredential, sessionCookies } from "./credentials.js";
 
 const MDXSERVE_PREFIX = "/__mdxserve/";
 /** Where the built client's `assets/` folder is served (Vite's `base` plus `assetsDir`). */
@@ -64,6 +68,20 @@ export interface RequestContext {
 	serverInfo: ServerInfoService;
 	/** Per-process state, created once in startServer: whether a `Host` names this server. */
 	hostCheck: Pick<HostCheckService, "check">;
+	/** Per-process state, created once in startServer: auth mode `jwt`. Absent in mode `none`. */
+	auth?: AuthService;
+	/** The `Host` values `tailscale serve` publishes the server under, which are HTTPS. */
+	tailnetHosts?: { current(): ReadonlySet<string> };
+}
+
+const NO_HOSTS: ReadonlySet<string> = new Set();
+
+/** A 401 that says how to pair, as plain text. */
+function sendUnauthorized(res: http.ServerResponse): void {
+	res.statusCode = 401;
+	res.setHeader("Content-Type", "text/plain; charset=utf-8");
+	res.setHeader("Cache-Control", "no-store");
+	res.end(PAIRING_REQUIRED_MESSAGE);
 }
 
 export async function handleRequest(
@@ -111,13 +129,35 @@ export async function handleRequest(
 			(remoteAddress !== undefined && remoteAddress === req.socket.localAddress)) &&
 		isTrustedHost(req.headers.host, req.socket.localAddress);
 	const sameMachine = isLoopback && !restricted;
-	const shell = (route: Route, metadata?: DocumentMetadata) =>
-		renderShell(ctx.client.template, route, {
-			rootCount: roots.length,
+
+	// Auth mode jwt: who the caller is, decided once, after the Host check and before routing.
+	const identity = ctx.serverInfo.info().info;
+	const names = cookieNames(identity.id);
+	const caller: Caller = ctx.auth
+		? await ctx.auth.authenticate(readCredential(req, names), { sameMachine: isLoopback })
+		: { kind: "unrestricted" };
+	const locked = caller.kind === "anonymous";
+	if (ctx.auth) res.setHeader("Referrer-Policy", "no-referrer");
+	const nowSeconds = Math.floor(Date.now() / 1000);
+	const authSecondsLeft =
+		caller.kind === "session" ? Math.max(0, caller.expiresAt - nowSeconds) : undefined;
+	const sessionSecondsLeft =
+		caller.kind === "session" ? Math.max(0, caller.sessionExpiresAt - nowSeconds) : undefined;
+
+	const shell = (route: Route, metadata?: DocumentMetadata) => {
+		// A page without a session says nothing about what is mounted.
+		const open = route.kind === "pair" || route.kind === "locked";
+		return renderShell(ctx.client.template, route, {
+			rootCount: open ? 0 : roots.length,
 			sameMachine,
 			permissions: ctx.permissions,
 			metadata,
+			auth: ctx.auth ? "jwt" : "none",
+			serverName: identity.name,
+			authSecondsLeft,
+			sessionSecondsLeft,
 		});
+	};
 
 	if (pathname === "/favicon.ico" || pathname === "/__mdxserve/favicon.svg") {
 		const abs = path.join(ctx.client.dir, "favicon.svg");
@@ -132,6 +172,22 @@ export async function handleRequest(
 			{ abs, size: stat.size, mtimeMs: stat.mtimeMs, contentType: "image/svg+xml" },
 			"public, max-age=86400",
 		);
+		return;
+	}
+
+	// The built client: content-hashed, so cached for a year.
+	if (pathname.startsWith(CLIENT_ASSETS_PREFIX)) {
+		await sendClientAsset(req, res, ctx.client.dir, pathname.slice(CLIENT_ASSETS_PREFIX.length));
+		return;
+	}
+
+	// The pairing page: open in both modes, and it takes precedence over a root at /pair.
+	// It carries no data; the page itself reads the link's query and redeems it with a POST.
+	if (pathname === PAIR_PATH && (req.method === "GET" || req.method === "HEAD")) {
+		res.statusCode = 200;
+		res.setHeader("Content-Type", "text/html; charset=utf-8");
+		res.setHeader("Cache-Control", "no-store");
+		res.end(shell({ kind: "pair" }));
 		return;
 	}
 
@@ -160,6 +216,17 @@ export async function handleRequest(
 				origin: req.headers.origin,
 				host: req.headers.host,
 				serverInfo: ctx.serverInfo,
+				caller,
+				auth: ctx.auth,
+				cookies: sessionCookies(req, res, {
+					names,
+					secure: isHttpsRequest(req, {
+						sameMachine: isLoopback,
+						tailnetHosts: ctx.tailnetHosts?.current() ?? NO_HOSTS,
+					}),
+				}),
+				remoteAddress: req.socket.remoteAddress,
+				userAgent: req.headers["user-agent"],
 			}),
 			onError: ({ error }) => {
 				if (error.code === "INTERNAL_SERVER_ERROR") console.error(error);
@@ -168,17 +235,25 @@ export async function handleRequest(
 		return;
 	}
 
+	// Auth mode jwt without a valid auth token: nothing past this line. A navigation gets the
+	// same data-free page for every path, so it does not say which paths exist.
+	if (locked) {
+		if (pathname !== GET_ASSET_PATH && wantsHtml(req)) {
+			res.statusCode = 401;
+			res.setHeader("Content-Type", "text/html; charset=utf-8");
+			res.setHeader("Cache-Control", "no-store");
+			res.end(shell({ kind: "locked" }));
+			return;
+		}
+		sendUnauthorized(res);
+		return;
+	}
+
 	if (pathname === GET_ASSET_PATH) {
 		await handleGetAsset(req, res, new URLSearchParams(search), {
 			roots: rootInfos,
 			publicOnly: restricted,
 		});
-		return;
-	}
-
-	// The built client: content-hashed, so cached for a year.
-	if (pathname.startsWith(CLIENT_ASSETS_PREFIX)) {
-		await sendClientAsset(req, res, ctx.client.dir, pathname.slice(CLIENT_ASSETS_PREFIX.length));
 		return;
 	}
 

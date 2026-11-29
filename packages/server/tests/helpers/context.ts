@@ -1,5 +1,12 @@
 import os from "node:os";
-import type { ApiContext } from "../../src/api/trpc.js";
+import type { ApiContext, SessionCookies } from "../../src/api/trpc.js";
+
+/** Cookies for a caller that is not a browser request. */
+const NO_COOKIES: SessionCookies = {
+	refreshToken: () => undefined,
+	set: () => {},
+	clear: () => {},
+};
 import type { Registry } from "../../src/components/registry.js";
 import { DocCache } from "../../src/docs/doc-cache.js";
 import { SearchService } from "../../src/search/service.js";
@@ -31,6 +38,8 @@ export function makeContext(
 		search: new SearchService(docCache),
 		docs: new DocsService(roots, registry),
 		serverInfo: testServerInfo(),
+		caller: { kind: "unrestricted" },
+		cookies: NO_COOKIES,
 		...overrides,
 	};
 }

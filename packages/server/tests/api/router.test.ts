@@ -64,6 +64,14 @@ const procedureKeys: Array<keyof AppRouter["_def"]["procedures"]> = [
 	"finishDiagramImageUpload",
 	"discardDiagramImage",
 	"getServerInfo",
+	"redeemPairing",
+	"refreshSession",
+	"endSession",
+	"createPairing",
+	"getPairingStatus",
+	"listSessions",
+	"revokeSessions",
+	"rotateSigningKey",
 ];
 
 describe("procedure descriptions", () => {
