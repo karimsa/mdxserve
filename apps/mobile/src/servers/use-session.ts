@@ -44,11 +44,20 @@ export function useImageToken(server: KnownServer, origin: string | undefined): 
 		queryKey: [server.id, "image-token", origin],
 		// Valid for longer than it is kept, so an image loaded at the end of the interval still
 		// carries a live token.
-		queryFn: async () =>
-			origin === undefined
-				? null
-				: ((await serverSessions.token(server, origin, IMAGE_TOKEN_MS + IMAGE_TOKEN_MARGIN_MS)) ??
-					null),
+		queryFn: async () => {
+			if (origin === undefined) return null;
+			const token = await serverSessions.token(
+				server,
+				origin,
+				IMAGE_TOKEN_MS + IMAGE_TOKEN_MARGIN_MS,
+			);
+			if (token !== undefined) return token;
+			// No token although the session is held: its refresh could not reach the server. Fail,
+			// so the query asks again soon instead of keeping "no token" for 20 minutes.
+			if (await serverSessions.has(server.id))
+				throw new Error("the session could not be refreshed");
+			return null;
+		},
 		enabled: server.auth === "jwt" && origin !== undefined,
 		staleTime: IMAGE_TOKEN_MS,
 		refetchInterval: IMAGE_TOKEN_MS,
