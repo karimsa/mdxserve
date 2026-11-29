@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Alert } from "react-native";
+import { Alert, StyleSheet } from "react-native";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { buildAddressUrl, buildPairUrl } from "@mdxserve/shared/pairing";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
@@ -70,15 +70,16 @@ jest.mock("@mdxserve/client/api", () => ({
 const mockCamera: { onScan: ((result: { data: string }) => void) | undefined } = {
 	onScan: undefined,
 };
+/** The camera permission the scanner sees: granted unless a test says otherwise. */
+const GRANTED = { granted: true, canAskAgain: true };
+const mockPermission: { current: { granted: boolean; canAskAgain: boolean } } = {
+	current: GRANTED,
+};
 jest.mock("expo-camera", () => {
 	const { createElement } = jest.requireActual<typeof import("react")>("react");
 	const { View } = jest.requireActual<typeof import("react-native")>("react-native");
 	return {
-		useCameraPermissions: () => [
-			{ granted: true, canAskAgain: true },
-			async () => {},
-			async () => {},
-		],
+		useCameraPermissions: () => [mockPermission.current, async () => {}, async () => {}],
 		CameraView: (props: {
 			testID?: string;
 			onBarcodeScanned?: (result: { data: string }) => void;
@@ -133,6 +134,7 @@ beforeEach(async () => {
 	mockEnded.count = 0;
 	mockRedeem.asked = [];
 	mockCamera.onScan = undefined;
+	mockPermission.current = GRANTED;
 	keychain()?.clear();
 	await AsyncStorage.clear();
 });
@@ -378,4 +380,96 @@ it("explains how to pair at the computer, and opens the scanner (A4)", async () 
 	).toBeOnTheScreen();
 	await fireEvent.press(screen.getByRole("button", { name: "Scan the code" }));
 	expect(await screen.findByTestId("qr-camera")).toBeOnTheScreen();
+});
+
+describe("Add manually from the scanner", () => {
+	async function opensManualEntry() {
+		const link = await screen.findByRole("link", { name: "Add manually" });
+		expect(StyleSheet.flatten(link.props.style)).toMatchObject({ minHeight: 44 });
+		await fireEvent.press(link);
+		expect(screen).toHavePathname("/servers/add-address");
+	}
+
+	it("is there while the camera runs, below it", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+		await screen.findByTestId("qr-camera");
+		await opensManualEntry();
+	});
+
+	it.each([
+		["before the camera was allowed", { granted: false, canAskAgain: true }],
+		["when the camera was refused", { granted: false, canAskAgain: false }],
+	])("is there %s", async (_, permission) => {
+		mockPermission.current = permission;
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+		await opensManualEntry();
+	});
+
+	it("is there after a failed scan", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+		await scan(buildPairUrl(TAILNET, CODE));
+		await screen.findByText(/No mdxserve server answered/);
+		await opensManualEntry();
+	});
+});
+
+describe("a pairing link pasted into Add by address", () => {
+	async function paste(text: string) {
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add-address" });
+		const field = await screen.findByLabelText("Server address");
+		await fireEvent.changeText(field, text);
+		await fireEvent.press(screen.getByRole("button", { name: "Add" }));
+	}
+
+	it("pairs as a scanned code does, and clears the code from the field and the route", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => redeemed();
+		await paste(`  ${buildPairUrl(TAILNET, CODE)}\n`);
+		// The link is read: the field and the code in it are gone.
+		expect(screen.queryByLabelText("Server address")).toBeNull();
+		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
+		expect(await screen.findByText("Paired with box")).toBeOnTheScreen();
+		// Only the link's origin is asked, never its path or code.
+		expect(new Set(mockProbed)).toEqual(new Set([TAILNET]));
+		expect(mockRedeem.asked).toEqual([expect.objectContaining({ code: CODE })]);
+		expect(keychain()?.get(`mdxserve.session.${ID}`)).toContain(TOKEN("refresh"));
+		expect(screen).toHavePathname("/servers/add-address");
+		expect(screen).toHaveSearchParams({});
+		expect(screen.queryByText(CODE, { exact: false })).toBeNull();
+		expect(screen.queryByDisplayValue(CODE, { exact: false })).toBeNull();
+	});
+
+	it("pairs a server already added but not paired, without a second copy", async () => {
+		const { pairedAt: _, ...unpaired } = known();
+		await AsyncStorage.setItem(SERVERS_KEY, JSON.stringify({ servers: [unpaired] }));
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => redeemed();
+		await paste(buildPairUrl(TAILNET, CODE));
+		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
+		await screen.findByText("Paired with box");
+		const servers = JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? "{}").servers;
+		expect(servers).toHaveLength(1);
+		expect(servers[0].pairedAt).toBeDefined();
+	});
+
+	it("refuses a loopback pairing link before asking anything, as the scanner does", async () => {
+		await paste(buildPairUrl("http://127.0.0.1:4040", CODE));
+		expect(await screen.findByText(/only works on the computer itself/)).toBeOnTheScreen();
+		expect(mockProbed).toEqual([]);
+	});
+
+	it("adds a server that needs no pairing from its address code", async () => {
+		mockAnswers.set(LAN, { kind: "ok", info: info({ auth: "none" }) });
+		await paste(buildAddressUrl({ origin: LAN, serverId: ID }));
+		await fireEvent.press(await screen.findByRole("button", { name: "Add" }));
+		expect(screen).toHavePathname("/servers");
+		const servers = JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? "{}").servers;
+		expect(servers).toEqual([expect.objectContaining({ id: ID })]);
+	});
+
+	it("says a pairing link with a broken code is not complete, and saves nothing", async () => {
+		await paste(`${TAILNET}/pair?code=short`);
+		expect(await screen.findByText(/not complete/)).toBeOnTheScreen();
+		expect(mockProbed).toEqual([]);
+	});
 });
