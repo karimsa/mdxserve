@@ -9,6 +9,8 @@
 		"./cell-anchor-schema": "./cell-anchor-schema.ts",
 		"./code-theme": "./code-theme.ts",
 		"./code-tokens": "./code-tokens.ts",
+		"./comments": "./comments.ts",
+		"./comments-schema": "./comments-schema.ts",
 		"./discovery": "./discovery.ts",
 		"./mermaid-chart": "./mermaid-chart.ts",
 		"./mermaid-direction": "./mermaid-direction.ts",

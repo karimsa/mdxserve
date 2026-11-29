@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import * as client from "../comments/anchor";
-import { normalizeText as serverNormalize } from "@karimsa/mdxserve/src/comments/anchor";
 import {
+	normalizeText as serverNormalize,
 	MAX_ANCHOR_HEADING,
 	MAX_ANCHOR_TEXT,
 	MAX_MESSAGE_BODY,
@@ -28,7 +28,7 @@ describe("client and server comment limits agree", () => {
 });
 
 import { headingKey as clientHeadingKey } from "../comments/anchor";
-import { headingKey as serverHeadingKey } from "@karimsa/mdxserve/src/comments/anchor";
+import { headingKey as serverHeadingKey } from "@karimsa/mdxserve/src/comments/schema";
 
 describe("headingKey", () => {
 	it("is the same on the client and the server", () => {
