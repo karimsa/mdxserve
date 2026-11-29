@@ -142,6 +142,19 @@ describe("useBonjour when the network fails, and when it succeeds with nothing",
 		expect(result.current).toEqual({ kind: "browsing", services: [] });
 	});
 
+	it("drops the services that left while it was failing, once it is ready again with no new report", async () => {
+		const fake = fakeNative();
+		const { result } = await renderHook(() => useBonjour(true, fake.native));
+		await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+		await fake.emit("onServices", { services: '[{"name":"box","txt":{}}]' });
+		await fake.emit("onState", { state: "failed", message: "network down", code: 50 });
+		await fake.emit("onServices", { services: "[]" });
+		expect(result.current).toEqual({ kind: "browsing", services: [{ name: "box", txt: {} }] });
+		// Ready again with nothing new to report: what it last reported is the answer.
+		await fake.emit("onState", { state: "browsing", message: "", code: 0 });
+		expect(result.current).toEqual({ kind: "browsing", services: [] });
+	});
+
 	it("shows the failure when there was nothing to keep", async () => {
 		const fake = fakeNative();
 		const { result } = await renderHook(() => useBonjour(true, fake.native));
