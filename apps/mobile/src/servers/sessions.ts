@@ -104,11 +104,19 @@ export function createServerSessions(
 		return pending;
 	}
 
-	/** The auth token for a request to `origin`, fresh enough to send; undefined when there is none. */
-	async function token(server: KnownServer, origin: string): Promise<string | undefined> {
+	/**
+	 * The auth token for a request to `origin`, valid for at least `validForMs` more (a minute
+	 * by default; more for a token kept for a while, as images keep theirs); undefined when
+	 * there is none.
+	 */
+	async function token(
+		server: KnownServer,
+		origin: string,
+		validForMs = REFRESH_BELOW_MS,
+	): Promise<string | undefined> {
 		let session = await store.get(server.id);
 		if (!session || !mayCarrySession(server, origin, session)) return undefined;
-		if (session.authExpiresAt - now() < REFRESH_BELOW_MS) {
+		if (session.authExpiresAt - now() < validForMs) {
 			if ((await refresh(server, origin)) !== "ok") return undefined;
 			session = await store.get(server.id);
 		}

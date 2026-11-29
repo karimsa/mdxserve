@@ -15,6 +15,7 @@ import { NotEncryptedBadge } from "../../../src/servers/NotEncryptedBadge";
 import { isPlainHttp } from "../../../src/servers/plain-http";
 import { redeemCode } from "../../../src/servers/pair-with";
 import { serverSessions } from "../../../src/servers/sessions";
+import { closeRealtime } from "../../../src/servers/realtime";
 
 /** How long "That code is not an mdxserve address." stays up while scanning goes on (S2). */
 const NOTICE_MS = 3000;
@@ -132,6 +133,8 @@ export default function ScanServer() {
 		}
 		// The tokens go to the keychain before the server is saved with the address they belong to.
 		await serverSessions.save(stageNow.check.info.id, result.answer, stageNow.origin);
+		// A socket from an earlier pairing was closed for good by the server: start a new one.
+		closeRealtime(stageNow.check.info.id);
 		const added = addConfirmed(stageNow.check);
 		if (added.kind === "error") {
 			setStage({ kind: "failed", message: added.message });

@@ -82,6 +82,20 @@ describe("refresh", () => {
 		expect(stored).not.toContain(TOKEN("refresh-one"));
 	});
 
+	it("refreshes first when asked for a token that must stay valid longer than this one does", async () => {
+		let now = 1_000_000;
+		const sessions = createServerSessions(
+			sessionStore,
+			async () => answer("two"),
+			() => now,
+		);
+		await sessions.save(ID, answer("one", 3600), TAILNET);
+		now += 3600_000 - 5 * 60_000;
+		// Five minutes left: enough for a request, not for an image cached for twenty.
+		expect(await sessions.token(server([TAILNET]), TAILNET)).toBe(TOKEN("auth-one"));
+		expect(await sessions.token(server([TAILNET]), TAILNET, 25 * 60_000)).toBe(TOKEN("auth-two"));
+	});
+
 	it("shares one refresh between requests that need it at once", async () => {
 		let resolve: (value: TokenAnswer) => void = () => {};
 		const refresher = jest.fn(() => new Promise<TokenAnswer>((done) => (resolve = done)));

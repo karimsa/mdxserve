@@ -31,6 +31,8 @@ export function useHasSession(server: KnownServer): boolean | undefined {
 
 /** How often the token images carry is read again: well inside its hour. */
 const IMAGE_TOKEN_MS = 20 * 60_000;
+/** How much longer than that the token must still be valid when it is read. */
+const IMAGE_TOKEN_MARGIN_MS = 5 * 60_000;
 
 /**
  * The auth token a document's images carry from `origin` (they cannot go through a session's
@@ -40,8 +42,13 @@ const IMAGE_TOKEN_MS = 20 * 60_000;
 export function useImageToken(server: KnownServer, origin: string | undefined): string | undefined {
 	const query = useQuery({
 		queryKey: [server.id, "image-token", origin],
+		// Valid for longer than it is kept, so an image loaded at the end of the interval still
+		// carries a live token.
 		queryFn: async () =>
-			origin === undefined ? null : ((await serverSessions.token(server, origin)) ?? null),
+			origin === undefined
+				? null
+				: ((await serverSessions.token(server, origin, IMAGE_TOKEN_MS + IMAGE_TOKEN_MARGIN_MS)) ??
+					null),
 		enabled: server.auth === "jwt" && origin !== undefined,
 		staleTime: IMAGE_TOKEN_MS,
 		refetchInterval: IMAGE_TOKEN_MS,

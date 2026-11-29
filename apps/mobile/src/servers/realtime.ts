@@ -67,3 +67,18 @@ export function realtimeFor(
 	});
 	return client;
 }
+
+/**
+ * Close the server's live update socket and forget it, so the next request opens a new one with
+ * the session it has then: after its session ended, and after pairing again (the server ends a
+ * revoked session's sockets for good).
+ */
+export function closeRealtime(serverId: string): void {
+	const current = live.get(serverId);
+	if (!current) return;
+	current.unsubscribe();
+	current.client.close();
+	live.delete(serverId);
+}
+
+serverSessions.onEnded(closeRealtime);

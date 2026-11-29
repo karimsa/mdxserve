@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { QueryClient } from "@tanstack/react-query";
-import { realtimeFor } from "../src/servers/realtime";
+import { closeRealtime, realtimeFor } from "../src/servers/realtime";
 import type { KnownServer } from "../src/servers/store";
 
 /** The roots signal of every socket opened, so a test can send it. */
@@ -38,6 +38,13 @@ describe("realtimeFor", () => {
 		const queryClient = new QueryClient();
 		const first = realtimeFor(server("same-address"), "https://a.example", queryClient);
 		expect(realtimeFor(server("same-address"), "https://a.example", queryClient)).toBe(first);
+	});
+
+	it("opens a new socket after the old one was closed for a new pairing", () => {
+		const queryClient = new QueryClient();
+		const first = realtimeFor(server("re-paired"), "https://a.example", queryClient);
+		closeRealtime("re-paired");
+		expect(realtimeFor(server("re-paired"), "https://a.example", queryClient)).not.toBe(first);
 	});
 
 	it("refetches the server's documents and listings when it is reached at another address", () => {
