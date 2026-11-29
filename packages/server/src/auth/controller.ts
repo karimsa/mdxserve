@@ -85,11 +85,13 @@ const refreshSession = openProcedure(
 	"Returns a new 1 hour auth token for the holder of a session's refresh token, given in the input (the app) or in the refresh cookie (a browser, which gets the new token as a cookie). Used by both clients when their auth token expires.",
 	"An expired auth token cannot prove anything; this is authenticated by the refresh token it is given.",
 )
-	.input(z.object({ refreshToken: tokenStringSchema.optional() }).optional())
+	// An object, never absent: a tRPC client sends no body for an absent input, which a POST
+	// with an input parser refuses.
+	.input(z.object({ refreshToken: tokenStringSchema.optional() }))
 	.output(refreshSessionResultSchema)
 	.mutation(({ ctx, input }) => {
 		const auth = authOf(ctx);
-		const fromBody = input?.refreshToken;
+		const fromBody = input.refreshToken;
 		const token = fromBody ?? ctx.cookies.refreshToken();
 		const result = token === undefined ? undefined : auth.refresh(token);
 		if (!result || result.kind !== "ok") {
@@ -125,7 +127,7 @@ const endSession = sessionProcedure(
 const createPairing = cliProcedure(
 	"Starts a pairing: a pending session and the two tokens of its link, valid once for 10 minutes. CLI only (`mdxserve pair`), with a CLI token on this machine; no request from another machine can start one.",
 )
-	.input(z.object({ label: labelSchema.optional() }).optional())
+	.input(z.object({ label: labelSchema.optional() }))
 	.output(
 		z.object({
 			sessionId: sessionIdSchema,
@@ -135,7 +137,7 @@ const createPairing = cliProcedure(
 		}),
 	)
 	.mutation(({ ctx, input }) => {
-		const result = authOf(ctx).createPairing(input?.label);
+		const result = authOf(ctx).createPairing(input.label);
 		if (result.kind === "too-many")
 			throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: result.message });
 		return {

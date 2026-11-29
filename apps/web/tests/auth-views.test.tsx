@@ -108,6 +108,8 @@ describe("the locked page", () => {
 		});
 		await render("locked");
 		expect(refreshSession).toHaveBeenCalledTimes(1);
+		// An input object: a tRPC client sends no body for none, which the server refuses.
+		expect(refreshSession).toHaveBeenCalledWith({});
 		expect(reload).toHaveBeenCalledTimes(1);
 		// A second load within 10 seconds does not reload again.
 		await act(async () => root.render(<></>));

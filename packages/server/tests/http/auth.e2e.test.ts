@@ -19,6 +19,8 @@ import { loopbackHostCheck, makeRequestContext } from "../helpers/http.js";
 import { memoryKeyStore, memorySessionStore } from "../helpers/auth.js";
 import { TEST_IDENTITY, testServerInfo } from "../helpers/server-info.js";
 import type { SigningKey } from "../../src/auth/jwt.js";
+import { createTRPCClient, httpLink } from "@trpc/client";
+import type { AppRouter } from "../../src/api/router.js";
 
 /** Names that must never appear in an answer to a caller without a valid token (L6). */
 const FIXTURE_NAMES = [
@@ -342,6 +344,19 @@ describe("pairing over HTTP", () => {
 		expect(
 			(await mutate("refreshSession", {}, { cookie: `${names.refresh}=${refreshCookie}` })).status,
 		).toBe(401);
+	});
+
+	it("answers the refresh a tRPC client sends from a browser, with only the refresh cookie", async () => {
+		const { refreshCookie } = await pairBrowser();
+		const client = createTRPCClient<AppRouter>({
+			links: [
+				httpLink({
+					url: `${base}/__mdxserve/trpc`,
+					headers: { cookie: `${names.refresh}=${refreshCookie}` },
+				}),
+			],
+		});
+		expect((await client.refreshSession.mutate({})).tokens).toBeNull();
 	});
 
 	it("pairs the app with the tokens in the body and a Bearer header", async () => {

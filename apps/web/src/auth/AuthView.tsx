@@ -187,7 +187,7 @@ function LockedView({ api, serverName }: { api: AuthApi; serverName: string }) {
 	const [state, setState] = useState<LockedState>({ kind: "checking" });
 	useEffect(() => {
 		// The auth token may only have expired: one refresh from the refresh cookie, one reload.
-		api.refreshSession.mutate().then(
+		api.refreshSession.mutate({}).then(
 			() => {
 				if (reloadedRecently()) {
 					setState({ kind: "ended" });

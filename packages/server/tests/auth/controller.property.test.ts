@@ -75,7 +75,7 @@ it("never returns tokens in the body when the refresh token came from the cookie
 				}),
 			);
 			try {
-				const answer = await api.refreshSession();
+				const answer = await api.refreshSession({});
 				expect(answer.tokens).toBeNull();
 			} catch (error) {
 				expect(JSON.stringify(error)).not.toMatch(/eyJ/);

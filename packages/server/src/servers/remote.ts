@@ -219,9 +219,7 @@ export class RemoteClient implements Remote {
 	}
 
 	createPairing(label: string | undefined): Promise<RemoteOutcome<CreatePairingOutput>> {
-		return this.call((client) =>
-			client.createPairing.mutate(label === undefined ? undefined : { label }),
-		);
+		return this.call((client) => client.createPairing.mutate({ label }));
 	}
 
 	pairingStatus(sessionId: string): Promise<RemoteOutcome<PairingStatusOutput>> {

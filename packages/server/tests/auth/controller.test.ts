@@ -52,30 +52,30 @@ describe("createPairing (P2)", () => {
 		const { auth } = testAuth();
 		const created = await api({ auth, caller: CLI }).createPairing({ label: "Phone" });
 		expect(created.expiresInSeconds).toBe(600);
-		expect(await codeOf(api({ auth, caller: ANON }).createPairing())).toBe("UNAUTHORIZED");
+		expect(await codeOf(api({ auth, caller: ANON }).createPairing({}))).toBe("UNAUTHORIZED");
 		const session: Caller = {
 			kind: "session",
 			sessionId: created.sessionId,
 			via: "cookie",
 			expiresAt: 0,
 		};
-		expect(await codeOf(api({ auth, caller: session }).createPairing())).toBe("FORBIDDEN");
-		expect(await codeOf(api({ caller: { kind: "unrestricted" } }).createPairing())).toBe(
+		expect(await codeOf(api({ auth, caller: session }).createPairing({}))).toBe("FORBIDDEN");
+		expect(await codeOf(api({ caller: { kind: "unrestricted" } }).createPairing({}))).toBe(
 			"PRECONDITION_FAILED",
 		);
 	});
 
 	it("answers TOO_MANY_REQUESTS at the limit", async () => {
 		const { auth } = testAuth();
-		for (let index = 0; index < 8; index += 1) await api({ auth, caller: CLI }).createPairing();
-		expect(await codeOf(api({ auth, caller: CLI }).createPairing())).toBe("TOO_MANY_REQUESTS");
+		for (let index = 0; index < 8; index += 1) await api({ auth, caller: CLI }).createPairing({});
+		expect(await codeOf(api({ auth, caller: CLI }).createPairing({}))).toBe("TOO_MANY_REQUESTS");
 	});
 });
 
 describe("redeemPairing", () => {
 	it("sets cookies and returns no tokens for a browser, and names the server", async () => {
 		const { auth } = testAuth();
-		const pairing = await api({ auth, caller: CLI }).createPairing();
+		const pairing = await api({ auth, caller: CLI }).createPairing({});
 		const { cookies, record } = recordingCookies();
 		const answer = await api({
 			auth,
@@ -102,7 +102,7 @@ describe("redeemPairing", () => {
 
 	it("returns the tokens in the body for the app and sets no cookie", async () => {
 		const { auth } = testAuth();
-		const pairing = await api({ auth, caller: CLI }).createPairing();
+		const pairing = await api({ auth, caller: CLI }).createPairing({});
 		const { cookies, record } = recordingCookies();
 		const answer = await api({ auth, caller: ANON, cookies }).redeemPairing({
 			...pairing,
@@ -116,7 +116,7 @@ describe("redeemPairing", () => {
 
 	it("maps used to CONFLICT, expired to PRECONDITION_FAILED, invalid to UNAUTHORIZED, and mode none", async () => {
 		const { auth, clock } = testAuth();
-		const pairing = await api({ auth, caller: CLI }).createPairing();
+		const pairing = await api({ auth, caller: CLI }).createPairing({});
 		const input = {
 			authToken: pairing.authToken,
 			refreshToken: pairing.refreshToken,
@@ -124,7 +124,7 @@ describe("redeemPairing", () => {
 		};
 		await api({ auth, caller: ANON }).redeemPairing(input);
 		expect(await codeOf(api({ auth, caller: ANON }).redeemPairing(input))).toBe("CONFLICT");
-		const late = await api({ auth, caller: CLI }).createPairing();
+		const late = await api({ auth, caller: CLI }).createPairing({});
 		clock.advance(601);
 		expect(await codeOf(api({ auth, caller: ANON }).redeemPairing({ ...input, ...late }))).toBe(
 			"PRECONDITION_FAILED",
@@ -141,7 +141,7 @@ describe("redeemPairing", () => {
 
 	it("refuses a cross-origin redeem", async () => {
 		const { auth } = testAuth();
-		const pairing = await api({ auth, caller: CLI }).createPairing();
+		const pairing = await api({ auth, caller: CLI }).createPairing({});
 		const crossOrigin = api({
 			auth,
 			caller: ANON,
@@ -163,7 +163,7 @@ describe("refreshSession", () => {
 		});
 		expect(body.tokens?.refreshToken).toBe(redeemed.refreshToken);
 		const { cookies, record } = recordingCookies(redeemed.refreshToken);
-		const cookie = await api({ auth, caller: ANON, cookies }).refreshSession();
+		const cookie = await api({ auth, caller: ANON, cookies }).refreshSession({});
 		expect(cookie.tokens).toBeNull();
 		expect(record.set).toHaveLength(1);
 		expect(record.set[0].refreshToken).toBe(redeemed.refreshToken);
@@ -173,7 +173,7 @@ describe("refreshSession", () => {
 		const { auth } = testAuth();
 		const { redeemed } = pairDevice(auth);
 		const { cookies, record } = recordingCookies();
-		expect(await codeOf(api({ auth, caller: ANON, cookies }).refreshSession())).toBe(
+		expect(await codeOf(api({ auth, caller: ANON, cookies }).refreshSession({}))).toBe(
 			"UNAUTHORIZED",
 		);
 		expect(record.cleared).toBe(1);

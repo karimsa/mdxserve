@@ -54,6 +54,14 @@ it("signs its calls with a CLI token from the signing key", async () => {
 	expect(created.kind).toBe("ok");
 });
 
+it("starts a pairing without a label, as `mdxserve pair` with no --name does", async () => {
+	const remote = new RemoteClient(record, {
+		credentials: new CliCredentials(async () => [service.key]),
+	});
+	const created = await remote.createPairing(undefined);
+	expect(created.kind).toBe("ok");
+});
+
 it("tries the other key once when the first is refused", async () => {
 	const remote = new RemoteClient(record, {
 		credentials: new CliCredentials(async () => [generateSigningKey(), service.key]),
