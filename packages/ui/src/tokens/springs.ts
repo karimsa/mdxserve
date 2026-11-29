@@ -15,7 +15,7 @@ export const SPRINGS = {
 	 * exception to the 2% rule: a damping ratio of about 0.52 overshoots about 15%, because the
 	 * arrow firing off the launch screen has to read as springy.
 	 */
-	launch: { stiffness: 150, damping: 12, mass: 0.9 },
+	launch: { stiffness: 37.5, damping: 6, mass: 0.9 },
 } as const;
 
 /** Tween durations in milliseconds, for opacity and colour only (`TRANSITIONS.fast` and `base`). */
