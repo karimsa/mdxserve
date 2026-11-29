@@ -116,11 +116,19 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 		const chosen = shareOrigin(origins, { preferLan: options.lan === true });
 		const address = chosen.kind === "ok" ? chosen.origin.url : localUrl;
 		const code = buildAddressUrl({ origin: address, serverId: info.value.id });
-		return ok([
+		if (options.json || options.open)
+			return ok(["This server needs no pairing.", `Open ${address}`]);
+		const lines = (color: boolean) => [
 			"This server needs no pairing.",
-			...(options.json || options.open ? [] : ["", ...drawQr(code, deps.color), ""]),
+			"",
+			...drawQr(code, color),
+			"",
 			`Open ${address}`,
-		]);
+		];
+		// Measured without colour: the escape codes take no room on screen.
+		const tooSmall =
+			deps.terminal && !options.force ? sizeProblem(code, lines(false), deps.terminal) : undefined;
+		return tooSmall === undefined ? ok(lines(deps.color)) : fail(tooSmall);
 	}
 
 	let origin: string;
@@ -141,21 +149,11 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 	// Measured before the pairing exists, so a code that does not fit wastes none.
 	const drawCode = !options.json && !options.open;
 	if (drawCode && deps.terminal && !options.force) {
-		// The very lines that will be printed, wrapped at the terminal's width: the code must not
-		// wrap, and all of it must stay on screen while the command waits.
-		const { columns, rows } = deps.terminal;
-		const lines = codeLines(buildPairUrl(origin, CODE_PLACEHOLDER), origin, via, false);
+		const placeholder = buildPairUrl(origin, CODE_PLACEHOLDER);
+		const lines = codeLines(placeholder, origin, via, false);
 		if (options.wait !== false) lines.push(WAITING);
-		const width = qrSize(buildPairUrl(origin, CODE_PLACEHOLDER)).columns;
-		const height = lines.reduce(
-			(total, line) => total + Math.max(1, Math.ceil([...line].length / columns)),
-			0,
-		);
-		if (width > columns || height > rows) {
-			return fail(
-				`the code needs ${width} columns by ${height} lines and this terminal has ${columns} by ${rows}. Enlarge the window, or run with --force, or --json for the link alone`,
-			);
-		}
+		const tooSmall = sizeProblem(placeholder, lines, deps.terminal);
+		if (tooSmall !== undefined) return fail(tooSmall);
 	}
 
 	const created = await deps.server.remote.createPairing(options.name);
@@ -196,6 +194,26 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 		if (state === "expired") break;
 	}
 	return fail("Nobody used the code. Run `mdxserve pair` again.");
+}
+
+/**
+ * Why `lines` (a code of `text` among other lines) does not fit `terminal`, or undefined when it
+ * does: the code must not wrap, and every line, wrapped at the terminal's width, must stay on
+ * screen while the command waits.
+ */
+function sizeProblem(
+	text: string,
+	lines: readonly string[],
+	terminal: TerminalSize,
+): string | undefined {
+	const { columns, rows } = terminal;
+	const width = qrSize(text).columns;
+	const height = lines.reduce(
+		(total, line) => total + Math.max(1, Math.ceil([...line].length / columns)),
+		0,
+	);
+	if (width <= columns && height <= rows) return undefined;
+	return `the code needs ${width} columns by ${height} lines and this terminal has ${columns} by ${rows}. Enlarge the window, or run with --force, or --json for the link alone`;
 }
 
 /** What `pair` prints for a link: the instruction, the code, the link, any warning and the hint. */

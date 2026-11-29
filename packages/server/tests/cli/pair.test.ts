@@ -334,6 +334,21 @@ describe("the QR code (P6)", () => {
 		expect(needed).toBeGreaterThanOrEqual(height);
 	});
 
+	it("refuses a terminal too small for the address code in mode none too, unless --force", async () => {
+		const none = async () => ({
+			kind: "ok" as const,
+			value: { ...INFO, auth: "none", tailnetUrls: ["https://box.tail1234.ts.net"] },
+		});
+		const small = setup({ serverInfo: none }, ["paired"], { terminal: { columns: 30, rows: 20 } });
+		const outcome = await run({}, small.deps);
+		expect(outcome.exitCode).toBe(1);
+		expect(outcome.stderr[0]).toContain("this terminal has 30 by 20");
+		const forced = setup({ serverInfo: none }, ["paired"], { terminal: { columns: 30, rows: 20 } });
+		expect((await run({ force: true }, forced.deps)).exitCode).toBe(0);
+		const roomy = setup({ serverInfo: none }, ["paired"], { terminal: { columns: 80, rows: 40 } });
+		expect((await run({}, roomy.deps)).exitCode).toBe(0);
+	});
+
 	it("prints an address code with the server id, and no secret, in mode none", async () => {
 		const { deps } = setup({
 			serverInfo: async () => ({
