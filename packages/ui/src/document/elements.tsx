@@ -241,12 +241,13 @@ export function TightText({ block, children }: Children & Block) {
  */
 export function CellText({ header, children }: Children & Block & { header: boolean }) {
 	const align = useContext(CellAlignContext);
+	const size = header ? "text-[length:var(--size-xs)]" : "text-[length:var(--size-sm)]";
 	return (
 		<Text
 			style={TABULAR}
-			className={`shrink ${ALIGN[align]} font-sans leading-normal ${header ? "text-[length:var(--size-xs)] font-semibold text-text-muted" : "text-[length:var(--size-sm)] text-text-body"}`}
+			className={`shrink ${ALIGN[align]} font-sans leading-normal ${size} ${header ? "font-semibold text-text-muted" : "text-text-body"}`}
 		>
-			{children}
+			<SurroundingSizeContext value={size}>{children}</SurroundingSizeContext>
 		</Text>
 	);
 }
@@ -380,6 +381,14 @@ export function MarkedText({
 
 /** JetBrains Mono's descender, as a share of its size (hhea: −300 of 1000 units). */
 const MONO_DESCENT = 0.3;
+/** Manrope's descender, as a share of its size (hhea: −600 of 2000 units). */
+const SANS_DESCENT = 0.3;
+
+/**
+ * The classes that give the size of the text an inline code chip sits in: the prose's, unless a
+ * heading or a table cell says otherwise.
+ */
+const SurroundingSizeContext = createContext(PROSE);
 
 /**
  * Inline code, sized to sit with the prose (`--size-sm`, JetBrains Mono) and never changing the
@@ -387,15 +396,21 @@ const MONO_DESCENT = 0.3;
  *
  * iOS draws a nested `Text`'s background over the whole line box and cannot pad or round it,
  * so a short code word with no space in it (an identifier, a flag, a short path) is a chip of
- * its own: a view inside the line, as tall as the code's own glyphs, rounded and padded like the
- * web's `<code>`. React Native sets an inline view's bottom on the line's baseline, so the chip
- * moves down by the code's descender to put its text on that baseline. Anything longer, or with
- * a space, must be able to wrap, and a view cannot: it is accent-coloured monospaced text with no
+ * its own: a view inside the line, as tall as the code's own line, rounded and padded like the
+ * web's `<code>`. React Native on iOS puts an inline view's bottom on the line's descent line,
+ * the surrounding text's descender below its baseline (the line box TextKit gives the view,
+ * raised by the offset that centres the glyphs in a taller line), and the code's baseline is its
+ * own descender above the chip's bottom. The chip moves by the difference, so its text shares the
+ * line's baseline and its box is centred where the web's is. Anything longer, or with a space,
+ * must be able to wrap, and a view cannot: it is accent-coloured monospaced text with no
  * background, so a wrapped path never becomes a slab.
  */
 export function InlineCode({ value, source }: { value: string; source?: object }) {
 	const { fontSize } = useResolveClassNames(CODE_SIZE);
 	const size = typeof fontSize === "number" ? fontSize : FALLBACK_CODE_SIZE;
+	const { fontSize: around } = useResolveClassNames(useContext(SurroundingSizeContext));
+	const aroundSize = typeof around === "number" ? around : FALLBACK_PROSE_SIZE;
+	const shift = Math.round((size * MONO_DESCENT - aroundSize * SANS_DESCENT) * 2) / 2;
 	const { marks, active, press } = useMarks(source);
 	if (!isChip(value)) {
 		return (
@@ -414,7 +429,7 @@ export function InlineCode({ value, source }: { value: string; source?: object }
 	const runs = source !== undefined && (markClass === null || !all.every(covers));
 	return (
 		<View
-			style={{ transform: [{ translateY: Math.round(size * MONO_DESCENT * 2) / 2 }] }}
+			style={{ transform: [{ translateY: shift }] }}
 			className={`rounded-xs px-1 ${markClass ?? CODE_BACKGROUND}`}
 		>
 			<Text
@@ -427,8 +442,9 @@ export function InlineCode({ value, source }: { value: string; source?: object }
 	);
 }
 
-/** `--size-sm`, until the stylesheet answers. */
+/** `--size-sm` and `--size-prose`, until the stylesheet answers. */
 const FALLBACK_CODE_SIZE = 13;
+const FALLBACK_PROSE_SIZE = 16.5;
 
 export function Anchor({
 	href,
@@ -483,7 +499,7 @@ export function SectionHeading({
 			}}
 			fallback={
 				<Heading level={level} nativeID={id} className={`mt-6 mb-2 ${className}`}>
-					{children}
+					<SurroundingSizeContext value={headingClasses(level)}>{children}</SurroundingSizeContext>
 				</Heading>
 			}
 		/>

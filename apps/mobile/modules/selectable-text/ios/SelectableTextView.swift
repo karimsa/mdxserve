@@ -5,19 +5,20 @@ import UIKit
 extension NSAttributedString.Key {
   /// The index of the run a character belongs to, for `onPressRun`.
   static let selectableTextRun = NSAttributedString.Key("SelectableTextRun")
-  /// Set on inline code's chip: its background is drawn rounded, as tall as its glyphs.
+  /// Set on inline code's chip: its background is drawn rounded, as tall as its font.
   static let selectableTextRounded = NSAttributedString.Key("SelectableTextRounded")
 }
 
 /// Draws every background as TextKit does (over the whole line, as React Native's `Text` draws a
-/// nested run's), except a chip's: a rounded box around the code's own glyphs. The room on each
-/// side of a chip is letter spacing on the character before it and on its last character (JS
-/// `CHIP_PADDING`); the run's rect already holds the trailing one, the box reaches into the leading.
+/// nested run's), except a chip's: a rounded box from the code font's ascender to its descender
+/// around the code's baseline, as tall as the chip view in `Text` and as the web's `<code>` box
+/// before its padding, so its middle is the same height above the line's baseline in all three.
+/// The room on each side of a chip is letter spacing on the character before it and on its last
+/// character (JS `CHIP_PADDING`); the run's rect already holds the trailing one, the box reaches
+/// into the leading.
 final class RunLayoutManager: NSLayoutManager {
   /// `CHIP_PADDING` in native-runs.ts.
   static let chipPadding: CGFloat = 4
-  /// The chip view in `Text` is a little shorter than the code's line: its box, trimmed each side.
-  private static let trim: CGFloat = 0.5
   private static let radius: CGFloat = 3
 
   override func fillBackgroundRectArray(
@@ -38,19 +39,20 @@ final class RunLayoutManager: NSLayoutManager {
     }
     let glyphs = glyphRange(forCharacterRange: charRange, actualCharacterRange: nil)
     guard glyphs.length > 0 else { return }
-    let shift = storage.attribute(.baselineOffset, at: charRange.location, effectiveRange: nil) as? CGFloat ?? 0
     color.setFill()
     for index in 0..<rectCount {
       let rect = rectArray[index]
-      // The baseline of the line this rect is on: the glyph under its middle, clamped to the run.
+      // The baseline the code is drawn on, on the line this rect is on: the glyph under its
+      // middle, clamped to the run. Its location already holds the run's baseline offset, so it
+      // is not taken off again (that drew the box higher than the code by the offset).
       let hit = glyphIndex(for: CGPoint(x: rect.midX, y: rect.midY), in: container)
       let glyph = min(max(hit, glyphs.location), NSMaxRange(glyphs) - 1)
-      let baseline = rect.minY + location(forGlyphAt: glyph).y - shift
+      let baseline = rect.minY + location(forGlyphAt: glyph).y
       let box = CGRect(
         x: rect.minX - Self.chipPadding,
-        y: baseline - font.ascender + Self.trim,
+        y: baseline - font.ascender,
         width: rect.width + Self.chipPadding,
-        height: font.ascender - font.descender - Self.trim * 2
+        height: font.ascender - font.descender
       )
       UIBezierPath(roundedRect: box, cornerRadius: Self.radius).fill()
     }
@@ -100,8 +102,6 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
   /// The view holding a selection, so that selecting in another block clears it.
   private static weak var selecting: SelectableTextView?
   private static var fonts: [String: UIFont] = [:]
-  /// How far below the prose's baseline a chip's code sits, as the chip view in `Text` puts it.
-  private static let chipDrop: CGFloat = 1.5
   /// A press longer than this is the start of a selection, not a tap.
   private static let tapDuration: TimeInterval = 0.5
   /// How much room is kept beside the moving end of a selection when the frame scrolls to it.
@@ -215,16 +215,10 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
       text.append(NSAttributedString(string: styled.text, attributes: attributes))
     }
     // React Native centres the glyphs in a line taller than the font (RCTApplyBaselineOffset).
+    // Every run moves by the same offset, a chip's code too, so all of them share one baseline.
     if line > 0, line >= tallest, text.length > 0 {
       let offset = (line - tallest) / 2
       text.addAttribute(.baselineOffset, value: offset, range: NSRange(location: 0, length: text.length))
-      // A chip's code sits a little lower, as the chip view does; this moves glyphs, not lines.
-      text.enumerateAttribute(.selectableTextRounded, in: NSRange(location: 0, length: text.length)) {
-        value, range, _ in
-        if value as? Bool == true {
-          text.addAttribute(.baselineOffset, value: offset - Self.chipDrop, range: range)
-        }
-      }
     }
     unwrapped = wraps ? nil : unwrappedSize(of: text)
     fitContainer()

@@ -100,8 +100,36 @@ describe.each(["light", "dark"] as const)("inline text in the app (%s)", (theme)
 			borderRadius: 3,
 		});
 		expect(chip.paddingHorizontal ?? chip.paddingLeft).toBe(4);
-		// Down by JetBrains Mono's descender (0.3 × 13 pt), so its text sits on the line's baseline.
-		expect(chip.transform).toEqual([{ translateY: 4 }]);
+		// iOS puts an inline view's bottom on the prose's descent line, Manrope's descender
+		// (0.3 × 16.5 pt) below the baseline, and the code's baseline is JetBrains Mono's
+		// descender (0.3 × 13 pt) above the chip's bottom: up by the difference, to the half point.
+		expect(chip.transform).toEqual([{ translateY: -1 }]);
+	});
+
+	it("sits a chip on the baseline of the text it is in, a heading's or a table cell's", async () => {
+		Uniwind.setTheme(theme);
+		await draw([
+			{
+				type: "section",
+				id: "chip-heading",
+				level: 2,
+				heading: [code("headingChip")],
+				children: [],
+			},
+			{
+				type: "table",
+				id: "chip-table",
+				persist: false,
+				align: [null],
+				head: [[text("Value")]],
+				rows: [[[code("cellChip")]]],
+			},
+		]);
+		const shift = (word: string) => flat(screen.getByText(word).parent as never).transform;
+		// A level 2 heading is 26 pt: 0.3 × 13 − 0.3 × 26 = −3.9, to the half point.
+		expect(shift("headingChip")).toEqual([{ translateY: -4 }]);
+		// A body cell is 13 pt, the code's own size: the descenders are equal.
+		expect(shift("cellChip")).toEqual([{ translateY: 0 }]);
 	});
 
 	it("draws long or spaced code as text that wraps, with no background slab", async () => {
