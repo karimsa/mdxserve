@@ -123,9 +123,29 @@ export function createServerSessions(
 		return session?.authToken;
 	}
 
+	/**
+	 * End the server's session: forget it here first, then tell the server with the token it had
+	 * (best effort). Forgetting first means a slow answer can never delete a session saved by a
+	 * pairing made while it was out.
+	 */
+	async function end(
+		server: KnownServer,
+		tellServer: (origin: string, authToken: string) => Promise<void>,
+	): Promise<void> {
+		const origin = server.addresses[0]?.url;
+		const authToken = origin === undefined ? undefined : await token(server, origin);
+		const current = await store.get(server.id);
+		if (current !== null && (authToken === undefined || current.authToken === authToken)) {
+			await forget(server.id);
+		}
+		if (origin === undefined || authToken === undefined) return;
+		await tellServer(origin, authToken).catch(() => {});
+	}
+
 	return {
 		token,
 		refresh,
+		end,
 		/** Keep the tokens a pairing gave, for the server and the address it was paired at. */
 		save: (serverId: string, answer: TokenAnswer, origin: string) =>
 			store.set(serverId, toSession(answer, origin.startsWith("https:") ? "https" : "http")),

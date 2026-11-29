@@ -141,3 +141,26 @@ it("keeps tokens in the keychain only, never in AsyncStorage (A1)", async () => 
 	expect(everything).not.toMatch(/xxxxxxxx/);
 	expect(keychain()?.has(`mdxserve.session.${ID}`)).toBe(true);
 });
+
+describe("ending a session when its server is removed", () => {
+	it("forgets the session before telling the server, so a pairing made meanwhile is kept", async () => {
+		const sessions = createServerSessions(sessionStore, async () => answer("never"));
+		await sessions.save(ID, answer("old"), TAILNET);
+		const asked: string[] = [];
+		let told = () => {};
+		let calledBack = () => {};
+		const called = new Promise<void>((resolve) => (calledBack = resolve));
+		const ending = sessions.end(server([TAILNET]), (origin, authToken) => {
+			asked.push(`${origin} ${authToken}`);
+			calledBack();
+			return new Promise<void>((resolve) => (told = resolve));
+		});
+		await called;
+		// The reader pairs again while the slow endSession is still out.
+		await sessions.save(ID, answer("new"), TAILNET);
+		told();
+		await ending;
+		expect(asked).toEqual([`${TAILNET} ${TOKEN("auth-old")}`]);
+		expect((await sessionStore.get(ID))?.authToken).toBe(TOKEN("auth-new"));
+	});
+});
