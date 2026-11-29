@@ -77,6 +77,13 @@ export function useCommentsView(key: string): CommentsView | undefined {
 	return useSyncExternalStore(subscribe, () => store.get(key));
 }
 
+/**
+ * Whether the open comments sheet is lifted to full height, as the root layout last heard from
+ * iOS. It then covers a folded display's vertical bar, and the sheet moves the status bar to the
+ * top (app/comments.tsx); at a lower height the bar stays beside the document.
+ */
+export const CommentsLiftedContext = createContext(false);
+
 /** The height a comments sheet opens at: short when its document had no threads, else half. */
 export function initialDetent(key: string | undefined): number {
 	return key !== undefined && views.get(key)?.empty === true ? SHORT_DETENT : HALF_DETENT;
