@@ -62,7 +62,10 @@ describe("the sample server's generated data", () => {
 			mermaidVersion: "10.9.8",
 			edition: expect.stringMatching(/^sha256:[0-9a-f]{64}$/),
 		});
-		expect(manifest.roots).toEqual([{ name: "Examples", file: "examples", development: false }]);
+		expect(manifest.roots).toEqual([
+			{ name: "Examples", file: "examples", development: false },
+			{ name: "Developer checks", file: "checks", development: true },
+		]);
 	});
 
 	it("serves the examples, less the diagram authoring page, with Start here", () => {
@@ -78,6 +81,21 @@ describe("the sample server's generated data", () => {
 		expect(names).not.toContain("08-diagram-authoring.md");
 		for (const document of Object.values(examples.documents))
 			expect(document.document.schemaVersion).toBe(1);
+	});
+
+	it("keeps the developer checks in their own file, out of the examples (S15)", () => {
+		const checks = read<RootData>("checks.json");
+		expect(checks.root).toEqual({ name: "Developer checks", dir: "/sample/Developer checks" });
+		expect(Object.keys(checks.documents).sort()).toEqual([
+			"/sample/Developer checks/code.md",
+			"/sample/Developer checks/diagrams.md",
+			"/sample/Developer checks/selection.md",
+			"/sample/Developer checks/variants.mdx",
+		]);
+		const examples = fs.readFileSync(path.join(out, "examples.json"), "utf8");
+		expect(examples).not.toContain("Developer checks");
+		expect(examples).not.toContain("Broken on purpose");
+		expect(fs.readFileSync(path.join(out, "checks.json"), "utf8")).toContain("Broken on purpose");
 	});
 
 	it("keeps every path under /sample and names no folder of the machine that built it (S14)", () => {
@@ -126,7 +144,7 @@ describe("the sample server's generated data", () => {
 		const again = fs.mkdtempSync(path.join(os.tmpdir(), "sample-server-build-"));
 		try {
 			generate(again, "--force");
-			for (const file of ["manifest.json", "examples.json", "assets.js"])
+			for (const file of ["manifest.json", "examples.json", "checks.json", "assets.js"])
 				expect(fs.readFileSync(path.join(again, file), "utf8")).toBe(
 					fs.readFileSync(path.join(out, file), "utf8"),
 				);

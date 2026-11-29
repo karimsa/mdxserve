@@ -12,10 +12,10 @@ jest.mock("expo-constants", () => ({
 	default: { expoConfig: jest.requireActual<{ default: unknown }>("../app.config").default },
 }));
 
-const ROW = "Component gallery";
+const ROW = "Table menu check";
 
 describe.each(["light", "dark"] as const)(
-	`the component gallery in a ${VARIANT} build (%s)`,
+	`the table menu check in a ${VARIANT} build (%s)`,
 	(theme) => {
 		it("is not on the Settings list", async () => {
 			await act(async () => Uniwind.setTheme(theme));

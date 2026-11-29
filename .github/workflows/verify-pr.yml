@@ -161,5 +161,23 @@ jobs:
       - name: Bundle the app for iOS
         run: yarn mobile expo export --platform ios --output-dir "$RUNNER_TEMP/mobile-export"
 
+      # The sample server's Developer checks are compiled out of a release bundle (S15). The
+      # diagram check's title is the marker: the development bundle above must hold it, so the
+      # search is known to find it in Hermes bytecode, and the release bundle must not.
+      - name: Check the release bundle has no developer checks
+        env:
+          EXPO_PUBLIC_APP_VARIANT: release
+        run: |
+          marker="Broken on purpose"
+          if ! LC_ALL=C grep -r -q -a "$marker" "$RUNNER_TEMP/mobile-export"; then
+            echo "::error::The development bundle does not hold \"$marker\"; the check below would prove nothing."
+            exit 1
+          fi
+          yarn mobile expo export --platform ios --output-dir "$RUNNER_TEMP/mobile-release"
+          if LC_ALL=C grep -r -l -a "$marker" "$RUNNER_TEMP/mobile-release"; then
+            echo "::error::The release bundle holds the sample server's Developer checks."
+            exit 1
+          fi
+
       - name: Test the app
         run: yarn mobile test

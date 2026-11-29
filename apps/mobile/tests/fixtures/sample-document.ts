@@ -4,7 +4,7 @@ const text = (value: string) => ({ type: "text", value }) as const;
 
 /**
  * A short document as the server's `getDocument` sends it, with one of each node type the
- * renderers draw: the gallery's sample until the app reads documents from a server (phase 4).
+ * renderers draw, including ones no example has (an unknown component, a one-line callout).
  */
 export const SAMPLE_DOCUMENT: BlockNode[] = [
 	{

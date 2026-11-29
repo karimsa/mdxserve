@@ -59,5 +59,11 @@ export function loadSampleData(): SampleData {
 			`The sample server's data is format ${manifest.format}; this app reads ${SAMPLE_DATA_FORMAT}.`,
 		);
 	const roots = [require("../../assets/generated/sample-server/examples.json") as SampleRoot];
+	// Metro inlines the variant and folds this, so a release bundle never requires the checks.
+	const checks =
+		process.env.EXPO_PUBLIC_APP_VARIANT === "release"
+			? null
+			: (require("../../assets/generated/sample-server/checks.json") as SampleRoot);
+	if (checks) roots.push(checks);
 	return { manifest, roots };
 }

@@ -68,12 +68,17 @@ function walk(dir: string, visit: (file: string) => void): void {
 
 function copyRoot(root: SampleRoot, into: string): void {
 	fs.mkdirSync(into, { recursive: true });
-	for (const { from, exclude = [] } of root.files) {
+	for (const file of root.files) {
+		if ("write" in file) {
+			fs.writeFileSync(path.join(into, file.write), file.text());
+			continue;
+		}
+		const { from, exclude = [] } = file;
 		const source = path.resolve(sampleDir, from);
 		if (fs.statSync(source).isDirectory()) {
 			fs.cpSync(source, into, {
 				recursive: true,
-				filter: (file) => !exclude.includes(path.relative(source, file)),
+				filter: (copied) => !exclude.includes(path.relative(source, copied)),
 			});
 		} else {
 			fs.copyFileSync(source, path.join(into, path.basename(source)));
@@ -233,8 +238,9 @@ function inputHash(): string {
 				add(file);
 		});
 	for (const root of SAMPLE_ROOTS)
-		for (const { from } of root.files) {
-			const source = path.resolve(sampleDir, from);
+		for (const file of root.files) {
+			if ("write" in file) continue;
+			const source = path.resolve(sampleDir, file.from);
 			if (fs.statSync(source).isDirectory()) addTree(source);
 			else add(source);
 		}

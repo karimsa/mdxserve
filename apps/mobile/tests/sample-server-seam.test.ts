@@ -65,9 +65,9 @@ describe("the sample server's client", () => {
 
 	it("lists its roots and finds a folder with or without a trailing slash", async () => {
 		const client = apiClientFor(SAMPLE_ORIGIN);
-		await expect(client.listRoots.query()).resolves.toEqual({
-			roots: [{ name: "Examples", dir: "/sample/Examples" }],
-		});
+		// Examples first; a development build (as jest is) has Developer checks after it.
+		const { roots } = await client.listRoots.query();
+		expect(roots[0]).toEqual({ name: "Examples", dir: "/sample/Examples" });
 		const plain = await client.getFolderListing.query({ path: "/sample/Examples" });
 		const slashed = await client.getFolderListing.query({ path: "/sample/Examples/" });
 		expect(slashed).toEqual(plain);

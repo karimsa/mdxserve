@@ -37,7 +37,7 @@ function hideLaunchScreen() {
 	}
 }
 
-/** An opening to show: the cold start's, or a replay from the gallery. */
+/** An opening to show: the cold start's, or a replay from About. */
 interface Run {
 	id: number;
 	/** A replay starts at once; the cold start waits for the app to be ready. */
@@ -46,7 +46,7 @@ interface Run {
 
 /*
  * The opening showing now, if any. It lives with the JavaScript, not a component, so the cold
- * start's opening shows once per launch of the JavaScript and never on a resume, and the gallery
+ * start's opening shows once per launch of the JavaScript and never on a resume, and About
  * can replay it from anywhere.
  */
 let current: Run | undefined = ownLaunchScreen ? { id: 0, replay: false } : undefined;
@@ -62,7 +62,7 @@ function subscribe(listener: () => void) {
 	return () => listeners.delete(listener);
 }
 
-/** Plays the opening again over the app, as on a cold start (Settings → Gallery). */
+/** Plays the opening again over the app, as on a cold start (Settings → About, in a development build). */
 export function replayOpening() {
 	setCurrent({ id: (current?.id ?? 0) + 1, replay: true });
 }
@@ -75,7 +75,7 @@ function finish(id: number) {
 
 /**
  * The opening over the app: on a cold start of the app's own build, the launch screen's lockup,
- * which animates away once the app is ready, and again whenever the gallery replays it. Render
+ * which animates away once the app is ready, and again whenever About replays it. Render
  * it last in the root layout, inside ServersProvider, where readiness is read.
  */
 export function Opening() {

@@ -12,10 +12,10 @@ jest.mock("expo-constants", () => ({
 	default: { expoConfig: jest.requireActual<{ default: unknown }>("../app.config").default },
 }));
 
-const ROW = "Component gallery";
+const ROW = "Table menu check";
 
 describe.each(["light", "dark"] as const)(
-	`the component gallery in a ${VARIANT} build (%s)`,
+	`the table menu check in a ${VARIANT} build (%s)`,
 	(theme) => {
 		it("is the last row of Settings, and opens", async () => {
 			await act(async () => Uniwind.setTheme(theme));
@@ -26,7 +26,7 @@ describe.each(["light", "dark"] as const)(
 			await fireEvent.press(row);
 			expect(await screen.findByTestId("gallery-content")).toBeOnTheScreen();
 			expect(screen).toHavePathname("/settings/gallery");
-			expect(screen.getByText("Selection check")).toBeOnTheScreen();
+			expect(screen.getByTestId("table-menu-check-kind")).toBeOnTheScreen();
 		});
 
 		it("opens from its URL", async () => {

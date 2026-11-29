@@ -4,7 +4,8 @@ import type * as Device from "expo-device";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Platform, useColorScheme, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets, type EdgeInsets } from "react-native-safe-area-context";
-import { SelectableTextView } from "../modules/selectable-text";
+import { runsFormats } from "../modules/selectable-text";
+import { contextMenuFormat } from "../modules/context-menu";
 import { WIDE_WINDOW } from "./vertical-bar";
 
 /** What a value shows when the app cannot read it, rather than a guess. */
@@ -64,7 +65,19 @@ interface AboutInputs {
 	locale: string | undefined;
 	timeZone: string | undefined;
 	liquidGlass: boolean;
-	selectableText: boolean;
+	/**
+	 * The `runs` format the SelectableText module reads (null without the module, undefined for a
+	 * build from before formats) and the one this JavaScript writes.
+	 */
+	selectableText: { native: unknown; script: number };
+	/** The ContextMenu module's menu format, or null without it. */
+	tableMenu: 1 | 2 | null;
+}
+
+/** The selectable text module's state, for a bug report: absent, or the formats each side speaks. */
+function selectableTextWords({ native, script }: AboutInputs["selectableText"]): string {
+	if (native === null) return "Not in this build";
+	return `Module runs format ${typeof native === "number" ? native : "unknown"}, app writes ${script}`;
 }
 
 function orUnavailable(value: string | null | undefined): string {
@@ -156,7 +169,14 @@ export function aboutSections(inputs: AboutInputs): AboutSection[] {
 			title: "Native features",
 			fields: [
 				{ label: "Liquid Glass", value: inputs.liquidGlass ? "Available" : "Not available" },
-				{ label: "Selectable text", value: inputs.selectableText ? "Present" : "Absent" },
+				{ label: "Selectable text", value: selectableTextWords(inputs.selectableText) },
+				{
+					label: "Table menu",
+					value:
+						inputs.tableMenu === null
+							? "Not in this build"
+							: `ContextMenu module, menu format ${inputs.tableMenu}`,
+				},
 			],
 		},
 	];
@@ -229,6 +249,7 @@ export function useAboutSections(): AboutSection[] {
 		locale: intl.locale,
 		timeZone: intl.timeZone,
 		liquidGlass: isLiquidGlassAvailable(),
-		selectableText: SelectableTextView !== null,
+		selectableText: { native: runsFormats.native, script: runsFormats.script },
+		tableMenu: contextMenuFormat,
 	});
 }
