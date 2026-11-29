@@ -247,11 +247,54 @@ describe("rotation", () => {
 		expect(result.auth.list()).toEqual([]);
 	});
 
+	it("refuses to rotate on a Mac whose keychain holds the old key but cannot remove it now", async () => {
+		// Started on the keychain's key, then rotated over SSH: the keychain answers nothing.
+		const { result, stores: used, keychainKey } = await open("present", "absent");
+		if (result.kind !== "ok") throw new Error();
+		const keychain = used.keychain;
+		keychain.load = async () => ({
+			kind: "unavailable",
+			message: "User interaction is not allowed. (exit 36)",
+		});
+		keychain.remove = async () => ({
+			kind: "unavailable",
+			message: "User interaction is not allowed. (exit 36)",
+		});
+		const rotated = await result.auth.rotateKey();
+		expect(rotated.kind).toBe("unavailable");
+		expect(result.auth.keyId()).toBe(keychainKey.kid);
+		// Nothing was written that a later start could prefer or lose to.
+		expect(used.file.secrets.size).toBe(0);
+		expect(keychain.secrets.size).toBe(1);
+	});
+
+	it("rotates off macOS, where there is no keychain to clean", async () => {
+		const setup = stores("fails", "present");
+		const result = await openAuth({
+			mode: "jwt",
+			serverId: ID,
+			platform: "linux",
+			env: {},
+			stores: setup.stores,
+			sessions: memorySessionStore(),
+		});
+		if (result.kind !== "ok") throw new Error();
+		const rotated = await result.auth.rotateKey();
+		expect(rotated.kind).toBe("ok");
+		if (rotated.kind === "ok") expect(setup.stores.file.secrets.get(ID)).toContain(rotated.keyId);
+	});
+
 	it("rotates with no server: a new key, the old ones and every session list gone", async () => {
 		const setup = stores("present", "present");
 		const sessions = memorySessionStore();
 		sessions.save("oldkid00", []);
-		const rotated = await rotateOffline({ serverId: ID, env: {}, stores: setup.stores, sessions });
+		const rotated = await rotateOffline({
+			serverId: ID,
+			platform: "darwin",
+			env: {},
+			stores: setup.stores,
+			sessions,
+		});
 		if (rotated.kind !== "ok") throw new Error();
 		expect(setup.stores.keychain.secrets.get(ID)).toContain(rotated.keyId);
 		expect(setup.stores.file.secrets.size).toBe(0);

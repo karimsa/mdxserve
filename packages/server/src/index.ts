@@ -351,6 +351,7 @@ auth
 					}
 					return rotateOffline({
 						serverId,
+						platform: process.platform,
 						env: process.env,
 						stores: { keychain: keychainStore(), file: keyFileStore(home) },
 						sessions: sessionFileStore(home, (line) => console.error(line)),

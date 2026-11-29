@@ -139,10 +139,17 @@ async function pickAutomatic(
 
 /**
  * How `rotateKey` keeps a new key: in the store the rule picks now (the forced one, else the
- * keychain when it answers, else the file), replacing what is there, and then the old key is
- * deleted from the other store.
+ * keychain when it answers, else the file), replacing what is there, with the old key deleted
+ * from the other store. On a Mac the keychain's old key goes first: if it cannot be deleted
+ * (the keychain does not answer, over SSH), a later start would prefer it to the new file key,
+ * so the rotation is refused and nothing changes.
  */
-function keyPersister(stores: KeyStores, account: string, forced: Forced) {
+function keyPersister(
+	stores: KeyStores,
+	account: string,
+	forced: Forced,
+	platform: NodeJS.Platform,
+) {
 	return async (
 		key: SigningKey,
 	): Promise<{ kind: "ok" } | { kind: "unavailable"; message: string }> => {
@@ -154,10 +161,19 @@ function keyPersister(stores: KeyStores, account: string, forced: Forced) {
 				(await stores.keychain.load(account)).kind === "unavailable"
 					? stores.file
 					: stores.keychain;
+		if (target === stores.file && platform === "darwin") {
+			const removed = await stores.keychain.remove(account);
+			if (removed.kind !== "ok") {
+				return {
+					kind: "unavailable",
+					message: `the old key in the macOS keychain could not be deleted (${removed.message}), so the key was not replaced. Run this from a logged-in session with the login keychain unlocked`,
+				};
+			}
+		}
 		const saved = await target.save(account, encodeSecret(key), { replace: true });
 		if (saved.kind !== "ok") return saved;
-		const other = target === stores.keychain ? stores.file : stores.keychain;
-		await other.remove(account);
+		// A file left behind loses to the keychain at every start, so failing to delete it is harmless.
+		if (target === stores.keychain) await stores.file.remove(account);
 		return { kind: "ok" };
 	};
 }
@@ -193,7 +209,7 @@ export async function openAuth(options: {
 		const auth = new AuthService({
 			key: picked.key,
 			sessions: options.sessions,
-			persistKey: keyPersister(stores, serverId, forced.forced),
+			persistKey: keyPersister(stores, serverId, forced.forced, options.platform),
 		});
 		return { kind: "ok", auth, location: picked.location, warnings: picked.warnings };
 	} catch (error) {
@@ -234,6 +250,7 @@ export async function readCliKeys(options: {
  */
 export async function rotateOffline(options: {
 	serverId: string;
+	platform: NodeJS.Platform;
 	env: NodeJS.ProcessEnv;
 	stores: KeyStores;
 	sessions: SessionStore;
@@ -241,7 +258,12 @@ export async function rotateOffline(options: {
 	const forced = forcedStore(options.env);
 	if (forced.kind !== "ok") return forced;
 	const key = generateSigningKey();
-	const persisted = await keyPersister(options.stores, options.serverId, forced.forced)(key);
+	const persisted = await keyPersister(
+		options.stores,
+		options.serverId,
+		forced.forced,
+		options.platform,
+	)(key);
 	if (persisted.kind !== "ok") return { kind: "error", message: persisted.message };
 	options.sessions.removeAll();
 	return { kind: "ok", keyId: key.kid };
