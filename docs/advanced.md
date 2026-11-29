@@ -105,6 +105,61 @@ highlighted words. When the doc changes, a thread is placed in this order:
 If a quote appears twice in a block, the first occurrence is highlighted. Renaming a heading
 detaches the threads under it.
 
+### Comments on table cells
+
+A thread on a table cell or a column header also has `anchor.cell`, which finds the cell by its
+table, column and row instead of by text, so it stays on its cell when rows are added, removed
+or reordered, and whatever unit, rounding, sort or filter the reader has. `block` and `quote`
+then hold the cell's value as written in the document (`1234.5`, not `$1,234.50`), so a server
+or client that does not know `cell` still lists the thread and shows it by its text.
+
+```yaml
+anchor:
+  heading: Service performance
+  block: "1234.5"
+  quote: "1234.5"
+  cell:
+    version: 1
+    table: service-performance # the table's id
+    column:
+      key: cost # a DataTable column's key; absent for a Markdown table
+      label: Monthly cost
+      index: 4
+    row: # absent on a column header
+      id: Search # the row's id
+      occurrence: 2 # which row with that id, from the top; absent when 1
+      index: 0
+    context: # up to 3 other cells of the row; on a header, other labels with no value
+      - column: Requests
+        value: "12000"
+```
+
+| Field                        | Rule                                                           |
+| ---------------------------- | -------------------------------------------------------------- |
+| `cell.version`               | `1`                                                            |
+| `cell.table`                 | 1 to 200 characters                                            |
+| `cell.column.key`            | 1 to 120 characters, optional                                  |
+| `cell.column.label`          | up to 120 characters                                           |
+| `cell.column.index`          | 0 to 9999                                                      |
+| `cell.row.id`                | up to 120 characters                                           |
+| `cell.row.occurrence`        | 1 or more; 1 when absent                                       |
+| `cell.row.index`             | 0 or more                                                      |
+| `cell.context`               | up to 3 entries; empty when absent                             |
+| `context[].column`, `.value` | 1 to 80 and up to 80 characters; `value` is absent on a header |
+
+A Markdown table's id is the `markdown-table-v2-…` id it has in the document tree, and a row's
+id is the text of its leftmost cell (a `DataTable`'s first column). The cell is found by its
+row's id (rows with the same id are told apart by occurrence, value and context), then, when the
+id was edited, by the closest row whose id, value and context all still agree; a column by its
+key, then its label, then its position. A thread whose cell is not found shows on the table, and
+one whose table is gone shows on its section. When the cell's value has changed since the
+comment, the thread stays on the cell. A `cell` the server cannot read is left in the file, and
+the thread is shown by its text with a `frontmatter-comments` warning.
+
+A thread made on a cell before cell anchors existed keeps its text anchor until it is next
+replied to, edited or resolved; a client that found it on a cell then adds `cell` in that same
+write.
+
 Frontmatter is limited to 64 KiB, shared with page metadata. A comment write that would exceed it
 is refused; that holds roughly 50 to 80 threads, resolved ones included, so remove old resolved
 threads from the file by hand. A write is also refused when the existing frontmatter is not valid
@@ -117,8 +172,9 @@ file.
 
 `mdxserve validate` reports a malformed `comments` entry as a `frontmatter-comments` warning and
 a thread whose heading or block cannot be found as a `comment-anchor` warning. The anchor check
-reads the Markdown tree, so text a component produces from props is invisible to it. Both are
-warnings and never fail validation.
+reads the Markdown tree, so text a component produces from props is invisible to it; a thread
+with `anchor.cell` is looked up in the document's tables the way the clients do, and is warned
+about when its cell or its table is not found. Both are warnings and never fail validation.
 
 ## One server per user
 

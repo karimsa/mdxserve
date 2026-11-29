@@ -37,7 +37,8 @@ const config: KnipConfig = {
 			// Each subpath in its package.json `exports` is an entry. Report the entries' exports too,
 			// so one that neither the server nor the web client imports is still found.
 			includeEntryExports: true,
-			project: ["**/*.ts!"],
+			// Its tests share a helper (tests/cell-anchor-fixtures.ts), which production leaves out.
+			project: ["*.ts!", "builtins/**/*.ts!", "tests/**/*.ts"],
 		},
 		"packages/client": {
 			// Each subpath in its package.json `exports` is an entry. Report the entries' exports too,

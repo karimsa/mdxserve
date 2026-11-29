@@ -19,6 +19,7 @@ describe("getServerInfo", () => {
 			...TEST_IDENTITY,
 			treeSchemaVersion: DOCUMENT_SCHEMA_VERSION,
 			tailnetUrls: ["https://box.tail1.ts.net:4040"],
+			cellAnchors: 1,
 		});
 	});
 

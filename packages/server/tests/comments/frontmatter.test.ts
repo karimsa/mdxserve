@@ -263,3 +263,131 @@ describe("editComments message limit", () => {
 		expect(result).toEqual({ kind: "thread-full" });
 	});
 });
+
+const CELL_YAML = `comments:
+  - id: c1
+    anchor:
+      heading: Service performance
+      block: "1234.5"
+      quote: "1234.5"
+      cell:
+        version: 1
+        table: service-performance
+        column:
+          key: cost
+          label: Monthly cost
+          index: 6
+        row:
+          id: Search
+          index: 0
+        context:
+          - column: Requests
+            value: "12000"
+    resolved: false
+    messages:
+      - id: m1
+        author: human
+        body: Too high?
+`;
+
+describe("table cell anchors", () => {
+	it("reads a cell anchor beside the text fields, with occurrence 1 when it is left out", () => {
+		const parsed = parseComments(doc(CELL_YAML));
+		expect(parsed.diagnostics).toEqual([]);
+		expect(parsed.threads[0].anchor).toEqual({
+			heading: "Service performance",
+			block: "1234.5",
+			quote: "1234.5",
+			cell: {
+				version: 1,
+				table: "service-performance",
+				column: { key: "cost", label: "Monthly cost", index: 6 },
+				row: { id: "Search", occurrence: 1, index: 0 },
+				context: [{ column: "Requests", value: "12000" }],
+			},
+		});
+	});
+
+	it.each([
+		["a later version", "        version: 1\n", "        version: 2\n", "version"],
+		["a hand edit gone wrong", "          index: 6\n", "          index: six\n", "column.index"],
+	])("keeps a thread whose cell is %s, shows it by text and warns", (_name, from, to, path) => {
+		const source = doc(CELL_YAML.replace(from, to));
+		const parsed = parseComments(source);
+		expect(parsed.threads).toHaveLength(1);
+		expect(parsed.threads[0].anchor.cell).toBeUndefined();
+		expect(parsed.threads[0].anchor.quote).toBe("1234.5");
+		expect(parsed.diagnostics).toEqual([
+			expect.objectContaining({
+				severity: "warning",
+				code: "frontmatter-comments",
+				message: expect.stringMatching(
+					new RegExp(
+						`^Comment thread "c1": its table cell anchor is not understood \\(${path.replace(".", "\\.")}: .+\\), so the thread is shown by its text\\.$`,
+					),
+				),
+			}),
+		]);
+		// Writing to the thread leaves the cell it cannot read exactly as it was.
+		const yaml = CELL_YAML.replace(from, to);
+		const edited = editComments(yaml, { kind: "set-resolved", threadId: "c1", resolved: true });
+		if (edited.kind !== "ok") throw new Error(edited.kind);
+		expect(edited.yaml).toBe(yaml.replace("resolved: false", "resolved: true"));
+	});
+
+	const UPGRADE = {
+		cell: {
+			version: 1,
+			table: "t",
+			column: { label: "Cost", index: 1 },
+			row: { id: "Search", index: 0 },
+			context: [],
+		},
+		block: "1234.5",
+		quote: "1234.5",
+	};
+
+	it("upgrades a text anchor in the same write, leaving every other key and comment alone", () => {
+		const yaml = `# kept\ntitle: Doc\n${THREAD_YAML.replace("      quote: installer\n", "      quote: installer # why\n")}`;
+		const edited = editComments(yaml, {
+			kind: "add-message",
+			threadId: "k3J9xQ2a",
+			message: { id: "m3", author: "human", body: "Still?" },
+			upgrade: UPGRADE,
+		});
+		if (edited.kind !== "ok") throw new Error(edited.kind);
+		expect(edited.yaml.startsWith("# kept\ntitle: Doc\n")).toBe(true);
+		expect(edited.yaml).toContain(`      block: "1234.5"
+      quote: "1234.5" # why
+      cell:
+        version: 1
+        table: t
+        column:
+          label: Cost
+          index: 1
+        row:
+          id: Search
+          index: 0
+        context: []
+`);
+		const [thread] = parseComments(doc(edited.yaml)).threads;
+		expect(thread.anchor.cell?.row).toEqual({ id: "Search", occurrence: 1, index: 0 });
+		expect(thread.messages.map((message) => message.id)).toEqual(["Zp41mD0c", "m2", "m3"]);
+	});
+
+	it("never upgrades over a cell the thread already has, readable or not", () => {
+		for (const yaml of [
+			CELL_YAML,
+			CELL_YAML.replace("        version: 1\n", "        version: 2\n"),
+		]) {
+			const edited = editComments(yaml, {
+				kind: "set-resolved",
+				threadId: "c1",
+				resolved: true,
+				upgrade: { ...UPGRADE, block: "other", quote: "other" },
+			});
+			if (edited.kind !== "ok") throw new Error(edited.kind);
+			expect(edited.yaml).toBe(yaml.replace("resolved: false", "resolved: true"));
+		}
+	});
+});

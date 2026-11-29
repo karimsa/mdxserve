@@ -1,5 +1,11 @@
 import type { Root, RootContent } from "mdast";
 import { toString as mdastToString } from "mdast-util-to-string";
+import {
+	resolveCell,
+	tableModelsOf,
+	type AnchorTree,
+	type TableModel,
+} from "@mdxserve/shared/cell-anchor";
 import type { Diagnostic } from "../validation/validate.js";
 import { MAX_ANCHOR_HEADING, type CommentThread } from "./schema.js";
 
@@ -94,24 +100,53 @@ export function resolveAnchorStatically(
 	return block.text.includes(normalizeText(anchor.quote)) ? "exact" : "block";
 }
 
+/** The warning for an open thread on a table cell, or undefined when its cell is found. */
+function cellAnchorMessage(
+	thread: CommentThread,
+	tables: readonly TableModel[],
+): string | undefined {
+	const { cell, quote } = thread.anchor;
+	if (!cell) return undefined;
+	const match = resolveCell(cell, quote, tables);
+	// A changed value is not a problem: the reader sees the cell with a note.
+	if (match.kind === "cell") return undefined;
+	if (match.kind === "none")
+		return `Comment thread "${thread.id}": its table "${cell.table}" was not found.`;
+	const where = cell.row
+		? `row "${cell.row.id}", column "${cell.column.label}"`
+		: `column header "${cell.column.label}"`;
+	return `Comment thread "${thread.id}": its cell was not found in the table "${tables[match.table].id}": ${where}.`;
+}
+
 /**
  * `comment-anchor` warnings for open threads whose heading or block cannot be
  * found in the doc. Text a component renders from props is invisible here, so
- * these are advisory.
+ * these are advisory. A thread on a table cell is looked up in `document`'s
+ * tables with the resolver both clients run, so its warning is exact.
  */
 export function anchorDiagnostics(
 	tree: Root,
+	document: AnchorTree,
 	threads: CommentThread[],
 	positions: ReadonlyMap<string, { line: number; column: number }> = new Map(),
 ): Diagnostic[] {
 	const open = threads.filter((thread) => !thread.resolved);
 	if (open.length === 0) return [];
 	const collected = collectBlocks(tree);
+	let tables: TableModel[] | undefined;
 	const diagnostics: Diagnostic[] = [];
 	for (const thread of open) {
+		const position = positions.get(thread.id);
+		const place = position ? { line: position.line, column: position.column } : {};
+		if (thread.anchor.cell) {
+			tables ??= tableModelsOf(document);
+			const message = cellAnchorMessage(thread, tables);
+			if (message !== undefined)
+				diagnostics.push({ severity: "warning", code: "comment-anchor", message, ...place });
+			continue;
+		}
 		const state = resolveAnchorStatically(collected, thread.anchor);
 		if (state !== "detached" && state !== "section") continue;
-		const position = positions.get(thread.id);
 		diagnostics.push({
 			severity: "warning",
 			code: "comment-anchor",
@@ -121,7 +156,7 @@ export function anchorDiagnostics(
 					: thread.anchor.heading === null
 						? `Comment thread "${thread.id}": its text was not found before the first heading.`
 						: `Comment thread "${thread.id}": its text was not found under the heading "${thread.anchor.heading}".`,
-			...(position ? { line: position.line, column: position.column } : {}),
+			...place,
 		});
 	}
 	return diagnostics;

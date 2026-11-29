@@ -1,7 +1,10 @@
 import { z } from "zod";
+import { MAX_VALUE_TEXT } from "@mdxserve/shared/cell-anchor";
+import { cellAnchorSchema } from "@mdxserve/shared/cell-anchor-schema";
 import { normalizeText } from "./anchor.js";
 
-export const MAX_ANCHOR_TEXT = 500;
+/** A cell's stored value is a quote like any other, so the two limits are one. */
+export const MAX_ANCHOR_TEXT = MAX_VALUE_TEXT;
 export const MAX_ANCHOR_HEADING = 300;
 export const MAX_MESSAGE_BODY = 4000;
 export const MAX_MESSAGES_PER_THREAD = 100;
@@ -18,6 +21,12 @@ export const commentAnchorSchema = z.object({
 	block: z.string().min(1).max(MAX_ANCHOR_TEXT),
 	/** The highlighted text, normalized. */
 	quote: z.string().min(1).max(MAX_ANCHOR_TEXT),
+	/**
+	 * A table cell's anchor (`packages/shared/cell-anchor.ts`); `block` and `quote` then hold the
+	 * cell's value as written. One this server does not understand is dropped from what it
+	 * returns, never from the file, and the thread is shown by its text.
+	 */
+	cell: cellAnchorSchema.optional().catch(undefined),
 });
 
 const commentAuthorSchema = z.enum(["human", "agent"]);
@@ -55,6 +64,16 @@ export const commentAnchorInputSchema = z.object({
 		.nullable(),
 	block: z.string().min(1).max(MAX_ANCHOR_TEXT).refine(nonBlank, "Block must not be blank"),
 	quote: z.string().min(1).max(MAX_ANCHOR_TEXT).refine(nonBlank, "Quote must not be blank"),
+	cell: cellAnchorSchema.optional(),
+});
+
+/**
+ * A text anchor turned into a cell anchor by a client that found the thread on a table cell:
+ * the cell, and its value as written, which becomes `block` and `quote`.
+ */
+export const cellUpgradeInputSchema = z.object({
+	cell: cellAnchorSchema,
+	value: z.string().min(1).max(MAX_ANCHOR_TEXT).refine(nonBlank, "Value must not be blank"),
 });
 
 export const commentBodyInputSchema = z
@@ -64,6 +83,7 @@ export const commentBodyInputSchema = z
 	.refine(nonBlank, "Comment must not be blank");
 
 export type CommentAnchor = z.infer<typeof commentAnchorSchema>;
+export type CellUpgrade = z.infer<typeof cellUpgradeInputSchema>;
 export type CommentAuthor = z.infer<typeof commentAuthorSchema>;
 export type CommentMessage = z.infer<typeof commentMessageSchema>;
 export type CommentThread = z.infer<typeof commentThreadSchema>;

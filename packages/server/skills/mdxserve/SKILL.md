@@ -295,6 +295,29 @@ comments:
   the commented words are gone, anchor to the sentence that replaced them. A thread whose
   block no longer matches shows on its section heading; one whose heading is gone shows as
   detached.
+- **A thread on a table cell** has `anchor.cell` beside the three text keys, and `block` and
+  `quote` hold the cell's value as written in the source (`1234.5`, not `$1,234.50`):
+
+  ```yaml
+  anchor:
+    heading: Service performance
+    block: "1234.5"
+    quote: "1234.5"
+    cell:
+      version: 1
+      table: service-performance # the table's id; a Markdown table's is in `mdxserve document --json`
+      column: { key: cost, label: Monthly cost, index: 4 } # key: DataTable only
+      row: { id: Search, index: 0 } # absent on a column header; add occurrence: 2 for the second row with that id
+      context: # up to 3 other cells of the row, label and value cut to 80 characters
+        - column: Requests
+          value: "12000"
+  ```
+
+  A row's id is the text of its leftmost cell (a `DataTable`'s first column). Prefer `cell` for
+  a comment on a table cell: it follows the row when rows move. When you repair a cell thread,
+  update `row.id`, `context` and the value in `block` and `quote`; when you repair a text
+  anchor that sits in a table cell, you may convert it to this form. Never change a `cell`
+  with a `version` other than 1.
 - **Keep the frontmatter valid YAML.** One YAML error hides the page metadata and every
   thread, and the server refuses to add comments until it is fixed. Leave other keys alone.
 
@@ -306,7 +329,9 @@ comments:
   `author`, empty `body`, missing `anchor`, duplicate ids). The entry is skipped in the
   browser, so the person cannot see it. Fix the entry on the line named.
 - `comment-anchor`: an open thread's `heading` or `block` text is not in the doc, usually
-  because the text was edited. Repair the anchor.
+  because the text was edited, or a thread's table cell or table is not found. Repair the
+  anchor. A `cell` the server cannot read is a `frontmatter-comments` warning; the thread is
+  then shown by its text.
 
 ## After writing
 

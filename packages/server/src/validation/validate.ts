@@ -141,7 +141,9 @@ export async function validateSource(input: ValidateSourceInput): Promise<Valida
 	const comments = parseComments(input.source);
 	diagnostics.push(...comments.diagnostics);
 	if (parsedFully)
-		diagnostics.push(...anchorDiagnostics(parsed.mdast, comments.threads, comments.positions));
+		diagnostics.push(
+			...anchorDiagnostics(parsed.mdast, parsed.tree, comments.threads, comments.positions),
+		);
 
 	const ok = !diagnostics.some((diagnostic) => diagnostic.severity === "error");
 	const hints = parsedFully ? collectHints(parsed.mdast) : [];

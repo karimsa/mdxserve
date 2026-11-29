@@ -210,3 +210,125 @@ describe("CommentsService", () => {
 		expect(parseComments(await fs.readFile(abs, "utf8")).threads).toHaveLength(4);
 	});
 });
+
+describe.each(["md", "mdx"])("CommentsService on table cells (.%s)", (extension) => {
+	const TABLE = "# Costs\n\n| Service | Cost |\n| - | - |\n| Search | 1234.5 |\n";
+	const CELL = {
+		version: 1 as const,
+		table: "markdown-table-v2-abc",
+		column: { label: "  Cost ", index: 1 },
+		row: { id: " Search ", occurrence: 1, index: 0 },
+		context: [
+			{ column: " Region\n", value: " EU " },
+			{ column: "   ", value: "x" },
+		],
+	};
+	let file: string;
+
+	beforeEach(async () => {
+		file = path.join(root, `table.${extension}`);
+		await fs.writeFile(file, TABLE, "utf8");
+	});
+
+	it("stores a cell anchor normalized, in the documented key order, with occurrence 1 left out", async () => {
+		const added = await comments.addThread({
+			path: file,
+			anchor: { heading: "Costs", block: "1234.5", quote: "1234.5", cell: CELL },
+			body: "High?",
+		});
+		if (added.kind !== "ok") throw new Error(added.kind);
+		expect(added.threads[0].anchor.cell).toEqual({
+			version: 1,
+			table: "markdown-table-v2-abc",
+			column: { label: "Cost", index: 1 },
+			row: { id: "Search", occurrence: 1, index: 0 },
+			context: [{ column: "Region", value: "EU" }],
+		});
+		const text = await fs.readFile(file, "utf8");
+		expect(text).toContain(`    anchor:
+      heading: Costs
+      block: "1234.5"
+      quote: "1234.5"
+      cell:
+        version: 1
+        table: markdown-table-v2-abc
+        column:
+          label: Cost
+          index: 1
+        row:
+          id: Search
+          index: 0
+        context:
+          - column: Region
+            value: EU
+`);
+		expect(text.endsWith(TABLE)).toBe(true);
+	});
+
+	it("keeps a repeated row's occurrence", async () => {
+		const added = await comments.addThread({
+			path: file,
+			anchor: {
+				heading: null,
+				block: "1",
+				quote: "1",
+				cell: { ...CELL, row: { id: "East", occurrence: 2, index: 3 } },
+			},
+			body: "x",
+		});
+		if (added.kind !== "ok") throw new Error(added.kind);
+		expect(await fs.readFile(file, "utf8")).toContain("          occurrence: 2\n");
+	});
+
+	it("upgrades a text anchor once, on a reply, an edit or a resolve, and never over a cell", async () => {
+		const upgrade = { cell: CELL, value: " 1234.5 " };
+		for (const write of ["reply", "edit", "resolve"] as const) {
+			const added = await comments.addThread({
+				path: file,
+				anchor: { heading: "Costs", block: "Search 1234.5", quote: "12" },
+				body: "Text",
+			});
+			if (added.kind !== "ok") throw new Error(added.kind);
+			const threadId = added.threadId;
+			const messageId = added.threads.find((thread) => thread.id === threadId)!.messages[0].id;
+			const run = (value: typeof upgrade) =>
+				write === "reply"
+					? comments.addReply({ path: file, threadId, body: "More", upgrade: value })
+					: write === "edit"
+						? comments.editMessage({
+								path: file,
+								threadId,
+								messageId,
+								body: "Edited",
+								upgrade: value,
+							})
+						: comments.setResolved({ path: file, threadId, resolved: true, upgrade: value });
+			const first = await run(upgrade);
+			if (first.kind !== "ok") throw new Error(first.kind);
+			const upgraded = first.threads.find((thread) => thread.id === threadId)!;
+			expect(upgraded.anchor).toMatchObject({ heading: "Costs", block: "1234.5", quote: "1234.5" });
+			expect(upgraded.anchor.cell?.column.label).toBe("Cost");
+
+			const again = await run({ cell: { ...CELL, table: "other" }, value: "other" });
+			if (again.kind !== "ok") throw new Error(again.kind);
+			expect(again.threads.find((thread) => thread.id === threadId)!.anchor).toEqual(
+				upgraded.anchor,
+			);
+		}
+		expect((await fs.readFile(file, "utf8")).endsWith(TABLE)).toBe(true);
+	});
+
+	it("refuses a blank upgrade value without writing", async () => {
+		const added = await comments.addThread({ path: file, anchor: ANCHOR, body: "x" });
+		if (added.kind !== "ok") throw new Error(added.kind);
+		const before = await fs.readFile(file, "utf8");
+		const result = await comments.setResolved({
+			path: file,
+			threadId: added.threadId,
+			resolved: true,
+			upgrade: { cell: CELL, value: " \n " },
+		});
+		expect(result.kind).toBe("invalid-input");
+		expect(await fs.readFile(file, "utf8")).toBe(before);
+	});
+});

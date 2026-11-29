@@ -198,7 +198,9 @@ Adapters contain no business logic:
   `apps/web/src/document/tree-types.ts`). Its tests may run server code.
 - `@mdxserve/shared` holds code both sides run: each builtin's zod prop schema
   (`builtins/<name>.ts`), the live update socket's event names and payload schemas
-  (`realtime.ts`) and mermaid header detection (`mermaid-chart.ts`). The server and the web
+  (`realtime.ts`), mermaid header detection (`mermaid-chart.ts`) and the table cell comment
+  anchor: its resolver (`cell-anchor.ts`, no zod, so a client can run it without the schema)
+  and its zod schema (`cell-anchor-schema.ts`). The server and the web
   client import values from it through the subpaths in its `exports`. It imports no React value
   (type-only imports are fine) and nothing from the server or the web client.
 - `@mdxserve/client` holds the DOM-free client code both clients run: the tRPC client factory

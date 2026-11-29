@@ -5,6 +5,8 @@
 	"exports": {
 		"./builtins": "./builtins/index.ts",
 		"./builtins/*": "./builtins/*.ts",
+		"./cell-anchor": "./cell-anchor.ts",
+		"./cell-anchor-schema": "./cell-anchor-schema.ts",
 		"./code-theme": "./code-theme.ts",
 		"./code-tokens": "./code-tokens.ts",
 		"./discovery": "./discovery.ts",
