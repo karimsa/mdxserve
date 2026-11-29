@@ -110,6 +110,8 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
   private let storage = NSTextStorage()
   private let textView: RunTextView
   private var reportedSize = CGSize(width: -1, height: -1)
+  /// With `wraps` false, the text's size with no line breaks but its own (`unwrappedSize`).
+  private var unwrapped: CGSize?
   private var lastSelection = NSRange(location: 0, length: 0)
   private var touchStart: TimeInterval = 0
   private var selectedAtTouch = false
@@ -171,6 +173,8 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
     let scale = CGFloat(fontScale > 0 ? fontScale : 1)
     let line = CGFloat(lineHeight) * scale
     let paragraph = NSMutableParagraphStyle()
+    // Code never wraps: a line ends only at its own line break, whatever the container's width.
+    paragraph.lineBreakMode = wraps ? .byWordWrapping : .byClipping
     if line > 0 {
       paragraph.minimumLineHeight = line
       paragraph.maximumLineHeight = line
@@ -222,14 +226,8 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
         }
       }
     }
-    let container = textView.textContainer
-    if container.widthTracksTextView != wraps {
-      container.widthTracksTextView = wraps
-      container.size =
-        wraps
-        ? CGSize(width: textView.bounds.width, height: CGFloat.greatestFiniteMagnitude)
-        : CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-    }
+    unwrapped = wraps ? nil : unwrappedSize(of: text)
+    fitContainer()
     textView.copiesPlainText = copiesPlainText
     // Through the text view's own setter, so it lays out and redraws as for any text it is given.
     textView.attributedText = text
@@ -307,24 +305,52 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
 
   // MARK: - Layout
 
+  /// Sizes the text container for `wraps`, every time rather than when the flag changes: a text
+  /// view that does not scroll may size its container to its frame when the frame changes.
+  private func fitContainer() {
+    let container = textView.textContainer
+    container.widthTracksTextView = wraps
+    container.size = CGSize(
+      width: wraps ? textView.bounds.width : unboundedTextLength,
+      height: unboundedTextLength
+    )
+  }
+
   override func layoutSubviews() {
     super.layoutSubviews()
-    textView.frame = bounds
+    if let size = unwrapped {
+      // Code: the text view is as wide and tall as the text, even before JavaScript has widened
+      // this view to the width reported below, so no line is ever laid out at a narrower width.
+      textView.frame = CGRect(
+        x: 0,
+        y: 0,
+        width: max(bounds.width, size.width),
+        height: max(bounds.height, size.height)
+      )
+      fitContainer()
+    } else {
+      textView.frame = bounds
+    }
     // Reported from here rather than from the prop setter, once the view is in place to send it.
     if let error = runsError, error != reportedError {
       reportedError = error
       onRunsError(["message": error])
     }
-    guard bounds.width > 0 else {
-      return
+    let size: CGSize
+    if let measured = unwrapped {
+      // Code: its longest line's width and all its lines, measured apart from the text view.
+      size = measured
+    } else {
+      guard bounds.width > 0 else {
+        return
+      }
+      // The height the text needs at this width, for the block to grow if it needs more room
+      // than the same runs laid out by React Native took.
+      let manager = textView.layoutManager
+      manager.ensureLayout(for: textView.textContainer)
+      let used = manager.usedRect(for: textView.textContainer)
+      size = CGSize(width: ceil(used.width), height: used.height)
     }
-    // The size the text needs at this width, for the block to grow if it needs more room than
-    // the same runs laid out by React Native took, and for code (no wrapping) to be as wide as
-    // its longest line.
-    let manager = textView.layoutManager
-    manager.ensureLayout(for: textView.textContainer)
-    let used = manager.usedRect(for: textView.textContainer)
-    let size = CGSize(width: ceil(used.width), height: used.height)
     if abs(size.width - reportedSize.width) >= 0.5 || abs(size.height - reportedSize.height) >= 0.5 {
       reportedSize = size
       onTextSize(["width": size.width, "height": size.height])
