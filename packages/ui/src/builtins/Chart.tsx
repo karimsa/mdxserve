@@ -343,6 +343,8 @@ function VerticalPlot({
 						</G>
 					))
 				: null}
+			{/* Each label is shortened to its column, less a little room each side, so long names
+			    never run into their neighbours; hovering a shortened one reads its whole name. */}
 			{data.map((datum, index) => (
 				<SvgText
 					key={`x${index}`}
@@ -353,7 +355,7 @@ function VerticalPlot({
 					fontSize={fontSize}
 					fill={look.label}
 				>
-					{datum.label}
+					{fitLabel(datum.label, bandW - 6, fontSize)}
 				</SvgText>
 			))}
 			{hover >= 0 && data[hover] ? (
@@ -362,7 +364,12 @@ function VerticalPlot({
 					y={pad.top - 2}
 					fontSize={fontSize}
 					look={look}
-					text={keys.map((key) => fmt(toNumber(data[hover][key]))).join(" · ")}
+					text={[
+						...(fitLabel(data[hover].label, bandW - 6, fontSize) === data[hover].label
+							? []
+							: [data[hover].label]),
+						...keys.map((key) => fmt(toNumber(data[hover][key]))),
+					].join(" · ")}
 				/>
 			) : null}
 			{/* One invisible hit column per x position, on top of every series, so

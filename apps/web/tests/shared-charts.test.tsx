@@ -107,6 +107,43 @@ describe("Chart", () => {
 		expect(figure.querySelector('button[aria-label="Expand chart"]')).not.toBeNull();
 	});
 
+	it("shortens a category label wider than its column, so neighbours never overlap", () => {
+		const docs = [
+			"01-markdown",
+			"02-mdx-basics",
+			"08-diagram-authoring",
+			"12-data-tables",
+			"06-builtins",
+			"07-charts",
+			"09-more-documents",
+			"10-long-file-names",
+			"11-another",
+			"13-last",
+		];
+		draw(
+			<Chart
+				id="docs"
+				type="bar"
+				orientation="vertical"
+				data={docs.map((label, index) => ({ label, ms: 10 + index }))}
+				series={["ms"]}
+				values={[]}
+				height={220}
+				legend={false}
+			/>,
+		);
+		const svg = host.querySelector('svg[role="img"]')!;
+		const labels = [...svg.querySelectorAll('text[text-anchor="middle"]')]
+			.map((text) => text.textContent ?? "")
+			.filter((text) => text !== "");
+		expect(labels).toHaveLength(docs.length);
+		// Each column is under 60 units wide at 10px: no full name of 11 or more characters fits.
+		expect(labels.filter((label) => label.endsWith("…")).length).toBeGreaterThan(0);
+		for (const [index, label] of labels.entries())
+			expect(docs[index]!.startsWith(label.replace(/…$/, ""))).toBe(true);
+		expect(labels).toContain("13-last");
+	});
+
 	it("shows a column's values while the pointer is over it", () => {
 		draw(
 			<Chart
