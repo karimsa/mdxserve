@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import type { ExpoConfig } from "expo/config";
+import lockup from "./src/opening/lockup.json";
 
 // The logo's tile: the <rect> fill in apps/web/src/public/favicon.svg, the same colour
 // `yarn mobile icon` fills assets/icon.png with.
@@ -31,8 +32,9 @@ const config: ExpoConfig = {
 	orientation: "portrait",
 	scheme: "mdxserve",
 	userInterfaceStyle: "automatic",
-	// assets/icon.png and assets/mark.png are rendered from the project logo by `yarn mobile icon`
-	// (scripts/render-icon.mjs). Expo Go keeps its own home screen icon; a development or TestFlight build shows these.
+	// assets/icon.png, assets/mark.png and the launch images (assets/opening-*.png) are rendered
+	// from the project logo by `yarn mobile icon` (scripts/render-icon.mjs). Expo Go keeps its own
+	// home screen icon and launch screen; a development or TestFlight build shows these.
 	icon: "./assets/icon.png",
 	ios: {
 		bundleIdentifier: "co.alibhai.mdxserve",
@@ -85,7 +87,14 @@ const config: ExpoConfig = {
 		],
 		[
 			"expo-splash-screen",
-			{ image: "./assets/mark.png", imageWidth: 300, backgroundColor: tileColor },
+			// The launch screen: the lockup (`yarn mobile icon`) centred on the page colour, in the
+			// system's light or dark appearance. src/opening/ draws the same over it and animates it away.
+			{
+				image: "./assets/opening-light.png",
+				imageWidth: lockup.box,
+				backgroundColor: lockup.themes.light.page,
+				dark: { image: "./assets/opening-dark.png", backgroundColor: lockup.themes.dark.page },
+			},
 		],
 	],
 	extra: {
