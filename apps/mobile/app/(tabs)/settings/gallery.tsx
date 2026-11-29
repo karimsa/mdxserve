@@ -7,7 +7,7 @@ function NoGallery() {
 }
 
 /**
- * Settings → Component gallery (src/gallery/), for developers only. eas.json sets
+ * Settings → Table menu check (src/gallery/), for developers only. eas.json sets
  * `EXPO_PUBLIC_APP_VARIANT` to "release" for the `preview` and `production` profiles
  * (TestFlight and the App Store) and to "development" for the `development` profile; Metro for
  * Expo Go or a development build has none. In a release build the gallery's URL goes to

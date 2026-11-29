@@ -93,17 +93,14 @@ describe("layout beside the system's vertical bar", () => {
 		expect(contentPadding("settings-content")).toEqual({ left: 16, right: 16 + 84 });
 	});
 
-	it("opens the gallery from Settings, and keeps its state when the display unfolds", async () => {
+	it("opens the table menu check from Settings, and pads it for the display, folded or not", async () => {
 		await renderRouter(routes, { initialUrl: "/settings" });
 		await setInsets(FOLDED);
-		await fireEvent.press(screen.getByLabelText("Component gallery"));
+		await fireEvent.press(screen.getByLabelText("Table menu check"));
 		expect(screen).toHavePathname("/settings/gallery");
 		expect(contentPadding("gallery-content")).toEqual({ left: 16, right: 16 + 84 });
-		await fireEvent.press(screen.getByRole("tab", { name: "Example list" }));
-		expect(screen.getByRole("tab", { name: "Example list", selected: true })).toBeOnTheScreen();
 
 		await setInsets(UNFOLDED);
 		expect(contentPadding("gallery-content")).toEqual({ left: 16, right: 16 });
-		expect(screen.getByRole("tab", { name: "Example list", selected: true })).toBeOnTheScreen();
 	});
 });

@@ -2,7 +2,7 @@ import { DURATIONS, SPRINGS } from "@mdxserve/ui/tokens/springs";
 
 /*
  * How the opening animates away: every number that sets its feel, in one place, to tune from
- * Settings → Gallery → Replay opening. Distances are in units of the logo's 64-unit grid, so
+ * Settings → About → Replay opening. Distances are in units of the logo's 64-unit grid, so
  * they keep their proportion to the tile; times are milliseconds.
  */
 

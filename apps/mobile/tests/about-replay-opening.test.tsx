@@ -3,9 +3,11 @@ import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testi
 import { APP_ROUTES } from "./app-routes";
 
 // Expo Go, which shows its own launch screen: no opening on the cold start, so the only one
-// on the screen is the gallery's replay.
+// on the screen is About's replay.
 jest.mock("expo-constants", () => ({
 	__esModule: true,
+	ExecutionEnvironment:
+		jest.requireActual<typeof import("expo-constants")>("expo-constants").ExecutionEnvironment,
 	default: {
 		expoConfig: jest.requireActual<{ default: unknown }>("../app.config").default,
 		executionEnvironment: "storeClient",
@@ -15,9 +17,9 @@ jest.mock("expo-constants", () => ({
 /** The opening is hidden from VoiceOver, so queries must ask for hidden elements. */
 const HIDDEN = { includeHiddenElements: true };
 
-describe("the gallery's Replay opening", () => {
+describe("About's Replay opening, in a development build (U24)", () => {
 	it("plays the opening over the app, which then goes", async () => {
-		await renderRouter(APP_ROUTES, { initialUrl: "/settings/gallery" });
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/about" });
 		expect(screen.queryByTestId("opening", HIDDEN)).toBeNull();
 		await fireEvent.press(screen.getByLabelText("Replay opening"));
 		const overlay = screen.getByTestId("opening", HIDDEN);
@@ -30,6 +32,6 @@ describe("the gallery's Replay opening", () => {
 		await waitFor(() => expect(screen.queryByTestId("opening", HIDDEN)).toBeNull(), {
 			timeout: 2000,
 		});
-		expect(screen).toHavePathname("/settings/gallery");
+		expect(screen).toHavePathname("/settings/about");
 	});
 });

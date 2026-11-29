@@ -6,6 +6,10 @@ import { Text } from "@mdxserve/ui/primitives/Text";
 import { formatAboutText, useAboutSections } from "../../../src/app-info";
 import { PillButton } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
+import { replayOpening } from "../../../src/opening/Opening";
+
+/** The opening animation can be replayed in a development build, to check it on a device. */
+const CAN_REPLAY = process.env.EXPO_PUBLIC_APP_VARIANT !== "release";
 
 /** How long the button says "Copied" before it offers to copy again. */
 const COPIED_FOR_MS = 2000;
@@ -58,6 +62,16 @@ export default function About() {
 					))}
 				</View>
 			))}
+			{CAN_REPLAY ? (
+				<View style={styles.actions}>
+					<PillButton
+						label="Replay opening"
+						tone="secondary"
+						onPress={replayOpening}
+						accessibilityHint="Plays the launch animation again, as on a cold start"
+					/>
+				</View>
+			) : null}
 			{copyText === null ? null : (
 				<View style={styles.actions}>
 					<PillButton

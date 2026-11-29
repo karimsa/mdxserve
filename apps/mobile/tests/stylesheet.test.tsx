@@ -1,6 +1,10 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { renderRouter, screen } from "expo-router/testing-library";
 import { StyleSheet } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { SAMPLE_ORIGIN, SAMPLE_SERVER_ID } from "../src/sample-server/identity";
+import { sampleServerInfo } from "../src/sample-server/lifecycle";
+import { addServer, SERVERS_KEY } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme, unusable } from "./stylesheet/analyze.js";
 
@@ -50,12 +54,23 @@ describe("the app's compiled stylesheet", () => {
 });
 
 describe("screens with the compiled stylesheet", () => {
-	it("render the gallery with the tokens' colours", async () => {
-		await renderRouter(APP_ROUTES, { initialUrl: "/settings/gallery" });
-		// The sample document has a tip callout too; every one is drawn the same.
-		const [title] = screen.getAllByText("Tip");
+	it("render a sample document with the tokens' colours", async () => {
+		await AsyncStorage.setItem(
+			SERVERS_KEY,
+			JSON.stringify({
+				servers: addServer(
+					[],
+					sampleServerInfo(),
+					[{ url: SAMPLE_ORIGIN, source: "sample" }],
+					new Date(),
+				),
+			}),
+		);
+		await renderRouter(APP_ROUTES, {
+			initialUrl: `/s/${SAMPLE_SERVER_ID}/doc/sample/Developer checks/variants.mdx`,
+		});
+		const [title] = await screen.findAllByText("Tip");
 		const { variables } = resolveTheme(sheet, "light");
 		expect(StyleSheet.flatten(title.props.style).color).toBe(variables["--text-accent"]);
-		expect(screen.getByRole("tab", { name: "Overview", selected: true })).toBeOnTheScreen();
 	});
 });

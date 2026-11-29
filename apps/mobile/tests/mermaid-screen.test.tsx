@@ -4,7 +4,14 @@ import { Dimensions, StyleSheet } from "react-native";
 import type { EdgeInsets } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import { ZOOM_STEP } from "../src/diagram/render-call";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { SAMPLE_ORIGIN, SAMPLE_SERVER_ID } from "../src/sample-server/identity";
+import { sampleServerInfo } from "../src/sample-server/lifecycle";
+import { addServer, SERVERS_KEY } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
+
+/** The sample server's diagram check, whose first diagram is a flowchart written left to right. */
+const DIAGRAMS_URL = `/s/${SAMPLE_SERVER_ID}/doc/sample/Developer checks/diagrams.md`;
 import { loadCompiledStylesheet, resolveTheme } from "./stylesheet/analyze.js";
 
 const sheet = loadCompiledStylesheet();
@@ -19,8 +26,9 @@ jest.mock("expo-constants", () => ({
 	default: { expoConfig: jest.requireActual<{ default: unknown }>("../app.config").default },
 }));
 
-// A diagram's full screen view, opened from the gallery's first diagram (a flowchart written
-// left to right) through the real router, with its controls as native bar items.
+// A diagram's full screen view, opened from the first diagram of the sample server's Developer
+// checks (a flowchart written left to right) through the real router, with its controls as
+// native bar items.
 
 interface WebViewCalls {
 	injected: string[];
@@ -149,11 +157,11 @@ async function draw(index: number) {
 	});
 }
 
-/** Opens the gallery, draws its first diagram and opens that diagram's full view. */
+/** Opens the diagram check, draws its first diagram and opens that diagram's full view. */
 async function openFullView(insets: EdgeInsets, width = 466) {
 	const size = { width, height: 852, scale: 3, fontScale: 1 };
 	Dimensions.set({ window: size, screen: size });
-	await renderRouter(APP_ROUTES, { initialUrl: "/settings/gallery" });
+	await renderRouter(APP_ROUTES, { initialUrl: DIAGRAMS_URL });
 	await setInsets(insets);
 	await draw(0);
 	await fireEvent.press(screen.getAllByTestId("diagram-open")[0]!);
@@ -164,8 +172,19 @@ async function openFullView(insets: EdgeInsets, width = 466) {
 	return viewer;
 }
 
-beforeEach(() => {
+beforeEach(async () => {
 	webviewCalls.length = 0;
+	await AsyncStorage.setItem(
+		SERVERS_KEY,
+		JSON.stringify({
+			servers: addServer(
+				[],
+				sampleServerInfo(),
+				[{ url: SAMPLE_ORIGIN, source: "sample" }],
+				new Date(),
+			),
+		}),
+	);
 });
 
 afterAll(() => {
@@ -286,7 +305,7 @@ describe.each(["light", "dark"] as const)("a diagram's full screen view (%s)", (
 	it("goes back to the page on Done", async () => {
 		await openFullView(FOLDED);
 		await act(async () => item("Done").onPress());
-		expect(screen).toHavePathname("/settings/gallery");
+		expect(screen).toHavePathname(DIAGRAMS_URL);
 	});
 
 	it("shows the same items across the top on an iPhone in portrait, the diagram below them", async () => {
@@ -307,7 +326,7 @@ describe("a diagram's full screen view of another kind of diagram", () => {
 	it("has no layout item", async () => {
 		const size = { width: 466, height: 852, scale: 3, fontScale: 1 };
 		Dimensions.set({ window: size, screen: size });
-		await renderRouter(APP_ROUTES, { initialUrl: "/settings/gallery" });
+		await renderRouter(APP_ROUTES, { initialUrl: DIAGRAMS_URL });
 		await setInsets(FOLDED);
 		await draw(1);
 		await fireEvent.press(screen.getAllByTestId("diagram-open")[1]!);

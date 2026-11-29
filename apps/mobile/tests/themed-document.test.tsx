@@ -6,7 +6,7 @@ import "../src/global.css";
 import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { appDocumentEnvironment } from "../src/document-environment";
-import { SAMPLE_DOCUMENT } from "../src/sample-document";
+import { SAMPLE_DOCUMENT } from "./fixtures/sample-document";
 import { loadCompiledStylesheet, resolveTheme } from "./stylesheet/analyze.js";
 
 // The shared node renderers in the app: the sample document drawn with the app's environment

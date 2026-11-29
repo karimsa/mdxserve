@@ -112,14 +112,14 @@ describe.each(["light", "dark"] as const)("Settings (%s)", (theme) => {
 		await act(() => Uniwind.setTheme(theme));
 	});
 
-	it("lists only its categories, Tailscale first and the gallery last", async () => {
+	it("lists only its categories, Tailscale first and the table menu check last", async () => {
 		await renderRouter(APP_ROUTES, { initialUrl: "/settings" });
 		const settings = within(screen.getByTestId("settings-content"));
 		expect(settings.getAllByRole("button").map((row) => row.props.accessibilityLabel)).toEqual([
 			"Tailscale, Not connected",
 			"Tables",
 			"About",
-			"Component gallery",
+			"Table menu check",
 		]);
 		expect(settings.queryByText(/theme/i)).toBeNull();
 		expect(settings.queryByText(/0\.1\.0|React Native/)).toBeNull();
@@ -150,6 +150,7 @@ describe.each(["light", "dark"] as const)("Settings (%s)", (theme) => {
 			"Time zone",
 			"Liquid Glass",
 			"Selectable text",
+			"Table menu",
 		];
 		for (const label of expectedLabels) expect(about.getByText(label)).toBeOnTheScreen();
 		expect(about.getByText("0.1.0")).toBeOnTheScreen();
@@ -160,7 +161,7 @@ describe.each(["light", "dark"] as const)("Settings (%s)", (theme) => {
 		expect(about.getByText("Light")).toBeOnTheScreen();
 		// Expo Go has no build of the app, and no selectable text module.
 		expect(about.getAllByText("Unavailable").length).toBeGreaterThan(0);
-		expect(about.getByText("Absent")).toBeOnTheScreen();
+		expect(about.getAllByText("Not in this build")).toHaveLength(2);
 		const content = screen.getByTestId("about-content");
 		expect(everyStyle(content).length).toBeGreaterThan(20);
 		expect(unresolved(content)).toEqual([]);
@@ -184,7 +185,7 @@ describe.each(["light", "dark"] as const)("Settings (%s)", (theme) => {
 			expect(about.getByText(line.slice(0, separator))).toBeOnTheScreen();
 			expect(about.getAllByText(line.slice(separator + 2)).length).toBeGreaterThan(0);
 		}
-		expect(copied.split("\n").filter((line) => line.includes(": "))).toHaveLength(19);
+		expect(copied.split("\n").filter((line) => line.includes(": "))).toHaveLength(20);
 
 		for (const secret of [SERVER_NAME, SERVER_ADDRESS, "Studio", "tail1"]) {
 			expect(copied).not.toContain(secret);
@@ -213,7 +214,8 @@ const KNOWN = {
 	locale: "en-CA",
 	timeZone: "America/Toronto",
 	liquidGlass: true,
-	selectableText: true,
+	selectableText: { native: 2, script: 2 },
+	tableMenu: 2 as const,
 };
 
 describe("aboutSections", () => {
@@ -243,7 +245,8 @@ describe("aboutSections", () => {
 				"",
 				"Native features",
 				"Liquid Glass: Available",
-				"Selectable text: Present",
+				"Selectable text: Module runs format 2, app writes 2",
+				"Table menu: ContextMenu module, menu format 2",
 			].join("\n"),
 		);
 	});

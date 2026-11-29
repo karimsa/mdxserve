@@ -41,8 +41,8 @@ const CATEGORIES: Category[] = [
 		? []
 		: [
 				{
-					title: "Component gallery",
-					description: "The components the app shares with the web client",
+					title: "Table menu check",
+					description: "Every kind of table cell and its menu",
 					href: "/settings/gallery" as const,
 				},
 			]),
