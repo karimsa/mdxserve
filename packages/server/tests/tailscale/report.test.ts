@@ -7,6 +7,7 @@ const loopbackFull: ReportContext = {
 	port: 4040,
 	boundHost: "127.0.0.1",
 	permissions: "full",
+	auth: "none",
 	debug: false,
 };
 
@@ -42,6 +43,7 @@ describe("tailscaleReport", () => {
 			"  tailscale serve --bg --https=4040 http://127.0.0.1:4040",
 			`It will be at https://${NAME}:4040 (tailnet only).`,
 			"Then restart this server to list the address here and announce it on the local network.",
+			"Open the https:// address from your other devices. Do not use --host for this.",
 			"Every device on your tailnet will be able to read and edit the mounted documents.",
 		]);
 	});
@@ -59,6 +61,7 @@ describe("tailscaleReport", () => {
 			"  /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --https=443 http://127.0.0.1:4040",
 			`It will be at https://${NAME} (tailnet only).`,
 			"Then restart this server to list the address here and announce it on the local network.",
+			"Open the https:// address from your other devices. Do not use --host for this.",
 		]);
 	});
 
@@ -110,6 +113,20 @@ describe("tailscaleReport", () => {
 		]);
 		expect(tailscaleReport(detection, { ...loopbackFull, permissions: "restricted" })).toEqual([
 			`  - Tailnet:  https://${NAME}:8443 (public through Tailscale Funnel)`,
+		]);
+	});
+
+	it("W3, mode jwt: says only paired devices can read, on the tailnet and through Funnel", () => {
+		const jwt = { ...loopbackFull, auth: "jwt" as const };
+		expect(tailscaleReport(running(), jwt).at(-1)).toBe(
+			"Every device you pair with mdxserve pair will be able to read and edit the mounted documents.",
+		);
+		const funnel = running({
+			addresses: [{ host: `${NAME}:8443`, url: `https://${NAME}:8443/`, funnel: true }],
+		});
+		expect(tailscaleReport(funnel, jwt)).toEqual([
+			`  - Tailnet:  https://${NAME}:8443 (public through Tailscale Funnel)`,
+			`mdxserve: https://${NAME}:8443 is public through Tailscale Funnel: anyone on the internet can open it, and pairing is what protects it. Only devices paired with mdxserve pair can read the documents.`,
 		]);
 	});
 

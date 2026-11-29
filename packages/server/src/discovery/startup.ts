@@ -1,4 +1,5 @@
 import { BONJOUR_TYPE } from "@mdxserve/shared/discovery";
+import type { AuthMode } from "../auth/open.js";
 import type { PermissionMode } from "../servers/bind-host.js";
 import type { SyncResult } from "./service.js";
 
@@ -7,7 +8,11 @@ import type { SyncResult } from "./service.js";
  * a warning when anyone on the network could now find and edit the documents, and one line
  * when it could not be put out. Nothing for updates, withdrawals or when nothing is advertised.
  */
-export function discoveryReport(result: SyncResult, permissions: PermissionMode): string[] {
+export function discoveryReport(
+	result: SyncResult,
+	permissions: PermissionMode,
+	auth: AuthMode,
+): string[] {
 	if (result.kind === "failed") {
 		return [
 			`mdxserve: could not advertise on the local network: ${result.message}. The server runs without it.`,
@@ -18,7 +23,11 @@ export function discoveryReport(result: SyncResult, permissions: PermissionMode)
 	const lines = [
 		`Advertising on the local network as "${result.instanceName}" (${BONJOUR_TYPE}): ${lan ?? "tailnet address only"}. Turn off with --no-advertise.`,
 	];
-	if (lan !== undefined && permissions === "full") {
+	if (lan !== undefined && auth === "jwt") {
+		lines.push(
+			"Anyone on this network can find this server. Reading it needs pairing; the connection is not encrypted.",
+		);
+	} else if (lan !== undefined && permissions === "full") {
 		lines.push("Anyone on this network can find this server and edit the mounted documents.");
 	}
 	return lines;
