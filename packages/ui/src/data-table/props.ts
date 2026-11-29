@@ -6,7 +6,8 @@ import { unitFactor } from "./model";
 export type DataTableViewProps = DataTableProps & {
 	/**
 	 * A cell's node in place of its formatted value. On native it must be a `Text` or a `View`,
-	 * and it aligns itself as `CellContext` says.
+	 * and it aligns itself as `CellAlignContext` says. An element with a `block` prop (a
+	 * Markdown cell's `CellText`) gives the cell's inline nodes to the app's cell menu.
 	 */
 	renderCell?: (row: number, key: string) => ReactNode;
 	/** A header's node in place of its label. The same rule as `renderCell` holds. */

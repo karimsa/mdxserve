@@ -1,8 +1,15 @@
-import { useContext, useState, type ReactNode } from "react";
+import { isValidElement, useContext, useState, type ReactNode } from "react";
 import { ScrollView, Text as NativeText, useWindowDimensions, View } from "react-native";
+import type { InlineNode } from "@mdxserve/client/document/tree-types";
 import { useDocumentBlockScope } from "../block-state/useBlockState";
 import { blockStateKey, type BlockStateScope } from "../block-state/storage";
-import { CellContext, EAGER_CELLS } from "../data-table/cell-context";
+import { CellAlignContext } from "../data-table/cell-align";
+import {
+	cellMenuItems,
+	CellMenuContext,
+	headerMenuItems,
+	type CellMenuAction,
+} from "../data-table/cell-menu";
 import { ALIGN, CELL_PADDING, columnWidths, fitColumnWidths, TABULAR } from "../data-table/layout";
 import { columnAlignment, formatValue } from "../data-table/model";
 import { validateTableProps, type DataTableViewProps } from "../data-table/props";
@@ -14,7 +21,9 @@ import {
 	hasFilter,
 } from "../data-table/table-state";
 import { useTableState } from "../data-table/useTableState";
-import { SelectableBlockContext } from "../document/text-runs";
+import { FootnoteContext } from "../document/nodes";
+import { visibleText } from "../document/visible-text";
+import { useCopyText } from "../primitives/clipboard";
 import { Pressable } from "../primitives/Pressable";
 import { Text, type TextProps } from "../primitives/Text";
 
@@ -24,18 +33,17 @@ const JUSTIFY = { left: "justify-start", center: "justify-center", right: "justi
 /**
  * A cell's text, aligned as its column is. A renderer's node is not wrapped in a `Text`: it is a
  * `Text` or a `View` of its own (a Markdown cell's `CellText`), which reads its column's
- * alignment, and whether it is selectable only from a long press, from `CellContext`, so its
- * inline runs, chips and links wrap together within the column.
+ * alignment from `CellAlignContext`, so its inline runs, chips and links wrap together within
+ * the column.
  */
 function content(
 	node: ReactNode,
 	fallback: string,
 	look: Omit<TextProps, "children" | "style" | "className">,
 	align: keyof typeof ALIGN,
-	lazy = false,
 ) {
 	if (node !== undefined && node !== null && typeof node !== "string" && typeof node !== "number")
-		return <CellContext value={{ align, lazy }}>{node}</CellContext>;
+		return <CellAlignContext value={align}>{node}</CellAlignContext>;
 	return (
 		<Text {...look} className={`shrink ${ALIGN[align]}`} style={TABULAR}>
 			{node ?? fallback}
@@ -43,8 +51,16 @@ function content(
 	);
 }
 
-/** A header's long press selects its text, and does nothing else. */
-function ignoreLongPress() {}
+/**
+ * The inline nodes a renderer's cell node draws, when it says (a Markdown cell's `CellText`
+ * carries them as `block`): the cell menu reads its links from them, and the app anchors a
+ * comment on the whole cell to them.
+ */
+function cellNodes(node: ReactNode): InlineNode[] | null {
+	if (!isValidElement<{ block?: unknown }>(node)) return null;
+	const block = node.props.block;
+	return Array.isArray(block) ? (block as InlineNode[]) : null;
+}
 
 /**
  * The app's `DataTable`: a grid of views that scrolls sideways inside the document, with the
@@ -96,10 +112,19 @@ function TableGrid({
 	const sortedColumn = columns.find((column) => column.key === state.sort?.key);
 	/** Every cell of a column, header included, has the column's width exactly. */
 	const cellBox = (index: number) => ({ width: widths[index] });
-	// Where cells are selectable text (the development build), a long press on a header selects
-	// its words: with a handler of its own the press is cancelled, so it does not also sort.
-	const selectable = useContext(SelectableBlockContext) !== null;
-	const lazy = (data.length + 1) * columns.length > EAGER_CELLS;
+	// The app's menu on a touch and hold; none on the web and in the tests. The table copies and
+	// sorts; the app opens links and comments.
+	const Menu = useContext(CellMenuContext);
+	const footnotes = useContext(FootnoteContext);
+	const copyText = useCopyText();
+	const perform = (key: string, action: CellMenuAction) => {
+		if (action.kind === "copy") void copyText?.(action.text).catch(() => {});
+		else if (action.kind === "sort")
+			setState((previous) => ({
+				...previous,
+				sort: action.descending === null ? undefined : { key, descending: action.descending },
+			}));
+	};
 
 	return (
 		<View
@@ -185,18 +210,24 @@ function TableGrid({
 							const sorted = state.sort?.key === column.key;
 							const direction = state.sort?.descending ? "descending" : "ascending";
 							const indicator = `${sorted ? (state.sort?.descending ? "↓" : "↑") : ""}${hasFilter(state.filters[column.key]) ? " •" : ""}`;
-							return (
+							const headerNode = renderHeader?.(column.key);
+							// What the header draws: a Markdown header's own inline nodes, else the label.
+							const headerNodes = cellNodes(headerNode);
+							const shown = headerNodes
+								? visibleText(headerNodes, footnotes.numbers).trim()
+								: column.label;
+							const label = `${shown || column.label} column header${sorted ? `, sorted ${direction}` : ""}`;
+							const header = (
 								<Pressable
 									key={column.key}
 									testID={`data-table-${id}-header-${index}`}
-									aria-label={`${column.label} column header${sorted ? `, sorted ${direction}` : ""}`}
+									aria-label={label}
 									onPress={() => setState((previous) => cycleSort(previous, column.key))}
-									onLongPress={selectable ? ignoreLongPress : undefined}
 									className={`min-h-11 flex-row items-end gap-1 px-4 py-2 ${JUSTIFY[columnAlignment(column)]}`}
 									style={cellBox(index)}
 								>
 									{content(
-										renderHeader?.(column.key),
+										headerNode,
 										column.label,
 										{ size: "xs", tone: "muted" },
 										columnAlignment(column),
@@ -213,6 +244,25 @@ function TableGrid({
 									) : null}
 								</Pressable>
 							);
+							if (!Menu) return header;
+							const items = headerMenuItems(
+								shown,
+								sorted && state.sort ? { descending: state.sort.descending } : null,
+							);
+							return (
+								<Menu
+									key={column.key}
+									header={{
+										label,
+										onActivate: () => setState((previous) => cycleSort(previous, column.key)),
+									}}
+									block={headerNodes ?? undefined}
+									items={items}
+									onAction={(action) => perform(column.key, action)}
+								>
+									{header}
+								</Menu>
+							);
 						})}
 					</View>
 					{rows.map(({ row, index }, rowIndex) => (
@@ -226,11 +276,12 @@ function TableGrid({
 								const limits = bounds[column.key];
 								const span = limits ? limits[1] - limits[0] : 0;
 								const inner = widths[columnIndex] - CELL_PADDING;
-								return (
+								const node = renderCell?.(index, column.key);
+								const box = (
 									<View
 										key={column.key}
 										testID={`data-table-${id}-cell-${rowIndex}-${columnIndex}`}
-										className={`min-h-[49px] justify-center px-4 ${limits ? "pt-2.5 pb-3.5" : "py-2.5"}`}
+										className={`min-h-[49px] justify-center px-4 ${limits ? "pt-2.5 pb-3.5" : "py-2.5"}${Menu ? " grow" : ""}`}
 										style={cellBox(columnIndex)}
 									>
 										{limits && typeof value === "number" && span > 0 ? (
@@ -245,13 +296,30 @@ function TableGrid({
 											/>
 										) : null}
 										{content(
-											renderCell?.(index, column.key),
+											node,
 											formatValue(value, column, units[column.key]),
 											{ size: "sm" },
 											columnAlignment(column),
-											lazy,
 										)}
 									</View>
+								);
+								if (!Menu) return box;
+								const nodes = cellNodes(node);
+								return (
+									<Menu
+										key={column.key}
+										items={cellMenuItems({
+											column,
+											value,
+											unit: units[column.key],
+											nodes,
+											footnotes: footnotes.numbers,
+										})}
+										block={nodes ?? undefined}
+										onAction={(action) => perform(column.key, action)}
+									>
+										{box}
+									</Menu>
 								);
 							})}
 						</View>
