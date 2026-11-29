@@ -210,6 +210,13 @@ describe("text helpers", () => {
 		expect(similarity("night", "nacht")).toBe(250);
 		expect(similarity("", "x")).toBe(0);
 	});
+
+	it("never calls two numbers equal that a double cannot tell apart", () => {
+		expect(similarity("9007199254740992", "9007199254740993")).toBeLessThan(1000);
+		expect(similarity("0.1000000000000000055", "0.1")).toBeLessThan(1000);
+		expect(similarity("123456789012345", "123456789012345.0")).toBe(1000);
+		expect(similarity("-0012.50", "-12.5")).toBe(1000);
+	});
 });
 
 describe("captureCell", () => {
@@ -573,6 +580,42 @@ describe("resolveCell: tables", () => {
 		const copy = markdownTable("markdown-table-v2-copy", head, [["Bo", "20", "2"]]);
 		expect(resolveCell(cell, value, models(moved, copy))).toEqual({ kind: "none" });
 		expect(resolveCell(cell, value, [])).toEqual({ kind: "none" });
+	});
+
+	it("T2: follows a repeated id to a new table id when one row of the group matches outright", () => {
+		const sales = ["Region", "Quarter", "Sales"];
+		const [table] = models(
+			markdownTable("markdown-table-v2-old", sales, [
+				["East", "Q1", "10"],
+				["East", "Q2", "20"],
+			]),
+		);
+		const { cell, value } = capture(table, 1, 2);
+		const renamed = models(
+			markdownTable(
+				"markdown-table-v2-new",
+				[...sales, "Note"],
+				[
+					["East", "Q1", "10", ""],
+					["East", "Q2", "20", ""],
+				],
+			),
+		);
+		expect(resolveCell(cell, value, renamed)).toEqual({
+			kind: "cell",
+			table: 0,
+			row: 1,
+			column: 2,
+			changed: false,
+		});
+		// Two rows the stored anchor cannot tell apart: no guess.
+		const twins = models(
+			markdownTable("markdown-table-v2-new", sales, [
+				["East", "Q2", "20"],
+				["East", "Q2", "20"],
+			]),
+		);
+		expect(resolveCell(cell, value, twins)).toEqual({ kind: "none" });
 	});
 
 	it("T2: never takes a header with no stored context", () => {

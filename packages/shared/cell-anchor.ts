@@ -89,6 +89,14 @@ export function tableFamily(id: string): string {
 }
 
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+/** A double tells apart every two decimals of at most this many significant digits. */
+const EXACT_DIGITS = 15;
+
+/** Whether a NUMBER has few enough significant digits for `Number` to keep them all. */
+function exactNumber(text: string): boolean {
+	const digits = text.replace(/e.*$/i, "").replace(/\D/g, "").replace(/^0+/, "").replace(/0+$/, "");
+	return digits.length <= EXACT_DIGITS;
+}
 const SIMILARITY_CUT = 120;
 
 function bigrams(text: string): Map<string, number> {
@@ -102,13 +110,16 @@ function bigrams(text: string): Map<string, number> {
 
 /**
  * 0 to 1000: Sørensen–Dice over character bigrams, case-insensitive. 1000 only for equal
- * texts or equal numbers (`1234.50` and `1234.5`); any other pair scores at most 999, so a
+ * texts or equal numbers (`1234.50` and `1234.5`, within a double's 15 exact significant
+ * digits, so two long ids never compare equal); any other pair scores at most 999, so a
  * case-only edit still counts as a change. Integers only, so every engine agrees.
  * @internal Exported for its tests.
  */
 export function similarity(left: string, right: string): number {
 	if (left === right) return 1000;
-	if (NUMBER.test(left) && NUMBER.test(right) && Number(left) === Number(right)) return 1000;
+	const numeric = NUMBER.test(left) && NUMBER.test(right);
+	if (numeric && exactNumber(left) && exactNumber(right) && Number(left) === Number(right))
+		return 1000;
 	const lower = left.toLowerCase().slice(0, SIMILARITY_CUT);
 	const upper = right.toLowerCase().slice(0, SIMILARITY_CUT);
 	if (lower.length < 2 || upper.length < 2) return 0;
@@ -356,7 +367,12 @@ function findColumn(table: TableModel, stored: CellAnchor["column"], allowIndex:
 	return allowIndex && stored.index < table.columns.length ? stored.index : -1;
 }
 
-type RowFound = { row: number; via: "id" | "guard" | "group" | "fuzzy" };
+/**
+ * The row found. `certain` is false when it was a guess: the re-key guard, or an id other rows
+ * share where the row's value and context did not outscore every other row's (a tie-break
+ * decided). Its unique id or the fuzzy match with its margin are certain.
+ */
+type RowFound = { row: number; certain: boolean };
 
 function findRow(
 	table: TableModel,
@@ -396,14 +412,15 @@ function findRow(
 			const intact = table.rows
 				.map((_, index) => index)
 				.filter((index) => index !== only && value(index) === 1000 && context(index) === 1000);
-			if (intact.length === 1) return { row: intact[0], via: "guard" };
+			if (intact.length === 1) return { row: intact[0], certain: false };
 		}
-		return { row: only, via: "id" };
+		return { row: only, certain: true };
 	}
 
 	if (group.length > 1) {
 		let best = -1;
 		let bestKey: [number, number, number, number] | null = null;
+		let runnerUp = -1;
 		let occurrence = 0;
 		for (const index of group) {
 			occurrence += 1;
@@ -414,11 +431,12 @@ function findRow(
 				-index,
 			];
 			if (bestKey === null || compareKeys(key, bestKey) > 0) {
+				if (bestKey !== null) runnerUp = Math.max(runnerUp, bestKey[0]);
 				best = index;
 				bestKey = key;
-			}
+			} else runnerUp = Math.max(runnerUp, key[0]);
 		}
-		return { row: best, via: "group" };
+		return { row: best, certain: (bestKey?.[0] ?? 0) > runnerUp };
 	}
 
 	let best = -1;
@@ -438,7 +456,7 @@ function findRow(
 		} else if (score > runnerUp) runnerUp = score;
 	});
 	if (best < 0 || bestScore < ACCEPT || runnerUp > bestScore - MARGIN) return null;
-	return { row: best, via: "fuzzy" };
+	return { row: best, certain: true };
 }
 
 function compareKeys(left: readonly number[], right: readonly number[]): number {
@@ -453,7 +471,8 @@ type InTable =
 			row: number | null;
 			column: number;
 			changed: boolean;
-			via: RowFound["via"] | null;
+			/** Whether the row was found without a guess (`RowFound.certain`); a header always is. */
+			certain: boolean;
 	  }
 	| { found: false };
 
@@ -462,13 +481,13 @@ function inTable(table: TableModel, cell: CellAnchor, quote: string, allowIndex:
 	if (column < 0) return { found: false };
 	if (cell.row === undefined) {
 		const changed = cutText(table.columns[column].label, MAX_COLUMN_TEXT) !== cell.column.label;
-		return { found: true, row: null, column, changed, via: null };
+		return { found: true, row: null, column, changed, certain: true };
 	}
 	const found = findRow(table, column, cell as Parameters<typeof findRow>[2], quote);
 	if (!found) return { found: false };
 	const changed =
 		similarity(valueKey(table.rows[found.row].cells[column] ?? ""), valueKey(quote)) < 1000;
-	return { found: true, row: found.row, column, changed, via: found.via };
+	return { found: true, row: found.row, column, changed, certain: found.certain };
 }
 
 /**
@@ -517,7 +536,7 @@ export function resolveCell(
 		if (!cell.context.every((entry) => labels.has(entry.column))) return;
 		const result = inTable(table, cell, quote, allowIndex);
 		if (!result.found) return;
-		if (!header && result.via !== "id" && result.via !== "fuzzy") return;
+		if (!result.certain) return;
 		qualifying.push({ index, result });
 	});
 	if (qualifying.length !== 1) return { kind: "none" };
