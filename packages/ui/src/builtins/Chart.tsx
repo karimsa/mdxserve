@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Platform, Text, View, type LayoutChangeEvent } from "react-native";
+import { Platform, Text, View } from "react-native";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { type ChartDatum, type ChartProps } from "@mdxserve/shared/builtins/chart";
 import { Icon } from "../primitives/Icon";
@@ -16,6 +16,7 @@ import {
 } from "../charts/chart-data";
 import { seriesColor, type ChartLook } from "../charts/look";
 import { useChartLook } from "../charts/use-chart-look";
+import { usePlotWidth } from "../charts/use-plot-width";
 
 export type Orientation = ChartProps["orientation"];
 
@@ -28,13 +29,6 @@ const SWATCHES = [
 	"bg-chart-5",
 	"bg-chart-6",
 ];
-
-/** The width an inline chart is drawn at on the web, where it then stretches to the card. */
-const INLINE_WIDTH = 640;
-
-/** The plot body's horizontal padding (`p-4` on each side), which the app's measured width
-    includes. */
-const BODY_INSET = 32;
 
 export interface ChartPlotProps {
 	type: ChartProps["type"];
@@ -675,7 +669,8 @@ export interface ChartFrameProps extends Partial<ChartProps> {
  * A chart in its card: a header with the file name, the legend and the caller's `actions`, the
  * plot, the axis captions and the caption. On the web the plot is drawn 640 wide and stretches
  * to the card; in the app it is drawn at the width the card lays out, so its type stays at
- * its own size on a phone.
+ * its own size on a phone, and springs to a new width when the window changes size
+ * (`usePlotWidth`).
  */
 export default function Chart({
 	type = "bar",
@@ -694,14 +689,7 @@ export default function Chart({
 	actions,
 }: ChartFrameProps) {
 	const keys = chartKeys(series);
-	const [plotWidth, setPlotWidth] = useState(INLINE_WIDTH);
-	const measure =
-		Platform.OS === "web"
-			? undefined
-			: (event: LayoutChangeEvent) => {
-					const width = Math.floor(event.nativeEvent.layout.width) - BODY_INSET;
-					if (width > 0) setPlotWidth(width);
-				};
+	const { width: plotWidth, onLayout } = usePlotWidth();
 
 	return (
 		<View
@@ -718,18 +706,24 @@ export default function Chart({
 				{showsLegend({ legend, type, series }) ? <ChartLegend keys={keys} /> : null}
 				{actions}
 			</View>
-			<View className="p-4" onLayout={measure}>
-				<ChartPlot
-					type={type}
-					data={data}
-					keys={keys}
-					unit={unit}
-					orientation={orientation}
-					values={values}
-					bins={bins}
-					width={plotWidth}
-					height={height}
-				/>
+			<View className="p-4" onLayout={onLayout}>
+				{/* Until the app has laid the card out, the plot's height is held and nothing is
+				    drawn, so no frame shows it at a width it is not. */}
+				{plotWidth === null ? (
+					<View style={{ height }} />
+				) : (
+					<ChartPlot
+						type={type}
+						data={data}
+						keys={keys}
+						unit={unit}
+						orientation={orientation}
+						values={values}
+						bins={bins}
+						width={plotWidth}
+						height={height}
+					/>
+				)}
 				<ChartAxisLabels xLabel={xLabel} yLabel={yLabel} />
 			</View>
 			{caption ? (

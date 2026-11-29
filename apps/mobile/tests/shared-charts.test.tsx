@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { Fragment } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { AccessibilityInfo, Animated, Text } from "react-native";
 import { Uniwind } from "uniwind";
 import Chart, { type ChartFrameProps } from "@mdxserve/ui/builtins/Chart";
 import Sparkline from "@mdxserve/ui/builtins/Sparkline";
+import { SPRINGS } from "@mdxserve/ui/tokens/springs";
 import { loadCompiledStylesheet, resolveTheme } from "./stylesheet/analyze.js";
 import "../src/global.css";
 
@@ -94,6 +96,7 @@ describe.each(THEMES)("Chart in the %s theme", (theme) => {
 	it("draws one bar per value in the series colours, with the theme's labels", async () => {
 		await act(() => Uniwind.setTheme(theme));
 		await render(chart());
+		await layOut(352);
 		const bars = shapes("Rect").filter((rect) => rect.props.rx !== undefined);
 		expect(bars).toHaveLength(6);
 		expect(variables["--chart-1"]).toMatch(HEX);
@@ -121,6 +124,7 @@ describe.each(THEMES)("Chart in the %s theme", (theme) => {
 	it("draws a line chart's points and shows a column's values when it is tapped", async () => {
 		await act(() => Uniwind.setTheme(theme));
 		await render(chart({ type: "line", series: ["p50"], unit: "ms" }));
+		await layOut(352);
 		const points = shapes("Circle");
 		expect(points).toHaveLength(3);
 		expect(paint(points[0]!.props.stroke)).toBe(variables["--chart-1"]);
@@ -138,14 +142,93 @@ describe.each(THEMES)("Chart in the %s theme", (theme) => {
 	it("bins a histogram and draws it at the width the card lays out", async () => {
 		await act(() => Uniwind.setTheme(theme));
 		await render(chart({ type: "histogram", values: [1, 2, 2, 3, 3, 3, 8], bins: 4 }));
+		await layOut(352);
 		const bins = shapes("Rect").filter((rect) => !rect.props.onResponderRelease);
 		expect(bins).toHaveLength(4);
 		expect(bins.every((bin) => paint(bin.props.fill) === variables["--chart-1"])).toBe(true);
-		const body = screen.container.queryAll((node) => typeof node.props.onLayout === "function");
-		await fireEvent(body[0]!, "layout", { nativeEvent: { layout: { width: 352, height: 260 } } });
 		// 352 less the body's padding: the plot is drawn at 320 wide, not shrunk from 640.
-		const [plot] = shapes("SvgView").filter((svg) => svg.props.role === "img");
-		expect(plot!.props.vbWidth).toBe(320);
+		expect(drawnWidth()).toBe(320);
+	});
+});
+
+/** Lays the plot body out `width` wide, as the card would: its padding is 32 of it. */
+async function layOut(width: number) {
+	const [body] = screen.container.queryAll((node) => typeof node.props.onLayout === "function");
+	await fireEvent(body!, "layout", { nativeEvent: { layout: { width, height: 260 } } });
+}
+
+/** The width the plot's SVG is drawn at (its viewBox width), or null before it is drawn. */
+function drawnWidth(): number | null {
+	const [plot] = shapes("SvgView").filter((svg) => svg.props.role === "img");
+	return plot ? (plot.props.vbWidth as number) : null;
+}
+
+/** Every native SVG node of the plot with its drawing props, to compare two drawings. */
+function geometry(): unknown[] {
+	return screen.container
+		.queryAll((node) => typeof node.type === "string" && node.type.startsWith("RNSVG"))
+		.map((node) => ({
+			type: node.type,
+			props: Object.fromEntries(
+				Object.entries(node.props).filter(
+					([key, value]) => key !== "children" && typeof value !== "function",
+				),
+			),
+		}));
+}
+
+describe("Chart when the window changes size", () => {
+	let spring: jest.SpiedFunction<typeof Animated.spring>;
+
+	beforeEach(() => {
+		jest.useFakeTimers();
+		spring = jest.spyOn(Animated, "spring");
+	});
+
+	afterEach(() => {
+		jest.useRealTimers();
+		jest.restoreAllMocks();
+	});
+
+	it("draws nothing until the card is laid out, then draws its first width at once", async () => {
+		await render(chart());
+		expect(drawnWidth()).toBeNull();
+		await layOut(352);
+		expect(drawnWidth()).toBe(320);
+		expect(spring).not.toHaveBeenCalled();
+	});
+
+	it("springs to the new width with the glide spring and ends as a fresh drawing", async () => {
+		await render(chart());
+		await layOut(352);
+		await layOut(692);
+		expect(spring).toHaveBeenCalledTimes(1);
+		expect(spring.mock.calls[0]![1]).toMatchObject({ toValue: 660, ...SPRINGS.glide });
+		// Still the old width on the frame the card changed: no jump to the new one.
+		expect(drawnWidth()).toBe(320);
+		await act(() => jest.advanceTimersByTime(64));
+		const midway = drawnWidth()!;
+		expect(midway).toBeGreaterThan(320);
+		expect(midway).toBeLessThan(660);
+		await act(() => jest.advanceTimersByTime(2000));
+		expect(drawnWidth()).toBe(660);
+		const settled = geometry();
+
+		// The same chart mounted afresh in the wider card.
+		await screen.rerender(<Fragment key="fresh">{chart()}</Fragment>);
+		expect(drawnWidth()).toBeNull();
+		await layOut(692);
+		expect(geometry()).toEqual(settled);
+	});
+
+	it("draws the new width at once with Reduce Motion", async () => {
+		jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+		await render(chart());
+		await act(async () => {});
+		await layOut(352);
+		await layOut(692);
+		expect(spring).not.toHaveBeenCalled();
+		expect(drawnWidth()).toBe(660);
 	});
 });
 
