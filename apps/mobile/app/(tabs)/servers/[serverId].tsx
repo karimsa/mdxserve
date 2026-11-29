@@ -92,6 +92,9 @@ function ServerForm({ server }: { server: KnownServer }) {
 					style: "destructive",
 					onPress: () => {
 						remove(server.id);
+						// The sample has no live updates to say its data changed: drop what the app
+						// read of it, so adding it again starts from what it has then.
+						if (sample) queryClient.removeQueries({ queryKey: [server.id] });
 						router.dismissTo("/servers");
 					},
 				},
