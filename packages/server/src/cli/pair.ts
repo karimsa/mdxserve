@@ -114,6 +114,7 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 	if ((info.value.auth ?? "none") !== "jwt") {
 		// Mode none: the plain address, with the server id, for the app to add (no secret in it).
 		const chosen = shareOrigin(origins, { preferLan: options.lan === true });
+		if (chosen.kind === "no-lan") return fail(NO_LAN_MESSAGE);
 		const address = chosen.kind === "ok" ? chosen.origin.url : localUrl;
 		const code = buildAddressUrl({ origin: address, serverId: info.value.id });
 		if (options.json || options.open)

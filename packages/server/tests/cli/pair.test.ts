@@ -349,6 +349,16 @@ describe("the QR code (P6)", () => {
 		expect((await run({}, roomy.deps)).exitCode).toBe(0);
 	});
 
+	it("refuses --lan on a loopback server in mode none too, instead of printing a loopback code", async () => {
+		const none = async () => ({
+			kind: "ok" as const,
+			value: { ...INFO, auth: "none", tailnetUrls: ["https://box.tail1234.ts.net"] },
+		});
+		const outcome = await run({ lan: true }, setup({ serverInfo: none }).deps);
+		expect(outcome.exitCode).toBe(1);
+		expect(outcome.stderr[0]).toContain("has no LAN address");
+	});
+
 	it("prints an address code with the server id, and no secret, in mode none", async () => {
 		const { deps } = setup({
 			serverInfo: async () => ({
