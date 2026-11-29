@@ -15,7 +15,11 @@ import { testServerInfo } from "../helpers/server-info.js";
 let dir: string;
 let server: http.Server;
 let port: number;
-const service = testAuth({ clock: testClock(Math.floor(Date.now() / 1000)) });
+// The real clock: the CLI signs its tokens with it, and a token issued after the service's
+// clock is refused as issued in the future.
+const service = testAuth({
+	clock: { now: () => Math.floor(Date.now() / 1000), advance: () => {} },
+});
 
 beforeAll(async () => {
 	dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-remote-auth-")));
