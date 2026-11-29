@@ -5,17 +5,16 @@ import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
-import { CandidateCard } from "./CandidateCard";
+import { ConfirmServer } from "./ConfirmServer";
 import type { ConfirmedCandidate } from "./candidate";
 import { endSessionAt } from "./end-session";
-import { NotEncryptedBadge } from "./NotEncryptedBadge";
 import { redeemCode } from "./pair-with";
-import { isPlainHttp, PLAIN_HTTP_EXPLANATION } from "./plain-http";
 import { closeRealtime } from "./realtime";
 import { checkScan, completePairing, type ServerCode } from "./scan-flow";
 import { useServers } from "./ServersProvider";
 import { useAddRoutes } from "./add-routes";
 import { serverSessions } from "./sessions";
+import { TREE_SCHEMA_VERSION } from "./tree-schema";
 
 /**
  * Where a code read by the scanner, or pasted into Add by address, has got to. The two screens
@@ -27,12 +26,24 @@ export type CodeStage =
 	| { kind: "confirmed"; check: ConfirmedCandidate }
 	/** A pairing code at a server that answered as itself: Pair redeems it. */
 	| { kind: "pairable"; check: ConfirmedCandidate; origin: string; code: string; pairing: boolean }
-	/** Paired; `plainHttp` when over plain HTTP, which the confirmation says (A5). */
-	| { kind: "paired"; name: string; plainHttp: boolean }
+	/** Paired, at `origin`; plain HTTP there is said with the confirmation (A5). */
+	| { kind: "paired"; name: string; origin: string; permissions: Permissions }
 	/** An address code's server, added without a card (Add by address). */
 	| { kind: "added" }
-	/** Nothing was added; `again` tries the same step once more, when that may help. */
-	| { kind: "failed"; message: string; again?: () => void };
+	/**
+	 * Nothing was added; `again` tries the same step once more, when that may help. `server` when
+	 * it failed on the confirmation page (pairing), which then stays up with the message.
+	 */
+	| { kind: "failed"; message: string; again?: () => void; server?: ServerShown };
+
+type Permissions = ConfirmedCandidate["info"]["permissions"];
+
+/** The server a confirmation page is about. */
+interface ServerShown {
+	name: string;
+	origin: string;
+	permissions: Permissions;
+}
 
 /** What this phone calls itself in `mdxserve devices`, at most 63 characters. */
 function deviceName(): string | undefined {
@@ -86,16 +97,23 @@ export function useCodeFlow() {
 			addServer: addPaired,
 			endRemotely: endSessionAt,
 		});
+		const { info } = pairable.check;
 		if (outcome.kind === "failed") {
 			setStage({
 				kind: "failed",
 				message: outcome.message,
+				server: { name: info.name, origin: pairable.origin, permissions: info.permissions },
 				...(outcome.retry ? { again: () => void pair({ ...pairable, pairing: false }) } : {}),
 			});
 			return;
 		}
-		void queryClient.invalidateQueries({ queryKey: [pairable.check.info.id] });
-		setStage({ kind: "paired", name: outcome.name, plainHttp: isPlainHttp(pairable.origin) });
+		void queryClient.invalidateQueries({ queryKey: [info.id] });
+		setStage({
+			kind: "paired",
+			name: outcome.name,
+			origin: pairable.origin,
+			permissions: info.permissions,
+		});
 	}
 
 	/** Add an address code's server; true when it was added. */
@@ -113,10 +131,20 @@ export function useCodeFlow() {
 
 export type CodeFlow = ReturnType<typeof useCodeFlow>;
 
+/** Whether a stage is shown on the confirmation page, which then fills the screen. */
+export function isConfirmation(
+	stage: CodeStage | undefined,
+): stage is Exclude<CodeStage, { kind: "checking" } | { kind: "added" }> {
+	if (stage === undefined) return false;
+	if (stage.kind === "failed") return stage.server !== undefined;
+	return stage.kind === "confirmed" || stage.kind === "pairable" || stage.kind === "paired";
+}
+
 /**
- * A code's stage after its address was asked: the server's card with Add or Pair, "Paired
- * with …", or what went wrong with Try again when that may help. `resetLabel` names the way
- * back to reading another code ("Scan again", "Change the address").
+ * A code's stage after its address was asked: the confirmation page (Add or Pair, pairing, a
+ * failure while pairing, "Paired with …"), or what went wrong with the address, with Try again
+ * when that may help. `resetLabel` names the way back to reading another code ("Scan again",
+ * "Change the address"); Cancel on the confirmation page does the same.
  */
 export function CodeStageView({
 	stage,
@@ -132,71 +160,84 @@ export function CodeStageView({
 	const router = useRouter();
 	const routes = useAddRoutes();
 	const { servers } = useServers();
-	const back = (
-		<Pressable onPress={onReset} className="rounded-md px-4 py-2">
-			<Text weight="semibold">{resetLabel}</Text>
-		</Pressable>
-	);
+	const home = () => router.dismissTo(routes.home);
 	if (stage.kind === "confirmed") {
-		const saved = servers.find((server) => server.id === stage.check.info.id);
+		const { info, answered } = stage.check;
+		const saved = servers.find((server) => server.id === info.id);
+		const alreadyAdded =
+			saved !== undefined &&
+			answered.every((origin) => saved.addresses.some((address) => address.url === origin.url));
 		return (
-			<>
-				<CandidateCard
-					check={stage.check}
-					saved={saved}
-					onAdd={() => {
-						if (flow.add(stage.check)) router.dismissTo(routes.home);
-					}}
-				/>
-				<View style={styles.actions}>{back}</View>
-			</>
+			<ConfirmServer
+				verb="add"
+				name={info.name}
+				origin={answered[0]?.url ?? ""}
+				permissions={info.permissions}
+				state={alreadyAdded ? { kind: "done" } : { kind: "ready" }}
+				note={
+					info.treeSchemaVersion > TREE_SCHEMA_VERSION
+						? "Update the app to read this server."
+						: undefined
+				}
+				onConfirm={() => {
+					if (flow.add(stage.check)) home();
+				}}
+				onCancel={onReset}
+				onDone={home}
+				onRetry={onReset}
+			/>
 		);
 	}
 	if (stage.kind === "pairable") {
 		const { info } = stage.check;
 		return (
-			<>
-				<View className="gap-1 rounded-md border border-border-default bg-surface-card p-4">
-					<Text weight="semibold">{info.name}</Text>
-					<Text tone="muted">{new URL(stage.origin).host}</Text>
-					{isPlainHttp(stage.origin) ? <NotEncryptedBadge /> : null}
-					<View className="mt-3 flex-row">
-						<Pressable
-							onPress={() => void flow.pair(stage)}
-							disabled={stage.pairing}
-							accessibilityLabel={`Pair with ${info.name}`}
-							className="rounded-md bg-surface-accent-soft px-4 py-2"
-						>
-							<Text weight="semibold" tone="accent">
-								{stage.pairing ? "Pairing…" : "Pair"}
-							</Text>
-						</Pressable>
-					</View>
-				</View>
-				<View style={styles.actions}>{back}</View>
-			</>
+			<ConfirmServer
+				verb="pair"
+				name={info.name}
+				origin={stage.origin}
+				permissions={info.permissions}
+				state={stage.pairing ? { kind: "busy" } : { kind: "ready" }}
+				note={
+					info.treeSchemaVersion > TREE_SCHEMA_VERSION
+						? "Update the app to read this server."
+						: undefined
+				}
+				onConfirm={() => void flow.pair(stage)}
+				onCancel={onReset}
+				onDone={home}
+				onRetry={onReset}
+			/>
 		);
 	}
 	if (stage.kind === "paired") {
 		return (
-			<>
-				<Text weight="semibold" accessibilityRole="alert">{`Paired with ${stage.name}`}</Text>
-				{stage.plainHttp ? (
-					<Text size="sm" tone="muted" paragraph={true}>
-						{PLAIN_HTTP_EXPLANATION}
-					</Text>
-				) : null}
-				<View style={styles.actions}>
-					<Pressable
-						onPress={() => router.dismissTo(routes.home)}
-						className="rounded-md bg-surface-accent-soft px-4 py-2"
-					>
-						<Text weight="semibold" tone="accent">
-							Done
-						</Text>
-					</Pressable>
-				</View>
-			</>
+			<ConfirmServer
+				verb="pair"
+				name={stage.name}
+				origin={stage.origin}
+				permissions={stage.permissions}
+				state={{ kind: "done" }}
+				onConfirm={home}
+				onCancel={home}
+				onDone={home}
+				onRetry={home}
+			/>
+		);
+	}
+	if (stage.server !== undefined) {
+		const { again } = stage;
+		return (
+			<ConfirmServer
+				verb="pair"
+				name={stage.server.name}
+				origin={stage.server.origin}
+				permissions={stage.server.permissions}
+				state={{ kind: "failed", message: stage.message, retry: again !== undefined }}
+				onConfirm={() => again?.()}
+				onCancel={onReset}
+				onDone={home}
+				onRetry={() => again?.()}
+			/>
 		);
 	}
 	return (
