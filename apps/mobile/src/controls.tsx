@@ -12,8 +12,10 @@ import { Text } from "@mdxserve/ui/primitives/Text";
  *   `secondary` an outline. A primary or destructive button that cannot be pressed yet is
  *   greyed. Actions said in words alone (Cancel, Try again, Show) stay text, with a 44 point
  *   target.
- * - A field has the cards' rounding (`rounded-xl`), at least 48 points tall, with one border
- *   colour and one padding, whether it is typed in, read only, or in a monospace font.
+ * - A field is a capsule like the buttons beside it: at least 48 points tall with corners of
+ *   half that (24 points), so one line of text is fully rounded and a read-only field that
+ *   wraps keeps the same corners. One border colour and one padding, whether it is typed in,
+ *   read only, or in a monospace font.
  */
 type ButtonTone = "primary" | "destructive" | "secondary";
 
@@ -95,7 +97,7 @@ export function TextField({
 	return (
 		<TextInput
 			{...props}
-			className={`min-h-[48px] rounded-xl border border-border-default px-4 py-3 text-text-body ${mono ? "font-mono" : "font-sans"} ${onCard ? "bg-surface-page" : "bg-surface-card"}`}
+			className={`min-h-[48px] rounded-[24px] border border-border-default px-4 py-3 text-text-body ${mono ? "font-mono" : "font-sans"} ${onCard ? "bg-surface-page" : "bg-surface-card"}`}
 		/>
 	);
 }

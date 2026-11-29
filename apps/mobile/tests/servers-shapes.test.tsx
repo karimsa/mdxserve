@@ -158,12 +158,11 @@ describe.each(["light", "dark"] as const)("buttons and fields have one shape (%s
 		expectPill(await screen.findByRole("button", { name: "Add Studio iMac" }), theme, 44);
 	});
 
-	it("gives every field the same rounding, height and border, as round as the cards", () => {
-		const { classes } = resolveTheme(sheet, theme);
+	it("gives every field the same height and border, and a capsule's corners", () => {
 		expect(shapes).toHaveLength(4);
 		for (const shape of shapes) expect(shape).toEqual(shapes[0]);
 		expect(shapes[0].minHeight).toBe(48);
-		expect(shapes[0].radius).toBe(classes["rounded-xl"].borderRadius);
-		expect(Number(shapes[0].radius)).toBeGreaterThanOrEqual(14);
+		// Half the height: one line of text is as round as the pill buttons beside it.
+		expect(Number(shapes[0].radius)).toBe(24);
 	});
 });

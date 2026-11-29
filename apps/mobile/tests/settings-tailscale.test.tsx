@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { render } from "@testing-library/react-native";
 import { act, fireEvent, renderRouter, screen, within } from "expo-router/testing-library";
 import { router } from "expo-router";
-import { Alert } from "react-native";
+import { Alert, Linking } from "react-native";
 import { Uniwind } from "uniwind";
+import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { APP_ROUTES } from "./app-routes";
 
 jest.mock("expo-constants", () => ({
@@ -14,6 +16,42 @@ jest.mock("expo-constants", () => ({
 }));
 
 const KEY = "tskey-api-kExAmPlE1CNTRL-0123456789abcdefSECRET";
+
+/**
+ * The clipboard: what it holds, and whether the system's paste control (iOS 16 and later) is
+ * there. Without it the page reads the clipboard itself.
+ */
+const mockClipboard = {
+	text: "",
+	reads: 0,
+	systemControl: false,
+	onSystemPaste: undefined as ((data: { type: "text"; text: string }) => void) | undefined,
+};
+jest.mock("expo-clipboard", () => {
+	const { createElement } = jest.requireActual<typeof import("react")>("react");
+	const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+	return {
+		get isPasteButtonAvailable() {
+			return mockClipboard.systemControl;
+		},
+		getStringAsync: async () => {
+			mockClipboard.reads += 1;
+			return mockClipboard.text;
+		},
+		setStringAsync: async () => true,
+		ClipboardPasteButton: (props: {
+			testID?: string;
+			accessibilityLabel?: string;
+			onPress: (data: { type: "text"; text: string }) => void;
+		}) => {
+			mockClipboard.onSystemPaste = props.onPress;
+			return createElement(View, {
+				testID: props.testID,
+				accessibilityLabel: props.accessibilityLabel,
+			});
+		},
+	};
+});
 const KEYCHAIN_ITEM = "mdxserve.tailscale-api-key";
 
 function keychain(): Map<string, string> {
@@ -68,6 +106,10 @@ async function settingsPage() {
 const written: string[] = [];
 
 beforeEach(async () => {
+	mockClipboard.text = "";
+	mockClipboard.reads = 0;
+	mockClipboard.systemControl = false;
+	mockClipboard.onSystemPaste = undefined;
 	keychain().clear();
 	tailscaleCalls.length = 0;
 	otherRequests.length = 0;
@@ -106,7 +148,7 @@ describe.each(["light", "dark"] as const)("Settings, Tailscale (%s)", (theme) =>
 		await renderRouter(APP_ROUTES, { initialUrl: "/settings" });
 		const row = await screen.findByRole("button", { name: "Tailscale, Not connected" });
 		await fireEvent.press(row);
-		expect(await (await settingsPage()).findByText(/Add a Tailscale API key/)).toBeOnTheScreen();
+		expect(await (await settingsPage()).findByText("Connect Tailscale")).toBeOnTheScreen();
 		expect(screen).toHavePathname("/settings/tailscale");
 	});
 
@@ -117,10 +159,102 @@ describe.each(["light", "dark"] as const)("Settings, Tailscale (%s)", (theme) =>
 			await page.findByLabelText("Tailscale API key"),
 			"tskey-auth-kExAmPlE1CNTRL-0123456789",
 		);
-		await fireEvent.press(page.getByRole("button", { name: "Save key" }));
 		expect(await page.findByText(/not a Tailscale API access token/)).toBeOnTheScreen();
+		expect(page.getByRole("button", { name: "Save key" })).toBeDisabled();
 		expect(tailscaleCalls).toEqual([]);
 		expect(keychain().size).toBe(0);
+	});
+
+	it("reads, with no key, as the tile and heading, the key form, three promises and where to make a key", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		const page = await settingsPage();
+		expect(await page.findByRole("heading", { name: "Connect Tailscale" })).toBeOnTheScreen();
+		const texts = page
+			.getAllByText(/./)
+			.map((node) => node.props.children)
+			.flat()
+			.filter((child): child is string => typeof child === "string");
+		expect(texts).toEqual([
+			"Connect Tailscale",
+			"Find your servers from anywhere",
+			"API key",
+			"Show",
+			"Paste",
+			"Save key",
+			"Only used to list the devices on your tailnet",
+			"Kept in this phone's keychain",
+			"Sent only to Tailscale, never to an mdxserve server",
+			"Keys page of the Tailscale admin console",
+		]);
+		expect(
+			page.getByText(
+				"No key yet? Make one on the Keys page of the Tailscale admin console: Generate access token. It expires after the 1 to 90 days you choose.",
+			),
+		).toBeOnTheScreen();
+	});
+
+	it("keeps Save key greyed out until the field holds an API access token", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		const page = await settingsPage();
+		const field = await page.findByLabelText("Tailscale API key");
+		expect(page.getByRole("button", { name: "Save key" })).toBeDisabled();
+		await fireEvent.changeText(field, "tskey-api-");
+		expect(page.getByRole("button", { name: "Save key" })).toBeDisabled();
+		await fireEvent.changeText(field, KEY);
+		expect(page.getByRole("button", { name: "Save key" })).toBeEnabled();
+		expect(page.queryByText(/not a Tailscale API access token/)).toBeNull();
+		await fireEvent.changeText(field, "");
+		expect(page.getByRole("button", { name: "Save key" })).toBeDisabled();
+		expect(tailscaleCalls).toEqual([]);
+	});
+
+	it("pastes the clipboard's key into the field on Paste, trimmed, and saves nothing", async () => {
+		mockClipboard.text = `  ${KEY}\n`;
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		const page = await settingsPage();
+		await fireEvent.press(await page.findByRole("button", { name: "Paste" }));
+		expect((await page.findByLabelText("Tailscale API key")).props.value).toBe(KEY);
+		expect(page.getByLabelText("Tailscale API key").props.secureTextEntry).toBe(true);
+		expect(page.getByRole("button", { name: "Save key" })).toBeEnabled();
+		expect(tailscaleCalls).toEqual([]);
+		expect(keychain().size).toBe(0);
+		expect(
+			renderedText()
+				.split("\n")
+				.filter((text) => text.includes(KEY)),
+		).toEqual([KEY]);
+	});
+
+	it("pastes what is not a key too, and says so, with Save key greyed out", async () => {
+		mockClipboard.text = "hello";
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		const page = await settingsPage();
+		await fireEvent.press(await page.findByRole("button", { name: "Paste" }));
+		expect((await page.findByLabelText("Tailscale API key")).props.value).toBe("hello");
+		expect(page.getByText(/not a Tailscale API access token/)).toBeOnTheScreen();
+		expect(page.getByRole("button", { name: "Save key" })).toBeDisabled();
+	});
+
+	it("uses the system's paste control where there is one, so iOS does not ask to paste", async () => {
+		mockClipboard.systemControl = true;
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		const page = await settingsPage();
+		expect(await page.findByTestId("paste-key")).toBeOnTheScreen();
+		expect(page.queryByRole("button", { name: "Paste" })).toBeNull();
+		await act(async () => mockClipboard.onSystemPaste?.({ type: "text", text: ` ${KEY} ` }));
+		expect(page.getByLabelText("Tailscale API key").props.value).toBe(KEY);
+		expect(mockClipboard.reads).toBe(0);
+		expect(tailscaleCalls).toEqual([]);
+	});
+
+	it("opens the admin console's Keys page from its link", async () => {
+		const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		const page = await settingsPage();
+		await fireEvent.press(
+			await page.findByRole("link", { name: "Keys page of the Tailscale admin console" }),
+		);
+		expect(open).toHaveBeenCalledWith("https://console.tailscale.com/admin/settings/keys");
 	});
 
 	it("does not keep a key Tailscale rejects", async () => {
@@ -179,7 +313,7 @@ describe.each(["light", "dark"] as const)("Settings, Tailscale (%s)", (theme) =>
 		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
 		const page = await settingsPage();
 		await fireEvent.press(await page.findByRole("button", { name: "Remove key" }));
-		expect(await (await settingsPage()).findByText(/Add a Tailscale API key/)).toBeOnTheScreen();
+		expect(await (await settingsPage()).findByText("Connect Tailscale")).toBeOnTheScreen();
 		expect(keychain().size).toBe(0);
 	});
 
@@ -192,7 +326,52 @@ describe.each(["light", "dark"] as const)("Settings, Tailscale (%s)", (theme) =>
 		expect(page.getByText(/Tailscale rejected the saved key/)).toBeOnTheScreen();
 		expect(renderedText()).not.toContain("API token expired");
 	});
+
+	it("shows a neutral network glyph in the tile, not Tailscale's logo, out of VoiceOver's way", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		const page = await settingsPage();
+		expect(await page.findByRole("heading", { name: "Connect Tailscale" })).toBeOnTheScreen();
+		const tile = page.getByTestId("connect-tailscale-tile", { includeHiddenElements: true });
+		expect(tile.props.accessibilityElementsHidden).toBe(true);
+		const drawn = subtree(screen.toJSON(), "connect-tailscale-tile")?.children;
+		await render(<Icon name="network" size={28} className="text-text-accent" />);
+		expect(drawn).toEqual([screen.toJSON()]);
+	});
+
+	it("shows no trademark notice with no key", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		expect(await (await settingsPage()).findByText("Connect Tailscale")).toBeOnTheScreen();
+		expect(renderedText()).not.toMatch(/trademark/i);
+	});
+
+	it("shows no trademark notice with a key saved", async () => {
+		keychain().set(KEYCHAIN_ITEM, KEY);
+		tailscaleAnswer = { status: 401, body: { message: "API token expired" } };
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		expect(await (await settingsPage()).findByText("Key rejected")).toBeOnTheScreen();
+		expect(renderedText()).not.toMatch(/trademark/i);
+	});
 });
+
+interface HostElement {
+	props: Record<string, unknown>;
+	children: (HostElement | string)[] | null;
+}
+
+/** The element of the rendered tree with `testID`. */
+function subtree(tree: unknown, testID: string): HostElement | undefined {
+	if (tree === null || typeof tree !== "object") return undefined;
+	if (Array.isArray(tree)) {
+		for (const child of tree) {
+			const found = subtree(child, testID);
+			if (found !== undefined) return found;
+		}
+		return undefined;
+	}
+	const element = tree as HostElement;
+	if (element.props.testID === testID) return element;
+	return subtree(element.children ?? [], testID);
+}
 
 describe("the Tailscale API key", () => {
 	it("is never logged or written to AsyncStorage", async () => {

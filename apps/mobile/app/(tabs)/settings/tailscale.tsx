@@ -1,24 +1,71 @@
 import { Stack, useFocusEffect } from "expo-router";
 import { Fragment, useCallback, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
+import {
+	ActivityIndicator,
+	Alert,
+	ScrollView,
+	StyleSheet,
+	useWindowDimensions,
+	View,
+} from "react-native";
+import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
-import { Text } from "@mdxserve/ui/primitives/Text";
+import { Heading, Link, Text } from "@mdxserve/ui/primitives/Text";
 import { PillButton, TextField } from "../../../src/controls";
 import { Card } from "../../../src/discovery/FoundCard";
 import { useSideInsets } from "../../../src/side-insets";
+import { parseApiKey } from "../../../src/tailscale/api";
+import { PasteButton } from "../../../src/tailscale/PasteButton";
 import { useTailscale, type TailscaleStatus } from "../../../src/tailscale/TailscaleProvider";
 
-/** Where the key lives and where it goes, under both states of the screen. */
-const KEPT_NOTE =
-	"The key is only used to list the devices on your tailnet. It is kept in this phone's keychain and sent only to Tailscale, never to an mdxserve server.";
+/**
+ * The admin console's Keys page, where an API access token is made, as Tailscale's API docs
+ * link it (tailscale.com/kb/1101/api).
+ */
+const KEYS_PAGE = "https://console.tailscale.com/admin/settings/keys";
 
-/** Tailscale's own words for access tokens (tailscale.com/docs/reference/tailscale-api). */
-const MAKE_NOTE =
-	"Make one in the Tailscale admin console, on the Keys page under Settings: Generate access token. It has the same permissions as the user who creates it, which must be an Owner, Admin, IT admin or Network admin of the tailnet, and it expires after the 1 to 90 days you choose. When it expires, add a new one here.";
+/** Where the key lives and where it goes, one line each. */
+const PROMISES = [
+	{ icon: "search", text: "Only used to list the devices on your tailnet" },
+	{ icon: "lock", text: "Kept in this phone's keychain" },
+	{ icon: "arrow-right", text: "Sent only to Tailscale, never to an mdxserve server" },
+];
 
-/** The form for a key: a secret field, Show to check it, and Save key, which asks Tailscale first. */
+/** From this text size up, Paste goes under the field instead of beside it. */
+const STACK_FROM_FONT_SCALE = 1.6;
+
+/**
+ * The page with no key: a tile with a network glyph (not Tailscale's logo, which Tailscale
+ * publishes no terms for) beside "Connect Tailscale".
+ */
+function Intro() {
+	return (
+		<View style={styles.intro}>
+			<View
+				className="items-center justify-center rounded-2xl border border-border-default bg-surface-card"
+				style={styles.tile}
+				testID="connect-tailscale-tile"
+				accessibilityElementsHidden={true}
+				importantForAccessibility="no-hide-descendants"
+			>
+				<Icon name="network" size={28} className="text-text-accent" />
+			</View>
+			<View style={styles.grow}>
+				<Heading level={2}>Connect Tailscale</Heading>
+				<Text tone="muted">Find your servers from anywhere</Text>
+			</View>
+		</View>
+	);
+}
+
+/**
+ * The form for a key: the secret field with Paste beside it and Show above it, and Save key,
+ * which can be pressed once the field holds an API access token and asks Tailscale first.
+ * Paste only fills the field.
+ */
 function KeyForm() {
 	const { save } = useTailscale();
+	const { fontScale } = useWindowDimensions();
 	const [input, setInput] = useState("");
 	const [shown, setShown] = useState(false);
 	const [saving, setSaving] = useState(false);
@@ -33,61 +80,91 @@ function KeyForm() {
 		else setInput("");
 	}
 
-	const canSave = !saving && input.trim().length > 0;
+	const parsed = parseApiKey(input);
+	const canSave = !saving && parsed.kind === "ok";
+	// Something that is not a key says so at once; an empty field says nothing.
+	const problem = input.trim().length > 0 && parsed.kind === "error" ? parsed.message : undefined;
 	return (
-		<>
-			<Card>
-				<View style={styles.form}>
-					<Text size="sm" weight="semibold" tone="muted">
-						API key
+		<View style={styles.form}>
+			<View style={styles.labelRow}>
+				<Text size="sm" weight="semibold" tone="muted" style={styles.grow}>
+					API key
+				</Text>
+				<Pressable
+					onPress={() => setShown((value) => !value)}
+					accessibilityLabel={shown ? "Hide the key" : "Show the key"}
+					style={styles.textAction}
+				>
+					<Text size="sm" weight="semibold" tone="accent">
+						{shown ? "Hide" : "Show"}
 					</Text>
-					<View style={styles.field}>
-						<TextField
-							value={input}
-							onChangeText={setInput}
-							onSubmitEditing={() => {
-								if (canSave) void submit();
-							}}
-							placeholder="tskey-api-…"
-							accessibilityLabel="Tailscale API key"
-							secureTextEntry={!shown}
-							autoCapitalize="none"
-							autoCorrect={false}
-							spellCheck={false}
-							autoComplete="off"
-							textContentType="none"
-							importantForAutofill="no"
-							returnKeyType="done"
-							editable={!saving}
-							style={styles.grow}
-							mono={true}
-							onCard={true}
-						/>
-						<Pressable
-							onPress={() => setShown((value) => !value)}
-							accessibilityLabel={shown ? "Hide the key" : "Show the key"}
-							style={styles.textAction}
-						>
-							<Text size="sm" weight="semibold" tone="accent">
-								{shown ? "Hide" : "Show"}
-							</Text>
-						</Pressable>
-					</View>
-					<PillButton
-						label={saving ? "Checking with Tailscale…" : "Save key"}
-						accessibilityLabel="Save key"
-						onPress={() => void submit()}
-						busy={saving}
-						disabled={!canSave}
-					/>
-				</View>
-			</Card>
+				</Pressable>
+			</View>
+			<View style={fontScale >= STACK_FROM_FONT_SCALE ? styles.fieldStacked : styles.field}>
+				<TextField
+					value={input}
+					onChangeText={setInput}
+					onSubmitEditing={() => {
+						if (canSave) void submit();
+					}}
+					placeholder="tskey-api-…"
+					accessibilityLabel="Tailscale API key"
+					secureTextEntry={!shown}
+					autoCapitalize="none"
+					autoCorrect={false}
+					spellCheck={false}
+					autoComplete="off"
+					textContentType="none"
+					importantForAutofill="no"
+					returnKeyType="done"
+					editable={!saving}
+					style={fontScale >= STACK_FROM_FONT_SCALE ? undefined : styles.grow}
+					mono={true}
+				/>
+				<PasteButton
+					onPaste={(text) => {
+						setError(undefined);
+						setInput(text);
+					}}
+				/>
+			</View>
+			{problem === undefined ? null : (
+				<Text size="sm" paragraph={true}>
+					{problem}
+				</Text>
+			)}
+			<PillButton
+				label={saving ? "Checking with Tailscale…" : "Save key"}
+				accessibilityLabel="Save key"
+				onPress={() => void submit()}
+				busy={saving}
+				disabled={!canSave}
+			/>
 			{error === undefined ? null : (
 				<Text tone="body" paragraph={true} accessibilityRole="alert">
 					{error}
 				</Text>
 			)}
-		</>
+		</View>
+	);
+}
+
+/** What the key is for and where it is kept, one line each with its icon. */
+function Promises() {
+	return (
+		<Card>
+			{PROMISES.map((line, index) => (
+				<Fragment key={line.text}>
+					{index === 0 ? null : <View style={styles.promiseRule} className="bg-border-default" />}
+					<View style={styles.promise}>
+						<Icon name={line.icon} size={18} className="text-text-accent" />
+						<Text size="sm" style={styles.grow}>
+							{line.text}
+						</Text>
+					</View>
+				</Fragment>
+			))}
+		</Card>
 	);
 }
 
@@ -205,16 +282,13 @@ export default function TailscaleSettings() {
 				{status.kind === "loading" ? <ActivityIndicator /> : null}
 				{status.kind === "none" ? (
 					<>
-						<Text paragraph={true}>
-							Add a Tailscale API key and the app can find the servers on your tailnet from
-							anywhere.
-						</Text>
+						<Intro />
 						<KeyForm />
+						<Promises />
 						<Text size="sm" tone="muted" paragraph={true}>
-							{KEPT_NOTE}
-						</Text>
-						<Text size="sm" tone="muted" paragraph={true}>
-							{MAKE_NOTE}
+							{"No key yet? Make one on the "}
+							<Link href={KEYS_PAGE}>Keys page of the Tailscale admin console</Link>
+							{": Generate access token. It expires after the 1 to 90 days you choose."}
 						</Text>
 					</>
 				) : null}
@@ -229,8 +303,20 @@ export default function TailscaleSettings() {
 const styles = StyleSheet.create({
 	screen: { paddingVertical: 16 },
 	column: { gap: 14, width: "100%", maxWidth: 640, alignSelf: "center" },
-	form: { gap: 10, padding: 14 },
+	intro: { flexDirection: "row", alignItems: "center", gap: 14 },
+	tile: { width: 56, height: 56 },
+	form: { gap: 8 },
+	labelRow: { flexDirection: "row", alignItems: "center" },
 	field: { flexDirection: "row", alignItems: "center", gap: 8 },
+	fieldStacked: { gap: 8, alignItems: "flex-start" },
+	promise: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: 12,
+		paddingHorizontal: 14,
+		paddingVertical: 12,
+	},
+	promiseRule: { height: StyleSheet.hairlineWidth, marginLeft: 44 },
 	grow: { flex: 1 },
 	textAction: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
 	detail: {
