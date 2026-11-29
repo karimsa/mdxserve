@@ -154,7 +154,7 @@ async function pairBrowser() {
 	const created = await mutate(
 		"createPairing",
 		{ label: "E2E browser" },
-		bearer(mintCliToken(key, Math.floor(Date.now() / 1000))),
+		bearer(await mintCliToken(key, Math.floor(Date.now() / 1000))),
 	);
 	expect(created.status).toBe(200);
 	const pairing = JSON.parse(created.body).result.data;
@@ -217,7 +217,13 @@ describe("refused without a valid auth token (L1, L5, L6)", () => {
 		const { redeemed, refreshCookie, authCookie } = await pairBrowser();
 		const sid = JSON.parse(Buffer.from(authCookie.split(".")[1], "base64url").toString())
 			.sid as string;
-		const expired = sign(key, { use: "a", sid, gen: 1, iat: now() - 7200, exp: now() - 3600 });
+		const expired = await sign(key, {
+			use: "a",
+			sid,
+			gen: 1,
+			iat: now() - 7200,
+			exp: now() - 3600,
+		});
 		const [header, payload, signature] = authCookie.split(".");
 		const tamperedPayload = Buffer.from(
 			JSON.stringify({
@@ -331,7 +337,7 @@ describe("pairing over HTTP", () => {
 			true,
 		);
 
-		const cli = bearer(mintCliToken(key, Math.floor(Date.now() / 1000)));
+		const cli = bearer(await mintCliToken(key, Math.floor(Date.now() / 1000)));
 		const sessions = JSON.parse((await request(query("listSessions"), { headers: cli })).body)
 			.result.data.sessions;
 		const sid = JSON.parse(Buffer.from(authCookie.split(".")[1], "base64url").toString()).sid;
@@ -363,7 +369,7 @@ describe("pairing over HTTP", () => {
 		const created = await mutate(
 			"createPairing",
 			{},
-			bearer(mintCliToken(key, Math.floor(Date.now() / 1000))),
+			bearer(await mintCliToken(key, Math.floor(Date.now() / 1000))),
 		);
 		const pairing = JSON.parse(created.body).result.data;
 		const redeemed = await mutate("redeemPairing", {
@@ -387,6 +393,7 @@ describe("pairing over HTTP", () => {
 		expect((await mutate("createPairing", {})).status).toBe(401);
 		expect((await mutate("createPairing", {}, cookie(authCookie))).status).toBe(403);
 		expect((await mutate("createPairing", {}, bearer(authCookie))).status).toBe(403);
+		const cliToken = await mintCliToken(key, Math.floor(Date.now() / 1000));
 		const fromProxy = await new Promise<number>((resolve) => {
 			const outgoing = http.request(
 				`${base}/__mdxserve/trpc/createPairing`,
@@ -395,7 +402,7 @@ describe("pairing over HTTP", () => {
 					headers: {
 						host: "docs.example.com",
 						"content-type": "application/json",
-						...bearer(mintCliToken(key, Math.floor(Date.now() / 1000))),
+						...bearer(cliToken),
 					},
 				},
 				(response) => {

@@ -27,7 +27,7 @@ export interface RealtimeDeps {
 	 * when `onSessionEnded` reports its session ended (L9). Absent in auth mode `none`.
 	 */
 	auth?: {
-		authenticate: (req: http.IncomingMessage, handshakeToken: unknown) => Caller;
+		authenticate: (req: http.IncomingMessage, handshakeToken: unknown) => Promise<Caller>;
 		onSessionEnded: (listener: (sessionId: string) => void) => () => void;
 	};
 }
@@ -107,14 +107,14 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 	if (auth) {
 		// After `allowRequest` (Host and Origin), before the connection exists.
 		io.use((socket, next) => {
-			const caller = auth.authenticate(socket.request, socket.handshake.auth?.token);
-			if (caller.kind === "unrestricted") return next();
-			if (caller.kind !== "session") {
-				return next(Object.assign(new Error("unauthorized"), { data: UNAUTHORIZED }));
-			}
-			socket.data.sessionId = caller.sessionId;
-			socket.data.expiresAt = caller.expiresAt;
-			return next();
+			const refuse = () => next(Object.assign(new Error("unauthorized"), { data: UNAUTHORIZED }));
+			auth.authenticate(socket.request, socket.handshake.auth?.token).then((caller) => {
+				if (caller.kind === "unrestricted") return next();
+				if (caller.kind !== "session") return refuse();
+				socket.data.sessionId = caller.sessionId;
+				socket.data.expiresAt = caller.expiresAt;
+				return next();
+			}, refuse);
 		});
 		stopEndedListener = auth.onSessionEnded((sessionId) => {
 			io.in(sessionRoom(sessionId)).disconnectSockets(true);

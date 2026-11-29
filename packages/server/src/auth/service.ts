@@ -148,10 +148,13 @@ export class AuthService {
 	 * and from the `Authorization` header; a pairing link's tokens and refresh tokens never
 	 * authenticate a request.
 	 */
-	authenticate(credential: Credential, connection: { sameMachine: boolean }): Caller {
+	async authenticate(
+		credential: Credential,
+		connection: { sameMachine: boolean },
+	): Promise<Caller> {
 		if (!credential) return { kind: "anonymous", reason: "missing" };
 		const now = this.now();
-		const verified = verify(this.key, credential.token, now);
+		const verified = await verify(this.key, credential.token, now);
 		if (verified.kind === "expired") return { kind: "anonymous", reason: "expired" };
 		if (verified.kind === "invalid") return { kind: "anonymous", reason: "invalid" };
 		const { claims } = verified;
@@ -169,7 +172,7 @@ export class AuthService {
 	}
 
 	/** Start a pairing: a pending session and the pair of tokens for its link (P3, P4). */
-	createPairing(label?: string): CreatePairingResult {
+	async createPairing(label?: string): Promise<CreatePairingResult> {
 		const now = this.now();
 		const sessionId = this.newId();
 		const refreshJti = this.newId();
@@ -184,14 +187,14 @@ export class AuthService {
 		return {
 			kind: "ok",
 			sessionId,
-			authToken: this.mint({
+			authToken: await this.mint({
 				use: "a",
 				sid: sessionId,
 				gen: 0,
 				iat: now,
 				exp: now + AUTH_TOKEN_SECONDS,
 			}),
-			refreshToken: this.mint({
+			refreshToken: await this.mint({
 				use: "r",
 				sid: sessionId,
 				jti: refreshJti,
@@ -217,17 +220,19 @@ export class AuthService {
 	 * Redeem a pairing link's two tokens, once, within its window (P10, P11). On success the
 	 * session is active and gets tokens of its own; the link's pair is never accepted again.
 	 */
-	redeem(input: {
+	async redeem(input: {
 		authToken: string;
 		refreshToken: string;
 		/** The device's own name (the app), or one made from the browser's `User-Agent`. */
 		deviceName?: string;
 		from?: string;
 		transport: "cookie" | "body";
-	}): RedeemResult {
+	}): Promise<RedeemResult> {
 		const now = this.now();
-		const auth = verify(this.key, input.authToken, now);
-		const refreshed = verify(this.key, input.refreshToken, now);
+		const [auth, refreshed] = await Promise.all([
+			verify(this.key, input.authToken, now),
+			verify(this.key, input.refreshToken, now),
+		]);
 		if (auth.kind === "expired" || refreshed.kind === "expired") {
 			return { kind: "expired", message: EXPIRED_MESSAGE };
 		}
@@ -264,14 +269,14 @@ export class AuthService {
 		return {
 			kind: "ok",
 			sessionId: session.id,
-			...this.issue(session, now, undefined),
+			...(await this.issue(session, now, undefined)),
 		};
 	}
 
 	/** A new auth token for the holder of a session's refresh token (R1). */
-	refresh(refreshToken: string): RefreshResult {
+	async refresh(refreshToken: string): Promise<RefreshResult> {
 		const now = this.now();
-		const verified = verify(this.key, refreshToken, now);
+		const verified = await verify(this.key, refreshToken, now);
 		if (verified.kind !== "ok" || verified.claims.use !== "r" || verified.claims.gen !== 1) {
 			return { kind: "unauthorized", message: UNAUTHORIZED_MESSAGE };
 		}
@@ -293,7 +298,7 @@ export class AuthService {
 		this.commit(transition.list);
 		// A fixed refresh hands back the token it was given; a sliding one, the session's new one.
 		const keep = !this.slides ? refreshToken : undefined;
-		return { kind: "ok", ...this.issue(transition.session, now, keep) };
+		return { kind: "ok", ...(await this.issue(transition.session, now, keep)) };
 	}
 
 	/** End one session (`endSession`, the browser's own "Unpair"). */
@@ -371,26 +376,36 @@ export class AuthService {
 		);
 	}
 
-	private issue(session: Session, now: number, keepRefreshToken: string | undefined): IssuedTokens {
+	private async issue(
+		session: Session,
+		now: number,
+		keepRefreshToken: string | undefined,
+	): Promise<IssuedTokens> {
 		const authExpiresAt = Math.min(now + AUTH_TOKEN_SECONDS, session.refreshExpiresAt);
 		return {
-			authToken: this.mint({ use: "a", sid: session.id, gen: 1, iat: now, exp: authExpiresAt }),
+			authToken: await this.mint({
+				use: "a",
+				sid: session.id,
+				gen: 1,
+				iat: now,
+				exp: authExpiresAt,
+			}),
 			refreshToken:
 				keepRefreshToken ??
-				this.mint({
+				(await this.mint({
 					use: "r",
 					sid: session.id,
 					jti: session.refreshJti,
 					gen: 1,
 					iat: now,
 					exp: session.refreshExpiresAt,
-				}),
+				})),
 			authTokenExpiresIn: authExpiresAt - now,
 			refreshTokenExpiresIn: session.refreshExpiresAt - now,
 		};
 	}
 
-	private mint(claims: TokenClaims): string {
+	private mint(claims: TokenClaims): Promise<string> {
 		return sign(this.key, claims);
 	}
 

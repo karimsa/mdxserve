@@ -27,9 +27,9 @@ it("never returns tokens in the body to a caller that asked for cookies, whateve
 			option(stringMatching(/^[A-Za-z0-9 ]{1,20}$/), { nil: undefined }),
 			async (which, deviceName) => {
 				const { auth } = testAuth();
-				const pairing = auth.createPairing();
+				const pairing = await auth.createPairing();
 				if (pairing.kind !== "ok") throw new Error();
-				if (which === "used") auth.redeem({ ...pairing, transport: "body" });
+				if (which === "used") await auth.redeem({ ...pairing, transport: "body" });
 				const input =
 					which === "garbage"
 						? { authToken: "a".repeat(120), refreshToken: "b".repeat(120) }
@@ -63,7 +63,7 @@ it("never returns tokens in the body when the refresh token came from the cookie
 	await assert(
 		asyncProperty(constantFrom("valid", "ended", "garbage"), async (which) => {
 			const { auth } = testAuth();
-			const { redeemed } = pairDevice(auth);
+			const { redeemed } = await pairDevice(auth);
 			if (which === "ended") auth.revoke("all");
 			const refreshToken = which === "garbage" ? "c".repeat(150) : redeemed.refreshToken;
 			const cookies: SessionCookies = { ...noCookies, refreshToken: () => refreshToken };
