@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Sparkline from "@mdxserve/ui/builtins/Sparkline";
 import Chart from "../src/builtins/Chart";
+import { readoutCentre } from "@mdxserve/ui/charts/chart-data";
 
 // Chart and Sparkline (@mdxserve/ui) as the browser gets them: react-native-svg's web elements
 // through react-native-web, drawing the same SVG the web client drew before they moved.
@@ -105,6 +106,51 @@ describe("Chart", () => {
 		// The legend's two series and the header's menu and expand button.
 		expect(figure.querySelectorAll(".bg-chart-1, .bg-chart-2")).toHaveLength(2);
 		expect(figure.querySelector('button[aria-label="Expand chart"]')).not.toBeNull();
+	});
+
+	it("shortens a category label wider than its column, so neighbours never overlap", () => {
+		const docs = [
+			"01-markdown",
+			"02-mdx-basics",
+			"08-diagram-authoring",
+			"12-data-tables",
+			"06-builtins",
+			"07-charts",
+			"09-more-documents",
+			"10-long-file-names",
+			"11-another",
+			"13-last",
+		];
+		draw(
+			<Chart
+				id="docs"
+				type="bar"
+				orientation="vertical"
+				data={docs.map((label, index) => ({ label, ms: 10 + index }))}
+				series={["ms"]}
+				values={[]}
+				height={220}
+				legend={false}
+			/>,
+		);
+		const svg = host.querySelector('svg[role="img"]')!;
+		const labels = [...svg.querySelectorAll('text[text-anchor="middle"]')]
+			.map((text) => text.textContent ?? "")
+			.filter((text) => text !== "");
+		expect(labels).toHaveLength(docs.length);
+		// Each column is under 60 units wide at 10px: no full name of 11 or more characters fits.
+		expect(labels.filter((label) => label.endsWith("…")).length).toBeGreaterThan(0);
+		for (const [index, label] of labels.entries())
+			expect(docs[index]!.startsWith(label.replace(/…$/, ""))).toBe(true);
+		expect(labels).toContain("13-last");
+	});
+
+	it("keeps a readout wider than the room at an edge inside the plot", () => {
+		const text = "10-long-file-names · 19";
+		const width = text.length * 0.58 * 10;
+		expect(readoutCentre(599, text, 10, 640)).toBeCloseTo(640 - width / 2);
+		expect(readoutCentre(20, text, 10, 640)).toBeCloseTo(width / 2);
+		expect(readoutCentre(320, text, 10, 640)).toBe(320);
 	});
 
 	it("shows a column's values while the pointer is over it", () => {
