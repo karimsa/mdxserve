@@ -73,6 +73,16 @@ const config: ExpoConfig = {
 	},
 	plugins: [
 		"expo-router",
+		// The camera prompt's text, for scanning the code `mdxserve pair` prints. Expo Go shows its
+		// own; a development or TestFlight build shows this. The scanner records no sound.
+		[
+			"expo-camera",
+			{
+				cameraPermission: "mdxserve uses the camera to scan the pairing code a server prints.",
+				microphonePermission: false,
+				recordAudioAndroid: false,
+			},
+		],
 		[
 			"expo-splash-screen",
 			{ image: "./assets/mark.png", imageWidth: 300, backgroundColor: tileColor },
