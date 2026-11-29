@@ -2,6 +2,8 @@ import { useQueries } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
 import { useCallback, useRef } from "react";
 import { RefreshControl, ScrollView, StyleSheet } from "react-native";
+import { Pressable } from "@mdxserve/ui/primitives/Pressable";
+import { Text } from "@mdxserve/ui/primitives/Text";
 import { FirstOpen } from "../../../src/library/FirstOpen";
 import { useHomeDiscovery } from "../../../src/library/use-home-discovery";
 import { LibraryRowView } from "../../../src/library/LibraryRowView";
@@ -13,6 +15,7 @@ import { useServerQueryOptions } from "../../../src/servers/server-query";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { usePullToRefresh } from "../../../src/pull-to-refresh";
 import { useSideInsets } from "../../../src/side-insets";
+import { isSampleServer } from "../../../src/sample-server/identity";
 
 /**
  * Every server's mounted folders in one list, each labelled with its server (R1). Each server
@@ -68,6 +71,10 @@ export default function Library() {
 						discovery.interact();
 						router.push("/add");
 					}}
+					onTrySample={() => {
+						discovery.interact();
+						router.push("/add");
+					}}
 				/>
 			) : null}
 			{/* Rows animate only once every server has answered once, so the first answers do
@@ -83,10 +90,30 @@ export default function Library() {
 			) : (
 				rows.map((row) => <LibraryRowView key={row.key} row={row} onOpen={openRoot} />)
 			)}
+			{/* C2: while the sample is the only server, the way to a real one stays in sight. */}
+			{servers.length === 1 && isSampleServer(servers[0]) ? (
+				<Pressable
+					role="link"
+					onPress={() => router.push("/add")}
+					accessibilityLabel="This is the sample server. To read your own documents, add your server."
+					accessibilityHint="Opens Add a server"
+					style={styles.note}
+					className="min-h-[44px] justify-center"
+				>
+					<Text size="sm" tone="muted" paragraph={true}>
+						This is the sample server. To read your own documents,{" "}
+						<Text size="sm" weight="semibold" tone="accent">
+							add your server
+						</Text>
+						.
+					</Text>
+				</Pressable>
+			) : null}
 		</ScrollView>
 	);
 }
 
 const styles = StyleSheet.create({
 	screen: { paddingVertical: 16 },
+	note: { marginTop: 8 },
 });

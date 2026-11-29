@@ -73,6 +73,12 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   cell with threads is drawn in the highlight's colour and a tap on it opens them. Without the
   module (Expo Go, an older build) a long press on a body cell shows the same items in an action
   sheet. Table cells are never selectable text
+- `modules/sheet-vertical-bar` is an empty view the comments sheet renders (`app/comments.tsx`).
+  Lifted to full height, the sheet's own view controllers answer `disabled` for
+  `preferredVerticalBarBehavior`, so a folded Duo moves only the status bar to the top and the
+  document's bar items stay in the vertical bar. It wraps the base getter that expo-status-bar
+  also replaces, in either order, so never change the app-wide behaviour (`src/vertical-bar.ts`)
+  for one sheet. Without the module the bar is left to iOS
 - `yarn mobile ios` (`expo run:ios`) builds the app and opens it in the iOS simulator, which
   needs Xcode and an iOS simulator runtime
 - Test anything that touches the local network on a device: the iOS simulator does not enforce

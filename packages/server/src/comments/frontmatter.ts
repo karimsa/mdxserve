@@ -12,11 +12,11 @@ import {
 	type YAMLMap,
 } from "yaml";
 import { cellAnchorSchema } from "@mdxserve/shared/cell-anchor-schema";
+import type { CommentsEdit, UpgradeEdit } from "@mdxserve/shared/comments";
 import { leadingFrontmatter } from "../docs/frontmatter.js";
 import {
 	commentThreadSchema,
 	MAX_MESSAGES_PER_THREAD,
-	type CommentAuthor,
 	type CommentDiagnostic,
 	type CommentThread,
 } from "./schema.js";
@@ -149,32 +149,8 @@ export function parseComments(source: string): ParsedComments {
 	return parseCommentsYaml(frontmatter.value, frontmatter.startLine);
 }
 
-/**
- * A cell anchor to give a thread that has none, in the same write as the edit. Its `cell` is
- * written as given (the service orders and normalizes it); `value` becomes `block` and `quote`.
- */
-type Upgrade = { cell: Record<string, unknown>; block: string; quote: string };
-
-export type CommentsEdit =
-	| { kind: "add-thread"; thread: Omit<CommentThread, "anchor"> & { anchor: object } }
-	| {
-			kind: "add-message";
-			threadId: string;
-			message: { id: string; author: CommentAuthor; body: string; createdAt?: string };
-			upgrade?: Upgrade;
-	  }
-	| {
-			kind: "edit-message";
-			threadId: string;
-			messageId: string;
-			body: string;
-			editedAt: string;
-			upgrade?: Upgrade;
-	  }
-	| { kind: "set-resolved"; threadId: string; resolved: boolean; upgrade?: Upgrade };
-
 /** Gives `thread` the upgrade's cell anchor, unless its anchor already has a `cell` of any shape. */
-function applyUpgrade(document: Document, thread: YAMLMap, upgrade: Upgrade | undefined): void {
+function applyUpgrade(document: Document, thread: YAMLMap, upgrade: UpgradeEdit | undefined): void {
 	if (!upgrade) return;
 	const anchor = thread.get("anchor", true);
 	if (!isMap(anchor) || anchor.has("cell")) return;
@@ -226,6 +202,7 @@ function messageNode(document: Document, message: object & { body: string }) {
 /**
  * Turn one YAML string into the next by applying a comment edit to its nodes.
  * Other keys, other threads, invalid entries, and YAML comments are left alone.
+ * `applyCommentEdit` in `@mdxserve/shared/comments` is the same edit on a parsed thread list.
  */
 export function editComments(yamlText: string | undefined, edit: CommentsEdit): EditCommentsResult {
 	const document: Document = parseDocument(yamlText ?? "", { uniqueKeys: true });

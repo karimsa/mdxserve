@@ -1,6 +1,7 @@
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { Probe } from "./connection";
 import { byPriority, type SourcedOrigin } from "./store";
+import { SAMPLE_ID_REFUSED, SAMPLE_SERVER_ID } from "../sample-server/identity";
 
 /**
  * A server the reader may add, before it is confirmed: the origins it may be reached at, with
@@ -31,11 +32,16 @@ export type ConfirmedCandidate = Extract<CandidateCheck, { kind: "confirmed" }>;
 /**
  * Ask every origin of the candidate for `getServerInfo` at once, and say whether it is the
  * server it claims to be (I1). The id is not a credential: it catches an address that reaches
- * another server than the one the code or advert named, not a server that copied the id.
+ * another server than the one the code or advert named, not a server that copied the id. A
+ * server that answers with the sample server's id is refused (S7): only the app is the sample.
  */
 export async function checkCandidate(candidate: Candidate, probe: Probe): Promise<CandidateCheck> {
 	const ordered = byPriority(candidate.origins);
-	const results = await Promise.all(ordered.map((origin) => probe(origin.url)));
+	const results = (await Promise.all(ordered.map((origin) => probe(origin.url)))).map((result) =>
+		result.kind === "ok" && result.info.id === SAMPLE_SERVER_ID
+			? { kind: "failed" as const, cause: SAMPLE_ID_REFUSED, answered: true }
+			: result,
+	);
 	const answers = ordered.flatMap((origin, index) => {
 		const result = results[index];
 		return result?.kind === "ok" ? [{ origin, info: result.info }] : [];

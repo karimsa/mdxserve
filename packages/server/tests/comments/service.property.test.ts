@@ -4,7 +4,16 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import { CommentsService } from "../../src/comments/service.js";
-import { parseComments } from "../../src/comments/frontmatter.js";
+import { stringify as stringifyYaml } from "yaml";
+import {
+	addThreadEdit,
+	applyCommentEdit,
+	editMessageEdit,
+	replyEdit,
+	resolveEdit,
+	type EditContext,
+} from "@mdxserve/shared/comments";
+import { editComments, parseComments, parseCommentsYaml } from "../../src/comments/frontmatter.js";
 import { MAX_YAML_BYTES, parseMetadata } from "../../src/docs/metadata.js";
 import { bodyLines, leadingFrontmatter } from "../../src/docs/frontmatter.js";
 import { DocsService } from "../../src/docs/service.js";
@@ -184,5 +193,142 @@ describe("CommentsService cell anchor properties", () => {
 			),
 			{ numRuns: 25 },
 		);
+	}, 60_000);
+});
+
+/** A valid stored thread, sometimes on a cell, sometimes at the message limit. */
+const storedThreadArb = fc.record({
+	id: fc.constantFrom("t1", "t2", "t3"),
+	anchor: fc.oneof(
+		fc.record({ heading: fc.constantFrom(null, "Intro"), block: textArb, quote: textArb }),
+		fc.record({
+			heading: fc.constant(null),
+			block: fc.constant("9"),
+			quote: fc.constant("9"),
+			cell: cellArb,
+		}),
+	),
+	resolved: fc.boolean(),
+	messages: fc.oneof(
+		{
+			weight: 9,
+			arbitrary: fc.uniqueArray(
+				fc.record({
+					id: fc.constantFrom("m1", "m2", "m3"),
+					author: fc.constantFrom("human", "agent"),
+					body: textArb.filter((text) => text.trim() !== ""),
+				}),
+				{ minLength: 1, maxLength: 3, selector: (message) => message.id },
+			),
+		},
+		{
+			weight: 1,
+			arbitrary: fc.constant(
+				Array.from({ length: 100 }, (_, index) => ({
+					id: `f${index}`,
+					author: "human",
+					body: "x",
+				})),
+			),
+		},
+	),
+});
+
+const entryArb = fc.oneof(
+	{ weight: 8, arbitrary: storedThreadArb },
+	// Invalid entries stay in the file and out of both lists.
+	{ weight: 1, arbitrary: fc.constant({ id: "t1", anchor: "not a map" }) },
+	{ weight: 1, arbitrary: fc.constant("just a string") },
+);
+
+const editStepArb = fc.oneof(
+	fc.record({
+		kind: fc.constant("thread" as const),
+		body: textArb,
+		quote: textArb,
+		cell: fc.option(cellArb, { nil: undefined }),
+	}),
+	fc.record({
+		kind: fc.constant("reply" as const),
+		threadId: fc.constantFrom("t1", "t2", "t3", "id1", "nope"),
+		body: textArb,
+	}),
+	fc.record({
+		kind: fc.constant("edit" as const),
+		threadId: fc.constantFrom("t1", "t2", "t3", "id1", "nope"),
+		messageId: fc.constantFrom("m1", "m2", "m3", "f0", "id2", "nope"),
+		body: textArb,
+	}),
+	fc.record({
+		kind: fc.constant("resolve" as const),
+		threadId: fc.constantFrom("t1", "t2", "t3", "id1"),
+		resolved: fc.boolean(),
+	}),
+);
+
+function testContext(): EditContext {
+	let next = 0;
+	return {
+		newId(taken) {
+			for (;;) {
+				next += 1;
+				if (!taken.has(`id${next}`)) return `id${next}`;
+			}
+		},
+		now: () => "2026-11-29T12:00:00.000Z",
+	};
+}
+
+describe("comment edits on YAML and on JSON", () => {
+	it("give the same thread list and the same outcome for every edit (S21)", () => {
+		fc.assert(
+			fc.property(
+				fc.array(entryArb, { maxLength: 4 }),
+				fc.array(editStepArb, { minLength: 1, maxLength: 8 }),
+				fc.option(cellArb, { nil: undefined }),
+				fc.string({ minLength: 1, maxLength: 20 }),
+				(entries, steps, upgradeCell, upgradeValue) => {
+					const context = testContext();
+					let yaml = stringifyYaml(
+						entries.length ? { title: "Doc", comments: entries } : { title: "Doc" },
+					);
+					let threads = parseCommentsYaml(yaml).threads;
+					for (const step of steps) {
+						const upgrade = upgradeCell && { cell: upgradeCell, value: upgradeValue };
+						const prepared =
+							step.kind === "thread"
+								? addThreadEdit(
+										{
+											anchor: {
+												heading: null,
+												block: step.quote,
+												quote: step.quote,
+												cell: step.cell,
+											},
+											body: step.body,
+										},
+										context,
+									)
+								: step.kind === "reply"
+									? replyEdit({ ...step, upgrade }, context)
+									: step.kind === "edit"
+										? editMessageEdit({ ...step, upgrade }, context)
+										: resolveEdit({ ...step, upgrade });
+						if (prepared.kind !== "ok") continue;
+						const edit = prepared.edit(threads);
+						const fromYaml = editComments(yaml, edit);
+						const fromJson = applyCommentEdit(threads, edit);
+						expect(fromJson.kind).toBe(fromYaml.kind);
+						if (fromYaml.kind !== "ok" || fromJson.kind !== "ok") continue;
+						yaml = fromYaml.yaml;
+						threads = fromJson.threads;
+						expect(threads).toEqual(parseCommentsYaml(yaml).threads);
+					}
+				},
+			),
+			{ numRuns: 300 },
+		);
+		// Every step parses and writes the frontmatter as YAML, sometimes with a thread at the
+		// 100-message limit: about 1.5 s here, and five times that on a loaded CI runner.
 	}, 60_000);
 });

@@ -14,6 +14,9 @@ import {
 } from "../../../src/discovery/use-found-servers";
 import { useSideInsets } from "../../../src/side-insets";
 import { useAddRoutes } from "../../../src/servers/add-routes";
+import { useServers } from "../../../src/servers/ServersProvider";
+import { isSampleServer } from "../../../src/sample-server/identity";
+import { SampleRow } from "../../../src/sample-server/SampleRow";
 
 /** A short state of a section, in one line of small muted text, with an optional inline link. */
 function Note({
@@ -170,6 +173,23 @@ export default function AddServer() {
 	const appActive = useAppActive();
 	const found = useFoundServers(focused && appActive);
 	const [error, setError] = useState<string | undefined>();
+	const { servers, addSample } = useServers();
+	const [addingSample, setAddingSample] = useState(false);
+	const sampleAdded = servers.some(isSampleServer);
+
+	async function addTheSample() {
+		setAddingSample(true);
+		const result = await addSample();
+		setAddingSample(false);
+		if (result.kind === "error") {
+			setError(result.message);
+			return;
+		}
+		setError(undefined);
+		// From the home screen, back to it: it now lists the sample's folders. In the Servers tab the
+		// row says "Added", as a found server's does.
+		if (routes.home === "/") router.dismissTo("/");
+	}
 
 	async function add(row: FoundRow) {
 		const result = await found.add(row);
@@ -224,6 +244,10 @@ export default function AddServer() {
 						/>
 					</View>
 				)}
+				<View style={styles.section}>
+					<SectionHeader title="No server yet?" looking={false} />
+					<SampleRow added={sampleAdded} busy={addingSample} onAdd={() => void addTheSample()} />
+				</View>
 				{error === undefined ? null : (
 					<Text tone="body" paragraph={true} accessibilityRole="alert">
 						{error}

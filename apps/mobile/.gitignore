@@ -7,5 +7,6 @@ expo-env.d.ts
 /ios
 /android
 
-# The diagram page, built by metro.config.js and the tests (scripts/diagram-page/build.js)
+# The diagram page and the sample server's data, built by metro.config.js and the tests
+# (scripts/diagram-page/build.js, scripts/sample-server/run.js)
 /assets/generated/

@@ -96,19 +96,20 @@ export type TaskEdit =
 	/** The lines do not hold the task the tree describes: the file changed, or the scan cannot tell. */
 	| { kind: "mismatch" };
 
+/** A task box in a node's source lines: the line, the column of the character inside `[ ]`. */
+export interface TaskBox {
+	line: number;
+	column: number;
+	checked: boolean;
+}
+
 /**
- * Set the `ordinal`th task box of a node's source lines to `checked`. The lines must hold
- * exactly `count` task boxes outside code fences and comments, and that box must still be
- * `!checked`; anything else is a mismatch and nothing is written. Nothing but the one character
- * inside the brackets changes.
+ * Every task box in a node's source lines, in order, outside code fences and comments: the
+ * boxes `taskPlaces` counts for the node.
  */
-export function setTaskInSource(
-	markdown: string,
-	place: Pick<TaskPlace, "ordinal" | "count">,
-	checked: boolean,
-): TaskEdit {
+export function taskBoxes(markdown: string): TaskBox[] {
 	const lines = markdown.split("\n");
-	const boxes: { line: number; column: number; checked: boolean }[] = [];
+	const boxes: TaskBox[] = [];
 	let fence: { marker: string; length: number; quotes: number } | null = null;
 	// The end of the comment the scan is inside, HTML's or an MDX expression comment's.
 	let commentEnd: string | null = null;
@@ -140,6 +141,22 @@ export function setTaskInSource(
 			if (at !== -1 && !prose.slice(at).includes(end)) commentEnd = end;
 		}
 	});
+	return boxes;
+}
+
+/**
+ * Set the `ordinal`th task box of a node's source lines to `checked`. The lines must hold
+ * exactly `count` task boxes outside code fences and comments, and that box must still be
+ * `!checked`; anything else is a mismatch and nothing is written. Nothing but the one character
+ * inside the brackets changes.
+ */
+export function setTaskInSource(
+	markdown: string,
+	place: Pick<TaskPlace, "ordinal" | "count">,
+	checked: boolean,
+): TaskEdit {
+	const lines = markdown.split("\n");
+	const boxes = taskBoxes(markdown);
 	if (boxes.length !== place.count) return { kind: "mismatch" };
 	const box = boxes[place.ordinal];
 	if (!box || box.checked === checked) return { kind: "mismatch" };

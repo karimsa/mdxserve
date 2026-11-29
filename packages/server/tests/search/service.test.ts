@@ -152,3 +152,18 @@ describe("search targetId", () => {
 		expect(find()?.targetId).toBe("second");
 	});
 });
+
+describe("search corpus", () => {
+	it("lists every doc as search reads it, with the target a hit on each body line gets", () => {
+		const search = new SearchService(new DocCache(), new DocumentService(registry, assetUrl));
+		const roots = [{ name: "docs", dir }];
+		const entry = search.corpus(roots).find((doc) => doc.path === path.join(dir, "targeted.md"));
+		expect(entry).toMatchObject({ label: "docs/targeted.md", title: "Guide" });
+		const hit = search
+			.search(roots, "walrus")
+			.results.find((result) => result.path === entry?.path);
+		const line = entry!.classified.body.findIndex((text) => text.includes("walrus"));
+		expect(entry!.targets[entry!.classified.bodyIndexes[line]]).toBe(hit?.targetId);
+		expect(hit?.targetId).toBe("pick>one");
+	});
+});

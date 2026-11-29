@@ -1,29 +1,30 @@
 import fs from "node:fs";
 import path from "node:path";
-import MiniSearch, { type SearchResult as MiniSearchHit } from "minisearch";
+import {
+	classifyLines,
+	createSearchIndex,
+	indexedDoc,
+	searchCorpus,
+	type ClassifiedLines,
+	type IndexedDoc,
+	type SearchResult,
+} from "@mdxserve/shared/search";
 import { readTree, type TreeNode } from "../listing/tree.js";
 import type { DocCache } from "../docs/doc-cache.js";
 import type { RootInfo } from "../roots/root-info.js";
 import type { DocumentService } from "../document/service.js";
 import { leadingFrontmatter } from "../docs/frontmatter.js";
 
-export interface SearchResult {
+export type { SearchResult } from "@mdxserve/shared/search";
+
+/** One document as the index reads it, with the section or tab of each of its body lines. */
+export interface CorpusEntry {
 	path: string;
-	/** Display label: `"<rootName>/<relative path>"`. */
 	label: string;
 	title: string;
-	excerpt: string;
-	/** Query terms MiniSearch matched for this hit, for client-side highlighting. */
-	terms: string[];
-	/** MiniSearch's relevance score for this hit; 1 for an empty (tree-order) query. */
-	score: number;
-	/**
-	 * The ID, in the `getDocument` tree, of the innermost section or tab that
-	 * contains the hit line (the line the excerpt came from); null when there
-	 * is no hit line, it lies outside every section and tab, or no
-	 * `DocumentService` was given.
-	 */
-	targetId: string | null;
+	classified: ClassifiedLines;
+	/** By body line (`classified`'s indexes): the target a hit on that line gets. */
+	targets: (string | null)[];
 }
 
 /** The lines of a section or tab, by its ID in the document tree. */
@@ -38,15 +39,6 @@ interface TargetRanges {
 	ranges: TargetRange[];
 	/** How many file lines come before the first body line (the frontmatter's). */
 	offset: number;
-}
-
-interface ClassifiedLines {
-	headings: string[];
-	body: string[];
-	/** Index into the body lines of each entry of `headings`. */
-	headingIndexes: number[];
-	/** Index into the body lines of each entry of `body`. */
-	bodyIndexes: number[];
 }
 
 // Larger docs are searchable but get no target: parsing one per hit is not worth it.
@@ -69,32 +61,8 @@ function collectTargetIds(node: unknown, out: Set<string>): void {
 	for (const value of Object.values(record)) collectTargetIds(value, out);
 }
 
-interface IndexedDoc {
-	id: string;
-	title: string;
-	/** `"<rootName>/<relative path>"` — searchable, and reused as the display label. */
-	path: string;
-	/** Section headings (h2+) with their `#` markers stripped. */
-	headings: string;
-	body: string;
-	mtime: number;
-}
-
-const MAX_RESULTS = 30;
-const EXCERPT_LENGTH = 120;
-
-function stripMarkdown(text: string): string {
-	return text
-		.replace(/[`*_~]/g, "")
-		.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-		.trim();
-}
-
-function truncate(text: string, length: number): string {
-	const trimmed = text.trim();
-	if (trimmed.length <= length) return trimmed;
-	return `${trimmed.slice(0, length).trimEnd()}…`;
-}
+/** An index entry, with the mtime it was read at. */
+type TimedDoc = IndexedDoc & { mtime: number };
 
 function flatten(nodes: TreeNode[], out: TreeNode[] = []): TreeNode[] {
 	for (const node of nodes) {
@@ -102,85 +70,6 @@ function flatten(nodes: TreeNode[], out: TreeNode[] = []): TreeNode[] {
 		if (node.children) flatten(node.children, out);
 	}
 	return out;
-}
-
-/**
- * Split a doc into section headings (h2+, `#` markers stripped) and body
- * lines. h1 lines are dropped: the title field already carries that text.
- * Anything inside fenced code is body, so a `# comment` in a shell snippet
- * isn't mistaken for a heading.
- */
-function classifyLines(lines: string[]): ClassifiedLines {
-	const headings: string[] = [];
-	const body: string[] = [];
-	const headingIndexes: number[] = [];
-	const bodyIndexes: number[] = [];
-	let fence: string | null = null;
-	let titleSeen = false;
-	for (const [index, line] of lines.entries()) {
-		const match = line.match(/^\s{0,3}(`{3,}|~{3,})/);
-		if (match) {
-			const marker = match[1];
-			if (!fence) fence = marker;
-			else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
-			body.push(line);
-			bodyIndexes.push(index);
-			continue;
-		}
-		// Drop only the first unindented h1 — the line DocCache.read stores as the
-		// title field. Every other h1 stays searchable as a heading.
-		if (!fence && !titleSeen && /^#\s+\S/.test(line)) {
-			titleSeen = true;
-			continue;
-		}
-		if (!fence && /^\s{0,3}#{1,6}\s/.test(line)) {
-			headings.push(line.replace(/^\s*#+\s*/, ""));
-			headingIndexes.push(index);
-		} else {
-			body.push(line);
-			bodyIndexes.push(index);
-		}
-	}
-	return { headings, body, headingIndexes, bodyIndexes };
-}
-
-function firstExcerpt(body: string[]): string {
-	const line = body.find((candidate) => candidate.trim() !== "");
-	return line ? truncate(stripMarkdown(line), EXCERPT_LENGTH) : "";
-}
-
-/**
- * Excerpt for a hit: the first section heading, else the first body line,
- * containing any of the terms MiniSearch matched — so the preview shows why
- * the result appeared. Falls back to the doc's first body line. `bodyIndex`
- * is where the matching line sits among the doc's body lines (see
- * `bodyLines`), or null when the excerpt is the fallback.
- */
-function matchExcerpt(
-	classified: ClassifiedLines,
-	terms: string[],
-): { excerpt: string; bodyIndex: number | null } {
-	const { headings, body, headingIndexes, bodyIndexes } = classified;
-	const lowered = terms.map((term) => term.toLowerCase());
-	const hit = (line: string) => {
-		const lc = line.toLowerCase();
-		return lowered.some((term) => lc.includes(term));
-	};
-	const headingAt = headings.findIndex(hit);
-	if (headingAt !== -1) {
-		return {
-			excerpt: truncate(stripMarkdown(headings[headingAt]), EXCERPT_LENGTH),
-			bodyIndex: headingIndexes[headingAt],
-		};
-	}
-	const bodyAt = body.findIndex(hit);
-	if (bodyAt !== -1) {
-		return {
-			excerpt: truncate(stripMarkdown(body[bodyAt]), EXCERPT_LENGTH),
-			bodyIndex: bodyIndexes[bodyAt],
-		};
-	}
-	return { excerpt: firstExcerpt(body), bodyIndex: null };
 }
 
 /**
@@ -247,23 +136,8 @@ export class SearchService {
 		return best?.id ?? null;
 	}
 
-	private readonly mini = new MiniSearch<IndexedDoc>({
-		fields: ["title", "path", "headings", "body"],
-		storeFields: ["title", "path"],
-		// Split the path field on separators too, so `nested-page` and
-		// `deep` match `docs/nested/deep/05-nested-page.md`.
-		tokenize: (text, fieldName) =>
-			fieldName === "path"
-				? text.split(/[/\-_.\s]+/).filter(Boolean)
-				: MiniSearch.getDefault("tokenize")(text),
-		searchOptions: {
-			boost: { title: 3, path: 2, headings: 2 },
-			prefix: true,
-			fuzzy: 0.2,
-			combineWith: "AND",
-		},
-	});
-	private readonly indexed = new Map<string, IndexedDoc>();
+	private readonly mini = createSearchIndex<TimedDoc>();
+	private readonly indexed = new Map<string, TimedDoc>();
 
 	/** Bring the index up to date and return the docs in tree order. */
 	sync(roots: RootInfo[], publicOnly = false): TreeNode[] {
@@ -285,13 +159,8 @@ export class SearchService {
 				if (existing && existing.mtime === mtime && existing.path === label) continue;
 
 				const doc = this.docCache.read(node.path, mtime);
-				const { headings, body } = classifyLines(doc.bodyLines);
-				const entry: IndexedDoc = {
-					id: node.path,
-					title: doc.h1 ?? node.name,
-					path: label,
-					headings: headings.join("\n"),
-					body: body.join("\n"),
+				const entry: TimedDoc = {
+					...indexedDoc(node.path, doc.h1 ?? node.name, label, classifyLines(doc.bodyLines)),
 					mtime,
 				};
 				// `remove` (not `replace`/`discard`): MiniSearch only marks a discarded
@@ -321,47 +190,42 @@ export class SearchService {
 	 */
 	search(roots: RootInfo[], rawQuery: string, publicOnly = false): { results: SearchResult[] } {
 		const nodes = this.sync(roots, publicOnly);
-		const query = rawQuery.trim();
-
-		if (query === "") {
-			return {
-				results: nodes.slice(0, MAX_RESULTS).map((node) => {
+		const byPath = new Map(nodes.map((node) => [node.path, node]));
+		return {
+			results: searchCorpus({
+				index: this.mini,
+				rawQuery,
+				order: nodes.map((node) => node.path),
+				read: (id) => {
+					const node = byPath.get(id);
+					if (!node) return undefined;
 					const doc = this.docCache.read(node.path, node.mtime ?? 0);
 					return {
-						path: node.path,
 						label: this.indexed.get(node.path)?.path ?? node.name,
 						title: doc.h1 ?? node.name,
-						excerpt: firstExcerpt(classifyLines(doc.bodyLines).body),
-						terms: [],
-						score: 1,
-						targetId: null,
+						classified: classifyLines(doc.bodyLines),
 					};
-				}),
-			};
-		}
-
-		const byPath = new Map(nodes.map((node) => [node.path, node]));
-		const hits: MiniSearchHit[] = this.mini.search(query).slice(0, MAX_RESULTS);
-
-		return {
-			results: hits.flatMap((hit) => {
-				const node = byPath.get(hit.id as string);
-				if (!node) return [];
-				const doc = this.docCache.read(node.path, node.mtime ?? 0);
-				const terms = hit.terms.length > 0 ? hit.terms : [query];
-				const { excerpt, bodyIndex } = matchExcerpt(classifyLines(doc.bodyLines), terms);
-				return [
-					{
-						path: node.path,
-						label: (hit.path as string | undefined) ?? node.name,
-						title: (hit.title as string | undefined) ?? doc.h1 ?? node.name,
-						excerpt,
-						terms,
-						score: hit.score,
-						targetId: this.targetIdFor(node.path, node.mtime ?? 0, bodyIndex),
-					},
-				];
+				},
+				targetFor: (id, bodyIndex) => this.targetIdFor(id, byPath.get(id)?.mtime ?? 0, bodyIndex),
 			}),
 		};
+	}
+
+	/**
+	 * Every document of `roots` in tree order, as `search` reads it. The app's sample server
+	 * generator records it, so the phone ranks, excerpts and targets hits as this service does.
+	 */
+	corpus(roots: RootInfo[]): CorpusEntry[] {
+		return this.sync(roots).map((node) => {
+			const mtime = node.mtime ?? 0;
+			const doc = this.docCache.read(node.path, mtime);
+			return {
+				path: node.path,
+				label: this.indexed.get(node.path)?.path ?? node.name,
+				title: doc.h1 ?? node.name,
+				classified: classifyLines(doc.bodyLines),
+				targets: doc.bodyLines.map((_, index) => this.targetIdFor(node.path, mtime, index)),
+			};
+		});
 	}
 }
