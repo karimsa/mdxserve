@@ -6,6 +6,13 @@ import {
 	LISTING_SORT_STORAGE_KEY,
 	type ListingSortKey,
 } from "@mdxserve/client/listing-sort";
+import {
+	DEFAULT_TABLE_NUMBERS,
+	formatTableNumbers,
+	parseTableNumbers,
+	TABLE_NUMBERS_STORAGE_KEY,
+	type TableNumbers,
+} from "@mdxserve/ui/data-table/number-display";
 
 export type SortKey = ListingSortKey;
 
@@ -157,6 +164,52 @@ export const tocModeAtom = atomWithStorage<TocMode>(
 	TOC_MODE_KEY,
 	"auto",
 	legacyAwareTocModeStorage,
+	{ getOnInit: true },
+);
+
+/**
+ * How numbers in tables are rounded (Settings > Tables), kept in this browser under the key the
+ * app keeps it under on a phone. A stored value that is not a valid choice reads as the default.
+ */
+export const tableNumbersAtom = atomWithStorage<TableNumbers>(
+	TABLE_NUMBERS_STORAGE_KEY,
+	DEFAULT_TABLE_NUMBERS,
+	{
+		getItem(key, initialValue) {
+			try {
+				const stored = localStorage.getItem(key);
+				return (stored === null ? undefined : parseTableNumbers(stored)) ?? initialValue;
+			} catch {
+				return initialValue;
+			}
+		},
+		setItem(key, value) {
+			try {
+				localStorage.setItem(key, formatTableNumbers(value));
+			} catch {
+				// private mode / storage disabled: the choice holds until the page closes
+			}
+		},
+		removeItem(key) {
+			try {
+				localStorage.removeItem(key);
+			} catch {
+				/* as above */
+			}
+		},
+		subscribe(key, callback, initialValue) {
+			// Another tab's choice reaches this one's tables at once.
+			const onStorage = (event: StorageEvent) => {
+				if (event.storageArea === localStorage && event.key === key)
+					callback(
+						(event.newValue === null ? undefined : parseTableNumbers(event.newValue)) ??
+							initialValue,
+					);
+			};
+			window.addEventListener("storage", onStorage);
+			return () => window.removeEventListener("storage", onStorage);
+		},
+	},
 	{ getOnInit: true },
 );
 

@@ -78,16 +78,15 @@ describe("cellMenuItems for the builtin's columns", () => {
 		]);
 	});
 
-	it("copies a duration as shown and in every unit, spelled out, smallest first", () => {
+	it("copies a duration as shown and in each unit it is something in at 2 places, spelled out, smallest first", () => {
 		expect(
 			listed(cellMenuItems({ column: column("time", { unit: "ms" }), value: 1500, unit: "s" })),
 		).toEqual([
 			"Copy text: 1.5 s",
 			"Copy milliseconds: 1500 ms",
 			"Copy seconds: 1.5 s",
+			// 0.025 m rounds to 0.03; hours and days round to 0.
 			"Copy minutes: 0.025 m",
-			"Copy hours: 0.000416666666667 h",
-			"Copy days: 0.0000173611111111 d",
 		]);
 		// A column in seconds converts from seconds.
 		expect(
@@ -95,15 +94,60 @@ describe("cellMenuItems for the builtin's columns", () => {
 		).toEqual(["Copy milliseconds: 90000 ms", "Copy seconds: 90 s", "Copy minutes: 1.5 m"]);
 	});
 
-	it("copies a size as shown and in every unit, by the table's own factor, smallest first", () => {
+	it("copies a size as shown and in each unit it is something in, by the table's own factor", () => {
 		expect(listed(cellMenuItems({ column: column("bytes", { unit: "B" }), value: 1536 }))).toEqual([
 			"Copy text: 1,536 B",
 			"Copy bytes: 1536 B",
 			"Copy KB: 1.5 KB",
-			"Copy MB: 0.00146484375 MB",
-			"Copy GB: 0.00000143051147461 GB",
-			"Copy TB: 0.00000000139698386192 TB",
-			"Copy PB: 0.00000000000136424205266 PB",
+		]);
+	});
+
+	it("tests the units at the reader's places, and always offers the column's unit and the one shown", () => {
+		const time = column("time", { unit: "ms" });
+		const titles = (places: number, round = true) =>
+			cellMenuItems({ column: time, value: 1500, unit: "s", display: { round, places } }).map(
+				(item) => item.title,
+			);
+		expect(titles(4)).toEqual([
+			"Copy text",
+			"Copy milliseconds",
+			"Copy seconds",
+			"Copy minutes",
+			"Copy hours",
+		]);
+		expect(titles(6)).toContain("Copy days");
+		// Rounding off: units are tested at 2 places, whatever places are chosen.
+		expect(titles(6, false)).toEqual(titles(2));
+		// 1 ms in a column of hours: the hours and the shown milliseconds stay, the rest round to 0.
+		expect(
+			cellMenuItems({
+				column: column("time", { unit: "h" }),
+				value: 1 / 3_600_000,
+				unit: "ms",
+				display: { round: true, places: 2 },
+			}).map((item) => item.subtitle),
+		).toEqual(["1 ms", "1 ms", "0.000000277777777778 h"]);
+	});
+
+	it("copies the rounded text the cell shows, and the precise value in its units", () => {
+		const on = { round: true, places: 2 };
+		expect(
+			listed(cellMenuItems({ column: column("number"), value: 3.14159, display: on })),
+		).toEqual(["Copy text: 3.14", "Copy number: 3.14159"]);
+		expect(
+			listed(
+				cellMenuItems({
+					column: column("time", { unit: "ms" }),
+					value: 1234,
+					unit: "s",
+					display: on,
+				}),
+			),
+		).toEqual([
+			"Copy text: 1.23 s",
+			"Copy milliseconds: 1234 ms",
+			"Copy seconds: 1.234 s",
+			"Copy minutes: 0.0205666666667 m",
 		]);
 	});
 

@@ -117,6 +117,7 @@ describe.each(["light", "dark"] as const)("Settings (%s)", (theme) => {
 		const settings = within(screen.getByTestId("settings-content"));
 		expect(settings.getAllByRole("button").map((row) => row.props.accessibilityLabel)).toEqual([
 			"Tailscale, Not connected",
+			"Tables",
 			"About",
 			"Component gallery",
 		]);

@@ -207,8 +207,6 @@ describe.each(["light", "dark"] as const)("a table cell's menu (%s)", (theme) =>
 			"Copy milliseconds: 1500 ms",
 			"Copy seconds: 1.5 s",
 			"Copy minutes: 0.025 m",
-			"Copy hours: 0.000416666666667 h",
-			"Copy days: 0.0000173611111111 d",
 		]);
 		expect(titles(menuOf("Count"))).toEqual([
 			"Copy text: Count",

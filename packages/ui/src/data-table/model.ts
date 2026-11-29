@@ -2,6 +2,7 @@ import ms from "ms";
 import bytes from "bytes";
 import type { z } from "zod";
 import { columnSchema } from "@mdxserve/shared/builtins/data-table";
+import { roundNumber, UNROUNDED, type TableNumbers } from "./number-display";
 
 export type Column = z.infer<typeof columnSchema>;
 export type Value = string | number | null;
@@ -93,21 +94,34 @@ export function autoUnit(column: Column, values: Value[]): string {
 			.find((unit) => magnitude >= unitFactor(column.type as "time" | "bytes", unit)) ?? units[0]
 	);
 }
-export function formatValue(value: Value, column: Column, unit?: string): string {
+/**
+ * The text a cell shows for `value`. `display` is the reader's Tables settings: rounding on, a
+ * number, a percentage and a converted duration or size are rounded to its places; off (the
+ * default) they show as before the setting. Text and currency (its own minor units) never change.
+ */
+export function formatValue(
+	value: Value,
+	column: Column,
+	unit?: string,
+	display: TableNumbers = UNROUNDED,
+): string {
 	if (value === null) return "—";
 	if (typeof value !== "number") return value;
-	const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 20 });
+	const places = display.round ? display.places : null;
 	if (column.type === "percent")
-		return `${new Intl.NumberFormat("en-US", { maximumSignificantDigits: 12 }).format(value * 100)}%`;
+		return `${places === null ? new Intl.NumberFormat("en-US", { maximumSignificantDigits: 12 }).format(value * 100) : roundNumber(value * 100, places)}%`;
 	if (column.type === "currency")
 		return new Intl.NumberFormat("en-US", { style: "currency", currency: column.currency }).format(
 			value,
 		);
 	if (column.type === "time" || column.type === "bytes") {
 		const chosen = unit ?? column.unit;
-		return `${new Intl.NumberFormat("en-US", { maximumSignificantDigits: 6 }).format((value * unitFactor(column.type, column.unit)) / unitFactor(column.type, chosen))} ${chosen}`;
+		const converted =
+			(value * unitFactor(column.type, column.unit)) / unitFactor(column.type, chosen);
+		return `${places === null ? new Intl.NumberFormat("en-US", { maximumSignificantDigits: 6 }).format(converted) : roundNumber(converted, places)} ${chosen}`;
 	}
-	return numberFormat.format(value);
+	if (places !== null) return roundNumber(value, places);
+	return new Intl.NumberFormat("en-US", { maximumFractionDigits: 20 }).format(value);
 }
 export function filterPredicate(
 	column: Column,

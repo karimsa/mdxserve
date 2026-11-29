@@ -1,9 +1,12 @@
 import { useLayoutEffect } from "react";
+import { useAtomValue } from "jotai";
+import { TableNumbersContext } from "@mdxserve/ui/data-table/number-display";
 import { useQuery } from "@tanstack/react-query";
 import { applyHeadMetadata } from "./head-metadata";
 import { documentQueryOptions } from "./document/query";
 import { AppShell } from "./shell/AppShell";
 import { titleFor, useRouter, type Route } from "./router";
+import { tableNumbersAtom } from "./state";
 
 export function App({ initialRoute }: { initialRoute: Route }) {
 	const { route, navigate } = useRouter(initialRoute);
@@ -17,5 +20,11 @@ export function App({ initialRoute }: { initialRoute: Route }) {
 	useLayoutEffect(() => {
 		applyHeadMetadata(titleFor(route), metadata);
 	}, [route, metadata]);
-	return <AppShell route={route} navigate={navigate} />;
+	// The reader's Tables settings reach every table on the page and change them at once.
+	const tableNumbers = useAtomValue(tableNumbersAtom);
+	return (
+		<TableNumbersContext value={tableNumbers}>
+			<AppShell route={route} navigate={navigate} />
+		</TableNumbersContext>
+	);
 }
