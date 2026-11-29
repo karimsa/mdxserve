@@ -7,6 +7,7 @@ import type { AppRouter } from "@karimsa/mdxserve/src/api/router";
 import type { inferRouterOutputs } from "@trpc/server";
 import { createApiClient } from "@mdxserve/client/api";
 import { realtime } from "./realtime";
+import { browserSession } from "./auth/session";
 
 /**
  * Singletons guarded on `window`, mirroring `__mdxserveRoot` in entry.tsx:
@@ -46,8 +47,8 @@ export const queryClient: QueryClient = windowWithApi
 	: makeQueryClient();
 
 export const trpcClient: TRPCClient<AppRouter> = windowWithApi
-	? (windowWithApi.__mdxserveTrpcClient ??= createApiClient(""))
-	: createApiClient("");
+	? (windowWithApi.__mdxserveTrpcClient ??= createApiClient("", { fetch: browserSession.fetch }))
+	: createApiClient("", { fetch: browserSession.fetch });
 
 export const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
 

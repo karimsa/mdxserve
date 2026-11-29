@@ -7,6 +7,7 @@ import {
 	roomRequestSchema,
 	serverEventArgsSchema,
 } from "@mdxserve/shared/realtime";
+import type { RefreshOutcome } from "./session";
 
 /**
  * Why the open document may be stale: the server said it changed, or this
@@ -32,6 +33,8 @@ export interface RealtimeSocket {
 	};
 	on(event: string, listener: (...args: unknown[]) => void): unknown;
 	emit(event: string, payload: unknown, ack: (result: unknown) => void): unknown;
+	/** Connect again; socket.io does not retry a handshake the server's middleware refused. */
+	connect(): unknown;
 	/** Disconnect for good: no more reconnection attempts. */
 	close(): unknown;
 }
@@ -60,6 +63,26 @@ function isRefusedHandshake(error: unknown): boolean {
 		error !== null &&
 		(error as { description?: unknown }).description === 403
 	);
+}
+
+/**
+ * Whether a connection error is auth mode jwt refusing the handshake's token (the server's
+ * socket middleware answers `{ code: "unauthorized" }`).
+ */
+function isUnauthorized(error: unknown): boolean {
+	const data =
+		typeof error === "object" && error !== null ? (error as { data?: unknown }).data : undefined;
+	return (
+		typeof data === "object" &&
+		data !== null &&
+		(data as { code?: unknown }).code === "unauthorized"
+	);
+}
+
+/** What the live update connection needs from a session in auth mode jwt. */
+export interface RealtimeOptions {
+	/** Called when the server refuses the handshake's token: refresh the session. */
+	onUnauthorized?: () => Promise<RefreshOutcome>;
 }
 
 export interface RealtimeClient {
@@ -91,7 +114,10 @@ function subscribe<Fn>(set: Set<Fn>, listener: Fn): () => void {
  * had left.
  * @internal Exported for its tests.
  */
-export function createRealtimeClient(socket: RealtimeSocket): RealtimeClient {
+export function createRealtimeClient(
+	socket: RealtimeSocket,
+	options: RealtimeOptions = {},
+): RealtimeClient {
 	const docListeners = new Set<DocListener>();
 	const listingListeners = new Set<Listener>();
 	const rootsListeners = new Set<Listener>();
@@ -135,6 +161,16 @@ export function createRealtimeClient(socket: RealtimeSocket): RealtimeClient {
 	socket.on("connect_error", (error: unknown) => {
 		// The tab is now running without signals, whatever the reason.
 		missedSignals = true;
+		// The token expired or the session ended. A refresh decides: with a new token,
+		// connect again at once; a server that did not answer is tried again later; a refused
+		// refresh leaves it to the session (pair again).
+		if (isUnauthorized(error) && options.onUnauthorized) {
+			void options.onUnauthorized().then((outcome) => {
+				if (outcome === "ok") socket.connect();
+				else if (outcome === "unreachable") setTimeout(() => socket.connect(), RETRY_DELAY_MAX_MS);
+			});
+			return;
+		}
 		if (!isRefusedHandshake(error)) return;
 		socket.io.reconnectionDelay(REFUSED_RETRY_DELAY_MS);
 		socket.io.reconnectionDelayMax(REFUSED_RETRY_DELAY_MS);
@@ -194,12 +230,15 @@ export function createRealtimeClient(socket: RealtimeSocket): RealtimeClient {
  * Open the live update connection to the server at `baseUrl` (an origin, or `""` for the
  * origin the page came from).
  */
-export function createRealtime(baseUrl: string): RealtimeClient {
+export function createRealtime(
+	baseUrl: string,
+	realtimeOptions: RealtimeOptions = {},
+): RealtimeClient {
 	const options = {
 		path: REALTIME_PATH,
 		reconnectionDelay: RETRY_DELAY_MS,
 		reconnectionDelayMax: RETRY_DELAY_MAX_MS,
 	};
 	const socket = baseUrl === "" ? io(options) : io(baseUrl, options);
-	return createRealtimeClient(socket as unknown as RealtimeSocket);
+	return createRealtimeClient(socket as unknown as RealtimeSocket, realtimeOptions);
 }

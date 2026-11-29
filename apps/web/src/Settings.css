@@ -115,3 +115,9 @@
 	padding: 12px 16px;
 	font-size: 12px;
 }
+
+/* "Unpair this browser": outlined like the diagram settings' buttons. */
+.settings-session-button {
+	border: 1px solid var(--border-default);
+	white-space: nowrap;
+}

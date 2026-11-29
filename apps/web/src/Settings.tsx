@@ -9,6 +9,8 @@ import { useCompactScreen, useMediaQuery } from "./hooks";
 import { contentLayoutAtom, tocModeAtom, type ContentLayout, type TocMode } from "./state";
 import { BottomSheet } from "./ui/BottomSheet";
 import { Modal } from "./ui/Modal";
+import { shellInfo } from "./router";
+import { SessionRow } from "./auth/SessionRow";
 
 const TOC_MODE_HINTS: Record<TocMode, string> = {
 	auto: "On the right on larger screens, behind a toolbar button on smaller ones.",
@@ -117,6 +119,7 @@ export function Settings({
 						<ChevronDown size={14} aria-hidden="true" />
 					</span>
 				</label>
+				{shellInfo.auth === "jwt" && <SessionRow />}
 			</section>
 		) : (
 			diagrams
