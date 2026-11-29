@@ -12,6 +12,7 @@ import {
 } from "../data-table/cell-menu";
 import { ALIGN, CELL_PADDING, columnWidths, fitColumnWidths, TABULAR } from "../data-table/layout";
 import { columnAlignment, formatValue } from "../data-table/model";
+import { TableNumbersContext } from "../data-table/number-display";
 import { validateTableProps, type DataTableViewProps } from "../data-table/props";
 import {
 	clearFilter,
@@ -98,7 +99,9 @@ function TableGrid({
 }: DataTableViewProps & { scope: BlockStateScope }) {
 	const [state, setState] = useTableState(scope, columns, persistState);
 	const { units, errors, rows, bounds, groups } = deriveTableView(columns, data, state);
-	const natural = columnWidths(columns, data, units);
+	// The reader's Tables settings: how the numbers are rounded, and which units the menu offers.
+	const numbers = useContext(TableNumbersContext);
+	const natural = columnWidths(columns, data, units, numbers);
 	const naturalTotal = natural.reduce((sum, width) => sum + width, 0);
 	// The width the grid is shown in, once laid out. A table that may be narrower than that is
 	// hidden until then, so its columns never visibly grow; a wider one never changes.
@@ -297,7 +300,7 @@ function TableGrid({
 										) : null}
 										{content(
 											node,
-											formatValue(value, column, units[column.key]),
+											formatValue(value, column, units[column.key], numbers),
 											{ size: "sm" },
 											columnAlignment(column),
 										)}
@@ -313,7 +316,9 @@ function TableGrid({
 											value,
 											unit: units[column.key],
 											nodes,
+											text: typeof node === "string" ? node : undefined,
 											footnotes: footnotes.numbers,
+											display: numbers,
 										})}
 										block={nodes ?? undefined}
 										onAction={(action) => perform(column.key, action)}

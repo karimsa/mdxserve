@@ -11,6 +11,11 @@ import {
 	unitFactor,
 	type Column,
 } from "@mdxserve/ui/data-table/model";
+import {
+	DECIMAL_PLACES,
+	roundsToNonZero,
+	type TableNumbers,
+} from "@mdxserve/ui/data-table/number-display";
 import { wholeCellAnchor } from "../src/table-menu/cell-anchor";
 
 /*
@@ -19,6 +24,9 @@ import { wholeCellAnchor } from "../src/table-menu/cell-anchor";
  * A comment on a whole Markdown cell, header or body, anchors as the web's selection of the
  * whole cell does, and resolves exactly.
  */
+
+/** Any Tables setting a reader can choose. */
+const display = fc.record({ round: fc.boolean(), places: fc.constantFrom(...DECIMAL_PLACES) });
 
 const finite = fc.double({ min: -1e9, max: 1e9, noNaN: true, noDefaultInfinity: true });
 
@@ -55,19 +63,35 @@ describe("cellMenuItems over generated cells", () => {
 		fc.assert(
 			fc.property(
 				typed,
-				({ column, value, unit }: { column: Column; value: number; unit?: string }) => {
-					const items = cellMenuItems({ column, value, unit });
+				display,
+				(
+					{ column, value, unit }: { column: Column; value: number; unit?: string },
+					numbers: TableNumbers,
+				) => {
+					const items = cellMenuItems({ column, value, unit, display: numbers });
 					expect(items[0]).toMatchObject({
 						title: "Copy text",
-						action: { kind: "copy", text: formatValue(value, column, unit).trim() },
+						action: { kind: "copy", text: formatValue(value, column, unit, numbers).trim() },
 					});
 					const copies = items.map((item) =>
 						item.action.kind === "copy" ? item.action.text : null,
 					);
 					if (column.type === "time" || column.type === "bytes") {
-						// One item per unit, smallest first, each converting back to the value within
-						// the 12 significant digits it is written with.
-						const units = column.type === "time" ? ["ms", "s", "m", "h", "d"] : byteUnits;
+						// A unit is offered exactly when the value is something in it at the places
+						// (2 with rounding off), and always in the column's unit and the one shown;
+						// smallest first, each converting back to the value within the 12 significant
+						// digits it is written with.
+						const places = numbers.round ? numbers.places : 2;
+						const units = (column.type === "time" ? ["ms", "s", "m", "h", "d"] : byteUnits).filter(
+							(candidate) =>
+								candidate === column.unit ||
+								candidate === (unit ?? column.unit) ||
+								roundsToNonZero(
+									(value * unitFactor(column.type as "time", column.unit)) /
+										unitFactor(column.type as "time", candidate),
+									places,
+								),
+						);
 						expect(items.slice(1).map((item) => item.subtitle?.split(" ")[1])).toEqual(units);
 						for (const item of items.slice(1)) {
 							expect(item.action).toEqual({ kind: "copy", text: item.subtitle });

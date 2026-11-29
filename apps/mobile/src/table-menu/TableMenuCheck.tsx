@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
@@ -6,6 +6,7 @@ import type { DocumentTree, InlineNode, TreeNode } from "@mdxserve/client/docume
 import DataTable from "@mdxserve/ui/builtins/DataTable";
 import { cellMenuItems, CellMenuContext } from "@mdxserve/ui/data-table/cell-menu";
 import type { Column, Row } from "@mdxserve/ui/data-table/model";
+import { TableNumbersContext, type TableNumbers } from "@mdxserve/ui/data-table/number-display";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { ContextMenuView } from "../../modules/context-menu";
@@ -95,14 +96,18 @@ const COLUMNS: Column[] = [
 	{ key: "size", label: "Size", type: "bytes", unit: "B" },
 ];
 const ROWS: Row[] = [
-	{ name: "Gamma", count: 1234567.891, price: 1234.5, share: 0.125, time: 1500, size: 2048 },
+	{ name: "Gamma", count: 1234567.891, price: 1234.5, share: 0.123456, time: 1500, size: 2048 },
 	{ name: "Delta", count: 7, price: -3, share: 0.123456789012345, time: 90000, size: null },
 ];
 
-/** What a touch and hold on each builtin column's first cell offers, as the menu lists it. */
-function menuSummary(): string {
+/**
+ * What a touch and hold on each builtin column's first cell offers, as the menu lists it, with
+ * the reader's Tables settings (`numbers`): the text is rounded as the cell is, and a duration or
+ * size lists only the units it is something in at the chosen places.
+ */
+function menuSummary(numbers: TableNumbers): string {
 	return COLUMNS.map((column) => {
-		const items = cellMenuItems({ column, value: ROWS[0][column.key] ?? null });
+		const items = cellMenuItems({ column, value: ROWS[0][column.key] ?? null, display: numbers });
 		return `${column.label} (${column.type}): ${items.map((item) => `${item.title} “${item.subtitle ?? ""}”`).join(" · ")}`;
 	}).join("\n");
 }
@@ -114,6 +119,7 @@ function menuSummary(): string {
  */
 export function TableMenuCheck() {
 	const [anchor, setAnchor] = useState<AnchorFields | null>(null);
+	const numbers = useContext(TableNumbersContext);
 	const selection = useMemo<DocumentSelection>(
 		() => ({ blocks: collectTreeBlocks(MARKDOWN), startThread: setAnchor }),
 		[],
@@ -135,8 +141,13 @@ export function TableMenuCheck() {
 					columns={COLUMNS}
 					data={ROWS}
 				/>
+				<Text size="sm" tone="muted" testID="table-menu-check-rounding">
+					{numbers.round
+						? `Settings > Tables rounds to ${numbers.places} places: the cells and Copy text are rounded, and a duration or size offers only the units it is something in at ${numbers.places} places (at 2: 1500 ms offers ms, s and m).`
+						: "Settings > Tables has rounding off: every digit shows, and units are offered when they are something at 2 places."}
+				</Text>
 				<Text size="sm" testID="table-menu-check-items">
-					{menuSummary()}
+					{menuSummary(numbers)}
 				</Text>
 				<Text size="sm" testID="table-menu-check-anchor">
 					{anchor

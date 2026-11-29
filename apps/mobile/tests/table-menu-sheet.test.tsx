@@ -99,8 +99,6 @@ describe("a table cell's menu without the ContextMenu module", () => {
 			"Copy milliseconds: 1500 ms",
 			"Copy seconds: 1.5 s",
 			"Copy minutes: 0.025 m",
-			"Copy hours: 0.000416666666667 h",
-			"Copy days: 0.0000173611111111 d",
 			"Cancel",
 		]);
 		await act(async () => chooseDuration(3));

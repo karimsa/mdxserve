@@ -1,9 +1,10 @@
 import { useAtom } from "jotai";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import ChevronDown from "lucide-react/dist/esm/icons/chevron-down.mjs";
 import Network from "lucide-react/dist/esm/icons/network.mjs";
 import PanelsTopLeft from "lucide-react/dist/esm/icons/panels-top-left.mjs";
 import SettingsIcon from "lucide-react/dist/esm/icons/settings.mjs";
+import TableIcon from "lucide-react/dist/esm/icons/table.mjs";
 import CloseIcon from "lucide-react/dist/esm/icons/x.mjs";
 import { useCompactScreen, useMediaQuery } from "./hooks";
 import { contentLayoutAtom, tocModeAtom, type ContentLayout, type TocMode } from "./state";
@@ -11,6 +12,9 @@ import { BottomSheet } from "./ui/BottomSheet";
 import { Modal } from "./ui/Modal";
 import { shellInfo } from "./router";
 import { SessionRow } from "./auth/SessionRow";
+
+// The Tables section is its own chunk: it loads when a reader opens it.
+const TableSettings = lazy(() => import("./TableSettings"));
 
 const TOC_MODE_HINTS: Record<TocMode, string> = {
 	auto: "On the right on larger screens, behind a toolbar button on smaller ones.",
@@ -37,7 +41,9 @@ export function Settings({
 	/** Opened from inside another modal dialog: a sheet would sit inert beneath it, so stay a dialog. */
 	nested?: boolean;
 }) {
-	const [category, setCategory] = useState<"diagrams" | "layout">(diagrams ? "diagrams" : "layout");
+	const [category, setCategory] = useState<"diagrams" | "layout" | "tables">(
+		diagrams ? "diagrams" : "layout",
+	);
 	const [layout, setLayout] = useAtom(contentLayoutAtom);
 	const [tocMode, setTocMode] = useAtom(tocModeAtom);
 	// Phones always fill the width (see useFullWidth), so the choice is moot there.
@@ -56,6 +62,15 @@ export function Settings({
 			>
 				<PanelsTopLeft size={15} />
 				Layout
+			</button>
+			<button
+				type="button"
+				className="diagram-settings-category"
+				aria-pressed={category === "tables"}
+				onClick={() => setCategory("tables")}
+			>
+				<TableIcon size={15} />
+				Tables
 			</button>
 			{diagrams && (
 				<button
@@ -121,6 +136,10 @@ export function Settings({
 				</label>
 				{shellInfo.auth === "jwt" && <SessionRow />}
 			</section>
+		) : category === "tables" ? (
+			<Suspense fallback={null}>
+				<TableSettings />
+			</Suspense>
 		) : (
 			diagrams
 		);
@@ -128,7 +147,7 @@ export function Settings({
 	const footer = (
 		<footer className="diagram-settings-footer">
 			<span>
-				{category === "layout" ? (
+				{category !== "diagrams" ? (
 					"Saved in this browser."
 				) : (
 					<>
@@ -167,8 +186,7 @@ export function Settings({
 								<CloseIcon size={18} />
 							</button>
 						</header>
-						{/* With one category there is nothing to switch between. */}
-						{diagrams ? <nav aria-label="Settings sections">{categories}</nav> : null}
+						<nav aria-label="Settings sections">{categories}</nav>
 						<div className="diagram-settings-body">{content}</div>
 						{footer}
 					</div>

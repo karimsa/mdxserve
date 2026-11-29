@@ -121,3 +121,9 @@
 	border: 1px solid var(--border-default);
 	white-space: nowrap;
 }
+
+/* Decimal places while Round numbers is off (apps/web/src/TableSettings.tsx). */
+.diagram-setting-row select:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+}

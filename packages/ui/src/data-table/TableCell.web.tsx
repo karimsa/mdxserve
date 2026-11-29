@@ -1,6 +1,13 @@
-import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
+import {
+	useContext,
+	type Dispatch,
+	type ReactNode,
+	type RefObject,
+	type SetStateAction,
+} from "react";
 import { formatValue, type Column, type Row } from "./model";
 import { navigateTable } from "./navigation.web";
+import { TableNumbersContext } from "./number-display";
 import type { ActiveCell, VisibleRow } from "./table-state";
 
 interface TableCellProps {
@@ -35,6 +42,7 @@ export function TableCell({
 	renderCell,
 }: TableCellProps) {
 	const value = row[column.key] ?? null;
+	const numbers = useContext(TableNumbersContext);
 	const span = limits ? limits[1] - limits[0] : 0;
 	const selected = active?.row === index && active.column === columnIndex;
 
@@ -69,7 +77,7 @@ export function TableCell({
 				/>
 			)}
 			<span className="data-table-value">
-				{renderCell?.(index, column.key) ?? formatValue(value, column, unit)}
+				{renderCell?.(index, column.key) ?? formatValue(value, column, unit, numbers)}
 			</span>
 		</td>
 	);

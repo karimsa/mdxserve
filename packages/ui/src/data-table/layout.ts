@@ -1,4 +1,5 @@
 import { formatValue, type Column, type Row } from "./model";
+import { UNROUNDED, type TableNumbers } from "./number-display";
 
 export const ALIGN = { left: "text-left", center: "text-center", right: "text-right" } as const;
 
@@ -27,13 +28,14 @@ function longestWord(text: string): number {
 /**
  * Each column's natural width in the app's grid, the way a table layout picks one: wide enough
  * for its header, its longest word and, up to a cap, its longest value on one line; between
- * 72 and 320 points. Estimated from the text rather than measured, so the grid is laid out once
+ * 72 and 320 points, from the text the cells show (`display`, the reader's rounding). Estimated from the text rather than measured, so the grid is laid out once
  * and never moves after it is drawn. A value wider than its column wraps inside the cell.
  */
 export function columnWidths(
 	columns: readonly Column[],
 	data: readonly Row[],
 	units: Readonly<Record<string, string>>,
+	display: TableNumbers = UNROUNDED,
 ): number[] {
 	return columns.map((column) => {
 		const unit = units[column.key];
@@ -41,7 +43,7 @@ export function columnWidths(
 		const header = textWidth(
 			(column.label.length + (unit ? unit.length + 3 : 0) + 2) * HEADER_SCALE,
 		);
-		const values = data.map((row) => formatValue(row[column.key] ?? null, column, unit));
+		const values = data.map((row) => formatValue(row[column.key] ?? null, column, unit, display));
 		const line = textWidth(Math.max(0, ...values.map((value) => value.length)));
 		const word = textWidth(Math.max(0, ...values.map(longestWord)));
 		const wanted = Math.max(header, word, Math.min(line, WRAP_WIDTH));

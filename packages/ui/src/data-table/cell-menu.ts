@@ -2,6 +2,7 @@ import { createContext, type ComponentType, type ReactNode } from "react";
 import type { InlineNode } from "@mdxserve/client/document/tree-types";
 import { visibleText } from "../document/visible-text";
 import { byteUnits, formatValue, timeUnits, unitFactor, type Column, type Value } from "./model";
+import { roundsToNonZero, UNROUNDED, unitTestPlaces, type TableNumbers } from "./number-display";
 
 /*
  * The menu a touch and hold on a table cell raises in the app: it acts on the whole cell. What
@@ -83,13 +84,17 @@ const TIME_UNIT_NAMES: Record<string, string> = {
  * The value's other forms, after the text the cell shows, each with what it is called and
  * whether it is offered even when it copies what an earlier item does: the number as JavaScript
  * writes it (no grouping, no currency sign); for a percent, the percentage as shown without its
- * sign and then the fraction the data holds; for time and bytes, the value in every unit, smallest
- * first, converted with the table's own factors (`unitFactor`), so each unit is always there.
- * None for text.
+ * sign and then the fraction the data holds; for time and bytes, the value in each unit it is
+ * something in once rounded to `places` decimal places, smallest first, converted with the
+ * table's own factors (`unitFactor`), and always in the column's own unit and the unit the cell
+ * is shown in (`shownUnit`), so the precise value and the unit on screen are always there. None
+ * for text.
  */
 function rawForms(
 	value: number,
 	column: Column,
+	shownUnit: string | undefined,
+	places: number,
 ): { title: string; text: string; always?: boolean }[] {
 	switch (column.type) {
 		case "text":
@@ -100,16 +105,25 @@ function rawForms(
 			const base = unitFactor(type, column.unit);
 			const units =
 				type === "time" ? timeUnits.filter((unit) => unit in TIME_UNIT_NAMES) : byteUnits;
-			return units.map((unit) => ({
-				title:
-					type === "time"
-						? `Copy ${TIME_UNIT_NAMES[unit]}`
-						: unit === "B"
-							? "Copy bytes"
-							: `Copy ${unit}`,
-				text: `${PLAIN_NUMBER.format((value * base) / unitFactor(type, unit))} ${unit}`,
-				always: true,
-			}));
+			return units.flatMap((unit) => {
+				const converted = (value * base) / unitFactor(type, unit);
+				if (
+					unit !== column.unit &&
+					unit !== (shownUnit ?? column.unit) &&
+					!roundsToNonZero(converted, places)
+				)
+					return [];
+				return {
+					title:
+						type === "time"
+							? `Copy ${TIME_UNIT_NAMES[unit]}`
+							: unit === "B"
+								? "Copy bytes"
+								: `Copy ${unit}`,
+					text: `${PLAIN_NUMBER.format(converted)} ${unit}`,
+					always: true,
+				};
+			});
 		}
 		case "percent":
 			return [
@@ -125,24 +139,32 @@ function rawForms(
  * The menu of a body cell: Copy text (the text the cell shows), the value's other forms
  * (`rawForms`), and Open link and Copy link for each link. Empty (no menu) for a cell that shows
  * nothing. `nodes` are a Markdown cell's inline nodes when the cell draws them, its Copy their
- * `visibleText` (`footnotes` are the document's footnote numbers); `unit` is the unit a time or
- * bytes column is shown in.
+ * `visibleText` (`footnotes` are the document's footnote numbers); `text` is the text a cell
+ * draws when its renderer gave plain text (a rounded Markdown number); `unit` is the unit a time
+ * or bytes column is shown in; `display` is the reader's Tables settings, which round the text
+ * shown and decide which units are offered.
  */
 export function cellMenuItems({
 	column,
 	value,
 	unit,
 	nodes,
+	text,
 	footnotes = new Map(),
+	display = UNROUNDED,
 }: {
 	column: Column;
 	value: Value;
 	unit?: string;
 	nodes?: readonly InlineNode[] | null;
+	text?: string;
 	footnotes?: ReadonlyMap<string, number>;
+	display?: TableNumbers;
 }): CellMenuItem[] {
 	const shown = (
-		nodes ? visibleText(nodes, footnotes) : value === null ? "" : formatValue(value, column, unit)
+		nodes
+			? visibleText(nodes, footnotes)
+			: (text ?? (value === null ? "" : formatValue(value, column, unit, display)))
 	).trim();
 	if (shown === "") return [];
 	const items: CellMenuItem[] = [
@@ -154,7 +176,9 @@ export function cellMenuItems({
 		},
 	];
 	// Each form once: one that copies what an earlier item copies is left out.
-	for (const form of typeof value === "number" ? rawForms(value, column) : []) {
+	for (const form of typeof value === "number"
+		? rawForms(value, column, unit, unitTestPlaces(display))
+		: []) {
 		if (
 			!form.always &&
 			items.some((item) => item.action.kind === "copy" && item.action.text === form.text)

@@ -26,6 +26,11 @@ const CATEGORIES: Category[] = [
 		trailing: "tailscale",
 	},
 	{
+		title: "Tables",
+		description: "How numbers in tables are rounded",
+		href: "/settings/tables",
+	},
+	{
 		title: "About",
 		description: "Version and device details for a bug report",
 		href: "/settings/about",
