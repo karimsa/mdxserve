@@ -157,6 +157,7 @@ const SOURCE_WORDS: Record<AddressSource, string> = {
 	reported: "Reported by the server",
 	"bonjour-lan": "Found on the network",
 	"bonjour-tailnet": "Found on the network",
+	sample: "Comes with the app",
 };
 
 const styles = StyleSheet.create({
