@@ -205,3 +205,37 @@ describe("a token read while the session is replaced", () => {
 		expect(await reading).toBeUndefined();
 	});
 });
+
+describe("a refresh whose tokens the keychain refuses to keep", () => {
+	it("keeps the rotated tokens in memory and saves them later, never sending the replaced refresh token again", async () => {
+		let now = 1_000_000;
+		const sent: string[] = [];
+		let refusals = 1;
+		const flaky = {
+			...sessionStore,
+			set: async (...args: Parameters<typeof sessionStore.set>) => {
+				if (refusals > 0 && args[1].refreshToken !== TOKEN("refresh-one")) {
+					refusals -= 1;
+					throw new Error("errSecInteractionNotAllowed");
+				}
+				return sessionStore.set(...args);
+			},
+		};
+		let next = 1;
+		const sessions = createServerSessions(
+			flaky,
+			async (_origin, refreshToken) => {
+				sent.push(refreshToken);
+				next += 1;
+				return answer(next === 2 ? "two" : "three", 30);
+			},
+			() => now,
+		);
+		await sessions.save(ID, answer("one", 30), TAILNET);
+		expect(await sessions.token(server([TAILNET]), TAILNET)).toBe(TOKEN("auth-two"));
+		now += 120_000;
+		expect(await sessions.token(server([TAILNET]), TAILNET)).toBe(TOKEN("auth-three"));
+		expect(sent).toEqual([TOKEN("refresh-one"), TOKEN("refresh-two")]);
+		expect((await sessionStore.get(ID))?.refreshToken).toBe(TOKEN("refresh-three"));
+	});
+});

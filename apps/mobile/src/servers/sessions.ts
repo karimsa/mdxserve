@@ -61,6 +61,21 @@ export function createServerSessions(
 	now: () => number = Date.now,
 ) {
 	const refreshing = new Map<string, Promise<RefreshOutcome>>();
+	/** Rotated tokens the keychain refused to keep, kept here until a later write succeeds. */
+	const unsaved = new Map<string, PairedSession>();
+
+	/** The server's session: tokens not yet saved first (saving them again), then the keychain's. */
+	async function read(serverId: string): Promise<PairedSession | null> {
+		const pending = unsaved.get(serverId);
+		if (pending === undefined) return store.get(serverId);
+		try {
+			await store.set(serverId, pending);
+			unsaved.delete(serverId);
+		} catch {
+			// Still refused: keep using them from here.
+		}
+		return pending;
+	}
 	const listeners = new Set<(serverId: string) => void>();
 
 	function toSession(answer: TokenAnswer, pairedOver: PairedSession["pairedOver"]): PairedSession {
@@ -75,6 +90,7 @@ export function createServerSessions(
 	}
 
 	async function forget(serverId: string): Promise<void> {
+		unsaved.delete(serverId);
 		await store.remove(serverId);
 		for (const listener of [...listeners]) listener(serverId);
 	}
@@ -83,7 +99,7 @@ export function createServerSessions(
 		let pending = refreshing.get(server.id);
 		if (!pending) {
 			pending = (async (): Promise<RefreshOutcome> => {
-				const session = await store.get(server.id);
+				const session = await read(server.id);
 				if (!session || !mayCarrySession(server, origin, session)) return "unauthorized";
 				let answer: TokenAnswer | undefined;
 				try {
@@ -93,7 +109,7 @@ export function createServerSessions(
 				}
 				// A pairing made while this was out replaced the session: its result is not ours to
 				// apply, and the new session's tokens are what the next request uses.
-				const current = await store.get(server.id);
+				const current = await read(server.id);
 				if (current === null) return "unauthorized";
 				if (current.refreshToken !== session.refreshToken) return "ok";
 				if (!answer) {
@@ -101,7 +117,14 @@ export function createServerSessions(
 					return "unauthorized";
 				}
 				// Saved before it is used: the refresh replaced the old refresh token on the server.
-				await store.set(server.id, toSession(answer, session.pairedOver));
+				const rotated = toSession(answer, session.pairedOver);
+				try {
+					await store.set(server.id, rotated);
+				} catch {
+					// The server already replaced the old refresh token: sending it again would end the
+					// session. Keep the new tokens here and save them on the next read.
+					unsaved.set(server.id, rotated);
+				}
 				return "ok";
 			})().finally(() => refreshing.delete(server.id));
 			refreshing.set(server.id, pending);
@@ -119,11 +142,11 @@ export function createServerSessions(
 		origin: string,
 		validForMs = REFRESH_BELOW_MS,
 	): Promise<string | undefined> {
-		let session = await store.get(server.id);
+		let session = await read(server.id);
 		if (!session || !mayCarrySession(server, origin, session)) return undefined;
 		if (session.authExpiresAt - now() < validForMs) {
 			if ((await refresh(server, origin)) !== "ok") return undefined;
-			session = await store.get(server.id);
+			session = await read(server.id);
 			// A pairing made meanwhile may have replaced the session with one this origin must not
 			// carry (paired over HTTPS, asked for over HTTP): check it again.
 			if (!session || !mayCarrySession(server, origin, session)) return undefined;
@@ -142,7 +165,7 @@ export function createServerSessions(
 	): Promise<void> {
 		const origin = server.addresses[0]?.url;
 		const authToken = origin === undefined ? undefined : await token(server, origin);
-		const current = await store.get(server.id);
+		const current = await read(server.id);
 		if (current !== null && (authToken === undefined || current.authToken === authToken)) {
 			await forget(server.id);
 		}
@@ -163,12 +186,13 @@ export function createServerSessions(
 			answer: TokenAnswer,
 			origin: string,
 		): Promise<() => Promise<void>> {
-			const previous = await store.get(serverId);
+			const previous = await read(serverId);
+			unsaved.delete(serverId);
 			await store.set(serverId, toSession(answer, origin.startsWith("https:") ? "https" : "http"));
 			return () => (previous === null ? forget(serverId) : store.set(serverId, previous));
 		},
 		/** Whether the app holds a session for the server. */
-		has: async (serverId: string) => (await store.get(serverId)) !== null,
+		has: async (serverId: string) => (await read(serverId)) !== null,
 		/** Forget the server's session (the server was removed, or the pairing ended). */
 		forget,
 		/**
