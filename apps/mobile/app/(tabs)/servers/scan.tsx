@@ -5,7 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Linking, ScrollView, StyleSheet, View } from "react-native";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
-import { CheckingRow, CodeStageView, useCodeFlow } from "../../../src/servers/code-flow";
+import {
+	CheckingRow,
+	CodeStageView,
+	isConfirmation,
+	useCodeFlow,
+} from "../../../src/servers/code-flow";
 import { useSideInsets } from "../../../src/side-insets";
 import { useAddRoutes } from "../../../src/servers/add-routes";
 
@@ -99,7 +104,7 @@ export default function ScanServer() {
 		if (cameraError !== undefined) {
 			return <Text paragraph={true}>{`The camera could not start: ${cameraError}`}</Text>;
 		}
-		if (stage !== undefined && stage.kind !== "checking" && stage.kind !== "added") {
+		if (stage?.kind === "failed") {
 			return (
 				<CodeStageView stage={stage} flow={flow} resetLabel="Scan again" onReset={scanAgain} />
 			);
@@ -133,6 +138,15 @@ export default function ScanServer() {
 		);
 	}
 
+	// A server answered: the confirmation page fills the screen.
+	if (isConfirmation(stage)) {
+		return (
+			<>
+				<Stack.Screen options={{ title: "Scan a code" }} />
+				<CodeStageView stage={stage} flow={flow} resetLabel="Scan again" onReset={scanAgain} />
+			</>
+		);
+	}
 	return (
 		<ScrollView
 			contentInsetAdjustmentBehavior="automatic"

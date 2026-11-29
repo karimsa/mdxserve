@@ -65,6 +65,15 @@ export default function AddByAddress() {
 	useEffect(() => {
 		if (stage?.kind === "added") router.dismissTo(routes.home);
 	}, [stage, router, routes.home]);
+	// Paired: the confirmation page, as after a scan, fills the screen.
+	if (stage?.kind === "paired") {
+		return (
+			<>
+				<Stack.Screen options={{ title: "Add by address" }} />
+				<CodeStageView stage={stage} flow={flow} resetLabel="Add another" onReset={flow.reset} />
+			</>
+		);
+	}
 	return (
 		<ScrollView
 			contentInsetAdjustmentBehavior="automatic"
@@ -73,63 +82,59 @@ export default function AddByAddress() {
 			testID="add-address-content"
 		>
 			<Stack.Screen options={{ title: "Add by address" }} />
-			{stage?.kind === "paired" ? (
-				<CodeStageView stage={stage} flow={flow} resetLabel="Add another" onReset={flow.reset} />
-			) : (
-				<>
-					<Text weight="semibold">Address</Text>
-					<TextInput
-						value={address}
-						onChangeText={setAddress}
-						onSubmitEditing={() => {
-							if (canAdd) void add();
-						}}
-						placeholder="https://your-mac.your-tailnet.ts.net:4040"
-						accessibilityLabel="Server address"
-						autoCapitalize="none"
-						autoCorrect={false}
-						autoFocus={true}
-						keyboardType="url"
-						returnKeyType="go"
-						textContentType="URL"
-						editable={!busy}
-						className="rounded-md border border-border-default bg-surface-card px-3 py-2 font-sans text-text-body"
-					/>
-					<Text size="sm" tone="muted" paragraph={true}>
-						The tailnet address that tailscale serve prints, or http:// with the Mac's LAN address
-						and port. A pairing link that mdxserve pair prints pairs at once.
+			<>
+				<Text weight="semibold">Address</Text>
+				<TextInput
+					value={address}
+					onChangeText={setAddress}
+					onSubmitEditing={() => {
+						if (canAdd) void add();
+					}}
+					placeholder="https://your-mac.your-tailnet.ts.net:4040"
+					accessibilityLabel="Server address"
+					autoCapitalize="none"
+					autoCorrect={false}
+					autoFocus={true}
+					keyboardType="url"
+					returnKeyType="go"
+					textContentType="URL"
+					editable={!busy}
+					className="rounded-md border border-border-default bg-surface-card px-3 py-2 font-sans text-text-body"
+				/>
+				<Text size="sm" tone="muted" paragraph={true}>
+					The tailnet address that tailscale serve prints, or http:// with the Mac's LAN address and
+					port. A pairing link that mdxserve pair prints pairs at once.
+				</Text>
+				{error === undefined ? null : (
+					<Text tone="body" paragraph={true} accessibilityRole="alert">
+						{error}
 					</Text>
-					{error === undefined ? null : (
-						<Text tone="body" paragraph={true} accessibilityRole="alert">
-							{error}
+				)}
+				{stage?.kind === "failed" ? (
+					<Text tone="body" paragraph={true} accessibilityRole="alert">
+						{stage.message}
+					</Text>
+				) : null}
+				<View style={styles.actions}>
+					<Pressable
+						onPress={() => void add()}
+						disabled={!canAdd}
+						accessibilityLabel={busy ? (linkBusy ? busyWords : "Checking…") : "Add"}
+						accessibilityState={{ disabled: !canAdd, busy }}
+						className="flex-row items-center gap-2 rounded-md bg-surface-accent-soft px-4 py-2"
+					>
+						{busy ? <ActivityIndicator size="small" /> : null}
+						<Text weight="semibold" tone="accent">
+							{busy ? (linkBusy ? busyWords : "Checking…") : "Add"}
 						</Text>
-					)}
-					{stage?.kind === "failed" ? (
-						<Text tone="body" paragraph={true} accessibilityRole="alert">
-							{stage.message}
-						</Text>
-					) : null}
-					<View style={styles.actions}>
-						<Pressable
-							onPress={() => void add()}
-							disabled={!canAdd}
-							accessibilityLabel={busy ? (linkBusy ? busyWords : "Checking…") : "Add"}
-							accessibilityState={{ disabled: !canAdd, busy }}
-							className="flex-row items-center gap-2 rounded-md bg-surface-accent-soft px-4 py-2"
-						>
-							{busy ? <ActivityIndicator size="small" /> : null}
-							<Text weight="semibold" tone="accent">
-								{busy ? (linkBusy ? busyWords : "Checking…") : "Add"}
-							</Text>
+					</Pressable>
+					{stage?.kind === "failed" && stage.again !== undefined ? (
+						<Pressable onPress={stage.again} className="rounded-md px-4 py-2">
+							<Text weight="semibold">Try again</Text>
 						</Pressable>
-						{stage?.kind === "failed" && stage.again !== undefined ? (
-							<Pressable onPress={stage.again} className="rounded-md px-4 py-2">
-								<Text weight="semibold">Try again</Text>
-							</Pressable>
-						) : null}
-					</View>
-				</>
-			)}
+					) : null}
+				</View>
+			</>
 		</ScrollView>
 	);
 }
