@@ -9,6 +9,7 @@ import { useServers } from "../../../src/servers/ServersProvider";
 import { useAddRoutes } from "../../../src/servers/add-routes";
 import { PillButton, TextField } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
+import { refuseSampleAddress } from "../../../src/sample-server/identity";
 
 /**
  * Add a server by typing its address ("Add manually" on Add a server). The app asks it for
@@ -32,7 +33,7 @@ export default function AddByAddress() {
 		setError(undefined);
 		flow.reset();
 		const text = address.trim();
-		const code = parseScannedCode(text);
+		const code = refuseSampleAddress(parseScannedCode(text));
 		if (code.kind === "pair" || (code.kind === "address" && code.serverId !== undefined)) {
 			// The link leaves the field as soon as it is read; Try again works from memory.
 			setAddress("");

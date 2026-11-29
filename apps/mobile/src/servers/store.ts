@@ -11,7 +11,8 @@ export const SERVERS_KEY = "mdxserve:servers:v1";
 /**
  * Where an address came from: typed (`manual`), scanned (`qr`), a tailnet peer, a tailnet URL the
  * server itself reported in `tailnetUrls` (`reported`; stored as `manual` before there was a
- * word for it), or a local network advert.
+ * word for it), a local network advert, or the app itself (`sample`, the sample server's one
+ * address).
  */
 const addressSourceSchema = z.enum([
 	"manual",
@@ -20,6 +21,7 @@ const addressSourceSchema = z.enum([
 	"reported",
 	"bonjour-lan",
 	"bonjour-tailnet",
+	"sample",
 ]);
 
 export type AddressSource = z.infer<typeof addressSourceSchema>;

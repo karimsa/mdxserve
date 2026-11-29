@@ -18,6 +18,7 @@ import { contentsInitialDetent } from "../src/document/contents";
 import { glassSheetOptions } from "../src/glass-sheet";
 import { recheckOnNetworkError, wireQueryLifecycle } from "../src/servers/lifecycle";
 import { createProbe } from "../src/servers/probe";
+import { apiClientFor } from "../src/servers/transport";
 import { ServersProvider } from "../src/servers/ServersProvider";
 import { deviceKeyStore } from "../src/tailscale/device-key-store";
 import { TailscaleProvider } from "../src/tailscale/TailscaleProvider";
@@ -47,7 +48,7 @@ function createQueryClient(): QueryClient {
  */
 export default function RootLayout() {
 	const [queryClient] = useState(createQueryClient);
-	const [probe] = useState(() => createProbe());
+	const [probe] = useState(() => createProbe(apiClientFor));
 	const [blockStorage] = useState(createMemoryBlockStorage);
 	const colorScheme = useColorScheme();
 	const statusBarStyle = useStatusBarStyle();

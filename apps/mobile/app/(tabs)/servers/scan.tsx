@@ -14,6 +14,7 @@ import {
 import { PillButton } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 import { useAddRoutes } from "../../../src/servers/add-routes";
+import { refuseSampleAddress } from "../../../src/sample-server/identity";
 
 /** How long "That code is not an mdxserve address." stays up while scanning goes on (S2). */
 const NOTICE_MS = 3000;
@@ -63,7 +64,7 @@ export default function ScanServer() {
 		// A code still in view is read many times a second.
 		if (data === lastCode.current) return;
 		lastCode.current = data;
-		const scannedCode = parseScannedCode(data);
+		const scannedCode = refuseSampleAddress(parseScannedCode(data));
 		if (scannedCode.kind === "error") {
 			setNotice(scannedCode.message);
 			return;

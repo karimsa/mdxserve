@@ -3,6 +3,7 @@ import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { connect, type Probe } from "./connection";
 import { useServers } from "./ServersProvider";
 import type { KnownServer } from "./store";
+import { isSampleServer } from "../sample-server/identity";
 
 /**
  * The query key of a server's connection checks, beside its `[serverId, procedure, input]`
@@ -45,6 +46,8 @@ export function connectionOptions(
 		staleTime: (query) => (query.state.data?.kind === "reachable" ? 30_000 : 0),
 		refetchOnWindowFocus: "always",
 		retry: false,
+		// The sample server is on the phone, so it is checked offline too.
+		...(isSampleServer(server) ? { networkMode: "always" as const } : {}),
 	});
 }
 

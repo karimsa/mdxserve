@@ -1,4 +1,3 @@
-import { createApiClient } from "@mdxserve/client/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { Connection } from "./connection";
@@ -7,8 +6,10 @@ import { useServers } from "./ServersProvider";
 import type { KnownServer } from "./store";
 import { connectionOptions } from "./use-connection";
 import { serverSessions } from "./sessions";
+import { apiClientFor } from "./transport";
+import { isSampleServer } from "../sample-server/identity";
 
-type ApiClient = ReturnType<typeof createApiClient>;
+type ApiClient = ReturnType<typeof apiClientFor>;
 
 /** One client per origin, kept for the life of the app. */
 const clients = new Map<string, ApiClient>();
@@ -16,7 +17,7 @@ const clients = new Map<string, ApiClient>();
 function clientFor(origin: string): ApiClient {
 	let client = clients.get(origin);
 	if (!client) {
-		client = createApiClient(origin);
+		client = apiClientFor(origin);
 		clients.set(origin, client);
 	}
 	return client;
@@ -71,7 +72,7 @@ export function useServerClient() {
 			if (!(await serverSessions.has(server.id))) throw new NeedsPairingError(server);
 			realtimeFor(server, connection.origin, queryClient);
 			// Every request carries the session's auth token, refreshed when it runs out.
-			return createApiClient(connection.origin, {
+			return apiClientFor(connection.origin, {
 				fetch: serverSessions.fetchFor(server, connection.origin),
 			});
 		},
@@ -82,7 +83,8 @@ export function useServerClient() {
 /**
  * Query options for one procedure on one server, keyed `[serverId, procedure, input]`. The
  * request goes to the address the server's connection check found; a server that is not
- * reachable fails the query with `UnreachableServerError`.
+ * reachable fails the query with `UnreachableServerError`. The sample server's queries run while
+ * the phone is offline, since they never leave it (S5).
  */
 export function useServerQueryOptions() {
 	const clientOf = useServerClient();
@@ -96,6 +98,7 @@ export function useServerQueryOptions() {
 			queryKey: [server.id, procedure, input] as const,
 			queryFn: async (): Promise<Result> => call(await clientOf(server), input),
 			retry: false,
+			...(isSampleServer(server) ? { networkMode: "always" as const } : {}),
 		}),
 		[clientOf],
 	);

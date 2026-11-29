@@ -69,6 +69,7 @@ import { appDocumentEnvironment } from "../document-environment";
 import { baseName, pathFromSegments, pathSegments } from "../library/paths";
 import { deviceStorage } from "../servers/device-storage";
 import { realtimeFor } from "../servers/realtime";
+import { assetUrlOn } from "../servers/transport";
 import { serverBlockStorage } from "./table-storage";
 import { ServerName } from "../servers/ServerName";
 import { UnreachableServerError, useServerQueryOptions } from "../servers/server-query";
@@ -98,12 +99,6 @@ const LIBRARY_DOCUMENT_ROUTE = "/s/[serverId]/doc/[...path]";
 interface DocumentResult {
 	document: DocumentTree;
 	version: string;
-}
-
-/** The URL a `getAsset` path (`/__mdxserve/getAsset?…`) or any other image `src` loads from. */
-function assetUrlOn(origin: string | undefined, src: string): string {
-	if (origin === undefined || !src.startsWith("/") || src.startsWith("//")) return src;
-	return `${origin}${src}`;
 }
 
 /** The `getAsset` URL of a file in the server's roots. */
