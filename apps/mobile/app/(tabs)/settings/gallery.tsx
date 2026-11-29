@@ -22,6 +22,7 @@ import { NodeList } from "@mdxserve/ui/document/nodes";
 import type { CodeNode } from "@mdxserve/client/document/tree-types";
 import { DiagramBlock } from "../../../src/diagram/DiagramBlock";
 import { appDocumentEnvironment } from "../../../src/document-environment";
+import { replayOpening } from "../../../src/opening/Opening";
 import { SAMPLE_DOCUMENT } from "../../../src/sample-document";
 import { SelectionCheck } from "../../../src/selection/SelectionCheck";
 import { useSideInsets } from "../../../src/side-insets";
@@ -145,6 +146,18 @@ export default function Gallery() {
 			testID="gallery-content"
 		>
 			<Stack.Screen options={{ title: "Gallery" }} />
+
+			{/* The launch screen's lockup animating away, as on a cold start (src/opening/). */}
+			<Section title="Opening">
+				<Pressable
+					accessibilityLabel="Replay opening"
+					onPress={replayOpening}
+					className="flex-row items-center gap-2 self-start rounded-md border border-border-default bg-surface-card px-3 py-2"
+				>
+					<Icon name="rotate-ccw" size="md" className="text-text-accent" />
+					<Text weight="semibold">Replay opening</Text>
+				</Pressable>
+			</Section>
 
 			<Section title="Selection check">
 				<SelectionCheck />

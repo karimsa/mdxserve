@@ -10,6 +10,7 @@ import "../src/global.css";
 import { copyText } from "../src/clipboard";
 import { useAppFonts } from "../src/fonts";
 import { ListingSortProvider } from "../src/library/ListingSortProvider";
+import { Opening } from "../src/opening/Opening";
 import { deviceStorage } from "../src/servers/device-storage";
 import { initialDetent } from "../src/comments/sheet";
 import { contentsInitialDetent } from "../src/document/contents";
@@ -104,6 +105,8 @@ export default function RootLayout() {
 									{/* Only for the vertical bar's behaviour: iOS takes the status bar's
 								    colour from the screens above. */}
 									<StatusBar style={statusBarStyle} verticalBarBehaviorIOS={verticalBarBehavior} />
+									{/* Over everything: the launch screen's lockup, animating away (src/opening/). */}
+									<Opening />
 								</ThemeProvider>
 							</ClipboardContext.Provider>
 						</BlockStateStorageContext>
