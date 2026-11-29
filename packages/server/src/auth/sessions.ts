@@ -113,13 +113,14 @@ export function redeem(
 export type RefreshTransition =
 	| { kind: "ok"; list: Session[]; session: Session }
 	| { kind: "unauthorized" }
-	/** A replaced refresh token came back after its grace, so the session ends (R5). */
+	/** A replaced refresh token came back, outside the grace, so the session ends (R5). */
 	| { kind: "reused"; list: Session[] };
 
 /**
  * Refresh the active session `id` with the refresh token id `jti`. The session gets `newJti`
- * and a new 30 day expiry; the replaced id is accepted for a short grace (two tabs refreshing
- * at once), and presenting it after that ends the session.
+ * and a new 30 day expiry; the id it replaced is accepted for a short grace (two tabs
+ * refreshing at once). Any other replaced id (the caller verified the token's signature, so it
+ * is one this server issued for the session) ends the session.
  */
 export function refresh(
 	list: SessionList,
@@ -142,14 +143,16 @@ export function refresh(
 		};
 		return { kind: "ok", session: next, list: replace(next) };
 	}
-	if (session.previousRefreshJti === input.jti) {
-		if ((session.rotatedAt ?? 0) + REFRESH_RETRY_GRACE_SECONDS > input.now) {
-			const next: Session = { ...session, lastRefreshAt: input.now };
-			return { kind: "ok", session: next, list: replace(next) };
-		}
-		return { kind: "reused", list: list.filter((candidate) => candidate.id !== input.id) };
+	const inGrace =
+		session.previousRefreshJti === input.jti &&
+		(session.rotatedAt ?? 0) + REFRESH_RETRY_GRACE_SECONDS > input.now;
+	if (inGrace) {
+		const next: Session = { ...session, lastRefreshAt: input.now };
+		return { kind: "ok", session: next, list: replace(next) };
 	}
-	return { kind: "unauthorized" };
+	// A refresh token this server signed for this session that is not its current one was
+	// replaced: whether one refresh ago or ten, it coming back means someone else has it.
+	return { kind: "reused", list: list.filter((candidate) => candidate.id !== input.id) };
 }
 
 /** End the sessions in `ids`; `ended` lists the ones that existed. */

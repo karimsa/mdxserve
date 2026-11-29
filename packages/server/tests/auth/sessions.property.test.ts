@@ -32,7 +32,7 @@ interface Device {
 	replaced: Array<{ token: string; at: number }>;
 }
 
-it("a code redeems at most once and never after its window; a replaced refresh token never works after its grace and ends the session; an ended session never authenticates again", async () => {
+it("a code redeems at most once and never after its window; a replaced refresh token never works outside its grace and ends the session; an ended session never authenticates again", async () => {
 	await assert(
 		asyncProperty(array(step, { maxLength: 60 }), async (steps) => {
 			const { auth, clock } = testAuth();
@@ -67,9 +67,16 @@ it("a code redeems at most once and never after its window; a replaced refresh t
 					const device = devices[current.pick % devices.length];
 					const old = device.replaced.at(-1 - (current.pick % Math.max(1, device.replaced.length)));
 					if (old) {
+						const latest = old === device.replaced.at(-1);
 						const result = await auth.refresh(old.token);
-						if (clock.now() >= old.at + REFRESH_RETRY_GRACE_SECONDS) {
+						if (!latest || clock.now() >= old.at + REFRESH_RETRY_GRACE_SECONDS) {
+							// Replaced and outside its grace: refused, and the session is over.
 							expect(result.kind).toBe("unauthorized");
+							const caller = await auth.authenticate(
+								{ token: device.authToken, via: "header" },
+								{ sameMachine: false },
+							);
+							expect(caller.kind).toBe("anonymous");
 						}
 						if (result.kind === "ok") {
 							device.authToken = result.authToken;
