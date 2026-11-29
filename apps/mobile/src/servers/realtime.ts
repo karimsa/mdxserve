@@ -1,5 +1,7 @@
 import { createRealtime, type RealtimeClient } from "@mdxserve/client/realtime";
 import type { QueryClient } from "@tanstack/react-query";
+import { serverSessions } from "./sessions";
+import type { KnownServer } from "./store";
 
 interface LiveServer {
 	origin: string;
@@ -11,16 +13,18 @@ interface LiveServer {
 const live = new Map<string, LiveServer>();
 
 /**
- * The live update socket of the server `serverId`, reached at `origin`. It opens the first time
+ * The live update socket of `server`, reached at `origin`, with its session in auth mode jwt. It opens the first time
  * the server is used, and again when the server is reached at another address (the old socket
  * closes, and the server's documents, their comments and listings refetch). Its listing and roots signals refresh that server's folder listings and roots; the
  * document screen listens for its own document's signal.
  */
 export function realtimeFor(
-	serverId: string,
+	server: KnownServer,
 	origin: string,
 	queryClient: QueryClient,
 ): RealtimeClient {
+	const paired = server.auth === "jwt";
+	const serverId = server.id;
 	const current = live.get(serverId);
 	if (current?.origin === origin) return current.client;
 	if (current) {
@@ -33,7 +37,16 @@ export function realtimeFor(
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getFolderListing"] });
 		void queryClient.invalidateQueries({ queryKey: [serverId, "listRoots"] });
 	}
-	const client = createRealtime(origin);
+	// In auth mode jwt the handshake carries the session's auth token; a refused one refreshes.
+	const client = createRealtime(
+		origin,
+		paired
+			? {
+					auth: () => serverSessions.token(server, origin),
+					onUnauthorized: () => serverSessions.refresh(server, origin),
+				}
+			: {},
+	);
 	const offListing = client.onListingChanged(() => {
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getFolderListing"] });
 	});

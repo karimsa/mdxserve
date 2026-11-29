@@ -56,6 +56,11 @@ export interface DocumentEnvironment {
 	/** The URL an image's `src` loads from (the server's `getAsset` URL in the app). */
 	assetUrl(src: string): string;
 	/**
+	 * Headers a request for that URL carries: the app's session with a server that needs
+	 * pairing, and only for the server's own address. Absent on the web, which sends a cookie.
+	 */
+	assetHeaders?(url: string): Record<string, string> | undefined;
+	/**
 	 * Handles a press on a link, or leaves it to the platform when absent: on the web an
 	 * `<a href>` navigates by itself.
 	 */

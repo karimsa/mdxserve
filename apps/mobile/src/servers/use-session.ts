@@ -1,0 +1,50 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { serverSessions } from "./sessions";
+import type { KnownServer } from "./store";
+
+/** The query key of whether this phone holds a session with a server. */
+function sessionKey(serverId: string) {
+	return [serverId, "session"] as const;
+}
+
+/**
+ * Whether this phone holds a session with `server` (in auth mode jwt); undefined until known,
+ * and always true for a server that needs no pairing. It follows the session ending.
+ */
+export function useHasSession(server: KnownServer): boolean | undefined {
+	const queryClient = useQueryClient();
+	useEffect(
+		() =>
+			serverSessions.onEnded((serverId) => {
+				void queryClient.invalidateQueries({ queryKey: [serverId] });
+			}),
+		[queryClient],
+	);
+	const query = useQuery({
+		queryKey: sessionKey(server.id),
+		queryFn: () => serverSessions.has(server.id),
+		enabled: server.auth === "jwt",
+	});
+	return server.auth === "jwt" ? query.data : true;
+}
+
+/** How often the token images carry is read again: well inside its hour. */
+const IMAGE_TOKEN_MS = 20 * 60_000;
+
+/**
+ * The auth token a document's images carry from `origin` (they cannot go through a session's
+ * `fetch`), read again every 20 minutes so it never runs out; undefined for a server that needs
+ * no pairing.
+ */
+export function useImageToken(server: KnownServer, origin: string | undefined): string | undefined {
+	const query = useQuery({
+		queryKey: [server.id, "image-token", origin],
+		queryFn: async () =>
+			origin === undefined ? null : ((await serverSessions.token(server, origin)) ?? null),
+		enabled: server.auth === "jwt" && origin !== undefined,
+		staleTime: IMAGE_TOKEN_MS,
+		refetchInterval: IMAGE_TOKEN_MS,
+	});
+	return query.data ?? undefined;
+}

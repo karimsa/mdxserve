@@ -65,3 +65,40 @@ export const redeemPairingResultSchema = sessionTimesSchema.extend({
 export const refreshSessionResultSchema = sessionTimesSchema.extend({
 	tokens: tokensSchema.nullable(),
 });
+
+/** A scanned code longer than this is not one `mdxserve pair` printed. */
+const SCANNED_MAX = 1024;
+
+export type ScannedCode =
+	/** A pairing link: redeem `code` at `origin`. */
+	| { kind: "pair"; origin: string; code: string }
+	/** An address code (`mdxserve pair` with `--auth none`), or a plain address. */
+	| { kind: "address"; origin: string; serverId: string | undefined }
+	| { kind: "error"; message: string };
+
+const NOT_OURS = "That code is not one mdxserve prints.";
+const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Read a scanned code: an `http://` or `https://` URL with no user name or password, at most
+ * 1024 characters. `/pair?code=…` is a pairing link; `/#mdxserve=<id>` (or any other path) an
+ * address, of which only the origin is kept.
+ */
+export function parseScannedCode(text: string): ScannedCode {
+	if (text.length > SCANNED_MAX || !URL.canParse(text)) return { kind: "error", message: NOT_OURS };
+	const url = new URL(text);
+	if (url.protocol !== "https:" && url.protocol !== "http:")
+		return { kind: "error", message: NOT_OURS };
+	if (url.username !== "" || url.password !== "" || url.hostname === "") {
+		return { kind: "error", message: NOT_OURS };
+	}
+	if (url.pathname === PAIR_PATH && url.search !== "") {
+		const code = readPairQuery(url.search);
+		return code === undefined
+			? { kind: "error", message: NOT_OURS }
+			: { kind: "pair", origin: url.origin, code };
+	}
+	const serverId = new URLSearchParams(url.hash.slice(1)).get(ADDRESS_SERVER_ID_KEY);
+	if (serverId !== null && !SERVER_ID.test(serverId)) return { kind: "error", message: NOT_OURS };
+	return { kind: "address", origin: url.origin, serverId: serverId ?? undefined };
+}

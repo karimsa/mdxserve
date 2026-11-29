@@ -1,0 +1,129 @@
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createServerSessions, mayCarrySession, type TokenAnswer } from "../src/servers/sessions";
+import { sessionStore } from "../src/servers/session-store";
+import { saveServers, SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { deviceStorage } from "../src/servers/device-storage";
+
+const ID = "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e";
+const TAILNET = "https://box.tail1.ts.net:4040";
+const LAN = "http://192.168.1.10:4040";
+const TOKEN = (name: string) => `${name}.${"x".repeat(120)}.sig`;
+
+function server(addresses: string[]): KnownServer {
+	return {
+		id: ID,
+		name: "box",
+		version: "0.7.0",
+		permissions: "full",
+		treeSchemaVersion: 1,
+		auth: "jwt",
+		addedAt: "2026-11-28T00:00:00.000Z",
+		addresses: addresses.map((url) => ({ url, source: "qr" as const })),
+	};
+}
+
+function answer(name: string, authSeconds = 3600): TokenAnswer {
+	return {
+		tokens: { authToken: TOKEN(`auth-${name}`), refreshToken: TOKEN(`refresh-${name}`) },
+		authTokenExpiresIn: authSeconds,
+		refreshTokenExpiresIn: 30 * 86_400,
+	};
+}
+
+const keychain = () =>
+	(globalThis as { mdxserveSecureStore?: Map<string, string> }).mdxserveSecureStore;
+
+beforeEach(async () => {
+	keychain()?.clear();
+	await AsyncStorage.clear();
+});
+
+describe("where a session may go (A2)", () => {
+	it("goes only to a saved address of its server, and never over HTTP once paired over HTTPS", () => {
+		const paired = { authToken: "a", authExpiresAt: 0, refreshToken: "r", refreshExpiresAt: 0 };
+		expect(mayCarrySession(server([TAILNET]), TAILNET, { ...paired, pairedOver: "https" })).toBe(
+			true,
+		);
+		expect(
+			mayCarrySession(server([TAILNET]), "https://evil.example", {
+				...paired,
+				pairedOver: "https",
+			}),
+		).toBe(false);
+		expect(mayCarrySession(server([TAILNET, LAN]), LAN, { ...paired, pairedOver: "https" })).toBe(
+			false,
+		);
+		expect(mayCarrySession(server([LAN]), LAN, { ...paired, pairedOver: "http" })).toBe(true);
+	});
+
+	it("sends no header to an address the server does not have", async () => {
+		const sessions = createServerSessions(sessionStore, async () => answer("never"));
+		await sessions.save(ID, answer("one"), TAILNET);
+		expect(await sessions.token(server([TAILNET]), TAILNET)).toBe(TOKEN("auth-one"));
+		expect(await sessions.token(server([TAILNET]), "https://elsewhere.example")).toBeUndefined();
+	});
+});
+
+describe("refresh", () => {
+	it("refreshes a token with under a minute left, and keeps the replaced refresh token nowhere", async () => {
+		let now = 1_000_000;
+		const refresher = jest.fn(async (_origin: string, refreshToken: string) => {
+			expect(refreshToken).toBe(TOKEN("refresh-one"));
+			return answer("two");
+		});
+		const sessions = createServerSessions(sessionStore, refresher, () => now);
+		await sessions.save(ID, answer("one", 3600), TAILNET);
+		now += 3600_000 - 30_000;
+		expect(await sessions.token(server([TAILNET]), TAILNET)).toBe(TOKEN("auth-two"));
+		expect(refresher).toHaveBeenCalledTimes(1);
+		const stored = [...(keychain()?.values() ?? [])].join("\n");
+		expect(stored).toContain(TOKEN("refresh-two"));
+		expect(stored).not.toContain(TOKEN("refresh-one"));
+	});
+
+	it("shares one refresh between requests that need it at once", async () => {
+		let resolve: (value: TokenAnswer) => void = () => {};
+		const refresher = jest.fn(() => new Promise<TokenAnswer>((done) => (resolve = done)));
+		const sessions = createServerSessions(sessionStore, refresher);
+		await sessions.save(ID, answer("one"), TAILNET);
+		const pending = [1, 2, 3].map(() => sessions.refresh(server([TAILNET]), TAILNET));
+		await new Promise((done) => setTimeout(done, 0));
+		resolve(answer("two"));
+		expect(await Promise.all(pending)).toEqual(["ok", "ok", "ok"]);
+		expect(refresher).toHaveBeenCalledTimes(1);
+	});
+
+	it("forgets the session and says so when the server refuses the refresh (R3)", async () => {
+		const sessions = createServerSessions(sessionStore, async () => undefined);
+		const ended: string[] = [];
+		sessions.onEnded((serverId) => ended.push(serverId));
+		await sessions.save(ID, answer("one"), TAILNET);
+		expect(await sessions.refresh(server([TAILNET]), TAILNET)).toBe("unauthorized");
+		expect(await sessions.has(ID)).toBe(false);
+		expect(ended).toEqual([ID]);
+	});
+
+	it("keeps the session when the server does not answer", async () => {
+		const sessions = createServerSessions(sessionStore, async () => {
+			throw new Error("offline");
+		});
+		await sessions.save(ID, answer("one"), TAILNET);
+		expect(await sessions.refresh(server([TAILNET]), TAILNET)).toBe("unreachable");
+		expect(await sessions.has(ID)).toBe(true);
+	});
+});
+
+it("keeps tokens in the keychain only, never in AsyncStorage (A1)", async () => {
+	const sessions = createServerSessions(sessionStore, async () => answer("two"));
+	await sessions.save(ID, answer("one"), TAILNET);
+	await saveServers(deviceStorage, [
+		{ ...server([TAILNET]), pairedAt: "2026-11-28T00:00:00.000Z" },
+	]);
+	const everything = (await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()))
+		.map(([, value]) => value ?? "")
+		.join("\n");
+	expect(await AsyncStorage.getItem(SERVERS_KEY)).toContain("pairedAt");
+	expect(everything).not.toMatch(/xxxxxxxx/);
+	expect(keychain()?.has(`mdxserve.session.${ID}`)).toBe(true);
+});

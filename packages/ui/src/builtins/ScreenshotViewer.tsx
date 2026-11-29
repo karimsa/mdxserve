@@ -17,7 +17,15 @@ const GUTTER = 16;
  * band at any zoom, since neither is inside the zoomable area, and on the image once it is
  * at its top edge. The grabber is also a button, and VoiceOver's escape gesture closes it.
  */
-export function ScreenshotViewer({ open, onClose, src, alt, title, caption }: ExpandedScreenshot) {
+export function ScreenshotViewer({
+	open,
+	onClose,
+	src,
+	alt,
+	title,
+	caption,
+	headers,
+}: ExpandedScreenshot) {
 	const [area, setArea] = useState<{ width: number; height: number } | null>(null);
 	const insets = useSafeAreaInsets();
 	const label = caption || title;
@@ -56,7 +64,7 @@ export function ScreenshotViewer({ open, onClose, src, alt, title, caption }: Ex
 				>
 					{area ? (
 						<Image
-							source={{ uri: src }}
+							source={{ uri: src, headers }}
 							accessibilityLabel={alt}
 							resizeMode="contain"
 							style={{ width: area.width, height: area.height }}

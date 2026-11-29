@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import type { ImageView } from "@mdxserve/ui/document/environment";
+import { useDocumentEnvironment, type ImageView } from "@mdxserve/ui/document/environment";
 
 /** How tall an image's box is until the image says its own size. */
 const LOADING_HEIGHT = 160;
@@ -13,6 +13,8 @@ const LOADING_HEIGHT = 160;
  * alt text as the image's label.
  */
 export function DocumentImage({ src, alt }: ImageView) {
+	// The session's Bearer header, for an image on a server that needs pairing.
+	const headers = useDocumentEnvironment().assetHeaders?.(src);
 	const [size, setSize] = useState<{ width: number; height: number } | null>(null);
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
 	if (failedSrc === src) {
@@ -29,7 +31,7 @@ export function DocumentImage({ src, alt }: ImageView) {
 	return (
 		<View className="my-2 w-full">
 			<Image
-				source={{ uri: src }}
+				source={{ uri: src, headers }}
 				alt={alt}
 				accessible={true}
 				accessibilityLabel={alt}

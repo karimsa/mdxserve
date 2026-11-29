@@ -12,8 +12,12 @@ import {
 import { checkCandidate, type ConfirmedCandidate } from "./candidate";
 import type { Probe } from "./connection";
 import { normaliseOrigin } from "./origin";
+import { createApiClient } from "@mdxserve/client/api";
+import { serverSessions } from "./sessions";
 import {
 	addServer,
+	markPaired as markPairedIn,
+	orderedAddresses,
 	loadServers,
 	recordReached as recordReachedIn,
 	removeServer,
@@ -45,7 +49,10 @@ interface ServersApi {
 	/** Save a found server the reader tapped Add on, once `checkCandidate` confirmed it (I1). */
 	addConfirmed(check: ConfirmedCandidate): AddResult;
 	rename(id: string, label: string): void;
+	/** Remove the server, and end and forget this phone's session with it. */
 	remove(id: string): void;
+	/** Note that this phone just paired with the server `id`. */
+	markPaired(id: string): void;
 	recordReached(info: ServerInfo, origin: string): void;
 }
 
@@ -55,6 +62,25 @@ export function useServers(): ServersApi {
 	const api = use(ServersContext);
 	if (api === null) throw new Error("useServers needs a ServersProvider");
 	return api;
+}
+
+/**
+ * Tell a server this phone is done with its session (best effort, not awaited by anyone), then
+ * forget the session whatever the answer.
+ */
+async function endSessionWith(server: KnownServer): Promise<void> {
+	try {
+		if (await serverSessions.has(server.id)) {
+			const origin = orderedAddresses(server)[0]?.url;
+			if (origin !== undefined) {
+				await createApiClient(origin, { fetch: serverSessions.fetchFor(server, origin) })
+					.endSession.mutate()
+					.catch(() => {});
+			}
+		}
+	} finally {
+		await serverSessions.forget(server.id);
+	}
 }
 
 /**
@@ -183,7 +209,12 @@ export function ServersProvider({
 			addByAddress,
 			addConfirmed,
 			rename: (id, label) => change((current) => renameServer(current, id, label)),
-			remove: (id) => change((current) => removeServer(current, id)),
+			remove: (id) => {
+				const server = latest.current.find((candidate) => candidate.id === id);
+				change((current) => removeServer(current, id));
+				if (server) void endSessionWith(server);
+			},
+			markPaired: (id) => change((current) => markPairedIn(current, id, new Date())),
 			recordReached: (info, origin) =>
 				change((current) => recordReachedIn(current, info, origin, new Date())),
 		}),

@@ -5,6 +5,7 @@ import { Text } from "@mdxserve/ui/primitives/Text";
 import { describeServer } from "./status";
 import { displayName, type KnownServer } from "./store";
 import { useConnection } from "./use-connection";
+import { useHasSession } from "./use-session";
 
 const STATUS_TONES = { ok: "accent", warn: "body", danger: "body", muted: "muted" } as const;
 const STATUS_DOTS = {
@@ -17,7 +18,8 @@ const STATUS_DOTS = {
 /** One server in the server list: its name, and whether the app can reach it now. */
 export function ServerRow({ server, onPress }: { server: KnownServer; onPress: () => void }) {
 	const connection = useConnection(server);
-	const status = describeServer(server, connection.data, connection.isFetching);
+	const hasSession = useHasSession(server);
+	const status = describeServer(server, connection.data, connection.isFetching, hasSession);
 	return (
 		<Pressable
 			onPress={onPress}

@@ -266,7 +266,9 @@ describe("a known server", () => {
 		mockAnswers.set("http://192.168.1.10:4040", { kind: "ok", info: info({ tailnetUrls: [] }) });
 		await act(() => router.push("/servers/add-address"));
 		await addAddress("http://192.168.1.10:4040");
-		expect(await serverList().findByText("Reachable at 192.168.1.10:4040")).toBeOnTheScreen();
+		expect(
+			await serverList().findByText("Reachable at 192.168.1.10:4040 · Not encrypted"),
+		).toBeOnTheScreen();
 	});
 
 	it("says where each of its addresses came from", async () => {
