@@ -6,6 +6,7 @@ import { displayName, type KnownServer } from "../servers/store";
 import { isNetworkError } from "../servers/lifecycle";
 import { connectionKey } from "../servers/use-connection";
 import { commentsKey } from "../comments/data";
+import { isSampleServer } from "../sample-server/identity";
 
 /** The `getFolderListing` result, as far as a trash needs it. */
 interface FolderListing {
@@ -102,13 +103,17 @@ export function useMoveToTrash(server: KnownServer, dir: string): MoveToTrash {
 	const confirm = useCallback(
 		(path: string, name: string, label: string) => {
 			if (inFlight.current.has(path)) return;
+			// The sample has no system Trash: a deleted document comes back with Reset.
+			const sample = isSampleServer(server);
 			Alert.alert(
 				`Delete “${label}”?`,
-				`It’ll be moved to the system Trash on ${displayName(server)} — this can be undone from there.`,
+				sample
+					? "It is removed from the sample server. Reset the sample server to bring it back."
+					: `It’ll be moved to the system Trash on ${displayName(server)} — this can be undone from there.`,
 				[
 					{ text: "Cancel", style: "cancel" },
 					{
-						text: "Move to Trash",
+						text: sample ? "Delete" : "Move to Trash",
 						style: "destructive",
 						onPress: () => void run(path, name, label),
 					},

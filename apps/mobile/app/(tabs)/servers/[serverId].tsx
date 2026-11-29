@@ -10,6 +10,8 @@ import { NotEncryptedBadge } from "../../../src/servers/NotEncryptedBadge";
 import { isPlainHttp } from "../../../src/servers/plain-http";
 import { useHasSession } from "../../../src/servers/use-session";
 import { isSampleServer } from "../../../src/sample-server/identity";
+import { resetSampleServer } from "../../../src/sample-server/lifecycle";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "../../../src/discovery/FoundCard";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 
@@ -48,6 +50,34 @@ function ServerForm({ server }: { server: KnownServer }) {
 	const hasSession = useHasSession(server);
 
 	const sample = isSampleServer(server);
+	const queryClient = useQueryClient();
+	const [resetting, setResetting] = useState(false);
+	const [resetProblem, setResetProblem] = useState<string | undefined>();
+
+	function confirmReset() {
+		Alert.alert(
+			"Reset the sample server?",
+			"Your comments, ticked boxes and deletions in it are undone.",
+			[
+				{ text: "Cancel", style: "cancel" },
+				{
+					text: "Reset",
+					style: "destructive",
+					onPress: () => {
+						setResetting(true);
+						setResetProblem(undefined);
+						resetSampleServer(queryClient)
+							.catch((error: unknown) =>
+								setResetProblem(
+									error instanceof Error ? error.message : `It was not reset: ${String(error)}`,
+								),
+							)
+							.finally(() => setResetting(false));
+					},
+				},
+			],
+		);
+	}
 
 	function confirmRemove() {
 		Alert.alert(
@@ -62,6 +92,9 @@ function ServerForm({ server }: { server: KnownServer }) {
 					style: "destructive",
 					onPress: () => {
 						remove(server.id);
+						// The sample has no live updates to say its data changed: drop what the app
+						// read of it, so adding it again starts from what it has then.
+						if (sample) queryClient.removeQueries({ queryKey: [server.id] });
 						router.dismissTo("/servers");
 					},
 				},
@@ -127,6 +160,25 @@ function ServerForm({ server }: { server: KnownServer }) {
 				{`mdxserve ${server.version}, ${server.permissions} permissions`}
 			</Text>
 			<View style={styles.actions}>
+				{sample ? (
+					<>
+						<PillButton
+							label="Reset sample server"
+							tone="secondary"
+							busy={resetting}
+							onPress={confirmReset}
+							accessibilityHint="Undoes your comments, ticks and deletions"
+						/>
+						<Text size="sm" tone="muted" paragraph={true} style={styles.caption}>
+							Undoes your comments, ticks and deletions.
+						</Text>
+						{resetProblem === undefined ? null : (
+							<Text paragraph={true} accessibilityRole="alert">
+								{resetProblem}
+							</Text>
+						)}
+					</>
+				) : null}
 				<PillButton
 					label="Remove server"
 					tone="destructive"
@@ -202,5 +254,6 @@ const styles = StyleSheet.create({
 	address: { gap: 4 },
 	phone: { flexDirection: "row", alignItems: "flex-start", gap: 12, padding: 14 },
 	grow: { flex: 1 },
-	actions: { marginTop: 16 },
+	caption: { textAlign: "center", marginTop: -2 },
+	actions: { marginTop: 16, gap: 10 },
 });

@@ -298,7 +298,6 @@ function withUpgrade(anchor: object, upgrade: UpgradeEdit | undefined): object {
 /**
  * The thread list after `edit`, with the outcomes of the server's YAML edit (`editComments`):
  * the same threads it reads back from the file it writes. `threads` is not changed.
- * @internal Exported for its tests until the app's sample server applies it.
  */
 export function applyCommentEdit(
 	threads: readonly CommentThread[],
