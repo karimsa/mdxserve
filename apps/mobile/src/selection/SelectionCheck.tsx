@@ -10,6 +10,7 @@ import { SelectableBlockContext } from "@mdxserve/ui/document/text-runs";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { runsFormats } from "../../modules/selectable-text";
 import { appDocumentEnvironment } from "../document-environment";
+import { TableMenuCheck } from "../table-menu/TableMenuCheck";
 import { CodeSelectionCheck } from "./CodeSelectionCheck";
 import {
 	DocumentSelectionContext,
@@ -121,13 +122,22 @@ export function SelectionCheck() {
 	);
 	const sample = <NodeList nodes={CHECK_DOCUMENT.children.slice(0, 1)} />;
 
+	// Table cells have a menu in every build (an action sheet without the ContextMenu module).
+	const tables = (
+		<DocumentEnvironmentProvider value={environment}>
+			<TableMenuCheck />
+		</DocumentEnvironmentProvider>
+	);
 	if (!selectableBlock)
 		return (
-			<Text tone="muted" paragraph={true} testID="selection-check-absent">
-				{runsFormats.native === null
-					? "Selectable text needs the development build: this app has no SelectableText module, so documents are drawn with Text and no text can be selected."
-					: `This development build's SelectableText module reads runs format ${String(runsFormats.native)}, and this JavaScript writes format ${runsFormats.script}: documents are drawn with Text until a new build is installed.`}
-			</Text>
+			<>
+				<Text tone="muted" paragraph={true} testID="selection-check-absent">
+					{runsFormats.native === null
+						? "Selectable text needs the development build: this app has no SelectableText module, so documents are drawn with Text and no text can be selected."
+						: `This development build's SelectableText module reads runs format ${String(runsFormats.native)}, and this JavaScript writes format ${runsFormats.script}: documents are drawn with Text until a new build is installed.`}
+				</Text>
+				{tables}
+			</>
 		);
 
 	return (
@@ -170,6 +180,7 @@ export function SelectionCheck() {
 					<CodeSelectionCheck />
 				</DocumentSelectionContext>
 			</FootnoteContext>
+			{tables}
 		</DocumentEnvironmentProvider>
 	);
 }

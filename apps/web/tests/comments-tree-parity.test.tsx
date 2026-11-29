@@ -211,3 +211,81 @@ describe.each(CASES)("comment blocks from the tree, for $path", ({ file, path })
 		// `captureSelection` reads the whole article on every call.
 	}, 60_000);
 });
+
+/** A sortable Markdown table whose columns include a duration and a size, shown in a unit. */
+const HEADER_TABLE = [
+	"## Timings",
+	"",
+	"| Name | Duration | Size |",
+	"| ---- | -------- | ---- |",
+	"| Alpha | 1500ms | 2 KB |",
+	"| Beta | 250ms | 512 B |",
+	"",
+].join("\n");
+
+describe.each([".md", ".mdx"])("a comment on a whole header cell (%s)", (extension) => {
+	const path = `/repo/headers${extension}`;
+
+	/** The header cells' blocks, as the app's cell menu anchors them: the whole label. */
+	function headerAnchors(tree: DocumentTree) {
+		const treeBlocks = collectTreeBlocks(tree);
+		const section = tree.children[0] as { children: { type: string; head?: unknown[] }[] };
+		const table = section.children.find((node) => node.type === "table");
+		return {
+			treeBlocks,
+			anchors: (table?.head ?? []).map((cell) => {
+				const blockIndex = treeBlocks.positionOf(cell as object);
+				if (blockIndex === undefined) throw new Error("A header cell is not a block");
+				const anchor = captureAnchor(treeBlocks.descriptions, {
+					blockIndex,
+					start: { node: 0, offset: 0 },
+					end: null,
+				});
+				if (!anchor) throw new Error("No anchor for a header cell");
+				return { anchor, text: treeBlocks.blocks[blockIndex].text };
+			}),
+		};
+	}
+
+	function expectExact(
+		article: Element,
+		anchors: { anchor: ReturnType<typeof captureAnchor>; text: string }[],
+	) {
+		const doc = collectDoc(article);
+		const index = resolveIndexOf(doc);
+		for (const { anchor, text } of anchors) {
+			const found = resolveInDom(doc, index, anchor!);
+			expect(found.resolution.state, text).toBe("exact");
+			if (found.resolution.state === "exact")
+				expect(doc.blocks[found.resolution.block].text).toBe(text);
+		}
+	}
+
+	it("resolves exactly on the label on the web, with a unit and while the column is sorted", async () => {
+		const tree = parse(HEADER_TABLE, path);
+		const { anchors, treeBlocks } = headerAnchors(tree);
+		expect(anchors.map(({ text }) => text)).toEqual(["Name", "Duration", "Size"]);
+		const article = await renderArticle(tree, path);
+		// The web shows the converted columns' unit beside their labels.
+		expect(article.querySelector(".data-table-unit")?.textContent).toMatch(/·/);
+		expectExact(article, anchors);
+
+		// Sorted on the web (Space on the header): the indicator does not change the block.
+		const heading = article.querySelectorAll(".data-table-heading")[1] as HTMLElement;
+		await act(async () => {
+			heading.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+		});
+		expect(article.querySelector(".data-table-indicator")?.textContent).toMatch(/[↑↓]/);
+		expectExact(article, anchors);
+
+		// And a web selection of the whole header resolves to the tree's header cell.
+		const label = heading.querySelector("span") as HTMLElement;
+		const text = label.firstChild as Text;
+		const selection = select({ node: text, offset: 0 }, { node: text, offset: text.data.length });
+		const fromWeb = captureSelection(selection, article);
+		expect(fromWeb).not.toBeNull();
+		const inTree = resolveAnchor(fromWeb!, treeBlocks.index);
+		expect(inTree.state).toBe("exact");
+		if (inTree.state === "exact") expect(treeBlocks.blocks[inTree.block].text).toBe("Duration");
+	});
+});

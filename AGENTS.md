@@ -57,6 +57,12 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
 - The module's `runs` prop is versioned: `RUNS_FORMAT` in its `index.ts` and `runsFormat` in
   its Swift. Change both together whenever the JSON changes, so a development build made before
   the change draws `Text` rather than blank text
+- `modules/context-menu` gives a table cell the system context menu: a touch and hold lifts the
+  cell (`UIContextMenuInteraction`) and the menu acts on the whole cell, never part of it: Copy
+  as shown, the value's other forms, links, the sort orders on a header, and Comment where the
+  web anchors the same text (`src/table-menu/`, items from `@mdxserve/ui/data-table/cell-menu`).
+  Without the module (Expo Go, an older build) a long press on a body cell shows the same items
+  in an action sheet. Table cells are never selectable text
 - `yarn mobile ios` (`expo run:ios`) builds the app and opens it in the iOS simulator, which
   needs Xcode and an iOS simulator runtime
 - Test anything that touches the local network on a device: the iOS simulator does not enforce
