@@ -16,7 +16,6 @@ import { Card } from "../../../src/discovery/FoundCard";
 import { useSideInsets } from "../../../src/side-insets";
 import { parseApiKey } from "../../../src/tailscale/api";
 import { PasteButton } from "../../../src/tailscale/PasteButton";
-import { TailscaleMark } from "../../../src/tailscale/TailscaleMark";
 import { useTailscale, type TailscaleStatus } from "../../../src/tailscale/TailscaleProvider";
 
 /**
@@ -36,24 +35,20 @@ const PROMISES = [
 const STACK_FROM_FONT_SCALE = 1.6;
 
 /**
- * How large Tailscale's mark is drawn in its 56 point tile. Its dots fill 144 of its 169 units,
- * so they are 31 points across, and the 54 points inside the tile's border leave 11.6 points
- * around them: the dot and a half of clear space Tailscale's Brand Toolkit asks for (a dot is
- * 7.7 points here).
+ * The page with no key: a tile with a network glyph (not Tailscale's logo, which Tailscale
+ * publishes no terms for) beside "Connect Tailscale".
  */
-const MARK_SIZE = 36;
-
-/** The page with no key: Tailscale's mark in a tile, beside "Connect Tailscale". */
 function Intro() {
 	return (
 		<View style={styles.intro}>
 			<View
 				className="items-center justify-center rounded-2xl border border-border-default bg-surface-card"
 				style={styles.tile}
+				testID="connect-tailscale-tile"
 				accessibilityElementsHidden={true}
 				importantForAccessibility="no-hide-descendants"
 			>
-				<TailscaleMark size={MARK_SIZE} />
+				<Icon name="network" size={28} className="text-text-accent" />
 			</View>
 			<View style={styles.grow}>
 				<Heading level={2}>Connect Tailscale</Heading>
@@ -300,11 +295,6 @@ export default function TailscaleSettings() {
 				{status.kind === "connected" || status.kind === "rejected" ? (
 					<SavedKey status={status} />
 				) : null}
-				{status.kind === "loading" ? null : (
-					<Text size="xs" tone="muted" paragraph={true}>
-						Tailscale is a registered trademark of Tailscale Inc.
-					</Text>
-				)}
 			</View>
 		</ScrollView>
 	);

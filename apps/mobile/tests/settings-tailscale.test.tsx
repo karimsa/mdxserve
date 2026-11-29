@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { render } from "@testing-library/react-native";
 import { act, fireEvent, renderRouter, screen, within } from "expo-router/testing-library";
 import { router } from "expo-router";
 import { Alert, Linking } from "react-native";
 import { Uniwind } from "uniwind";
+import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { APP_ROUTES } from "./app-routes";
 
 jest.mock("expo-constants", () => ({
@@ -183,7 +185,6 @@ describe.each(["light", "dark"] as const)("Settings, Tailscale (%s)", (theme) =>
 			"Kept in this phone's keychain",
 			"Sent only to Tailscale, never to an mdxserve server",
 			"Keys page of the Tailscale admin console",
-			TRADEMARK,
 		]);
 		expect(
 			page.getByText(
@@ -326,19 +327,51 @@ describe.each(["light", "dark"] as const)("Settings, Tailscale (%s)", (theme) =>
 		expect(renderedText()).not.toContain("API token expired");
 	});
 
-	it("ends with Tailscale's trademark notice with a key saved too", async () => {
+	it("shows a neutral network glyph in the tile, not Tailscale's logo, out of VoiceOver's way", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		const page = await settingsPage();
+		expect(await page.findByRole("heading", { name: "Connect Tailscale" })).toBeOnTheScreen();
+		const tile = page.getByTestId("connect-tailscale-tile", { includeHiddenElements: true });
+		expect(tile.props.accessibilityElementsHidden).toBe(true);
+		const drawn = subtree(screen.toJSON(), "connect-tailscale-tile")?.children;
+		await render(<Icon name="network" size={28} className="text-text-accent" />);
+		expect(drawn).toEqual([screen.toJSON()]);
+	});
+
+	it("shows no trademark notice with no key", async () => {
+		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
+		expect(await (await settingsPage()).findByText("Connect Tailscale")).toBeOnTheScreen();
+		expect(renderedText()).not.toMatch(/trademark/i);
+	});
+
+	it("shows no trademark notice with a key saved", async () => {
 		keychain().set(KEYCHAIN_ITEM, KEY);
 		tailscaleAnswer = { status: 401, body: { message: "API token expired" } };
 		await renderRouter(APP_ROUTES, { initialUrl: "/settings/tailscale" });
-		const page = await settingsPage();
-		expect(await page.findByText("Key rejected")).toBeOnTheScreen();
-		const texts = page.getAllByText(/./);
-		expect(texts.at(-1)).toHaveTextContent(TRADEMARK);
+		expect(await (await settingsPage()).findByText("Key rejected")).toBeOnTheScreen();
+		expect(renderedText()).not.toMatch(/trademark/i);
 	});
 });
 
-/** The notice Tailscale's own site carries, for the mark the page shows. */
-const TRADEMARK = "Tailscale is a registered trademark of Tailscale Inc.";
+interface HostElement {
+	props: Record<string, unknown>;
+	children: (HostElement | string)[] | null;
+}
+
+/** The element of the rendered tree with `testID`. */
+function subtree(tree: unknown, testID: string): HostElement | undefined {
+	if (tree === null || typeof tree !== "object") return undefined;
+	if (Array.isArray(tree)) {
+		for (const child of tree) {
+			const found = subtree(child, testID);
+			if (found !== undefined) return found;
+		}
+		return undefined;
+	}
+	const element = tree as HostElement;
+	if (element.props.testID === testID) return element;
+	return subtree(element.children ?? [], testID);
+}
 
 describe("the Tailscale API key", () => {
 	it("is never logged or written to AsyncStorage", async () => {
