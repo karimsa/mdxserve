@@ -206,6 +206,8 @@ describe.each(CASES)("comment blocks from the tree, for $path", ({ file, path })
 		expect(checked).toBeGreaterThan(10);
 		// Code blocks are among them: the app's code selection anchors through the same blocks.
 		expect([...kinds]).toContain("code");
+		// And, where the document has a Markdown table, its cells.
+		if (/^\|/m.test(source)) expect([...kinds]).toContain("cell");
 		// `captureSelection` reads the whole article on every call.
 	}, 60_000);
 });

@@ -42,6 +42,12 @@ struct StyledRun: Decodable {
   }
 }
 
+/// A point in the view, from the `selectAt` prop's JSON.
+struct SelectPoint: Decodable, Equatable {
+  let x: Double
+  let y: Double
+}
+
 /// The `runs` prop: each distinct style once, and the runs that use them.
 struct TextContent: Decodable {
   let styles: [RunStyle]
@@ -86,6 +92,8 @@ public final class SelectableTextModule: Module {
 
     /// The `runs` JSON this build reads, checked by JavaScript before it draws with the view.
     Constant("runsFormat") { runsFormat }
+    /// This build takes a table cell's props (`textAlign`, `tabularNumbers`, `selectAt`).
+    Constant("tableCells") { true }
 
     View(SelectableTextView.self) {
       Events("onComment", "onPressRun", "onTextSize", "onRunsError")
@@ -122,6 +130,18 @@ public final class SelectableTextModule: Module {
       /// Copy puts only the selected characters on the pasteboard, with no fonts or colours.
       Prop("copiesPlainText") { (view: SelectableTextView, plain: Bool?) in
         view.copiesPlainText = plain ?? false
+      }
+      /// How the lines are aligned: "left" (the default), "center" or "right".
+      Prop("textAlign") { (view: SelectableTextView, align: String?) in
+        view.textAlign = align ?? "left"
+      }
+      /// Digits of equal width (a table cell's `fontVariant: ["tabular-nums"]`).
+      Prop("tabularNumbers") { (view: SelectableTextView, tabular: Bool?) in
+        view.tabularNumbers = tabular ?? false
+      }
+      /// A point to select the word at once laid out, as JSON (`SelectPoint`); absent, none.
+      Prop("selectAt") { (view: SelectableTextView, json: String?) in
+        view.selectAt = json.flatMap { try? decodeProp(SelectPoint.self, from: $0).get() }
       }
 
       OnViewDidUpdateProps { (view: SelectableTextView) in
