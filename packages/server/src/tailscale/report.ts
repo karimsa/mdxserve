@@ -1,3 +1,4 @@
+import type { AuthMode } from "../auth/open.js";
 import { loopbackBindHost, type PermissionMode } from "../servers/bind-host.js";
 import type { TailscaleDetection } from "./service.js";
 
@@ -6,6 +7,8 @@ export interface ReportContext {
 	/** The address the server listens on, after `localhost` was resolved. */
 	boundHost: string;
 	permissions: PermissionMode;
+	/** Mode jwt: only paired devices can read, so a public address is protected by pairing. */
+	auth: AuthMode;
 	/** `MDXSERVE_DEBUG` is set: a failed detection says why. */
 	debug: boolean;
 }
@@ -46,7 +49,13 @@ export function tailscaleReport(detection: TailscaleDetection, context: ReportCo
 		const label = address.funnel ? "public through Tailscale Funnel" : "tailnet, HTTPS";
 		lines.push(`  - Tailnet:  ${url} (${label})`);
 	}
-	if (context.permissions === "full") {
+	if (context.auth === "jwt") {
+		for (const address of detection.addresses.filter((candidate) => candidate.funnel)) {
+			lines.push(
+				`mdxserve: ${address.url.replace(/\/$/, "")} is public through Tailscale Funnel: anyone on the internet can open it, and pairing is what protects it. Only devices paired with mdxserve pair can read the documents.`,
+			);
+		}
+	} else if (context.permissions === "full") {
 		for (const address of detection.addresses.filter((candidate) => candidate.funnel)) {
 			const colon = address.host.lastIndexOf(":");
 			const httpsPort = colon === -1 ? "443" : address.host.slice(colon + 1);
@@ -74,10 +83,14 @@ export function tailscaleReport(detection: TailscaleDetection, context: ReportCo
 		}
 		lines.push(
 			"Then restart this server to list the address here and announce it on the local network.",
+			// W3: the HTTPS address, never a plain HTTP one on the LAN.
+			"Open the https:// address from your other devices. Do not use --host for this.",
 		);
 		if (context.permissions === "full") {
 			lines.push(
-				"Every device on your tailnet will be able to read and edit the mounted documents.",
+				context.auth === "jwt"
+					? "Every device you pair with mdxserve pair will be able to read and edit the mounted documents."
+					: "Every device on your tailnet will be able to read and edit the mounted documents.",
 			);
 			if (loopbackBindHost(context.boundHost) === undefined) {
 				lines.push(

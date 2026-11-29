@@ -186,6 +186,37 @@ What `/` shows depends on how many roots there are:
 Folders always show a listing. `.md` / `.mdx` files render as pages. Everything else in a
 folder is listed too, muted and unclickable, so you can see what is there.
 
+## Pairing
+
+A server requires pairing by default (`--auth jwt`): every browser and phone pairs once before
+it can read or change anything. `--auth none` turns it off, which is right for a public
+read-only site and for a server only you can reach.
+
+| Command                    | What it does                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `mdxserve pair --open`     | Pairs this computer's browser: opens a link that works once                                                   |
+| `mdxserve pair`            | Prints a QR code and a link for another device, which work once, for ten minutes. `--lan` for the LAN address |
+| `mdxserve devices`         | Lists the paired browsers and devices, with when each was last used                                           |
+| `mdxserve unpair <ids...>` | Ends those pairings; `--all` ends every one                                                                   |
+| `mdxserve auth rotate-key` | Makes a new signing key, which ends every pairing                                                             |
+
+A pairing lasts 30 days, and every use extends it. A browser keeps it in HttpOnly cookies, one
+pair per host name, so the tailnet address and `127.0.0.1` are paired separately; the app keeps
+it in the iOS keychain. On an iPhone, the pairing page offers "Open in app" or "Continue on
+web".
+
+The signing key is kept in the macOS keychain when the server starts in a logged-in session.
+Started over SSH, before login or where there is no keychain (Linux, Windows, containers), it is
+kept in `~/.mdxserve/auth-key` (mode 0600), and on a Mac startup says why. Devices paired under
+one key do not work under the other. Set `MDXSERVE_KEY_STORE=keychain` or `file` to choose. The
+paired devices are listed in `~/.mdxserve/auth-sessions-<key id>.json`. In a container, keep
+`MDXSERVE_HOME` on a volume: a new home makes a new key and ends every pairing.
+
+The mdxserve CLI on the same computer needs no pairing: a running server writes a random
+credential to `~/.mdxserve/cli-credential` (mode 0600) that the verbs send, and removes it when
+it stops. Pairing decides who may read; it does not encrypt (see
+[On a trusted network](#on-a-trusted-network)).
+
 ## Exposing it on a network
 
 The server binds to `127.0.0.1` by default. Permission mode defaults to `full` on
@@ -259,6 +290,7 @@ Tailscale is running. To open this server from your other devices over HTTPS:
   tailscale serve --bg --https=4040 http://127.0.0.1:4040
 It will be at https://my-laptop.tail1234.ts.net:4040 (tailnet only).
 Then restart this server to list the address here and announce it on the local network.
+Open the https:// address from your other devices. Do not use --host for this.
 ```
 
 The server reads the Tailscale configuration when it starts. An entry added later is answered
@@ -277,7 +309,8 @@ What a tailnet reader gets:
 - Pages and live updates. The server answers the addresses `tailscale serve status --json`
   reports as proxying `/` to this port, only on connections from loopback, where
   `tailscale serve` connects from.
-- Reading and editing, with full permissions. Every device on the tailnet can edit.
+- Reading and editing, with full permissions, for each device you pair; with `--auth none`,
+  every device on the tailnet can edit.
 - Not the same-machine privileges: a request with a tailnet `Host` cannot mount or unmount
   roots.
 
@@ -514,3 +547,4 @@ mdxserve cache clean          # remove what older releases left in the cache fol
 | `XDG_CACHE_HOME`         | `~/.cache`           | Honoured for the cache when `MDXSERVE_CACHE_HOME` is unset |
 | `MDXSERVE_TAILSCALE_CLI` | `PATH`, then the app | The Tailscale CLI the server asks about `tailscale serve`  |
 | `MDXSERVE_DEBUG`         | unset                | When set, startup says why Tailscale detection failed      |
+| `MDXSERVE_KEY_STORE`     | keychain, then file  | Where the signing key is kept: `keychain` or `file`        |

@@ -1,7 +1,7 @@
 import { setupDiagrams } from "./cli/setup-diagrams.js";
 import os from "node:os";
 import path from "node:path";
-import { Command, Option } from "commander";
+import { Command } from "commander";
 import { startServer } from "./http/start.js";
 import { loadRegistry, formatComponent, formatComponentTable } from "./components/registry.js";
 import { ComponentsService } from "./components/service.js";
@@ -75,8 +75,11 @@ program
 		(value: string, acc: string[]) => acc.concat(value),
 		[] as string[],
 	)
-	// Hidden until every client can pair: the default stays `none` so main is never half-locked.
-	.addOption(new Option("--auth <mode>", "auth mode: jwt (pairing) or none").hideHelp())
+	.option(
+		"--auth <mode>",
+		"who may read: jwt requires pairing each browser and phone with `mdxserve pair`; none: anyone who can reach the server reads it, for a public reader",
+		"jwt",
+	)
 	.action(
 		async (opts: {
 			port: string;

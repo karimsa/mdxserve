@@ -26,8 +26,14 @@ export function GetStarted() {
 			</p>
 			<CodeBlock language="bash" code="npx @karimsa/mdxserve serve -w ./docs" />
 			<p>
-				Open the URL printed in the terminal. The default is <code>http://127.0.0.1:4040</code>. If
-				that port is busy, mdxserve picks a free one.
+				The default address is <code>http://127.0.0.1:4040</code>. If that port is busy, mdxserve
+				picks a free one. Each browser pairs once before it can read: in another terminal, run this
+				to open a paired browser:
+			</p>
+			<CodeBlock language="bash" code="npx @karimsa/mdxserve pair --open" />
+			<p>
+				For a phone or another computer, <code>mdxserve pair</code> prints a QR code to scan. To
+				serve without pairing, add <code>--auth none</code>.
 			</p>
 			<p>For a command you can use every day, install it globally:</p>
 			<CodeBlock

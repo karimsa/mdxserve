@@ -83,6 +83,14 @@ A successful response sets these headers:
 
 ## Who may call what
 
+In auth mode `jwt` (the default), every method needs a credential except `getServerInfo` and
+the pairing methods (`redeemPairing`, `refreshSession`): a paired browser's cookies, a device's
+`Authorization: Bearer <token>`, or, from the same computer, the CLI's
+`Authorization: MdxserveCli <credential>` from `~/.mdxserve/cli-credential`. Without one the
+answer is `401` with the message `This server requires pairing. On its computer run: mdxserve
+pair`; `getAsset` and the live update socket are refused the same way. In auth mode `none`
+there is no credential and everything below applies to every caller.
+
 `addRoots` and `removeRoots` are loopback-only: a caller elsewhere on the LAN gets `FORBIDDEN`.
 
 The comment mutations (`addCommentThread`, `addCommentReply`, `editComment`,

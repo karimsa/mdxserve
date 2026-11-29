@@ -138,8 +138,9 @@ export function Home() {
 				<p>With Node.js 22.14 or newer, point mdxserve at a folder:</p>
 				<CodeBlock language="bash" code="npx @karimsa/mdxserve serve -w ./docs" />
 				<p>
-					Open the URL it prints. On your own machine, you can edit sections and save them back to
-					disk, and watch changes from your text editor appear.
+					Pair your browser with <code>npx @karimsa/mdxserve pair --open</code>, which opens it. On
+					your own machine, you can edit sections and save them back to disk, and watch changes from
+					your text editor appear.
 				</p>
 				<p>
 					<Link to="/get-started">Get started with mdxserve</Link>, or browse the{" "}
