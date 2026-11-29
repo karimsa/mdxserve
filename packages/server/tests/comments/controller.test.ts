@@ -136,3 +136,86 @@ describe("comments controller", () => {
 		expect(await code(foreign.getDocComments({ path: abs }))).toBe("OK");
 	});
 });
+
+describe("comments controller on table cells", () => {
+	const CELL = {
+		version: 1 as const,
+		table: "perf",
+		column: { key: "cost", label: "Cost", index: 1 },
+		row: { id: "Search", index: 0 },
+	};
+
+	it("takes a cell anchor, returns it with its defaults, and upgrades a text anchor on resolve", async () => {
+		const api = caller();
+		const { threads } = await api.addCommentThread({
+			path: abs,
+			anchor: { heading: null, block: "10", quote: "10", cell: CELL },
+			body: "Q",
+		});
+		expect(threads[0].anchor.cell).toEqual({
+			...CELL,
+			row: { ...CELL.row, occurrence: 1 },
+			context: [],
+		});
+		expect((await api.getDocComments({ path: abs })).threads[0].anchor.cell).toEqual(
+			threads[0].anchor.cell,
+		);
+
+		const text = await api.addCommentThread({ path: abs, anchor: ANCHOR, body: "T" });
+		const resolved = await api.setCommentThreadResolved({
+			path: abs,
+			threadId: text.threadId,
+			resolved: true,
+			upgrade: { cell: CELL, value: "10" },
+		});
+		const upgraded = resolved.threads.find((thread) => thread.id === text.threadId);
+		expect(upgraded?.anchor).toMatchObject({ block: "10", quote: "10", cell: { table: "perf" } });
+	});
+
+	it("refuses a malformed cell or upgrade with BAD_REQUEST and writes nothing", async () => {
+		const api = caller();
+		const { threadId } = await api.addCommentThread({ path: abs, anchor: ANCHOR, body: "Q" });
+		const before = await fs.readFile(abs, "utf8");
+		const bad = [
+			{ ...CELL, version: 2 },
+			{ ...CELL, table: "" },
+			{ ...CELL, table: "t".repeat(201) },
+			{ ...CELL, column: { label: "x".repeat(121), index: 0 } },
+			{ ...CELL, row: { id: "Search", index: -1 } },
+			{ ...CELL, context: [{ column: "a" }, { column: "b" }, { column: "c" }, { column: "d" }] },
+		];
+		for (const cell of bad) {
+			expect(
+				await code(
+					api.addCommentThread({
+						path: abs,
+						anchor: { ...ANCHOR, cell: cell as never },
+						body: "Q",
+					}),
+				),
+			).toBe("BAD_REQUEST");
+			expect(
+				await code(
+					api.addCommentReply({
+						path: abs,
+						threadId,
+						body: "R",
+						upgrade: { cell: cell as never, value: "1" },
+					}),
+				),
+			).toBe("BAD_REQUEST");
+		}
+		expect(
+			await code(
+				api.editComment({
+					path: abs,
+					threadId,
+					messageId: "nope1",
+					body: "E",
+					upgrade: { cell: CELL, value: " " },
+				}),
+			),
+		).toBe("BAD_REQUEST");
+		expect(await fs.readFile(abs, "utf8")).toBe(before);
+	});
+});

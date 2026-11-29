@@ -105,3 +105,84 @@ describe("CommentsService properties", () => {
 		);
 	}, 60_000);
 });
+
+/** Any cell anchor the input schema accepts, whitespace that normalizing removes included. */
+const spaced = (max: number) => fc.string({ maxLength: max });
+const cellArb = fc.record(
+	{
+		version: fc.constant(1 as const),
+		table: fc.string({ minLength: 1, maxLength: 200 }),
+		column: fc.record(
+			{
+				key: fc.string({ minLength: 1, maxLength: 120 }),
+				label: spaced(120),
+				index: fc.integer({ min: 0, max: 9999 }),
+			},
+			{ requiredKeys: ["label", "index"] },
+		),
+		row: fc.record({
+			id: spaced(120),
+			occurrence: fc.integer({ min: 1, max: 1_000_000 }),
+			index: fc.integer({ min: 0, max: 1_000_000 }),
+		}),
+		context: fc.array(
+			fc.record(
+				{ column: fc.string({ minLength: 1, maxLength: 80 }), value: spaced(80) },
+				{ requiredKeys: ["column"] },
+			),
+			{ maxLength: 3 },
+		),
+	},
+	{ requiredKeys: ["version", "table", "column", "context"] },
+);
+
+describe("CommentsService cell anchor properties", () => {
+	it("stores any accepted cell anchor so it reads back, upgrades once, and touches only the frontmatter", async () => {
+		await fc.assert(
+			fc.asyncProperty(
+				startArb,
+				cellArb,
+				cellArb,
+				fc.string({ minLength: 1, maxLength: 40 }).filter((text) => text.trim() !== ""),
+				async (start, cell, upgrade, value) => {
+					const abs = path.join(root, `cell-${counter++}.mdx`);
+					await fs.writeFile(abs, start, "utf8");
+					const service = new CommentsService(
+						new DocsService(new RootsService(root, os.homedir(), [root]), registry),
+					);
+					const bodyBefore = bodyLines(start);
+					const onCell = await service.addThread({
+						path: abs,
+						anchor: { heading: null, block: value, quote: value, cell },
+						body: "b",
+					});
+					const onText = await service.addThread({
+						path: abs,
+						anchor: { heading: null, block: "b", quote: "q" },
+						body: "b",
+					});
+					if (onCell.kind !== "ok" || onText.kind !== "ok") throw new Error("not added");
+					for (const threadId of [onCell.threadId, onText.threadId])
+						await service.setResolved({
+							path: abs,
+							threadId,
+							resolved: true,
+							upgrade: { cell: upgrade, value },
+						});
+					const after = await fs.readFile(abs, "utf8");
+					const parsed = parseComments(after);
+					expect(parsed.diagnostics).toEqual([]);
+					const stored = parsed.threads.find((thread) => thread.id === onCell.threadId)!;
+					const upgraded = parsed.threads.find((thread) => thread.id === onText.threadId)!;
+					// The first write's cell stays; the text thread takes the upgrade.
+					expect(stored.anchor.cell?.table).toBe(cell.table);
+					expect(stored.anchor.cell?.row?.occurrence).toBe(cell.row?.occurrence);
+					expect(upgraded.anchor.cell?.table).toBe(upgrade.table);
+					expect(upgraded.anchor.quote).toBe(value.replace(/\s+/g, " ").trim());
+					expect(bodyLines(after)).toEqual(bodyBefore);
+				},
+			),
+			{ numRuns: 25 },
+		);
+	}, 60_000);
+});

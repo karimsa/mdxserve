@@ -4,6 +4,7 @@ import { procedure } from "../api/trpc.js";
 import { CommentsService, type ThreadFailure } from "./service.js";
 import {
 	COMMENT_ID_PATTERN,
+	cellUpgradeInputSchema,
 	commentAnchorInputSchema,
 	commentBodyInputSchema,
 	commentDiagnosticSchema,
@@ -30,17 +31,20 @@ const addCommentReplyInput = z.object({
 	path: pathSchema,
 	threadId: idSchema,
 	body: commentBodyInputSchema,
+	upgrade: cellUpgradeInputSchema.optional(),
 });
 const editCommentInput = z.object({
 	path: pathSchema,
 	threadId: idSchema,
 	messageId: idSchema,
 	body: commentBodyInputSchema,
+	upgrade: cellUpgradeInputSchema.optional(),
 });
 const setCommentThreadResolvedInput = z.object({
 	path: pathSchema,
 	threadId: idSchema,
 	resolved: z.boolean(),
+	upgrade: cellUpgradeInputSchema.optional(),
 });
 const commentThreadsResultSchema = z.object({ threads: z.array(commentThreadSchema) });
 const addCommentThreadResultSchema = z.object({
@@ -99,7 +103,7 @@ const getDocComments = procedure(
 	});
 
 const addCommentThread = procedure(
-	"Starts a comment thread on a piece of rendered text by writing it, with its first human message, into the doc's frontmatter. Returns the doc's full thread list. Used by the comment composer.",
+	"Starts a comment thread on a piece of rendered text, or with `anchor.cell` on a table cell or column header, by writing it, with its first human message, into the doc's frontmatter. Returns the doc's full thread list. Used by the comment composer.",
 )
 	.input(addCommentThreadInput)
 	.output(addCommentThreadResultSchema)
@@ -110,7 +114,7 @@ const addCommentThread = procedure(
 	});
 
 const addCommentReply = procedure(
-	"Appends a human reply to an existing comment thread in the doc's frontmatter. Returns the doc's full thread list. Used by a thread's reply box.",
+	"Appends a human reply to an existing comment thread in the doc's frontmatter. Returns the doc's full thread list. With `upgrade`, a thread anchored by text gets the table cell anchor its client found it on, in the same write; a thread that has a cell anchor keeps it. Used by a thread's reply box.",
 )
 	.input(addCommentReplyInput)
 	.output(commentThreadsResultSchema)
@@ -121,7 +125,7 @@ const addCommentReply = procedure(
 	});
 
 const editComment = procedure(
-	"Changes the text of a human-written comment message (agent messages are refused with FORBIDDEN). Returns the doc's full thread list. Used by a message's Edit action.",
+	"Changes the text of a human-written comment message (agent messages are refused with FORBIDDEN). Returns the doc's full thread list. With `upgrade`, a thread anchored by text gets the table cell anchor its client found it on, in the same write; a thread that has a cell anchor keeps it. Used by a message's Edit action.",
 )
 	.input(editCommentInput)
 	.output(commentThreadsResultSchema)
@@ -132,7 +136,7 @@ const editComment = procedure(
 	});
 
 const setCommentThreadResolved = procedure(
-	"Marks a whole comment thread resolved or reopens it. Returns the doc's full thread list. Used by a thread's Resolve and Reopen buttons.",
+	"Marks a whole comment thread resolved or reopens it. Returns the doc's full thread list. With `upgrade`, a thread anchored by text gets the table cell anchor its client found it on, in the same write; a thread that has a cell anchor keeps it. Used by a thread's Resolve and Reopen buttons.",
 )
 	.input(setCommentThreadResolvedInput)
 	.output(commentThreadsResultSchema)

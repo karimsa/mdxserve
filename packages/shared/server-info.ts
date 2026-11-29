@@ -32,6 +32,11 @@ export const serverInfoSchema = z.object({
 	 * client reject the whole answer.
 	 */
 	auth: z.string().max(16).optional(),
+	/**
+	 * The highest table cell anchor version (`cell.version` on a comment's anchor) the server
+	 * stores. Absent from older servers, which store none: they drop a `cell` sent to them.
+	 */
+	cellAnchors: z.number().int().optional(),
 });
 
 export type ServerInfo = z.infer<typeof serverInfoSchema>;

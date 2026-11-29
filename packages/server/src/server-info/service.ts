@@ -1,3 +1,4 @@
+import { CELL_ANCHOR_VERSION } from "@mdxserve/shared/cell-anchor";
 import { TAILNET_URLS_MAX, type ServerInfo } from "@mdxserve/shared/server-info";
 import { DOCUMENT_SCHEMA_VERSION } from "../document/schema.js";
 import type { PermissionMode } from "../servers/bind-host.js";
@@ -41,6 +42,7 @@ export class ServerInfoService {
 				treeSchemaVersion: DOCUMENT_SCHEMA_VERSION,
 				// A `Host` value already omits the port for 443, so it is the origin's authority.
 				tailnetUrls: hosts.slice(0, TAILNET_URLS_MAX).map((host) => `https://${host}`),
+				cellAnchors: CELL_ANCHOR_VERSION,
 			},
 		};
 	}

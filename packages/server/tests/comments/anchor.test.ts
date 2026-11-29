@@ -11,6 +11,9 @@ import {
 	resolveAnchorStatically,
 } from "../../src/comments/anchor.js";
 import type { CommentThread } from "../../src/comments/schema.js";
+import { validateSource } from "../../src/validation/validate.js";
+import { builtinRegistry } from "../helpers/components.js";
+import { createMetadataPort } from "../helpers/metadata.js";
 
 /** Parse the way `DocumentService` does, so the blocks match what the server anchors to. */
 function parse(source: string): Root {
@@ -126,6 +129,7 @@ describe("anchorDiagnostics", () => {
 	it("warns only for open threads whose heading or block is missing", () => {
 		const diagnostics = anchorDiagnostics(
 			tree,
+			{ children: [] },
 			[
 				thread("ok", { heading: "Install", block: "Run the installer now.", quote: "installer" }),
 				thread("lost-block", { heading: "Install", block: "gone", quote: "gone" }),
@@ -159,5 +163,102 @@ describe("headings longer than the stored limit", () => {
 			quote: "paragraph",
 		});
 		expect(state).toBe("exact");
+	});
+});
+
+describe.each(["md", "mdx"])("validate on table cell anchors (.%s)", (extension) => {
+	const BODY = `# Costs
+
+| Service | Region | Cost |
+| - | - | - |
+| Search | EU | 1234.5 |
+| Cart | US | 88 |
+
+<DataTable
+  id="perf"
+  columns={[{ key: "service", label: "Service", type: "text" }, { key: "cost", label: "Cost", type: "number" }]}
+  data={[{ service: "Search", cost: 10 }]}
+/>
+`;
+
+	function cellThread(id: string, quote: string, cell: string): string {
+		return `  - id: ${id}
+    anchor:
+      heading: Costs
+      block: "${quote}"
+      quote: "${quote}"
+      cell:
+${cell
+	.trim()
+	.split("\n")
+	.map((line) => `        ${line}`)
+	.join("\n")}
+    messages:
+      - id: m1
+        author: human
+        body: Why?
+`;
+	}
+
+	async function validate(threads: string[]) {
+		return validateSource({
+			metadata: createMetadataPort(),
+			source: `---\ncomments:\n${threads.join("")}---\n${BODY}`,
+			path: `/docs/costs.${extension}`,
+			registry: builtinRegistry,
+		});
+	}
+
+	it("says nothing for a cell that is found, changed or not, Markdown or DataTable", async () => {
+		const result = await validate([
+			cellThread(
+				"md",
+				"1234.5",
+				"version: 1\ntable: markdown-table-v2-x\ncolumn: { label: Cost, index: 2 }\nrow: { id: Search, index: 0 }\ncontext: [{ column: Region, value: EU }]",
+			),
+			cellThread(
+				"changed",
+				"999",
+				"version: 1\ntable: perf\ncolumn: { key: cost, label: Cost, index: 1 }\nrow: { id: Search, index: 0 }",
+			),
+			cellThread(
+				"header",
+				"Service",
+				"version: 1\ntable: perf\ncolumn: { key: service, label: Service, index: 0 }\ncontext: [{ column: Cost }]",
+			),
+		]);
+		expect(result.diagnostics.filter((diagnostic) => diagnostic.code === "comment-anchor")).toEqual(
+			[],
+		);
+	});
+
+	it("warns when the cell is gone from its table, and when the table is gone", async () => {
+		const result = await validate([
+			cellThread(
+				"row-gone",
+				"5",
+				"version: 1\ntable: perf\ncolumn: { key: cost, label: Cost, index: 1 }\nrow: { id: Ledger, index: 4 }",
+			),
+			cellThread(
+				"table-gone",
+				"5",
+				"version: 1\ntable: removed\ncolumn: { label: Cost, index: 1 }\nrow: { id: Ledger, index: 4 }",
+			),
+		]);
+		expect(result.diagnostics).toEqual([
+			expect.objectContaining({
+				severity: "warning",
+				code: "comment-anchor",
+				message:
+					'Comment thread "row-gone": its cell was not found in the table "perf": row "Ledger", column "Cost".',
+				line: 3,
+			}),
+			expect.objectContaining({
+				severity: "warning",
+				code: "comment-anchor",
+				message: 'Comment thread "table-gone": its table "removed" was not found.',
+			}),
+		]);
+		expect(result.ok).toBe(true);
 	});
 });

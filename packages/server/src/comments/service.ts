@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { CellAnchor } from "@mdxserve/shared/cell-anchor";
 import type { DocsService } from "../docs/service.js";
 import { normalizeText } from "./anchor.js";
 import {
@@ -11,6 +12,7 @@ import {
 	MAX_ANCHOR_HEADING,
 	MAX_ANCHOR_TEXT,
 	MAX_MESSAGE_BODY,
+	type CellUpgrade,
 	type CommentAnchor,
 	type CommentDiagnostic,
 	type CommentThread,
@@ -79,6 +81,62 @@ function takeFirst(text: string, limit: number): string {
 }
 
 /**
+ * A cell anchor as it is written: texts normalized (ids are kept as given), context entries
+ * left empty by that dropped, `occurrence: 1` left out, and keys in the documented order.
+ * The schema's limits were checked on the input and normalizing only shortens a text.
+ */
+function storedCell(cell: CellAnchor): Record<string, unknown> {
+	const column: Record<string, unknown> = {};
+	if (cell.column.key !== undefined) column.key = cell.column.key;
+	column.label = normalizeText(cell.column.label);
+	column.index = cell.column.index;
+	const stored: Record<string, unknown> = { version: cell.version, table: cell.table, column };
+	if (cell.row) {
+		const row: Record<string, unknown> = { id: normalizeText(cell.row.id) };
+		if (cell.row.occurrence !== 1) row.occurrence = cell.row.occurrence;
+		row.index = cell.row.index;
+		stored.row = row;
+	}
+	stored.context = cell.context.flatMap((entry) => {
+		const label = normalizeText(entry.column);
+		if (label === "") return [];
+		return [
+			entry.value === undefined
+				? { column: label }
+				: { column: label, value: normalizeText(entry.value) },
+		];
+	});
+	return stored;
+}
+
+/** The value a cell anchor was written on, as `block` and `quote`; undefined when it is blank. */
+function valueTexts(value: string): { block: string; quote: string } | undefined {
+	const normalized = normalizeText(value);
+	if (normalized === "") return undefined;
+	return {
+		block: takeLast(normalized, MAX_ANCHOR_TEXT),
+		quote: takeFirst(normalized, MAX_ANCHOR_TEXT),
+	};
+}
+
+/** The upgrade as `editComments` writes it, or the failure for a blank value. */
+function upgradeEdit(
+	upgrade: CellUpgrade | undefined,
+):
+	| { ok: true; edit?: { cell: Record<string, unknown>; block: string; quote: string } }
+	| { ok: false } {
+	if (!upgrade) return { ok: true };
+	const texts = valueTexts(upgrade.value);
+	if (!texts) return { ok: false };
+	return { ok: true, edit: { cell: storedCell(upgrade.cell), ...texts } };
+}
+
+const BLANK_UPGRADE = {
+	kind: "invalid-input",
+	message: "A table cell's value cannot be empty",
+} as const;
+
+/**
  * Comment threads stored in a doc's frontmatter. Stateless: the per-file save
  * lock lives in `DocsService`, which does the actual file work.
  */
@@ -93,9 +151,13 @@ export class CommentsService {
 		return { kind: "ok", threads, diagnostics };
 	}
 
+	/**
+	 * Starts a thread. With `anchor.cell` the thread is on a table cell; whether that cell
+	 * exists is not checked (text is not either: the document may change before the write).
+	 */
 	async addThread(input: {
 		path: string;
-		anchor: { heading: string | null; block: string; quote: string };
+		anchor: { heading: string | null; block: string; quote: string; cell?: CellAnchor };
 		body: string;
 	}): Promise<AddThreadResult> {
 		const invalid = invalidBody(input.body);
@@ -115,7 +177,10 @@ export class CommentsService {
 				kind: "invalid-input",
 				message: `A heading anchor must be 1 to ${MAX_ANCHOR_HEADING} characters`,
 			};
-		if (!commentAnchorSchema.safeParse(anchor).success)
+		const cell = input.anchor.cell === undefined ? undefined : storedCell(input.anchor.cell);
+		const stored = cell === undefined ? anchor : { ...anchor, cell };
+		const checked = commentAnchorSchema.safeParse(stored);
+		if (!checked.success || (cell !== undefined && checked.data.cell === undefined))
 			return { kind: "invalid-input", message: "The comment anchor is not valid" };
 		let threadId = "";
 		const written = await this.write(input.path, (yaml) => {
@@ -125,7 +190,7 @@ export class CommentsService {
 				kind: "add-thread",
 				thread: {
 					id: threadId,
-					anchor,
+					anchor: stored,
 					resolved: false,
 					messages: [
 						{
@@ -141,13 +206,21 @@ export class CommentsService {
 		return written.kind === "ok" ? { ...written, threadId } : written;
 	}
 
+	/**
+	 * `upgrade`, here and on `editMessage` and `setResolved`, gives a thread with a text anchor
+	 * the cell anchor a client found it on, in the same write; a thread that already has a
+	 * `cell` (even one this server cannot read) keeps it.
+	 */
 	async addReply(input: {
 		path: string;
 		threadId: string;
 		body: string;
+		upgrade?: CellUpgrade;
 	}): Promise<WriteCommentsResult> {
 		const invalid = invalidBody(input.body);
 		if (invalid) return invalid;
+		const upgrade = upgradeEdit(input.upgrade);
+		if (!upgrade.ok) return BLANK_UPGRADE;
 		return this.write(input.path, (yaml) => {
 			const thread = parseCommentsYaml(yaml ?? "").threads.find(
 				(candidate) => candidate.id === input.threadId,
@@ -162,6 +235,7 @@ export class CommentsService {
 					body: input.body,
 					createdAt: new Date().toISOString(),
 				},
+				upgrade: upgrade.edit,
 			};
 		});
 	}
@@ -171,15 +245,19 @@ export class CommentsService {
 		threadId: string;
 		messageId: string;
 		body: string;
+		upgrade?: CellUpgrade;
 	}): Promise<WriteCommentsResult> {
 		const invalid = invalidBody(input.body);
 		if (invalid) return invalid;
+		const upgrade = upgradeEdit(input.upgrade);
+		if (!upgrade.ok) return BLANK_UPGRADE;
 		return this.write(input.path, () => ({
 			kind: "edit-message",
 			threadId: input.threadId,
 			messageId: input.messageId,
 			body: input.body,
 			editedAt: new Date().toISOString(),
+			upgrade: upgrade.edit,
 		}));
 	}
 
@@ -187,11 +265,15 @@ export class CommentsService {
 		path: string;
 		threadId: string;
 		resolved: boolean;
+		upgrade?: CellUpgrade;
 	}): Promise<WriteCommentsResult> {
+		const upgrade = upgradeEdit(input.upgrade);
+		if (!upgrade.ok) return BLANK_UPGRADE;
 		return this.write(input.path, () => ({
 			kind: "set-resolved",
 			threadId: input.threadId,
 			resolved: input.resolved,
+			upgrade: upgrade.edit,
 		}));
 	}
 

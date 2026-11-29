@@ -5,13 +5,14 @@ import { ServerInfoService } from "../../src/server-info/service.js";
 import { TEST_IDENTITY, testServerInfo } from "../helpers/server-info.js";
 
 describe("ServerInfoService.info", () => {
-	it("reports the identity, the tree schema version and no tailnet address without a source", () => {
+	it("reports the identity, the tree schema version, the cell anchor version and no tailnet address without a source", () => {
 		expect(testServerInfo().info()).toEqual({
 			kind: "ok",
 			info: {
 				...TEST_IDENTITY,
 				treeSchemaVersion: DOCUMENT_SCHEMA_VERSION,
 				tailnetUrls: [],
+				cellAnchors: 1,
 			},
 		});
 	});

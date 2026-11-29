@@ -11,6 +11,7 @@ import {
 	type Node,
 	type YAMLMap,
 } from "yaml";
+import { cellAnchorSchema } from "@mdxserve/shared/cell-anchor-schema";
 import { leadingFrontmatter } from "../docs/frontmatter.js";
 import {
 	commentThreadSchema,
@@ -40,24 +41,45 @@ function hasUnsafeNode(node: Node): boolean {
 	return unsafe;
 }
 
+function issueList(issues: readonly { path: PropertyKey[]; message: string }[]): string {
+	return issues
+		.slice(0, 5)
+		.map((issue) => (issue.path.length ? `${issue.path.join(".")}: ` : "") + issue.message)
+		.join("; ");
+}
+
+/** Why a thread's `anchor.cell` is not understood, or undefined when it is absent or fine. */
+function cellProblem(raw: unknown): string | undefined {
+	if (typeof raw !== "object" || raw === null) return undefined;
+	const anchor = (raw as { anchor?: unknown }).anchor;
+	if (typeof anchor !== "object" || anchor === null || !("cell" in anchor)) return undefined;
+	const parsed = cellAnchorSchema.safeParse((anchor as { cell: unknown }).cell);
+	return parsed.success ? undefined : issueList(parsed.error.issues) || "does not match the schema";
+}
+
 function readThreadNode(
 	node: unknown,
-): { ok: true; thread: CommentThread } | { ok: false; message: string } {
+): { ok: true; thread: CommentThread; warning?: string } | { ok: false; message: string } {
 	if (!isMap(node)) return { ok: false, message: "Invalid comment thread: expected a map." };
 	if (hasUnsafeNode(node))
 		return { ok: false, message: "YAML aliases and custom tags are not supported in comments." };
-	const parsed = commentThreadSchema.safeParse(node.toJSON());
+	const raw: unknown = node.toJSON();
+	const parsed = commentThreadSchema.safeParse(raw);
 	if (!parsed.success) {
 		// Name every problem at once, so one validate run is enough to fix the entry.
-		const problems = parsed.error.issues
-			.slice(0, 5)
-			.map((issue) => (issue.path.length ? `${issue.path.join(".")}: ` : "") + issue.message);
 		return {
 			ok: false,
-			message: `Invalid comment thread: ${problems.join("; ") || "does not match the schema"}.`,
+			message: `Invalid comment thread: ${issueList(parsed.error.issues) || "does not match the schema"}.`,
 		};
 	}
-	return { ok: true, thread: parsed.data };
+	// The schema drops a `cell` it cannot read and keeps the thread; say so, and leave the YAML.
+	const problem = cellProblem(raw);
+	if (problem === undefined) return { ok: true, thread: parsed.data };
+	return {
+		ok: true,
+		thread: parsed.data,
+		warning: `Comment thread "${parsed.data.id}": its table cell anchor is not understood (${problem}), so the thread is shown by its text.`,
+	};
 }
 
 /** Parse the `comments` list of an already-extracted YAML block. `startLine` is the block's first line in the file. */
@@ -100,6 +122,7 @@ export function parseCommentsYaml(yamlText: string, startLine = 1): ParsedCommen
 			warn(`Duplicate comment thread id "${thread.id}"; the first one is used.`, item);
 			continue;
 		}
+		if (read.warning !== undefined) warn(read.warning, item);
 		const seen = new Set<string>();
 		const messages = thread.messages.filter((message) => {
 			if (!seen.has(message.id)) {
@@ -126,15 +149,39 @@ export function parseComments(source: string): ParsedComments {
 	return parseCommentsYaml(frontmatter.value, frontmatter.startLine);
 }
 
+/**
+ * A cell anchor to give a thread that has none, in the same write as the edit. Its `cell` is
+ * written as given (the service orders and normalizes it); `value` becomes `block` and `quote`.
+ */
+type Upgrade = { cell: Record<string, unknown>; block: string; quote: string };
+
 export type CommentsEdit =
-	| { kind: "add-thread"; thread: CommentThread }
+	| { kind: "add-thread"; thread: Omit<CommentThread, "anchor"> & { anchor: object } }
 	| {
 			kind: "add-message";
 			threadId: string;
 			message: { id: string; author: CommentAuthor; body: string; createdAt?: string };
+			upgrade?: Upgrade;
 	  }
-	| { kind: "edit-message"; threadId: string; messageId: string; body: string; editedAt: string }
-	| { kind: "set-resolved"; threadId: string; resolved: boolean };
+	| {
+			kind: "edit-message";
+			threadId: string;
+			messageId: string;
+			body: string;
+			editedAt: string;
+			upgrade?: Upgrade;
+	  }
+	| { kind: "set-resolved"; threadId: string; resolved: boolean; upgrade?: Upgrade };
+
+/** Gives `thread` the upgrade's cell anchor, unless its anchor already has a `cell` of any shape. */
+function applyUpgrade(document: Document, thread: YAMLMap, upgrade: Upgrade | undefined): void {
+	if (!upgrade) return;
+	const anchor = thread.get("anchor", true);
+	if (!isMap(anchor) || anchor.has("cell")) return;
+	anchor.set("block", upgrade.block);
+	anchor.set("quote", upgrade.quote);
+	anchor.set("cell", document.createNode(upgrade.cell));
+}
 
 export type EditCommentsResult =
 	| { kind: "ok"; yaml: string }
@@ -214,6 +261,7 @@ export function editComments(yamlText: string | undefined, edit: CommentsEdit): 
 	} else {
 		const thread = findThread(list, edit.threadId);
 		if (!thread) return { kind: "thread-not-found" };
+		applyUpgrade(document, thread, edit.upgrade);
 		if (edit.kind === "set-resolved") {
 			thread.set("resolved", edit.resolved);
 		} else {
