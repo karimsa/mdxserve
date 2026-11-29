@@ -6,6 +6,7 @@ import type { DocumentTree, InlineNode } from "@mdxserve/client/document/tree-ty
 import {
 	anchorFromSelection,
 	blockRuns,
+	blockSelectionText,
 	runActions,
 	type BlockText,
 } from "../src/selection/block-runs";
@@ -215,7 +216,7 @@ describe("anchorFromSelection", () => {
 		const { runs, blocks, tree } = paragraphOf(TOUR);
 		const start = runs.text.indexOf("document");
 		const end = runs.text.indexOf("chip") + 4;
-		const result = anchorFromSelection(runs, blocks.descriptions, 1, {
+		const result = anchorFromSelection(blockSelectionText(runs), blocks.descriptions, 1, {
 			start,
 			end,
 			text: runs.text.slice(start, end),
@@ -239,7 +240,7 @@ describe("anchorFromSelection", () => {
 		const { runs, blocks } = paragraphOf(TOUR);
 		const across = runs.text.indexOf("opens");
 		expect(
-			anchorFromSelection(runs, blocks.descriptions, 1, {
+			anchorFromSelection(blockSelectionText(runs), blocks.descriptions, 1, {
 				start: across,
 				end: across + 7,
 				text: runs.text.slice(across, across + 7),
@@ -248,7 +249,7 @@ describe("anchorFromSelection", () => {
 		const breakAt = runs.text.indexOf("\n");
 		const end = runs.text.indexOf("]") + 1;
 		expect(
-			anchorFromSelection(runs, blocks.descriptions, 1, {
+			anchorFromSelection(blockSelectionText(runs), blocks.descriptions, 1, {
 				start: breakAt,
 				end,
 				text: runs.text.slice(breakAt, end),
@@ -260,7 +261,7 @@ describe("anchorFromSelection", () => {
 		const { runs, blocks } = paragraphOf(TOUR);
 		const breakAt = runs.text.indexOf("\n");
 		expect(
-			anchorFromSelection(runs, blocks.descriptions, 1, {
+			anchorFromSelection(blockSelectionText(runs), blocks.descriptions, 1, {
 				start: breakAt,
 				end: breakAt + 1,
 				text: "\n",
@@ -271,13 +272,25 @@ describe("anchorFromSelection", () => {
 	it("falls back to the reported text when the offsets do not match it, and refuses text not in the block", () => {
 		const { runs, blocks } = paragraphOf(TOUR);
 		expect(
-			anchorFromSelection(runs, blocks.descriptions, 1, { start: 0, end: 3, text: "bold\nwords" }),
+			anchorFromSelection(blockSelectionText(runs), blocks.descriptions, 1, {
+				start: 0,
+				end: 3,
+				text: "bold\nwords",
+			}),
 		).toMatchObject({ kind: "ok", anchor: { quote: "bold words" } });
 		expect(
-			anchorFromSelection(runs, blocks.descriptions, 1, { start: 0, end: 3, text: "elsewhere" }),
+			anchorFromSelection(blockSelectionText(runs), blocks.descriptions, 1, {
+				start: 0,
+				end: 3,
+				text: "elsewhere",
+			}),
 		).toMatchObject({ kind: "refused" });
 		expect(
-			anchorFromSelection(runs, blocks.descriptions, 1, { start: 5, end: 900, text: "x" }),
+			anchorFromSelection(blockSelectionText(runs), blocks.descriptions, 1, {
+				start: 5,
+				end: 900,
+				text: "x",
+			}),
 		).toMatchObject({ kind: "refused" });
 	});
 });

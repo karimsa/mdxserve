@@ -16,7 +16,8 @@ import {
 	type FlowDirection,
 } from "@mdxserve/shared/mermaid-direction";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
-import { CodeFrame, CodeText } from "../document/CodeFrame";
+import { CodeFrame } from "../document/CodeFrame";
+import { CodeSource } from "../document/CodeSource";
 import { WIDE_WINDOW } from "../vertical-bar";
 import { DirectionButton, ViewToggle, type FrameView } from "./DiagramActions";
 import { DiagramNotice } from "./DiagramNotice";
@@ -110,7 +111,7 @@ export function DiagramBlock({ node }: { node: CodeNode }) {
 		>
 			{keyword !== null ? (
 				view === "code" ? (
-					<CodeText value={node.value} source={node} />
+					<CodeSource value={node.value} source={node} />
 				) : (
 					<DiagramNotice heading={`Mermaid ${keyword} charts don't render here`}>
 						{chartDiagramMessage(keyword)}
@@ -190,7 +191,7 @@ function DiagramBody({
 
 	return (
 		<View>
-			{view === "code" ? <CodeText value={node.value} source={node} /> : null}
+			{view === "code" ? <CodeSource value={node.value} source={node} /> : null}
 			{view === "diagram" && current.kind === "failed" ? (
 				<DiagramNotice heading="Mermaid could not render this diagram" monospace={true}>
 					{current.message}
@@ -198,7 +199,7 @@ function DiagramBody({
 			) : null}
 			{view === "diagram" && current.kind === "unavailable" ? (
 				<View>
-					<CodeText value={node.value} source={node} />
+					<CodeSource value={node.value} source={node} />
 					<View className="flex-row items-center gap-3 border-t border-code-border pl-4">
 						<Text className="flex-1 font-sans text-[length:var(--size-sm)] text-text-muted">
 							The diagram could not be drawn.

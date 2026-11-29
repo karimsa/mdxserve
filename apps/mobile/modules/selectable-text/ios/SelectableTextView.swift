@@ -57,6 +57,21 @@ final class RunLayoutManager: NSLayoutManager {
   }
 }
 
+/// The text view, with Copy that can leave the fonts and colours behind.
+final class RunTextView: UITextView {
+  /// Copy writes the selected characters as plain text only (code, where styled text is rarely wanted).
+  var copiesPlainText = false
+
+  override func copy(_ sender: Any?) {
+    guard copiesPlainText, let range = selectedTextRange, let selected = text(in: range), !selected.isEmpty
+    else {
+      super.copy(sender)
+      return
+    }
+    UIPasteboard.general.string = selected
+  }
+}
+
 /// A block of document text the reader can select. The text is drawn by a non-editable,
 /// non-scrolling `UITextView` on TextKit 1 with React Native's text settings (no line fragment
 /// padding, no font leading, a fixed line height with the glyphs centred in it), so it wraps as
@@ -65,11 +80,17 @@ final class RunLayoutManager: NSLayoutManager {
 final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognizerDelegate {
   let onComment = EventDispatcher()
   let onPressRun = EventDispatcher()
-  let onTextHeight = EventDispatcher()
+  let onTextSize = EventDispatcher()
+  let onRunsError = EventDispatcher()
 
-  private(set) var runs: [TextRun] = []
-  /// Why the last `runs` could not be read, if they could not.
+  private(set) var styles: [RunStyle] = []
+  private(set) var runs: [StyledRun] = []
+  /// Why the last `runs` could not be read, if they could not; reported with `onRunsError`.
   private(set) var runsError: String?
+  private var reportedError: String?
+  /// False for code: lines break only at the text's own line breaks.
+  var wraps = true
+  var copiesPlainText = false
   var lineHeight: Double = 0
   var fontScale: Double = 1
   var commentTitle: String?
@@ -83,10 +104,15 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
   private static let chipDrop: CGFloat = 1.5
   /// A press longer than this is the start of a selection, not a tap.
   private static let tapDuration: TimeInterval = 0.5
+  /// How much room is kept beside the moving end of a selection when the frame scrolls to it.
+  private static let selectionMargin: CGFloat = 24
 
   private let storage = NSTextStorage()
-  private let textView: UITextView
-  private var reportedHeight: CGFloat = -1
+  private let textView: RunTextView
+  private var reportedSize = CGSize(width: -1, height: -1)
+  /// With `wraps` false, the text's size with no line breaks but its own (`unwrappedSize`).
+  private var unwrapped: CGSize?
+  private var lastSelection = NSRange(location: 0, length: 0)
   private var touchStart: TimeInterval = 0
   private var selectedAtTouch = false
 
@@ -99,7 +125,7 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
     container.widthTracksTextView = true
     manager.addTextContainer(container)
     // A text view made with its own container stays on TextKit 1, which React Native's text uses.
-    textView = UITextView(frame: .zero, textContainer: container)
+    textView = RunTextView(frame: .zero, textContainer: container)
     super.init(appContext: appContext)
 
     textView.isEditable = false
@@ -129,14 +155,17 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
   // MARK: - Content
 
   func setRuns(json: String) {
-    switch decodeProp([TextRun].self, from: json) {
+    switch decodeContent(from: json) {
     case .success(let decoded):
-      runs = decoded
+      styles = decoded.styles
+      runs = decoded.runs
       runsError = nil
     case .failure(let error):
+      styles = []
       runs = []
       runsError = String(describing: error)
     }
+    reportedError = nil
   }
 
   /// Builds the attributed text from the runs, as React Native builds a `Text`'s.
@@ -144,13 +173,17 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
     let scale = CGFloat(fontScale > 0 ? fontScale : 1)
     let line = CGFloat(lineHeight) * scale
     let paragraph = NSMutableParagraphStyle()
+    // Code never wraps: a line ends only at its own line break, whatever the container's width.
+    paragraph.lineBreakMode = wraps ? .byWordWrapping : .byClipping
     if line > 0 {
       paragraph.minimumLineHeight = line
       paragraph.maximumLineHeight = line
     }
     let text = NSMutableAttributedString()
     var tallest: CGFloat = 0
-    for (index, run) in runs.enumerated() {
+    for (index, styled) in runs.enumerated() {
+      // decodeContent checked every index.
+      let run = styles[styled.style]
       let font = Self.font(
         family: run.fontFamily,
         size: CGFloat(run.fontSize) * scale,
@@ -173,10 +206,13 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
       if run.strikethrough {
         attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
       }
+      if run.underline {
+        attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+      }
       if run.letterSpacing != 0 {
         attributes[.kern] = run.letterSpacing
       }
-      text.append(NSAttributedString(string: run.text, attributes: attributes))
+      text.append(NSAttributedString(string: styled.text, attributes: attributes))
     }
     // React Native centres the glyphs in a line taller than the font (RCTApplyBaselineOffset).
     if line > 0, line >= tallest, text.length > 0 {
@@ -190,6 +226,9 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
         }
       }
     }
+    unwrapped = wraps ? nil : unwrappedSize(of: text)
+    fitContainer()
+    textView.copiesPlainText = copiesPlainText
     // Through the text view's own setter, so it lays out and redraws as for any text it is given.
     textView.attributedText = text
     textView.setNeedsDisplay()
@@ -201,7 +240,7 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
         return true
       }
     }
-    reportedHeight = -1
+    reportedSize = CGSize(width: -1, height: -1)
     setNeedsLayout()
   }
 
@@ -266,33 +305,94 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
 
   // MARK: - Layout
 
+  /// Sizes the text container for `wraps`, every time rather than when the flag changes: a text
+  /// view that does not scroll may size its container to its frame when the frame changes.
+  private func fitContainer() {
+    let container = textView.textContainer
+    container.widthTracksTextView = wraps
+    container.size = CGSize(
+      width: wraps ? textView.bounds.width : unboundedTextLength,
+      height: unboundedTextLength
+    )
+  }
+
   override func layoutSubviews() {
     super.layoutSubviews()
-    textView.frame = bounds
-    guard bounds.width > 0 else {
-      return
+    if let size = unwrapped {
+      // Code: the text view is as wide and tall as the text, even before JavaScript has widened
+      // this view to the width reported below, so no line is ever laid out at a narrower width.
+      textView.frame = CGRect(
+        x: 0,
+        y: 0,
+        width: max(bounds.width, size.width),
+        height: max(bounds.height, size.height)
+      )
+      fitContainer()
+    } else {
+      textView.frame = bounds
     }
-    // The height the text needs at this width, for the block to grow if it needs more room than
-    // the same runs laid out by React Native took.
-    let manager = textView.layoutManager
-    manager.ensureLayout(for: textView.textContainer)
-    let height = manager.usedRect(for: textView.textContainer).height
-    if abs(height - reportedHeight) >= 0.5 {
-      reportedHeight = height
-      onTextHeight(["height": height])
+    // Reported from here rather than from the prop setter, once the view is in place to send it.
+    if let error = runsError, error != reportedError {
+      reportedError = error
+      onRunsError(["message": error])
+    }
+    let size: CGSize
+    if let measured = unwrapped {
+      // Code: its longest line's width and all its lines, measured apart from the text view.
+      size = measured
+    } else {
+      guard bounds.width > 0 else {
+        return
+      }
+      // The height the text needs at this width, for the block to grow if it needs more room
+      // than the same runs laid out by React Native took.
+      let manager = textView.layoutManager
+      manager.ensureLayout(for: textView.textContainer)
+      let used = manager.usedRect(for: textView.textContainer)
+      size = CGSize(width: ceil(used.width), height: used.height)
+    }
+    if abs(size.width - reportedSize.width) >= 0.5 || abs(size.height - reportedSize.height) >= 0.5 {
+      reportedSize = size
+      onTextSize(["width": size.width, "height": size.height])
     }
   }
 
   // MARK: - Selection
 
   func textViewDidChangeSelection(_ textView: UITextView) {
-    guard textView.selectedRange.length > 0 else {
+    let previous = lastSelection
+    let current = textView.selectedRange
+    lastSelection = current
+    guard current.length > 0 else {
       return
     }
     if let other = Self.selecting, other !== self {
       other.clearSelection()
     }
     Self.selecting = self
+    if !wraps {
+      keepInView(previous.length > 0 && current.location == previous.location ? NSMaxRange(current) : current.location)
+    }
+  }
+
+  /// Scrolls the code frame (the nearest scroll view around this one) so the end of the selection
+  /// the reader is dragging stays on screen, with room beside it.
+  private func keepInView(_ offset: Int) {
+    var ancestor = superview
+    while let view = ancestor, !(view is UIScrollView) {
+      ancestor = view.superview
+    }
+    guard let scroller = ancestor as? UIScrollView,
+      let position = textView.position(from: textView.beginningOfDocument, offset: offset)
+    else {
+      return
+    }
+    let caret = textView.caretRect(for: position)
+    guard !caret.isNull, !caret.isInfinite else {
+      return
+    }
+    let rect = textView.convert(caret, to: scroller).insetBy(dx: -Self.selectionMargin, dy: 0)
+    scroller.scrollRectToVisible(rect, animated: false)
   }
 
   private func clearSelection() {
@@ -370,7 +470,7 @@ final class SelectableTextView: ExpoView, UITextViewDelegate, UIGestureRecognize
     guard character < storage.length,
       let index = storage.attribute(.selectableTextRun, at: character, effectiveRange: nil) as? Int,
       index < runs.count,
-      runs[index].pressable
+      styles[runs[index].style].pressable
     else {
       return
     }
