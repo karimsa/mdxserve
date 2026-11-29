@@ -435,6 +435,26 @@ describe("resolveCell: rows", () => {
 		});
 	});
 
+	it("R1 repeats: compares each context entry with its own column when labels repeat", () => {
+		const [table] = models(
+			markdownTable(
+				"markdown-table-v2-q",
+				["ID", "Value", "Q", "Q", "Q"],
+				[
+					["East", "10", "A", "B", "B"],
+					["East", "10", "B", "C", "C"],
+				],
+			),
+		);
+		const first = capture(table, 0, 1);
+		expect(resolveCell(first.cell, first.value, [table])).toMatchObject({ row: 0, changed: false });
+		const second = capture(table, 1, 1);
+		expect(resolveCell(second.cell, second.value, [table])).toMatchObject({
+			row: 1,
+			changed: false,
+		});
+	});
+
 	it("R1 repeats: the row whose value and context match wins; an exact tie goes to the occurrence", () => {
 		const head = ["Region", "Quarter", "Sales"];
 		const [table] = models(

@@ -384,22 +384,46 @@ function findRow(
 	quote: string,
 ): RowFound | null {
 	const wanted = valueKey(quote);
+	// For each stored entry, the columns with its label: several when labels repeat. The
+	// anchored column and the key column are never context, as in `captureCell`.
 	const contextColumns = cell.context.map((entry) =>
-		table.columns.findIndex(
-			(candidate) => cutText(candidate.label, MAX_CONTEXT_TEXT) === entry.column,
-		),
+		table.columns
+			.map((candidate, index) => ({ candidate, index }))
+			.filter(
+				({ candidate, index }) =>
+					index !== column &&
+					index !== table.keyColumn &&
+					cutText(candidate.label, MAX_CONTEXT_TEXT) === entry.column,
+			)
+			.map(({ index }) => index),
 	);
 	const value = (row: number) => similarity(valueKey(table.rows[row].cells[column] ?? ""), wanted);
+	/**
+	 * The mean similarity of the stored context entries to this row. Each entry takes the best
+	 * matching column with its label that no earlier entry took, so entries under a repeated
+	 * label are compared with distinct columns, as they were captured.
+	 */
 	const context = (row: number): number | undefined => {
 		if (cell.context.length === 0) return undefined;
+		const taken = new Set<number>();
 		let total = 0;
 		cell.context.forEach((entry, position) => {
-			const index = contextColumns[position];
-			if (index < 0) return;
-			total += similarity(
-				cutText(table.rows[row].cells[index], MAX_CONTEXT_TEXT),
-				entry.value ?? "",
-			);
+			let best = -1;
+			let bestScore = -1;
+			for (const index of contextColumns[position]) {
+				if (taken.has(index)) continue;
+				const score = similarity(
+					cutText(table.rows[row].cells[index], MAX_CONTEXT_TEXT),
+					entry.value ?? "",
+				);
+				if (score > bestScore) {
+					best = index;
+					bestScore = score;
+				}
+			}
+			if (best < 0) return;
+			taken.add(best);
+			total += bestScore;
 		});
 		return Math.floor(total / cell.context.length);
 	};
