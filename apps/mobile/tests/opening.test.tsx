@@ -6,7 +6,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { ServersProvider } from "../src/servers/ServersProvider";
 import type { KeyValueStorage } from "../src/servers/storage";
 import lockup from "../src/opening/lockup.json";
-import { openingDuration, READY_TIMEOUT } from "../src/opening/motion";
+import { ANTICIPATION, openingDuration, READY_TIMEOUT, REVEAL } from "../src/opening/motion";
 import { OpeningOverlay } from "../src/opening/OpeningOverlay";
 
 // The app's own build, which shows its own launch screen, so the cold start's opening plays.
@@ -149,11 +149,13 @@ describe("replaying the opening", () => {
 		await act(async () => replayOpening());
 		await drawOverlay();
 		// The arrow pulls back, then fires off to the right.
-		await advance(60);
+		const pulledBack = ANTICIPATION.duration / 2;
+		await advance(pulledBack);
 		expect(arrowShift()).toBeLessThan(0);
-		await advance(160);
+		// By the time the rest starts to fade, the arrow is well on its way off the screen.
+		await advance(REVEAL.delay - pulledBack);
 		expect(arrowShift()).toBeGreaterThan(lockup.box / 2);
-		await advance(openingDuration(false) - 40 - 220);
+		await advance(openingDuration(false) - REVEAL.delay - 40);
 		expect(screen.getByTestId("opening", HIDDEN)).toBeOnTheScreen();
 		await advance(60);
 		expect(screen.queryByTestId("opening", HIDDEN)).toBeNull();
