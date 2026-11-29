@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import type { ExpoConfig } from "expo/config";
 
-// The logo's tile: the design tokens' --surface-inverse (apps/web/src/design/tokens/colors.css),
-// the same colour `yarn mobile icon` fills assets/icon.png with.
-const tileColor = "#1a1918";
+// The logo's tile: the <rect> fill in apps/web/src/public/favicon.svg, the same colour
+// `yarn mobile icon` fills assets/icon.png with.
+const tileColor = "#0c1a2b";
 
 /**
  * The commit the JavaScript bundle is built from, for the About screen: EAS Build names it, and
