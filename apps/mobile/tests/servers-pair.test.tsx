@@ -36,11 +36,18 @@ function info(overrides: Partial<ServerInfo> = {}): ServerInfo {
 }
 
 const mockAnswers = new Map<string, ProbeResult>();
+/** Answers that come only when a test says so, taken once. */
+const mockSlow = new Map<string, Promise<ProbeResult>>();
 /** Every origin the app asked for getServerInfo. */
 const mockProbed: string[] = [];
 jest.mock("../src/servers/probe", () => ({
 	createProbe: () => async (origin: string) => {
 		mockProbed.push(origin);
+		const slow = mockSlow.get(origin);
+		if (slow !== undefined) {
+			mockSlow.delete(origin);
+			return slow;
+		}
 		return mockAnswers.get(origin) ?? { kind: "failed", cause: "could not connect" };
 	},
 }));
@@ -133,6 +140,7 @@ function refusal(code: string) {
 beforeEach(async () => {
 	mockAnswers.clear();
 	mockProbed.length = 0;
+	mockSlow.clear();
 	mockEnded.count = 0;
 	mockRedeem.asked = [];
 	mockCamera.onScan = undefined;
@@ -562,7 +570,7 @@ describe("an mdxserve://pair link opened from Safari or another app", () => {
 		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
 		await renderRouter(APP_ROUTES, { initialUrl: "/servers" });
 		const target = redirectSystemPath({ path: link(TAILNET), initial: false });
-		await act(async () => router.push(target as "/open-link"));
+		await act(async () => router.navigate(target as "/open-link"));
 		expect(await screen.findByRole("button", { name: "Pair with box" })).toBeOnTheScreen();
 	});
 
@@ -601,6 +609,33 @@ describe("an mdxserve://pair link opened from Safari or another app", () => {
 		await screen.findByText("Paired with box");
 		const servers = JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? "{}").servers;
 		expect(servers).toHaveLength(1);
+	});
+
+	it("shows only the latest link: a slow answer for an earlier one never replaces it", async () => {
+		const OTHER = "https://other.tail1.ts.net";
+		let answerFirst: (value: ProbeResult) => void = () => {};
+		mockAnswers.set(OTHER, {
+			kind: "ok",
+			info: info({ name: "other", id: "0d6f3b1a-8c2e-4f5d-a7b9-1e3c5a7b9d0f" }),
+		});
+		mockSlow.set(TAILNET, new Promise<ProbeResult>((resolve) => (answerFirst = resolve)));
+		await openCold(link(TAILNET));
+		const target = redirectSystemPath({ path: link(OTHER), initial: false });
+		await act(async () => router.navigate(target as "/open-link"));
+		expect(await screen.findByRole("button", { name: "Pair with other" })).toBeOnTheScreen();
+		await act(async () => answerFirst({ kind: "ok", info: info() }));
+		expect(screen.queryByRole("button", { name: "Pair with box" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Pair with other" })).toBeOnTheScreen();
+	});
+
+	it("replaces an earlier link's card with a malformed link's refusal", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		await openCold(link(TAILNET));
+		await screen.findByRole("button", { name: "Pair with box" });
+		const target = redirectSystemPath({ path: "mdxserve://pair?code=short", initial: false });
+		await act(async () => router.navigate(target as "/open-link"));
+		expect(await screen.findByText("That link is not one mdxserve makes.")).toBeOnTheScreen();
+		expect(screen.queryByRole("button", { name: "Pair with box" })).toBeNull();
 	});
 
 	it("refuses a malformed pairing link, and leaves every other link alone", async () => {
