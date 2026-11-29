@@ -2902,6 +2902,7 @@ __metadata:
   dependencies:
     "@types/react": "npm:19.3.3"
     fast-check: "npm:4.9.0"
+    minisearch: "npm:7.2.0"
     react: "npm:19.3.0"
     shiki: "npm:4.4.2"
     typescript: "npm:7.0.2"

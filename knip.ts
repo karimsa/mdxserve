@@ -32,6 +32,11 @@ const config: KnipConfig = {
 				"scripts/build.ts",
 			],
 			project: ["src/**/*.ts!", "scripts/**/*.ts", "tests/**/*.ts"],
+			ignoreDependencies: [
+				// @mdxserve/shared/search imports it, and the bundle inlines shared but keeps npm
+				// packages external, so a published install needs it here (scripts/build.ts).
+				"minisearch",
+			],
 		},
 		"packages/shared": {
 			// Each subpath in its package.json `exports` is an entry. Report the entries' exports too,
