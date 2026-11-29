@@ -11,7 +11,12 @@ import { marksOf } from "@mdxserve/client/comments/marks";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { DocumentTree, InlineNode } from "@mdxserve/client/document/tree-types";
 import { textOf } from "@mdxserve/ui/document/text-runs";
-import { anchorFromSelection, blockRuns, type BlockText } from "../src/selection/block-runs";
+import {
+	anchorFromSelection,
+	blockRuns,
+	blockSelectionText,
+	type BlockText,
+} from "../src/selection/block-runs";
 
 /*
  * Over generated paragraphs: the runs show what the `Text` rendering shows, every unit maps back
@@ -200,7 +205,7 @@ describe("blockRuns over generated paragraphs", () => {
 		fc.assert(
 			fc.property(selected, ({ children, start, end }) => {
 				const { blocks, text } = setUp(children);
-				const result = anchorFromSelection(text, blocks.descriptions, 1, {
+				const result = anchorFromSelection(blockSelectionText(text), blocks.descriptions, 1, {
 					start,
 					end,
 					text: text.text.slice(start, end),
@@ -231,7 +236,7 @@ describe("blockRuns over generated paragraphs", () => {
 			fc.property(selected, fc.string(), ({ children, start, end }, reported) => {
 				const { blocks, text } = setUp(children);
 				fc.pre(text.text.slice(start, end) !== reported);
-				const result = anchorFromSelection(text, blocks.descriptions, 1, {
+				const result = anchorFromSelection(blockSelectionText(text), blocks.descriptions, 1, {
 					start,
 					end,
 					text: reported,

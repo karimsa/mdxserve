@@ -236,7 +236,9 @@ function samePress(left: RunPress | null, right: RunPress | null): boolean {
  * would tap the run: one per stretch of runs with the same press, named by its text, reporting
  * its first run.
  */
-export function runActions(text: BlockText): { name: string; index: number }[] {
+export function runActions(text: {
+	runs: readonly { text: string; press: RunPress | null }[];
+}): { name: string; index: number }[] {
 	const stretches: { index: number; words: string }[] = [];
 	text.runs.forEach((run, index) => {
 		if (!run.press) return;
@@ -248,6 +250,19 @@ export function runActions(text: BlockText): { name: string; index: number }[] {
 		name: `${text.runs[index].press?.kind === "link" ? "Open link" : "Show comment on"}: ${normalizeText(words)}`,
 		index,
 	}));
+}
+
+/** The text a selectable view shows, and where each of its units is in the block's strings. */
+export interface SelectionText {
+	/** What the view shows; selection offsets count its UTF-16 units. */
+	text: string;
+	/** The block string and offset a unit shows, or null for text the web has not. */
+	pointAt(unit: number): NodePoint | null;
+}
+
+/** A block's runs as the text its view shows, mapped through `map`. */
+export function blockSelectionText(text: BlockText): SelectionText {
+	return { text: text.text, pointAt: (unit) => text.map[unit] ?? null };
 }
 
 /** What the native view reported when the reader chose Comment. */
@@ -272,7 +287,7 @@ const REFUSED: SelectionAnchor = {
  * end are dropped.
  */
 export function anchorFromSelection(
-	text: BlockText,
+	text: SelectionText,
 	blocks: readonly BlockDescription[],
 	blockIndex: number,
 	selection: SelectionEvent,
@@ -297,11 +312,11 @@ export function anchorFromSelection(
 		return anchor ? { kind: "ok", anchor } : REFUSED;
 	}
 	let first = start;
-	while (first < end && text.map[first] === null) first += 1;
+	while (first < end && text.pointAt(first) === null) first += 1;
 	let last = end - 1;
-	while (last >= first && text.map[last] === null) last -= 1;
-	const from = text.map[first];
-	const to = text.map[last];
+	while (last >= first && text.pointAt(last) === null) last -= 1;
+	const from = text.pointAt(first);
+	const to = text.pointAt(last);
 	if (first > last || !from || !to) return REFUSED;
 	const anchor = captureAnchor(blocks, {
 		blockIndex,

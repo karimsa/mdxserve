@@ -164,8 +164,10 @@ describe.each(CASES)("comment blocks from the tree, for $path", ({ file, path })
 		if (!positions) throw new Error("The tree's blocks are not the web's");
 		const domIndex = resolveIndexOf(doc);
 		let checked = 0;
+		const kinds = new Set<string>();
 		treeBlocks.blocks.forEach((block, blockIndex) => {
 			if (block.text === "") return;
+			kinds.add(block.kind);
 			const domBlock = doc.blocks[positions[blockIndex]];
 			const third = Math.floor(block.text.length / 3);
 			const spans: Array<[number, number]> = [[0, block.text.length]];
@@ -202,6 +204,10 @@ describe.each(CASES)("comment blocks from the tree, for $path", ({ file, path })
 			}
 		});
 		expect(checked).toBeGreaterThan(10);
+		// Code blocks are among them: the app's code selection anchors through the same blocks.
+		expect([...kinds]).toContain("code");
+		// And, where the document has a Markdown table, its cells.
+		if (/^\|/m.test(source)) expect([...kinds]).toContain("cell");
 		// `captureSelection` reads the whole article on every call.
 	}, 60_000);
 });

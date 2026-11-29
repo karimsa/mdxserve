@@ -1,12 +1,4 @@
-import {
-	createContext,
-	useContext,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-	useSyncExternalStore,
-} from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
 	Alert,
 	Linking,
@@ -18,10 +10,9 @@ import {
 } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
-import type { TextMark } from "@mdxserve/client/comments/marks";
 import type { TreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { InlineNode } from "@mdxserve/client/document/tree-types";
-import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
+import { CommentMarksContext } from "@mdxserve/ui/document/comment-marks";
 import { useDocumentEnvironment } from "@mdxserve/ui/document/environment";
 import {
 	CODE_BACKGROUND,
@@ -34,8 +25,13 @@ import {
 	STRONG,
 	type SelectableBlockProps,
 } from "@mdxserve/ui/document/text-runs";
-import { SelectableTextView } from "../../modules/selectable-text";
-import { anchorFromSelection, blockRuns, runActions } from "./block-runs";
+import {
+	selectableCells,
+	SelectableTextView,
+	type NativeTextRun,
+} from "../../modules/selectable-text";
+import { useBlockMarks } from "./block-marks";
+import { anchorFromSelection, blockRuns, blockSelectionText, runActions } from "./block-runs";
 import { layoutStyle, nativeRuns, type RunTheme } from "./native-runs";
 
 /** What a document's selectable blocks need from the document: its blocks, and how to start a thread. */
@@ -43,59 +39,27 @@ export interface DocumentSelection {
 	blocks: TreeBlocks | null;
 	/** Opens a new thread on the selected text; null where the reader may not write (a restricted server). */
 	startThread: ((anchor: AnchorFields) => void) | null;
-	/** Told each block's two heights: the `Text` layout's and the native text's (the gallery's selection check). */
-	onHeights?: (block: object, heights: { layout: number; native: number }) => void;
+	/**
+	 * Told each block's two heights, for the gallery's selection check: the `Text` layout's (a code
+	 * block's computed height) and the native text's, and a code block's native width.
+	 */
+	onHeights?: (block: object, heights: { layout: number; native: number; width?: number }) => void;
 }
 
 export const DocumentSelectionContext = createContext<DocumentSelection | null>(null);
 
 /** The selection menu's item that starts a thread. */
-const COMMENT = "Comment";
+export const COMMENT = "Comment";
 
-const NO_SUBSCRIBE: CommentMarks["subscribe"] = () => () => {};
-
-/** The marks on a block's text nodes and the active thread, as `blockRuns` reads them. */
-interface BlockMarks {
-	marks: ReadonlyMap<object, readonly TextMark[] | undefined>;
-	active: string | null;
-}
-
-const NO_MARKS: BlockMarks = { marks: new Map(), active: null };
-
-/**
- * The marks on a block's text nodes and the active thread, as one value that changes only when
- * one of them does, so the block redraws only then.
- */
-function useBlockMarks(
-	context: CommentMarks | null,
-	sources: readonly (object | null)[] | undefined,
-): BlockMarks {
-	const last = useRef<BlockMarks>(NO_MARKS);
-	return useSyncExternalStore(context?.subscribe ?? NO_SUBSCRIBE, () => {
-		if (!context || !sources) return NO_MARKS;
-		const previous = last.current;
-		const marks = new Map<object, readonly TextMark[] | undefined>();
-		let same = previous.active === context.activeThread();
-		for (const source of sources) {
-			if (!source) continue;
-			const list = context.marksOf(source);
-			marks.set(source, list);
-			if (previous.marks.get(source) !== list || !previous.marks.has(source)) same = false;
-		}
-		if (same && previous.marks.size === marks.size) return previous;
-		last.current = { marks, active: context.activeThread() };
-		return last.current;
-	});
-}
-
-function colorOf(value: unknown): number | null {
+/** A colour from the stylesheet as `processColor`'s number, or null. */
+export function colorOf(value: unknown): number | null {
 	if (typeof value !== "string") return null;
 	const processed = processColor(value);
 	return typeof processed === "number" ? processed : null;
 }
 
 /** A number from the stylesheet, which may give a weight as a string ("600"). */
-function numberOf(value: unknown, fallback: number): number {
+export function numberOf(value: unknown, fallback: number): number {
 	const number = typeof value === "string" ? Number(value) : value;
 	return typeof number === "number" && Number.isFinite(number) ? number : fallback;
 }
@@ -166,7 +130,7 @@ function useRunTheme(text: string): RunTheme | null {
  * more room, the block grows to the height it reports. A block runs cannot draw (an image, a
  * builtin) or that is not one of the web's blocks is `fallback`, the `Text` it always was.
  */
-function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
+function SelectableBlock({ block, look, fallback, selectAt }: SelectableBlockProps) {
 	const selection = useContext(DocumentSelectionContext);
 	const marks = useContext(CommentMarksContext);
 	const { openLink } = useDocumentEnvironment();
@@ -174,6 +138,8 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 	const theme = useRunTheme(look.text);
 	const [twinHeight, setTwinHeight] = useState(0);
 	const [nativeHeight, setNativeHeight] = useState(0);
+	// The runs the native view said it could not read: the block is drawn with `Text` instead.
+	const [unreadable, setUnreadable] = useState<readonly NativeTextRun[] | null>(null);
 
 	const blocks = selection?.blocks ?? null;
 	const position = blocks?.positionOf(block);
@@ -203,7 +169,16 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 		onHeights?.(block, { layout: twinHeight, native: nativeHeight });
 	}, [onHeights, block, twinHeight, nativeHeight]);
 
-	if (!SelectableTextView || !blocks || position === undefined || !text || !runs || !theme)
+	if (
+		!SelectableTextView ||
+		!blocks ||
+		position === undefined ||
+		!text ||
+		!runs ||
+		!theme ||
+		unreadable === runs ||
+		(look.align !== undefined && !selectableCells)
+	)
 		return fallback;
 	const NativeText = SelectableTextView;
 	const startThread = selection?.startThread ?? null;
@@ -218,7 +193,7 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 			<Text
 				aria-hidden={true}
 				className={look.text}
-				style={{ opacity: 0 }}
+				style={look.tabular ? { opacity: 0, fontVariant: ["tabular-nums"] } : { opacity: 0 }}
 				onLayout={(event) => setTwinHeight(event.nativeEvent.layout.height)}
 			>
 				{runs.map((run, index) => (
@@ -235,7 +210,11 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 				commentTitle={startThread ? COMMENT : undefined}
 				actions={actions}
 				heading={look.heading !== undefined}
-				onTextHeight={(event) => setNativeHeight(event.nativeEvent.height)}
+				textAlign={look.align}
+				tabularNumbers={look.tabular}
+				selectAt={selectAt}
+				onTextSize={(event) => setNativeHeight(event.nativeEvent.height)}
+				onRunsError={() => setUnreadable(runs)}
 				onPressRun={(event) => {
 					const source = runs[event.nativeEvent.index]?.source;
 					const press = source === undefined ? null : text.runs[source]?.press;
@@ -248,7 +227,7 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 				onComment={(event) => {
 					if (!startThread) return;
 					const result = anchorFromSelection(
-						text,
+						blockSelectionText(text),
 						blocks.descriptions,
 						position,
 						event.nativeEvent,

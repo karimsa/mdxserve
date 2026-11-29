@@ -5,3 +5,8 @@ import type { CopyText } from "@mdxserve/ui/primitives/clipboard";
 export const copyText: CopyText = async (text) => {
 	await Clipboard.setStringAsync(text);
 };
+
+/** What the system clipboard holds as text (the gallery's selection check compares it with what was copied). */
+export function readText(): Promise<string> {
+	return Clipboard.getStringAsync();
+}

@@ -41,8 +41,10 @@ mdxserve serve -w <dir>
   gets `403 mdxserve refused this request`, which is its DNS rebinding defence. Behind a
   reverse proxy or a custom DNS name, add `--allow-host <name>` (repeatable).
   `--dangerous-allow-network` allows full permissions there, which lets anyone on that
-  network edit the documents. To reach the server from your own devices, use Tailscale
-  (step 5) and keep the default host.
+  network edit the documents. A network address serves plain HTTP: anyone on the network path
+  can read and change what is sent, so LAN mode is not recommended. To reach the server from
+  your own devices, use Tailscale (step 5), open its `https://` address, and keep the default
+  host.
 
 A foreground `mdxserve serve` stops when the shell that started it exits, and an agent's
 shell exits with its session. Without `oxmgr`, ask the user to run it in their own terminal.
