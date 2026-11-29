@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import { router } from "expo-router";
-import { Dimensions, Linking, StyleSheet } from "react-native";
+import { AppState, Dimensions, Linking, StyleSheet } from "react-native";
 import { Uniwind } from "uniwind";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { APP_ROUTES } from "./app-routes";
@@ -382,6 +382,58 @@ describe.each(["light", "dark"] as const)("Add a server (%s)", (theme) => {
 			).findByText(/No mdxserve server answered at http:\/\/mdxserve-5b0c7a4e.local:4040/),
 		).toBeOnTheScreen();
 		expect(await AsyncStorage.getItem(SERVERS_KEY)).toBeNull();
+	});
+
+	it.each(["inactive", "background"] as const)(
+		"keeps the found servers on screen while the app is %s and when it comes back",
+		async (away) => {
+			const appStates: Array<(status: string) => void> = [];
+			// AppState is a mock already: wrap its implementation and put it back after.
+			const listen = jest.mocked(AppState.addEventListener);
+			const original = listen.getMockImplementation();
+			listen.mockImplementation((event, listener) => {
+				appStates.push(listener as (status: string) => void);
+				return original?.(event, listener) ?? ({ remove: () => {} } as never);
+			});
+			mockAnswers.set(LAN, { kind: "ok", info: info(ID, "Studio iMac") });
+			await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+			await advertise({ name: "studio", txt: { v: "1", id: ID, lan: LAN } });
+			expect(await (await content()).findByText("Studio iMac")).toBeOnTheScreen();
+			const empty =
+				"No servers found yet. A server shows up here when it is running on the same Wi-Fi.";
+			await act(async () => {
+				for (const listener of appStates) listener(away);
+			});
+			await act(async () => {
+				jest.advanceTimersByTime(2000);
+			});
+			expect((await content()).getByText("Studio iMac")).toBeOnTheScreen();
+			expect((await content()).queryByText(empty)).toBeNull();
+			// The browse carries on under a system prompt or the app switcher; only the background stops it.
+			expect(mockBonjour.stops).toBe(away === "background" ? 1 : 0);
+			await act(async () => {
+				for (const listener of appStates) listener("active");
+			});
+			expect((await content()).getByText("Studio iMac")).toBeOnTheScreen();
+			expect((await content()).queryByText(empty)).toBeNull();
+			if (original) listen.mockImplementation(original);
+		},
+	);
+
+	it("still shows the empty state when a ready browse finds nothing after finding something", async () => {
+		mockAnswers.set(LAN, { kind: "ok", info: info(ID, "Studio iMac") });
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add" });
+		await act(async () => mockBonjour.emit("onState", { state: "browsing", message: "", code: 0 }));
+		await advertise({ name: "studio", txt: { v: "1", id: ID, lan: LAN } });
+		expect(await (await content()).findByText("Studio iMac")).toBeOnTheScreen();
+		await advertise();
+		expect(
+			await (
+				await content()
+			).findByText(
+				"No servers found yet. A server shows up here when it is running on the same Wi-Fi.",
+			),
+		).toBeOnTheScreen();
 	});
 
 	it("opens the address form from Add manually", async () => {
