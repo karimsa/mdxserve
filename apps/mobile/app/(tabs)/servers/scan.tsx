@@ -51,7 +51,7 @@ const SCANNING: Stage = { kind: "scanning", notice: undefined };
  */
 export default function ScanServer() {
 	const router = useRouter();
-	const { probe, servers, addConfirmed, markPaired } = useServers();
+	const { probe, servers, addConfirmed, addPaired } = useServers();
 	const queryClient = useQueryClient();
 	const [permission, requestPermission, getPermission] = useCameraPermissions();
 	// The camera runs only while this screen is the one on view: another tab keeps it mounted.
@@ -118,8 +118,7 @@ export default function ScanServer() {
 				closeRealtime(serverId);
 			},
 			forgetSession: (serverId) => serverSessions.forget(serverId),
-			addServer: addConfirmed,
-			markPaired,
+			addServer: addPaired,
 			endRemotely: endSessionAt,
 		});
 		if (outcome.kind === "failed") {

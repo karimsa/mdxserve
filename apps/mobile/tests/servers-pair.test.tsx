@@ -277,6 +277,21 @@ describe("a code saves a server only once the phone reached it (and redeemed it)
 		expect(mockEnded.count).toBe(1);
 	});
 
+	it("says nothing was added when the server list cannot be saved, and ends that pairing", async () => {
+		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => redeemed();
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/scan" });
+		await scan(buildPairUrl(TAILNET, CODE));
+		const pairButton = await screen.findByRole("button", { name: "Pair with box" });
+		jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("disk full"));
+		await fireEvent.press(pairButton);
+		expect(await screen.findByText(/disk full/)).toBeOnTheScreen();
+		expect(screen.queryByText("Paired with box")).toBeNull();
+		expect(await savedServers()).toEqual([]);
+		expect(keychain()?.size ?? 0).toBe(0);
+		expect(mockEnded.count).toBe(1);
+	});
+
 	it("ends the session a different server gave, and saves nothing", async () => {
 		mockAnswers.set(TAILNET, { kind: "ok", info: info() });
 		mockRedeem.answer = async () => ({

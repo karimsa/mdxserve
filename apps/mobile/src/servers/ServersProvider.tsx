@@ -48,11 +48,11 @@ interface ServersApi {
 	addByAddress(input: string): Promise<AddResult>;
 	/** Save a found server the reader tapped Add on, once `checkCandidate` confirmed it (I1). */
 	addConfirmed(check: ConfirmedCandidate): AddResult;
+	/** Save a server just paired with, marked paired, once the list is written to storage. */
+	addPaired(check: ConfirmedCandidate): Promise<AddResult>;
 	rename(id: string, label: string): void;
 	/** Remove the server, and end and forget this phone's session with it. */
 	remove(id: string): void;
-	/** Note that this phone just paired with the server `id`. */
-	markPaired(id: string): void;
 	recordReached(info: ServerInfo, origin: string): void;
 }
 
@@ -121,11 +121,13 @@ export function ServersProvider({
 		};
 	}, [storage]);
 
+	/** Apply a change and queue its write; the promise says why the write failed, if it did. */
 	const change = useCallback(
-		(next: (current: KnownServer[]) => KnownServer[]) => {
+		(next: (current: KnownServer[]) => KnownServer[]): Promise<string | undefined> => {
 			latest.current = next(latest.current);
 			setServers(latest.current);
 			setPendingWrites((count) => count + 1);
+			let failure: string | undefined;
 			writing.current = writing.current.then(() => {
 				const list = latest.current;
 				return saveServers(storage, list)
@@ -143,11 +145,13 @@ export function ServersProvider({
 								setServers(saved.current);
 								setRevertCount((count) => count + 1);
 							}
-							setProblem(`The change was not saved on this device: ${String(error)}`);
+							failure = `The change was not saved on this device: ${String(error)}`;
+							setProblem(failure);
 						},
 					)
 					.finally(() => setPendingWrites((count) => count - 1));
 			});
+			return writing.current.then(() => failure);
 		},
 		[storage],
 	);
@@ -160,7 +164,28 @@ export function ServersProvider({
 				return { kind: "error", message: "The saved servers are still being read. Try again." };
 			}
 			const known = latest.current.some((server) => server.id === check.info.id);
-			change((current) => addServer(current, check.info, check.answered, new Date()));
+			void change((current) => addServer(current, check.info, check.answered, new Date()));
+			const server = latest.current.find((candidate) => candidate.id === check.info.id);
+			if (!server) return { kind: "error", message: "The server was not added." };
+			return { kind: known ? "merged" : "added", server };
+		},
+		[change],
+	);
+
+	const addPaired = useCallback(
+		async (check: ConfirmedCandidate): Promise<AddResult> => {
+			if (!hasLoaded.current) {
+				return { kind: "error", message: "The saved servers are still being read. Try again." };
+			}
+			const known = latest.current.some((server) => server.id === check.info.id);
+			const failure = await change((current) =>
+				markPairedIn(
+					addServer(current, check.info, check.answered, new Date()),
+					check.info.id,
+					new Date(),
+				),
+			);
+			if (failure !== undefined) return { kind: "error", message: failure };
 			const server = latest.current.find((candidate) => candidate.id === check.info.id);
 			if (!server) return { kind: "error", message: "The server was not added." };
 			return { kind: known ? "merged" : "added", server };
@@ -198,15 +223,15 @@ export function ServersProvider({
 			probe,
 			addByAddress,
 			addConfirmed,
-			rename: (id, label) => change((current) => renameServer(current, id, label)),
+			addPaired,
+			rename: (id, label) => void change((current) => renameServer(current, id, label)),
 			remove: (id) => {
 				const server = latest.current.find((candidate) => candidate.id === id);
-				change((current) => removeServer(current, id));
+				void change((current) => removeServer(current, id));
 				if (server) void endSessionWith(server);
 			},
-			markPaired: (id) => change((current) => markPairedIn(current, id, new Date())),
 			recordReached: (info, origin) =>
-				change((current) => recordReachedIn(current, info, origin, new Date())),
+				void change((current) => recordReachedIn(current, info, origin, new Date())),
 		}),
 		[
 			loaded,
@@ -217,6 +242,7 @@ export function ServersProvider({
 			probe,
 			addByAddress,
 			addConfirmed,
+			addPaired,
 			change,
 		],
 	);
