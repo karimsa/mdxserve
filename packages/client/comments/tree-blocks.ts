@@ -1,6 +1,13 @@
+import { tableModelsOf } from "@mdxserve/shared/cell-anchor";
 import { indexDocument, type TabStep } from "../document/document-index";
 import type { BlockNode, DocumentTree, InlineNode } from "../document/tree-types";
-import { headingKey, normalizeText, type BlockDescription, type ResolveIndex } from "./anchor";
+import {
+	headingKey,
+	normalizeText,
+	type BlockDescription,
+	type ResolveIndex,
+	type ResolveTable,
+} from "./anchor";
 
 /*
  * The web client finds a comment's text by reading the DOM (apps/web/src/comments/dom.ts): a
@@ -28,8 +35,18 @@ interface TreeBlock {
 	tabSteps: readonly TabStep[];
 }
 
+/** A table of the document: what cell anchors are found in, and where its list row is. */
+interface TreeTable extends ResolveTable {
+	/** The node whose list row draws the table, as `TreeBlock.container`. */
+	container: object;
+	/** The tabs to select, outermost first, for the table to be visible. */
+	tabSteps: readonly TabStep[];
+}
+
 export interface TreeBlocks {
 	blocks: readonly TreeBlock[];
+	/** Every Markdown table and `DataTable` the walk reached, in document order. */
+	tables: readonly TreeTable[];
 	/** The shape `resolveAnchor` takes. */
 	index: ResolveIndex;
 	/** The shape `captureAnchor` takes. */
@@ -61,6 +78,7 @@ function isParagraph(node: AnyNode): node is Extract<BlockNode, { type: "paragra
 export function collectTreeBlocks(tree: DocumentTree): TreeBlocks {
 	const footnoteNumbers = indexDocument(tree).footnoteNumbers;
 	const blocks: TreeBlock[] = [];
+	const tables: TreeTable[] = [];
 	const headings: Array<{ key: string; block: number }> = [];
 	const positions = new Map<object, number>();
 
@@ -142,6 +160,25 @@ export function collectTreeBlocks(tree: DocumentTree): TreeBlocks {
 		});
 	}
 
+	/** The table's model, when it has one (a DataTable with props it cannot read has none). */
+	function addTable(
+		node: AnyNode,
+		cells: ReadonlyMap<string, number>,
+		container: object,
+		walk: Walk,
+	): void {
+		const [model] = tableModelsOf({ children: [node] });
+		if (!model) return;
+		tables.push({
+			model,
+			block: blocks.length,
+			cells,
+			heading: walk.section === -1 ? null : headings[walk.section].key,
+			container,
+			tabSteps: walk.tabSteps,
+		});
+	}
+
 	function visitAll(nodes: readonly AnyNode[], walk: Walk): Walk {
 		let current = walk;
 		for (const node of nodes) current = visit(node, current);
@@ -201,11 +238,21 @@ export function collectTreeBlocks(tree: DocumentTree): TreeBlocks {
 					walk,
 				});
 				return walk;
-			case "table":
-				for (const cell of node.head) emit("cell", cell, cell, container, inside);
-				for (const row of node.rows)
-					for (const cell of row) emit("cell", cell, cell, container, inside);
+			case "table": {
+				const cells = new Map<string, number>();
+				addTable(node, cells, container, walk);
+				node.head.forEach((cell, column) => {
+					cells.set(`-1:${column}`, blocks.length);
+					emit("cell", cell, cell, container, inside);
+				});
+				node.rows.forEach((row, index) =>
+					row.forEach((cell, column) => {
+						if (column < node.head.length) cells.set(`${index}:${column}`, blocks.length);
+						emit("cell", cell, cell, container, inside);
+					}),
+				);
 				return walk;
+			}
 			case "tabs": {
 				let current = inside;
 				for (const tab of node.tabs)
@@ -216,6 +263,8 @@ export function collectTreeBlocks(tree: DocumentTree): TreeBlocks {
 				return carry(current);
 			}
 			case "component":
+				// A DataTable's cells are props: no block, so no text anchor, is ever in one.
+				if (node.name === "DataTable") addTable(node, new Map(), container, walk);
 				return carry(visitAll(node.children, inside));
 			case "element": {
 				const [only] = node.children;
@@ -247,9 +296,11 @@ export function collectTreeBlocks(tree: DocumentTree): TreeBlocks {
 
 	return {
 		blocks,
+		tables,
 		index: {
 			headings,
 			blocks: blocks.map((block) => ({ text: block.text, section: block.section })),
+			tables,
 		},
 		descriptions: blocks.map((block) => ({
 			heading: block.section === -1 ? null : headings[block.section].key,

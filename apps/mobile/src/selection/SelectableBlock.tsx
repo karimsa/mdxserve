@@ -36,6 +36,11 @@ export interface DocumentSelection {
 	/** Opens a new thread on the selected text; null where the reader may not write (a restricted server). */
 	startThread: ((anchor: AnchorFields) => void) | null;
 	/**
+	 * Whether the server stores table cell anchors (`getServerInfo().cellAnchors >= 1`): a table
+	 * cell's Comment then anchors on its row and column. Absent is false.
+	 */
+	cellAnchors?: boolean;
+	/**
 	 * Told each block's two heights, for the gallery's selection check: the `Text` layout's (a code
 	 * block's computed height) and the native text's, and a code block's native width.
 	 */

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	resolutionPosition,
-	resolveAnchor,
 	type AnchorFields,
 	type Resolution,
 } from "@mdxserve/client/comments/anchor";
+import { cellLabel, cellUpgrade, resolveThread } from "@mdxserve/client/comments/cells";
 import { replyDraftOf, withReplyDraft, type ReplyDrafts } from "@mdxserve/client/comments/drafts";
 import { marksOf, type TextMark } from "@mdxserve/client/comments/marks";
 import {
@@ -44,18 +44,28 @@ function sameIds(left: readonly string[], right: readonly string[]): boolean {
 	return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
+/** A cell's key in the store: its table's id, its row in the data ("head" for the header), its column. */
+function cellKey(table: string, row: number | null, column: number): string {
+	return JSON.stringify([table, row ?? "head", column]);
+}
+
 function createStore(handlers: {
 	current: { pressMark(ids: readonly string[]): void; pressRow(row: number): void };
 }) {
 	const listeners = new Set<() => void>();
 	let marks = new Map<object, readonly TextMark[]>();
 	let rows = new Map<number, readonly string[]>();
+	let cells = new Map<string, readonly string[]>();
 	let active: string | null = null;
 	const notify = () => {
 		for (const listener of [...listeners]) listener();
 	};
 	const store: CommentsStore & {
-		update(next: Map<object, TextMark[]>, nextRows: Map<number, string[]>): void;
+		update(
+			next: Map<object, TextMark[]>,
+			nextRows: Map<number, string[]>,
+			nextCells: Map<string, string[]>,
+		): void;
 		setActive(id: string | null): void;
 	} = {
 		subscribe(listener) {
@@ -63,11 +73,12 @@ function createStore(handlers: {
 			return () => listeners.delete(listener);
 		},
 		marksOf: (source) => marks.get(source),
+		cellThreads: (table, row, column) => cells.get(cellKey(table, row, column)),
 		activeThread: () => active,
 		pressMark: (ids) => handlers.current.pressMark(ids),
 		rowThreads: (row) => rows.get(row),
 		pressRow: (row) => handlers.current.pressRow(row),
-		update(next, nextRows) {
+		update(next, nextRows, nextCells) {
 			// An unchanged node keeps its array, so its text does not redraw.
 			const kept = new Map<object, readonly TextMark[]>();
 			for (const [source, list] of next) {
@@ -79,8 +90,14 @@ function createStore(handlers: {
 				const previous = rows.get(row);
 				keptRows.set(row, previous && sameIds(previous, ids) ? previous : ids);
 			}
+			const keptCells = new Map<string, readonly string[]>();
+			for (const [cell, ids] of nextCells) {
+				const previous = cells.get(cell);
+				keptCells.set(cell, previous && sameIds(previous, ids) ? previous : ids);
+			}
 			marks = kept;
 			rows = keptRows;
+			cells = keptCells;
 			notify();
 		},
 		setActive(id) {
@@ -100,6 +117,11 @@ interface Place {
 
 function placeOf(resolution: Resolution, blocks: TreeBlocks, rows: DocumentRows): Place | null {
 	if (resolution.state === "detached") return null;
+	if (resolution.state === "cell" || resolution.state === "table") {
+		const table = blocks.tables.find((candidate) => candidate.model.id === resolution.table);
+		const row = table ? rows.rowOfNode.get(table.container) : undefined;
+		return row === undefined || !table ? null : { row, tabSteps: table.tabSteps };
+	}
 	if (resolution.block === -1) return { row: 0, tabSteps: [] };
 	const block = blocks.blocks[resolution.block];
 	const row = block ? rows.rowOfNode.get(block.container) : undefined;
@@ -125,6 +147,13 @@ export interface CommentsModel {
 	grouped: GroupedThreads;
 	/** Where each open thread's anchor was found. */
 	resolutions: ReadonlyMap<string, Resolution>;
+	/** Which table cell a thread is on ("Search · Monthly cost"), or null. */
+	cellLabelOf(thread: CommentThread): string | null;
+	/**
+	 * The cell anchor to send with a write to a thread anchored by text that was found on a
+	 * table cell, so it is found by row and column from then on; undefined otherwise.
+	 */
+	upgradeOf(thread: CommentThread): ReturnType<typeof cellUpgrade>;
 	store: CommentsStore;
 	open: boolean;
 	setOpen(open: boolean): void;
@@ -266,7 +295,7 @@ export function useCommentsModel({
 		const found = new Map<string, Resolution>();
 		if (!blocks) return found;
 		for (const thread of threads)
-			if (!thread.resolved) found.set(thread.id, resolveAnchor(thread.anchor, blocks.index));
+			if (!thread.resolved) found.set(thread.id, resolveThread(thread.anchor, blocks.index));
 		return found;
 	}, [blocks, threads]);
 	const grouped = useMemo(
@@ -280,6 +309,15 @@ export function useCommentsModel({
 	// Every open thread's marks, and the open threads each row holds, in document order.
 	useEffect(() => {
 		const rowThreads = new Map<number, string[]>();
+		const cellThreads = new Map<string, string[]>();
+		for (const thread of grouped.open) {
+			const resolution = resolutions.get(thread.id);
+			if (resolution?.state !== "cell") continue;
+			const key = cellKey(resolution.table, resolution.row, resolution.column);
+			const list = cellThreads.get(key);
+			if (list) list.push(thread.id);
+			else cellThreads.set(key, [thread.id]);
+		}
 		if (blocks && rows)
 			for (const thread of grouped.open) {
 				const resolution = resolutions.get(thread.id);
@@ -290,7 +328,7 @@ export function useCommentsModel({
 				if (list) list.push(thread.id);
 				else rowThreads.set(place.row, [thread.id]);
 			}
-		store.update(blocks ? marksOf(blocks, resolutions) : new Map(), rowThreads);
+		store.update(blocks ? marksOf(blocks, resolutions) : new Map(), rowThreads, cellThreads);
 	}, [store, blocks, rows, resolutions, grouped]);
 
 	useEffect(() => store.setActive(activeId), [store, activeId]);
@@ -306,7 +344,7 @@ export function useCommentsModel({
 			const thread = threads.find((candidate) => candidate.id === id);
 			if (!thread || !blocks || !rows) return;
 			// A resolved thread is not resolved against the document until the reader chooses it.
-			const resolution = resolutions.get(id) ?? resolveAnchor(thread.anchor, blocks.index);
+			const resolution = resolutions.get(id) ?? resolveThread(thread.anchor, blocks.index);
 			const place = placeOf(resolution, blocks, rows);
 			if (place) revealRow(place.row, place.tabSteps);
 		},
@@ -334,6 +372,23 @@ export function useCommentsModel({
 		},
 		[resolutions, store],
 	);
+	// A resolved thread is found in the document only when it is asked about.
+	const resolutionOf = useCallback(
+		(thread: CommentThread) =>
+			resolutions.get(thread.id) ??
+			(blocks ? resolveThread(thread.anchor, blocks.index) : undefined),
+		[resolutions, blocks],
+	);
+	const cellLabelOf = useCallback(
+		(thread: CommentThread) =>
+			cellLabel(thread.anchor, resolutionOf(thread), blocks?.index ?? null),
+		[resolutionOf, blocks],
+	);
+	const upgradeOf = useCallback(
+		(thread: CommentThread) =>
+			blocks ? cellUpgrade(thread.anchor, resolutionOf(thread), blocks.index) : undefined,
+		[resolutionOf, blocks],
+	);
 	handlers.current = {
 		pressMark: showOneOf,
 		pressRow: (row) => showOneOf(store.rowThreads(row) ?? EMPTY),
@@ -344,6 +399,8 @@ export function useCommentsModel({
 		blocks,
 		grouped,
 		resolutions,
+		cellLabelOf,
+		upgradeOf,
 		store,
 		open,
 		setOpen: setPanelOpen,

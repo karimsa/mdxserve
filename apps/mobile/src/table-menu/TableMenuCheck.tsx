@@ -1,12 +1,17 @@
-import { useContext, useMemo, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
-import type { DocumentTree, InlineNode, TreeNode } from "@mdxserve/client/document/tree-types";
-import DataTable from "@mdxserve/ui/builtins/DataTable";
+import type {
+	BlockNode,
+	DocumentTree,
+	InlineNode,
+	TreeNode,
+} from "@mdxserve/client/document/tree-types";
 import { cellMenuItems, CellMenuContext } from "@mdxserve/ui/data-table/cell-menu";
 import type { Column, Row } from "@mdxserve/ui/data-table/model";
 import { TableNumbersContext, type TableNumbers } from "@mdxserve/ui/data-table/number-display";
+import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { contextMenuFormat, ContextMenuView } from "../../modules/context-menu";
@@ -100,6 +105,15 @@ const ROWS: Row[] = [
 	{ name: "Delta", count: 7, price: -3, share: 0.123456789012345, time: 90000, size: null },
 ];
 
+/** The builtin as the document tree holds it, so a Comment on it anchors on its row and column. */
+const BUILTIN = {
+	type: "component",
+	id: "table-menu-builtin",
+	name: "DataTable",
+	props: { rowKey: "name", caption: "Builtin, every column type", columns: COLUMNS, data: ROWS },
+	children: [],
+} as unknown as BlockNode;
+
 /**
  * What a touch and hold on each builtin column's first cell offers, as the menu lists it, with
  * the reader's Tables settings (`numbers`): the text is rounded as the cell is, and a duration or
@@ -112,57 +126,94 @@ function menuSummary(numbers: TableNumbers): string {
 	}).join("\n");
 }
 
+/** The thread the check puts on a cell: the builtin's Delta price, and the Markdown Time header. */
+const CHECK_THREADS = ["check-thread"];
+
+/**
+ * A comment store with one thread on two cells, which a tap on either makes active or not, so
+ * both highlight colours can be seen.
+ */
+function useCheckMarks(): CommentMarks {
+	const listeners = useRef(new Set<() => void>());
+	const active = useRef<string | null>(null);
+	const [store] = useState<CommentMarks>(() => ({
+		subscribe(listener) {
+			listeners.current.add(listener);
+			return () => listeners.current.delete(listener);
+		},
+		marksOf: () => undefined,
+		cellThreads: (table, row, column) =>
+			(table === "table-menu-builtin" && row === 1 && column === 2) ||
+			(table === "table-menu-markdown" && row === null && column === 3)
+				? CHECK_THREADS
+				: undefined,
+		activeThread: () => active.current,
+		pressMark() {
+			active.current = active.current === null ? CHECK_THREADS[0] : null;
+			for (const listener of [...listeners.current]) listener();
+		},
+	}));
+	return store;
+}
+
 /**
  * The table half of the gallery's selection check: a Markdown table and a `DataTable` builtin
- * with every column type, each cell with its menu; what each column's menu offers, as text; and
- * the anchor the last Comment made. Choosing Comment here makes no thread.
+ * with every column type, each cell with its menu; what each column's menu offers, as text; a
+ * thread on two cells, drawn in the highlight's colour; and the anchor the last Comment made, on
+ * the cell's row and column. Choosing Comment here makes no thread.
  */
 export function TableMenuCheck() {
 	const [anchor, setAnchor] = useState<AnchorFields | null>(null);
 	const numbers = useContext(TableNumbersContext);
+	const marks = useCheckMarks();
 	const selection = useMemo<DocumentSelection>(
-		() => ({ blocks: collectTreeBlocks(MARKDOWN), startThread: setAnchor }),
+		() => ({
+			blocks: collectTreeBlocks({ ...MARKDOWN, children: [...MARKDOWN.children, BUILTIN] }),
+			startThread: setAnchor,
+			cellAnchors: true,
+		}),
 		[],
 	);
 	return (
-		<DocumentSelectionContext value={selection}>
-			<CellMenuContext value={CellMenu}>
-				<Text size="sm" tone="muted" testID="table-menu-check-kind">
-					{ContextMenuView
-						? `Touch and hold a cell: the system menu lifts it (this build has the ContextMenu module, menu format ${contextMenuFormat}: ${contextMenuFormat === 2 ? "a header's Change unit is a submenu" : "no submenus, so a header lists its units in the menu itself"}).`
-						: "Long press a cell: its menu opens as an action sheet (this app has no ContextMenu module; the development build lifts the cell instead)."}
-				</Text>
-				<View>
-					<NodeList nodes={MARKDOWN.children as TreeNode[]} />
-				</View>
-				<DataTable
-					id="table-menu-builtin"
-					rowKey="name"
-					caption="Builtin, every column type"
-					columns={COLUMNS}
-					data={ROWS}
-				/>
-				<Text size="sm" tone="muted" testID="table-menu-check-rounding">
-					{numbers.round
-						? `Settings > Tables rounds to ${numbers.places} places: the cells and Copy text are rounded, and a duration or size offers only the units it is something in at ${numbers.places} places (at 2: 1500 ms offers ms, s and m).`
-						: "Settings > Tables has rounding off: every digit shows, and units are offered when they are something at 2 places."}
-				</Text>
-				<Text size="sm" tone="muted" testID="table-menu-check-units">
-					Time and Size show in the largest unit, up to the one their biggest value is at least one
-					of, in which no value reads 0 at those places: the Markdown table reads s and KB at 2
-					places, and ms and KB at 0. Touch and hold the Time or Size header and choose Change unit
-					to show the column in a unit of your own, or Automatic again; the choice stays on this
-					device.
-				</Text>
-				<Text size="sm" testID="table-menu-check-items">
-					{menuSummary(numbers)}
-				</Text>
-				<Text size="sm" testID="table-menu-check-anchor">
-					{anchor
-						? `Last Comment on a cell: heading ${JSON.stringify(anchor.heading)}, block ${JSON.stringify(anchor.block)}, quote ${JSON.stringify(anchor.quote)}`
-						: "Touch and hold a Markdown cell or header and choose Comment: the anchor it would store shows here."}
-				</Text>
-			</CellMenuContext>
-		</DocumentSelectionContext>
+		<CommentMarksContext value={marks}>
+			<DocumentSelectionContext value={selection}>
+				<CellMenuContext value={CellMenu}>
+					<Text size="sm" tone="muted" testID="table-menu-check-kind">
+						{ContextMenuView
+							? `Touch and hold a cell: the system menu lifts it (this build has the ContextMenu module, menu format ${contextMenuFormat}: ${contextMenuFormat === 2 ? "a header's Change unit is a submenu" : "no submenus, so a header lists its units in the menu itself"}).`
+							: "Long press a cell: its menu opens as an action sheet (this app has no ContextMenu module; the development build lifts the cell instead)."}
+					</Text>
+					<View>
+						<NodeList nodes={MARKDOWN.children as TreeNode[]} />
+					</View>
+					<NodeList nodes={[BUILTIN]} />
+					<Text size="sm" tone="muted" testID="table-menu-check-rounding">
+						{numbers.round
+							? `Settings > Tables rounds to ${numbers.places} places: the cells and Copy text are rounded, and a duration or size offers only the units it is something in at ${numbers.places} places (at 2: 1500 ms offers ms, s and m).`
+							: "Settings > Tables has rounding off: every digit shows, and units are offered when they are something at 2 places."}
+					</Text>
+					<Text size="sm" tone="muted" testID="table-menu-check-units">
+						Time and Size show in the largest unit, up to the one their biggest value is at least
+						one of, in which no value reads 0 at those places: the Markdown table reads s and KB at
+						2 places, and ms and KB at 0. Touch and hold the Time or Size header and choose Change
+						unit to show the column in a unit of your own, or Automatic again; the choice stays on
+						this device.
+					</Text>
+					<Text size="sm" testID="table-menu-check-items">
+						{menuSummary(numbers)}
+					</Text>
+					<Text size="sm" tone="muted" testID="table-menu-check-thread">
+						The builtin&apos;s Delta price and the Markdown Time header have a thread: both are
+						drawn in the highlight&apos;s colour, and a tap on the price switches them to the active
+						thread&apos;s colour and back. Their menus have Show comment.
+					</Text>
+					<Text size="sm" testID="table-menu-check-anchor">
+						{anchor
+							? `Last Comment on a cell: heading ${JSON.stringify(anchor.heading)}, quote ${JSON.stringify(anchor.quote)}, cell ${JSON.stringify(anchor.cell)}`
+							: "Touch and hold any cell with a value or a header and choose Comment: the anchor it would store shows here, with its table, row and column."}
+					</Text>
+				</CellMenuContext>
+			</DocumentSelectionContext>
+		</CommentMarksContext>
 	);
 }

@@ -1,17 +1,26 @@
-import { cloneElement, isValidElement, useContext, useMemo, useState } from "react";
+import {
+	cloneElement,
+	isValidElement,
+	useContext,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type ReactNode,
+} from "react";
 import { ActionSheetIOS, Linking, Platform, Pressable, processColor } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type {
 	CellMenuAction,
 	CellMenuItem,
 	CellMenuProps,
+	CellPlace,
 } from "@mdxserve/ui/data-table/cell-menu";
-import { CommentMarksContext } from "@mdxserve/ui/document/comment-marks";
+import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
 import { useDocumentEnvironment } from "@mdxserve/ui/document/environment";
 import { contextMenuFormat, ContextMenuView, type MenuItemSpec } from "../../modules/context-menu";
-import { useBlockMarks } from "../selection/block-marks";
 import { DocumentSelectionContext } from "../selection/SelectableBlock";
-import { wholeCellAnchor } from "./cell-anchor";
+import { cellCommentAnchor } from "./cell-anchor";
 
 /**
  * Each item with an id that says where it is: its index, and a submenu item's index within its
@@ -50,10 +59,38 @@ const sheetOption = (item: CellMenuItem) =>
 /** The rounding of a lifted cell, in points. */
 const CORNER_RADIUS = 8;
 
+const NO_SUBSCRIBE: CommentMarks["subscribe"] = () => () => {};
+const NO_THREADS: readonly string[] = [];
+
+/** The open threads on a cell and whether the active thread is one, changing only when they do. */
+function useCellThreads(marks: CommentMarks | null, cell: CellPlace) {
+	const last = useRef<{ ids: readonly string[]; active: boolean }>({
+		ids: NO_THREADS,
+		active: false,
+	});
+	return useSyncExternalStore(marks?.subscribe ?? NO_SUBSCRIBE, () => {
+		const ids = marks?.cellThreads(cell.table, cell.row, cell.column) ?? NO_THREADS;
+		const current = marks?.activeThread() ?? null;
+		const active = current !== null && ids.includes(current);
+		if (last.current.ids !== ids || last.current.active !== active) last.current = { ids, active };
+		return last.current;
+	});
+}
+
+/** The cell's box in the highlight's colour (the active thread's when it is one of them). */
+function tinted(children: ReactNode, threads: { ids: readonly string[]; active: boolean }) {
+	if (threads.ids.length === 0 || !isValidElement<{ className?: string }>(children))
+		return children;
+	const tint = threads.active ? "bg-comment-mark-active" : "bg-comment-mark";
+	return cloneElement(children, { className: `${children.props.className ?? ""} ${tint}` });
+}
+
 /**
  * A table cell's menu (the table's `CellMenuContext` in the app): the table's items (Copy text,
- * the value's other forms, links, the sort orders), then Show comment on a highlighted cell and Comment on a
- * Markdown cell the web anchors as shown, where the reader may write. In the development build a
+ * the value's other forms, links, the sort orders), then Show comment on a cell with threads and
+ * Comment where the reader may write and the cell takes one (`cellCommentAnchor`). A cell with
+ * open threads is drawn in the highlight's colour, and a tap on a body cell then opens its thread
+ * (a header's tap still sorts). In the development build a
  * touch and hold lifts the cell into the system context menu; elsewhere (Expo Go, an older
  * build) a long press shows the same items in an action sheet, a header's too (a tap still sorts
  * it), so a unit can be chosen there. A submenu (a header's Change unit) is the system's nested
@@ -61,7 +98,7 @@ const CORNER_RADIUS = 8;
  * place, and an action sheet opens a second sheet for it. VoiceOver gets every item that does
  * something as the cell's actions, a submenu's items among them.
  */
-export function CellMenu({ items, onAction, block, header, children }: CellMenuProps) {
+export function CellMenu({ items, onAction, cell, header, children }: CellMenuProps) {
 	const selection = useContext(DocumentSelectionContext);
 	const marks = useContext(CommentMarksContext);
 	const background = useResolveClassNames("bg-surface-card");
@@ -70,30 +107,30 @@ export function CellMenu({ items, onAction, block, header, children }: CellMenuP
 
 	const blocks = selection?.blocks ?? null;
 	const startThread = selection?.startThread ?? null;
-	const position = block && blocks ? blocks.positionOf(block) : undefined;
-	const sources = position === undefined ? undefined : blocks?.blocks[position]?.sources;
-	const blockMarks = useBlockMarks(marks, sources);
+	const cellAnchors = selection?.cellAnchors ?? false;
+	const threads = useCellThreads(marks, cell);
+	const { table, row, column, written } = cell;
+	const anchor = useMemo(
+		() =>
+			blocks && startThread
+				? cellCommentAnchor(blocks, { table, row, column, written }, cellAnchors)
+				: null,
+		[blocks, startThread, cellAnchors, table, row, column, written],
+	);
 	const all = useMemo<CellMenuItem[]>(() => {
-		const threadIds = [
-			...new Set(
-				[...blockMarks.marks.values()].flatMap((list) => (list ?? []).map((mark) => mark.threadId)),
-			),
-		];
 		const extra: CellMenuItem[] = [];
-		if (threadIds.length > 0)
+		if (threads.ids.length > 0)
 			extra.push({
-				title: threadIds.length === 1 ? "Show comment" : "Show comments",
+				title: threads.ids.length === 1 ? "Show comment" : "Show comments",
 				icon: "text.bubble.fill",
-				action: { kind: "show-comment", threadIds },
+				action: { kind: "show-comment", threadIds: threads.ids },
 			});
-		const anchor = block && blocks && startThread ? wholeCellAnchor(blocks, block) : null;
 		if (anchor) extra.push({ title: "Comment", icon: "text.bubble", action: { kind: "comment" } });
 		return items.length === 0 ? [] : [...items, ...extra];
-	}, [items, blockMarks, block, blocks, startThread]);
+	}, [items, threads, anchor]);
 
 	const run = (action: CellMenuAction) => {
 		if (action.kind === "comment") {
-			const anchor = block && blocks ? wholeCellAnchor(blocks, block) : null;
 			if (anchor) startThread?.(anchor);
 		} else if (action.kind === "show-comment") marks?.pressMark(action.threadIds);
 		else if (action.kind === "open") {
@@ -105,7 +142,11 @@ export function CellMenu({ items, onAction, block, header, children }: CellMenuP
 	const specs = useMemo(() => specsOf(all, contextMenuFormat === 2), [all]);
 	const byId = useMemo(() => new Map(withIds(all)), [all]);
 
-	if (all.length === 0) return children;
+	const box = tinted(children, threads);
+	if (all.length === 0) return box;
+	/** A body cell with threads opens one on a tap; a header's tap sorts. */
+	const showThreads =
+		!header && threads.ids.length > 0 ? () => marks?.pressMark(threads.ids) : undefined;
 	// The cell is one element to VoiceOver, read as its text (a header: as its sort button, which
 	// activating still sorts), with the menu's items as its actions.
 	const accessibility = {
@@ -148,11 +189,17 @@ export function CellMenu({ items, onAction, block, header, children }: CellMenuP
 				testID="cell-menu"
 				{...accessibility}
 			>
-				{children}
+				{showThreads ? (
+					<Pressable className="grow" onPress={showThreads} accessible={false}>
+						{box}
+					</Pressable>
+				) : (
+					box
+				)}
 			</NativeMenu>
 		);
 	}
-	if (Platform.OS !== "ios") return children;
+	if (Platform.OS !== "ios") return box;
 	// A sheet of `items`; a submenu's item opens a second sheet of its own items.
 	const sheet = (choices: readonly CellMenuItem[]) =>
 		ActionSheetIOS.showActionSheetWithOptions(
@@ -166,12 +213,12 @@ export function CellMenu({ items, onAction, block, header, children }: CellMenuP
 	const showSheet = () => sheet(all);
 	// A header is its own sort button: its tap still sorts, and a long press on it opens the sheet.
 	if (header)
-		return isValidElement<{ onLongPress?: () => void }>(children)
-			? cloneElement(children, { onLongPress: showSheet, ...accessibility })
-			: children;
+		return isValidElement<{ onLongPress?: () => void }>(box)
+			? cloneElement(box, { onLongPress: showSheet, ...accessibility })
+			: box;
 	return (
-		<Pressable testID="cell-menu" onLongPress={showSheet} {...accessibility}>
-			{children}
+		<Pressable testID="cell-menu" onPress={showThreads} onLongPress={showSheet} {...accessibility}>
+			{box}
 		</Pressable>
 	);
 }

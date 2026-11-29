@@ -39,11 +39,14 @@ function Message({
 	message,
 	threadId,
 	writer,
+	upgrade,
 }: {
 	message: CommentMessage;
 	threadId: string;
 	/** Set on the active thread: a person's message then offers Edit. */
 	writer: Writer | null;
+	/** The cell anchor an edit gives the thread (`CommentsModel.upgradeOf`). */
+	upgrade?: ReturnType<CommentsModel["upgradeOf"]>;
 }) {
 	const agent = message.author === "agent";
 	const age = relativeTime(message.createdAt);
@@ -60,7 +63,7 @@ function Message({
 		if (!writer || editing === null) return;
 		const submitted = editing;
 		const result = await writer.model.send(key, () =>
-			writer.actions.edit(threadId, message.id, submitted),
+			writer.actions.edit(threadId, message.id, submitted, upgrade),
 		);
 		if (!result) return;
 		if (result.kind === "failed") setError(result.message);
@@ -128,8 +131,11 @@ function Message({
 	);
 }
 
-/** The note under a thread whose text was not found where it was written (KA18). */
+/** The note under a thread whose text was not found where it was written (KA18), or whose cell changed. */
 function resolutionNote(resolution: Resolution | undefined): string | null {
+	if (resolution?.state === "cell" && resolution.changed)
+		return "This cell has changed since the comment was written.";
+	if (resolution?.state === "table") return "Original cell not found. Showing on the table.";
 	if (resolution?.state === "section") return "Original text not found. Showing on the section.";
 	if (resolution?.state === "detached") return "Original section not found.";
 	return null;
@@ -147,10 +153,13 @@ export function ThreadView({
 	focus,
 	onSelect,
 	writer,
+	cellLabel,
 	translucent = false,
 }: {
 	thread: CommentThread;
 	resolution: Resolution | undefined;
+	/** Which table cell the thread is on (`CommentsModel.cellLabelOf`), shown under its quote. */
+	cellLabel?: string | null;
 	active: boolean;
 	focus: boolean;
 	onSelect(): void;
@@ -168,12 +177,15 @@ export function ThreadView({
 	}, [focus]);
 	const note = resolutionNote(resolution);
 	const count = thread.messages.length;
+	// Which cell the thread is on: a value such as "120" alone says nothing.
+	const place = cellLabel ?? null;
+	const upgrade = writer?.model.upgradeOf(thread);
 
 	async function sendReply() {
 		if (!writer) return;
 		const submitted = replyDraftOf(writer.model.replyDrafts, thread.id);
 		const result = await writer.model.send(replyKey, () =>
-			writer.actions.reply(thread.id, submitted),
+			writer.actions.reply(thread.id, submitted, upgrade),
 		);
 		if (!result) return;
 		if (result.kind === "failed") {
@@ -187,19 +199,27 @@ export function ThreadView({
 	async function toggleResolved() {
 		if (!writer) return;
 		const result = await writer.model.send(resolveKey, () =>
-			writer.actions.setResolved(thread.id, !thread.resolved),
+			writer.actions.setResolved(thread.id, !thread.resolved, upgrade),
 		);
 		if (result) setResolveError(result.kind === "failed" ? result.message : null);
 	}
 	const quote = (
-		<Text size="sm" numberOfLines={1} className="text-text-heading">
-			<Text size="sm" className={active ? "bg-comment-mark-active" : "bg-comment-mark"}>
-				{thread.anchor.quote}
+		<View className="gap-0.5">
+			<Text size="sm" numberOfLines={1} className="text-text-heading">
+				<Text size="sm" className={active ? "bg-comment-mark-active" : "bg-comment-mark"}>
+					{thread.anchor.quote}
+				</Text>
 			</Text>
-		</Text>
+			{place ? (
+				<Text size="xs" tone="muted" numberOfLines={1}>
+					{place}
+				</Text>
+			) : null}
+		</View>
 	);
 	const replies = count - 1;
-	const label = `Thread on: ${thread.anchor.quote}, ${count} ${count === 1 ? "message" : "messages"}`;
+	const on = place ? `${thread.anchor.quote}, ${place}` : thread.anchor.quote;
+	const label = `Thread on: ${on}, ${count} ${count === 1 ? "message" : "messages"}`;
 
 	// In the list a thread is its quote, its first message and how many replies it has; choosing
 	// it shows every message, the resolve control, Edit and the reply field.
@@ -209,7 +229,7 @@ export function ThreadView({
 			<Pressable
 				ref={ref}
 				role="button"
-				accessibilityLabel={`Show in the document: ${thread.anchor.quote}`}
+				accessibilityLabel={`Show in the document: ${on}`}
 				accessibilityHint={label}
 				onPress={onSelect}
 				testID={`thread-${thread.id}`}
@@ -243,7 +263,7 @@ export function ThreadView({
 			<View className="flex-row items-center gap-2">
 				<Pressable
 					role="button"
-					accessibilityLabel={`Show in the document: ${thread.anchor.quote}`}
+					accessibilityLabel={`Show in the document: ${on}`}
 					accessibilityState={{ selected: true }}
 					onPress={onSelect}
 					hitSlop={{ top: 8, bottom: 8 }}
@@ -282,7 +302,13 @@ export function ThreadView({
 				</Text>
 			) : null}
 			{thread.messages.map((message) => (
-				<Message key={message.id} message={message} threadId={thread.id} writer={writer} />
+				<Message
+					key={message.id}
+					message={message}
+					threadId={thread.id}
+					writer={writer}
+					upgrade={upgrade}
+				/>
 			))}
 			{writer && !thread.resolved ? (
 				<CommentField

@@ -98,6 +98,7 @@ function marksFor(
 	return {
 		subscribe: () => () => {},
 		marksOf: (source) => marks.get(source),
+		cellThreads: () => undefined,
 		activeThread: () => active,
 		pressMark,
 	};
@@ -200,5 +201,32 @@ describe("the rows of the example documents", () => {
 			expect(blocks.length).toBeGreaterThan(5);
 			for (const block of blocks) expect(rows.rowOfNode.get(block.container)).toBeDefined();
 		}
+	});
+
+	it("draw every table a comment can sit on, with the rows and columns its model has", async () => {
+		let tables = 0;
+		for (const fixture of [markdownTour, builtins, readme]) {
+			const tree = (fixture as unknown as { document: DocumentTree }).document;
+			const rows = documentRows(tree);
+			const found = collectTreeBlocks(tree).tables;
+			for (const table of found) expect(rows.rowOfNode.get(table.container)).toBeDefined();
+			if (found.length === 0) continue;
+			tables += found.length;
+			await draw(tree, null);
+			for (const { model } of found) {
+				const hidden = { includeHiddenElements: true };
+				expect(screen.getAllByTestId(`data-table-${model.id}-row`, hidden)).toHaveLength(
+					model.rows.length,
+				);
+				expect(
+					screen.getByTestId(`data-table-${model.id}-header-${model.columns.length - 1}`, hidden),
+				).toBeTruthy();
+				expect(
+					screen.queryByTestId(`data-table-${model.id}-header-${model.columns.length}`, hidden),
+				).toBeNull();
+			}
+			await screen.unmount();
+		}
+		expect(tables).toBeGreaterThan(1);
 	});
 });

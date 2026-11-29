@@ -1,3 +1,5 @@
+import type { CellAnchor, TableModel } from "@mdxserve/shared/cell-anchor";
+
 /**
  * Pure anchor logic: no DOM types, so it runs under plain Node in tests.
  *
@@ -7,7 +9,6 @@
  * two copies agree.
  */
 
-/** @internal Exported for its tests. */
 export const MAX_ANCHOR_TEXT = 500;
 /** @internal Exported for its tests. */
 export const MAX_ANCHOR_HEADING = 300;
@@ -30,6 +31,8 @@ export interface AnchorFields {
 	heading: string | null;
 	block: string;
 	quote: string;
+	/** A table cell's anchor (`@mdxserve/shared/cell-anchor`); `block` and `quote` then hold its value. */
+	cell?: CellAnchor;
 }
 
 // ── offset mapping ──────────────────────────────────────────────────────────
@@ -160,17 +163,46 @@ interface ResolveHeading {
 	block: number;
 }
 
+/** A table of the document, as cell anchors are captured on and found in (`cells.ts`). */
+export interface ResolveTable {
+	model: TableModel;
+	/** The index of the first block at or after the table, for ordering. */
+	block: number;
+	/** The block of each cell that is one, by `"row:column"` (the header row is -1). */
+	cells: ReadonlyMap<string, number>;
+	/** `headingKey` of the table's section, or null before the first heading. */
+	heading: string | null;
+}
+
 export interface ResolveIndex {
 	headings: readonly ResolveHeading[];
 	blocks: readonly ResolveBlock[];
+	/** The document's tables, in document order; without them no anchor resolves to a cell. */
+	tables?: readonly ResolveTable[];
 }
 
-export type Resolution =
+/** Where a text anchor is: `resolveAnchor`'s answer. */
+export type TextResolution =
 	| { state: "exact"; block: number; start: number; end: number }
 	| { state: "block"; block: number }
 	/** `block` is the heading's block, or -1 for the top of the article. */
 	| { state: "section"; block: number }
 	| { state: "detached" };
+
+export type Resolution =
+	| TextResolution
+	/** On a table cell; `row` null is the column header, `table` the table's id. */
+	| {
+			state: "cell";
+			block: number;
+			table: string;
+			row: number | null;
+			column: number;
+			/** The cell's value is not the one the comment was written on. */
+			changed: boolean;
+	  }
+	/** The table was found and the cell was not. */
+	| { state: "table"; block: number; table: string };
 
 /** Where the thread sorts in the document: a block index, -1 for the top, Infinity when detached. */
 export function resolutionPosition(resolution: Resolution): number {
@@ -178,7 +210,7 @@ export function resolutionPosition(resolution: Resolution): number {
 }
 
 /** Finds the anchor in the document: exact, whole block, section heading, or detached. */
-export function resolveAnchor(anchor: AnchorFields, index: ResolveIndex): Resolution {
+export function resolveAnchor(anchor: AnchorFields, index: ResolveIndex): TextResolution {
 	const wantedBlock = normalizeText(anchor.block);
 	const wantedQuote = normalizeText(anchor.quote);
 	const sections: number[] = [];

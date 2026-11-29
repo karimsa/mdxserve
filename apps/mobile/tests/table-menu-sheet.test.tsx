@@ -12,6 +12,7 @@ import type {
 import { createMemoryBlockStorage } from "@mdxserve/ui/block-state/storage";
 import { BlockStateStorageContext } from "@mdxserve/ui/block-state/useBlockState";
 import { CellMenuContext } from "@mdxserve/ui/data-table/cell-menu";
+import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
 import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { ClipboardContext } from "@mdxserve/ui/primitives/clipboard";
@@ -103,6 +104,57 @@ describe("a table cell's menu without the ContextMenu module", () => {
 		]);
 		await act(async () => chooseDuration(3));
 		expect(copyText).toHaveBeenLastCalledWith("0.025 m");
+		sheet.mockRestore();
+	});
+
+	it("comments on a converted cell by its row and column, and a tap opens a cell's thread", async () => {
+		const sheet = jest
+			.spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+			.mockImplementation(() => {});
+		const startThread = jest.fn();
+		const pressMark = jest.fn();
+		const ids = ["thread"];
+		const marks: CommentMarks = {
+			subscribe: () => () => {},
+			marksOf: () => undefined,
+			cellThreads: (table, row, column) =>
+				table === "sheet" && row === 0 && column === 2 ? ids : undefined,
+			activeThread: () => null,
+			pressMark,
+		};
+		await render(
+			<BlockStateStorageContext value={createMemoryBlockStorage()}>
+				<DocumentEnvironmentProvider value={appDocumentEnvironment}>
+					<CommentMarksContext value={marks}>
+						<DocumentSelectionContext
+							value={{ blocks: collectTreeBlocks(TREE), startThread, cellAnchors: true }}
+						>
+							<CellMenuContext value={CellMenu}>
+								<NodeList nodes={TREE.children as TreeNode[]} />
+							</CellMenuContext>
+						</DocumentSelectionContext>
+					</CommentMarksContext>
+				</DocumentEnvironmentProvider>
+			</BlockStateStorageContext>,
+		);
+		const cells = screen.getAllByTestId("cell-menu", { includeHiddenElements: true });
+		await fireEvent(cells[2], "longPress");
+		const [options, choose] = sheet.mock.calls[0] as unknown as [
+			{ options: string[] },
+			(index: number) => void,
+		];
+		expect(options.options.slice(-3)).toEqual(["Show comment", "Comment", "Cancel"]);
+		await act(async () => choose(options.options.length - 2));
+		expect(startThread).toHaveBeenCalledWith(
+			expect.objectContaining({
+				quote: "1500ms",
+				cell: expect.objectContaining({ table: "sheet" }),
+			}),
+		);
+		await fireEvent.press(cells[2]);
+		expect(pressMark).toHaveBeenCalledWith(["thread"]);
+		await fireEvent.press(cells[1]);
+		expect(pressMark).toHaveBeenCalledTimes(1);
 		sheet.mockRestore();
 	});
 });

@@ -46,6 +46,8 @@ const knownServerSchema = z.object({
 	treeSchemaVersion: serverInfoSchema.shape.treeSchemaVersion,
 	/** The server's auth mode (`getServerInfo().auth`): `"jwt"` needs pairing. Absent is `"none"`. */
 	auth: serverInfoSchema.shape.auth,
+	/** The highest table cell anchor version the server stores (`getServerInfo().cellAnchors`); absent is none. */
+	cellAnchors: serverInfoSchema.shape.cellAnchors,
 	/**
 	 * When this phone last paired with it. A time only: the tokens are in the keychain (A1). Set
 	 * and no session in the keychain means the pairing ended ("Pair again at your computer").
@@ -128,6 +130,7 @@ export function addServer(
 		permissions: info.permissions,
 		treeSchemaVersion: info.treeSchemaVersion,
 		...(info.auth === undefined ? {} : { auth: info.auth }),
+		...(info.cellAnchors === undefined ? {} : { cellAnchors: info.cellAnchors }),
 		...(existing?.pairedAt === undefined ? {} : { pairedAt: existing.pairedAt }),
 		addedAt: existing?.addedAt ?? now.toISOString(),
 		addresses: existing?.addresses ?? [],
@@ -190,6 +193,7 @@ export function recordReached(
 		permissions: info.permissions,
 		treeSchemaVersion: info.treeSchemaVersion,
 		auth: info.auth,
+		cellAnchors: info.cellAnchors,
 		addresses: server.addresses.map((address) =>
 			address.url === url ? { ...address, lastOkAt: now.toISOString() } : address,
 		),

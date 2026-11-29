@@ -118,6 +118,7 @@ describe.each(["light", "dark"] as const)("a highlighted code block (%s)", (them
 		const marks: CommentMarks = {
 			subscribe: () => () => {},
 			marksOf: (source) => (source === node ? nodeMarks : undefined),
+			cellThreads: () => undefined,
 			activeThread: () => null,
 			pressMark,
 		};

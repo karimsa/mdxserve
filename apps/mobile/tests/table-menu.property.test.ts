@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import * as fc from "fast-check";
 import { captureAnchor, normalizeText, resolveAnchor } from "@mdxserve/client/comments/anchor";
+import { resolveThread } from "@mdxserve/client/comments/cells";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { DocumentTree, InlineNode } from "@mdxserve/client/document/tree-types";
 import { cellMenuItems } from "@mdxserve/ui/data-table/cell-menu";
@@ -16,13 +17,14 @@ import {
 	roundsToNonZero,
 	type TableNumbers,
 } from "@mdxserve/ui/data-table/number-display";
-import { wholeCellAnchor } from "../src/table-menu/cell-anchor";
+import { cellCommentAnchor } from "../src/table-menu/cell-anchor";
 
 /*
  * The menu of any cell is decided by its column and value: its first item copies exactly what
  * the table shows, and every other copy item is a form of the same value that reads back to it.
- * A comment on a whole Markdown cell, header or body, anchors as the web's selection of the
- * whole cell does, and resolves exactly.
+ * A comment on a whole Markdown cell, header or body, anchors on its row and column and is
+ * found on that cell; for an older server it anchors as the web's selection of the whole cell
+ * does, and resolves exactly.
  */
 
 /** Any Tables setting a reader can choose. */
@@ -173,17 +175,55 @@ function documentOf(head: InlineNode[][], rows: InlineNode[][][]): DocumentTree 
 	} as unknown as DocumentTree;
 }
 
+/** The cell a pick names: a header cell first, then the body cells row by row. */
+function cellAt(head: InlineNode[][], rows: InlineNode[][][], pick: number) {
+	const cells = [...head, ...rows.flat()];
+	const at = pick % cells.length;
+	const place =
+		at < head.length
+			? { row: null, column: at }
+			: {
+					row: Math.floor((at - head.length) / head.length),
+					column: (at - head.length) % head.length,
+				};
+	return { chosen: cells[at], place: { table: "t", ...place, written: true } };
+}
+
 describe("a comment on a whole Markdown cell", () => {
-	it("is the web's anchor for a selection of the whole cell, and resolves exactly", () => {
+	it("anchors on its row and column and is found on that cell, unchanged", () => {
 		fc.assert(
 			fc.property(table, fc.nat(), ({ head, rows }, pick) => {
 				const blocks = collectTreeBlocks(documentOf(head, rows));
-				const cells = [...head, ...rows.flat()];
-				const chosen = cells[pick % cells.length];
+				const { chosen, place } = cellAt(head, rows, pick);
+				const anchor = cellCommentAnchor(blocks, place, true);
+				const text = normalizeText(blocks.blocks[blocks.positionOf(chosen)!].nodes.join(""));
+				if (text === "") {
+					expect(anchor).toBeNull();
+					return;
+				}
+				expect(anchor?.cell).toBeDefined();
+				expect(anchor).toMatchObject({ heading: "§", quote: text.slice(0, 500).trimEnd() });
+				expect(resolveThread(anchor!, blocks.index)).toMatchObject({
+					state: "cell",
+					table: "t",
+					row: place.row,
+					column: place.column,
+					changed: false,
+				});
+			}),
+			{ numRuns: 300 },
+		);
+	});
+
+	it("is the web's anchor for a selection of the whole cell on an older server, and resolves exactly", () => {
+		fc.assert(
+			fc.property(table, fc.nat(), ({ head, rows }, pick) => {
+				const blocks = collectTreeBlocks(documentOf(head, rows));
+				const { chosen, place } = cellAt(head, rows, pick);
 				const position = blocks.positionOf(chosen);
 				expect(position).toBeDefined();
 				const block = blocks.blocks[position!];
-				const anchor = wholeCellAnchor(blocks, chosen);
+				const anchor = cellCommentAnchor(blocks, place, false);
 				const text = normalizeText(block.nodes.join(""));
 				if (text === "") {
 					expect(anchor).toBeNull();
@@ -206,6 +246,8 @@ describe("a comment on a whole Markdown cell", () => {
 				expect(blocks.blocks[resolution.block].text.slice(resolution.start, resolution.end)).toBe(
 					anchor!.quote,
 				);
+				// The app marks the whole cell it lands in.
+				expect(resolveThread(anchor!, blocks.index).state).toBe("cell");
 			}),
 			{ numRuns: 500 },
 		);

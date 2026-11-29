@@ -601,9 +601,10 @@ function DocumentReader({
 	// Selected text starts a thread, except on a restricted server, which takes no writes (KA14).
 	const { blocks: treeBlocks, startDraft } = model;
 	const restricted = server.permissions === "restricted";
+	const cellAnchors = (server.cellAnchors ?? 0) >= 1;
 	const selection = useMemo<DocumentSelection>(
-		() => ({ blocks: treeBlocks, startThread: restricted ? null : startDraft }),
-		[treeBlocks, restricted, startDraft],
+		() => ({ blocks: treeBlocks, startThread: restricted ? null : startDraft, cellAnchors }),
+		[treeBlocks, restricted, startDraft, cellAnchors],
 	);
 
 	const { refetch } = query;

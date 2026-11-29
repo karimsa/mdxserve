@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
 import type { CommentThread } from "@mdxserve/client/comments/threads";
+import type { CellAnchor } from "@mdxserve/shared/cell-anchor";
 import { createWriteQueue } from "@mdxserve/client/comments/write-queue";
 import { useServerClient, useServerQueryOptions } from "../servers/server-query";
 import type { KnownServer } from "../servers/store";
@@ -46,9 +47,23 @@ export interface CommentActions {
 	): Promise<
 		{ kind: "ok"; threads: CommentThread[]; threadId: string } | { kind: "failed"; message: string }
 	>;
-	reply(threadId: string, body: string): Promise<WriteResult>;
-	edit(threadId: string, messageId: string, body: string): Promise<WriteResult>;
-	setResolved(threadId: string, resolved: boolean): Promise<WriteResult>;
+	reply(threadId: string, body: string, upgrade?: CellUpgrade): Promise<WriteResult>;
+	edit(
+		threadId: string,
+		messageId: string,
+		body: string,
+		upgrade?: CellUpgrade,
+	): Promise<WriteResult>;
+	setResolved(threadId: string, resolved: boolean, upgrade?: CellUpgrade): Promise<WriteResult>;
+}
+
+/**
+ * The table cell a thread anchored by text was found on, sent with a write so the server stores
+ * it as the thread's cell anchor in the same change (`cellUpgrade`).
+ */
+interface CellUpgrade {
+	cell: CellAnchor;
+	value: string;
 }
 
 /**
@@ -106,6 +121,9 @@ export function useCommentActions(server: KnownServer, path: string): CommentAct
 				}
 			});
 		}
+		// A server without cell anchors would drop the upgrade unread; it is not sent there.
+		const upgradeOf = (upgrade: CellUpgrade | undefined) =>
+			upgrade && (server.cellAnchors ?? 0) >= 1 ? { upgrade } : {};
 		return {
 			addThread: async (anchor, body) => {
 				// The server names the thread it made; the list it returns may also hold threads
@@ -118,12 +136,23 @@ export function useCommentActions(server: KnownServer, path: string): CommentAct
 				});
 				return result.kind === "ok" ? { ...result, threadId } : result;
 			},
-			reply: (threadId, body) =>
-				write((client) => client.addCommentReply.mutate({ path, threadId, body })),
-			edit: (threadId, messageId, body) =>
-				write((client) => client.editComment.mutate({ path, threadId, messageId, body })),
-			setResolved: (threadId, resolved) =>
-				write((client) => client.setCommentThreadResolved.mutate({ path, threadId, resolved })),
+			reply: (threadId, body, upgrade) =>
+				write((client) =>
+					client.addCommentReply.mutate({ path, threadId, body, ...upgradeOf(upgrade) }),
+				),
+			edit: (threadId, messageId, body, upgrade) =>
+				write((client) =>
+					client.editComment.mutate({ path, threadId, messageId, body, ...upgradeOf(upgrade) }),
+				),
+			setResolved: (threadId, resolved, upgrade) =>
+				write((client) =>
+					client.setCommentThreadResolved.mutate({
+						path,
+						threadId,
+						resolved,
+						...upgradeOf(upgrade),
+					}),
+				),
 		};
 	}, [server, path, queryClient, clientOf]);
 }

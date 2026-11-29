@@ -119,6 +119,7 @@ export function CommentsList({
 				<ThreadView
 					thread={thread}
 					resolution={model.resolutions.get(thread.id)}
+					cellLabel={model.cellLabelOf(thread)}
 					active={thread.id === activeId}
 					focus={thread.id === focusRequest?.id}
 					onSelect={() => model.selectThread(thread.id)}
