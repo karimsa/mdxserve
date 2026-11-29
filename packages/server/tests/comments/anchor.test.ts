@@ -7,10 +7,9 @@ import remarkGfm from "remark-gfm";
 import {
 	anchorDiagnostics,
 	collectBlocks,
-	normalizeText,
 	resolveAnchorStatically,
 } from "../../src/comments/anchor.js";
-import type { CommentThread } from "../../src/comments/schema.js";
+import { normalizeText, type CommentThread } from "../../src/comments/schema.js";
 import { validateSource } from "../../src/validation/validate.js";
 import { builtinRegistry } from "../helpers/components.js";
 import { createMetadataPort } from "../helpers/metadata.js";
