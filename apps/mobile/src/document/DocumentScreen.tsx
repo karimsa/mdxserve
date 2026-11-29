@@ -1,4 +1,5 @@
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import { sessionHeadersFor } from "./asset-headers";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import {
@@ -572,10 +573,7 @@ function DocumentReader({
 		}
 		const assetUrl = (src: string) => assetUrlOn(origin, src);
 		// Only the server's own address gets its session, never another site's image (A2).
-		const assetHeaders = (url: string) =>
-			imageToken !== undefined && origin !== undefined && url.startsWith(`${origin}/`)
-				? { Authorization: `Bearer ${imageToken}` }
-				: undefined;
+		const assetHeaders = sessionHeadersFor(origin, imageToken);
 		return {
 			...appDocumentEnvironment,
 			components: SCREEN_COMPONENTS,
