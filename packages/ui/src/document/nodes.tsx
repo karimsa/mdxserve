@@ -1,4 +1,5 @@
 import { createContext, memo, useContext, type ComponentType, type ReactNode } from "react";
+import { Platform, View } from "react-native";
 import { STATEFUL_COMPONENTS } from "@mdxserve/shared/builtins";
 import type {
 	BlockNode,
@@ -367,14 +368,21 @@ function ImageView({ node }: { node: Extract<InlineNode, { type: "image" }> }) {
 	return <Picture src={assetUrl(node.src)} alt={node.alt} title={node.title} />;
 }
 
-/** A block builtin inside the document body gets an edit pencil of its own. */
+/**
+ * A block builtin inside the document body gets an edit pencil of its own. In the app it also
+ * gets the vertical margin a paragraph has (`my-2`), so two builtins one after the other (two
+ * callouts) never touch: the app has no stylesheet rule spacing the document's blocks, which
+ * the web's prose rules do there. A builtin inside a line of text gets none.
+ */
 function BlockEditWrapper({ id, children }: { id: string | null; children: ReactNode }) {
 	const scope = useContext(EditScopeContext);
 	const inline = useContext(InlineContext);
 	const { renderEditable } = useDocumentEnvironment();
+	const spaced =
+		!inline && Platform.OS !== "web" ? <View className="my-2">{children}</View> : children;
 	if (id === null || inline || scope === "nested" || !renderEditable)
-		return <Nested>{children}</Nested>;
-	return renderEditable({ id, kind: "block", children: <Nested>{children}</Nested> });
+		return <Nested>{spaced}</Nested>;
+	return renderEditable({ id, kind: "block", children: <Nested>{spaced}</Nested> });
 }
 
 function TabsView({ node }: { node: TabsNode }) {
