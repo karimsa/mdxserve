@@ -1,3 +1,65 @@
+v0.7.0
+
+What's new
+
+- feat(mobile): Open Add a server from the empty home screen when a server is found ([#143](https://github.com/karimsa/mdxserve/pull/143))
+
+- feat(mobile): Redesign Add a server with compact actions, one-line warnings and a Tailscale hint ([#144](https://github.com/karimsa/mdxserve/pull/144))
+
+- feat: Open a pairing link in the app from a phone ([#141](https://github.com/karimsa/mdxserve/pull/141))
+
+- feat(auth)!: Require pairing by default ([#145](https://github.com/karimsa/mdxserve/pull/145))
+
+- feat(mobile): Open on the logo lockup and spring the arrow away once the app is ready ([#149](https://github.com/karimsa/mdxserve/pull/149))
+
+- feat(mobile): Copy or comment on a whole table cell from a touch-and-hold menu ([#147](https://github.com/karimsa/mdxserve/pull/147))
+
+- feat: Round numbers in tables, with a Tables section in Settings ([#150](https://github.com/karimsa/mdxserve/pull/150))
+
+- feat(mobile): Confirm a pairing on a centred "Pair with <name>?" page ([#148](https://github.com/karimsa/mdxserve/pull/148))
+
+- feat: Show durations and sizes in a unit where no value reads 0 ([#151](https://github.com/karimsa/mdxserve/pull/151))
+
+- feat(mobile): Choose a duration or size column's unit from its header's menu ([#153](https://github.com/karimsa/mdxserve/pull/153))
+
+- feat(mobile): Connect Tailscale with a Paste button and the key's promises on one screen ([#154](https://github.com/karimsa/mdxserve/pull/154))
+
+- feat: Find table cell comments by row and column ([#155](https://github.com/karimsa/mdxserve/pull/155))
+
+- feat(mobile): Show a neutral network icon instead of Tailscale's logo on the Tailscale page ([#157](https://github.com/karimsa/mdxserve/pull/157))
+
+- feat(mobile): Ship the app for iPhone only, without the component gallery outside development builds ([#158](https://github.com/karimsa/mdxserve/pull/158))
+
+- feat!: Require rowKey on every DataTable for validate ([#156](https://github.com/karimsa/mdxserve/pull/156))
+
+- feat(mobile): Add a sample server from Add a server ([#166](https://github.com/karimsa/mdxserve/pull/166))
+
+- feat(mobile): Keep comments, ticks and deletions in the sample server on this phone ([#168](https://github.com/karimsa/mdxserve/pull/168))
+
+- feat(mobile): Spring charts to their new width when the window changes size ([#173](https://github.com/karimsa/mdxserve/pull/173))
+
+- feat(mobile): Comment on any table cell or column header ([#160](https://github.com/karimsa/mdxserve/pull/160))
+
+- feat(mobile): Move the developer checks into the sample server ([#169](https://github.com/karimsa/mdxserve/pull/169))
+
+- feat: Comment on any table cell or column header in the browser ([#164](https://github.com/karimsa/mdxserve/pull/164))
+
+- feat(mobile): Move the table menu check into the sample server's developer checks ([#175](https://github.com/karimsa/mdxserve/pull/175))
+
+- feat(mobile): Give the app the CLI's version number ([#174](https://github.com/karimsa/mdxserve/pull/174))
+
+Bug fixes
+
+- fix(mobile): Keep the found servers on screen when the app leaves the foreground ([#146](https://github.com/karimsa/mdxserve/pull/146))
+
+- fix(mobile): Round every button and field like the rest of the app ([#152](https://github.com/karimsa/mdxserve/pull/152))
+
+- fix(mobile): Move only the clock to the top while the comments sheet is at full height on a folded iPhone Duo ([#162](https://github.com/karimsa/mdxserve/pull/162))
+
+- fix(mobile): Space callouts and other block builtins like paragraphs ([#170](https://github.com/karimsa/mdxserve/pull/170))
+
+- fix: Shorten chart category labels to their column so they never overlap ([#171](https://github.com/karimsa/mdxserve/pull/171))
+
 v0.6.0
 
 What's new
