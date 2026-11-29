@@ -124,6 +124,7 @@ function marksFor(tree: DocumentTree, quotes: Record<string, string>, active: st
 	const store: CommentMarks = {
 		subscribe: () => () => {},
 		marksOf: (source) => marks.get(source),
+		cellThreads: () => undefined,
 		activeThread: () => active,
 		pressMark,
 	};

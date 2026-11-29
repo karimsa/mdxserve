@@ -180,6 +180,16 @@ describe("recordReached", () => {
 		const servers = addServer([], info(IDS[0]), typed([ORIGINS[0]]), NOW);
 		expect(recordReached(servers, info(IDS[1]), ORIGINS[0], NOW)).toEqual(servers);
 	});
+	it("keeps whether the server stores table cell anchors, as it last said", () => {
+		const servers = addServer([], info(IDS[0], { cellAnchors: 1 }), typed([ORIGINS[0]]), NOW);
+		expect(servers[0].cellAnchors).toBe(1);
+		// A server put back to a release from before them.
+		const older = recordReached(servers, info(IDS[0]), ORIGINS[0], NOW);
+		expect(older[0].cellAnchors).toBeUndefined();
+		expect(
+			recordReached(older, info(IDS[0], { cellAnchors: 1 }), ORIGINS[0], NOW)[0].cellAnchors,
+		).toBe(1);
+	});
 });
 
 describe("renameServer and removeServer", () => {

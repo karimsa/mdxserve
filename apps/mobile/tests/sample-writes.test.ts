@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
+import { captureAnchor } from "@mdxserve/client/comments/anchor";
+import { cellAnchorFields, cellUpgrade, resolveThread } from "@mdxserve/client/comments/cells";
+import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
+import type { DocumentTree } from "@mdxserve/client/document/tree-types";
 import { createLocalApiClient } from "@mdxserve/client/local-api";
 import { createSampleServer, sampleHandlers } from "../src/sample-server/controller";
 import { loadSampleData } from "../src/sample-server/data";
@@ -77,6 +81,70 @@ describe("comments on the sample server", () => {
 			table: "people",
 			column: { label: "Role", index: 1 },
 			row: { id: "Ada", index: 0 },
+		});
+	});
+
+	it("stores cell anchors the app captures from its tables, and finds them on their cells", async () => {
+		expect((await client.getServerInfo.query()).cellAnchors).toBe(1);
+		const { document } = await client.getDocument.query({ path: TABLES });
+		const blocks = collectTreeBlocks(document as DocumentTree);
+		const table = blocks.tables.find((candidate) =>
+			candidate.model.columns.some((column) => column.key),
+		);
+		if (!table) throw new Error("The sample has no DataTable");
+		const anchor = cellAnchorFields(table, 1, 1);
+		if (!anchor) throw new Error("No anchor for a sample cell");
+		const { threads, threadId } = await client.addCommentThread.mutate({
+			path: TABLES,
+			anchor,
+			body: "On a DataTable cell",
+		});
+		const stored = threads.find((thread) => thread.id === threadId)!;
+		expect(stored.anchor.cell).toEqual(anchor.cell);
+		expect(resolveThread(stored.anchor, blocks.index)).toMatchObject({
+			state: "cell",
+			table: table.model.id,
+			row: 1,
+			column: 1,
+			changed: false,
+		});
+	});
+
+	it("gives a thread anchored by text on a cell its cell anchor with an upgrade", async () => {
+		const { document } = await client.getDocument.query({ path: MARKDOWN });
+		const blocks = collectTreeBlocks(document as DocumentTree);
+		const [table] = blocks.tables;
+		if (!table) throw new Error("The sample has no Markdown table");
+		const position = table.cells.get("0:0")!;
+		const text = captureAnchor(blocks.descriptions, {
+			blockIndex: position,
+			start: { node: 0, offset: 0 },
+			end: null,
+		})!;
+		const added = await client.addCommentThread.mutate({
+			path: MARKDOWN,
+			anchor: text,
+			body: "Old",
+		});
+		const thread = added.threads.find((candidate) => candidate.id === added.threadId)!;
+		const upgrade = cellUpgrade(
+			thread.anchor,
+			resolveThread(thread.anchor, blocks.index),
+			blocks.index,
+		);
+		expect(upgrade).toBeDefined();
+		const { threads } = await client.addCommentReply.mutate({
+			path: MARKDOWN,
+			threadId: thread.id,
+			body: "Still true?",
+			upgrade,
+		});
+		const upgraded = threads.find((candidate) => candidate.id === thread.id)!;
+		expect(upgraded.anchor.cell).toEqual(upgrade!.cell);
+		expect(resolveThread(upgraded.anchor, blocks.index)).toMatchObject({
+			state: "cell",
+			row: 0,
+			column: 0,
 		});
 	});
 

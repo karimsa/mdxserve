@@ -295,13 +295,25 @@ export function headerMenuItems(
 	return items;
 }
 
+/** A cell of a table, as the document tree numbers it (`@mdxserve/shared/cell-anchor`). */
+export interface CellPlace {
+	table: string;
+	row: number | null;
+	column: number;
+	written: boolean;
+}
+
 export interface CellMenuProps {
 	/** The menu's items, as the table computed them. */
 	items: readonly CellMenuItem[];
 	/** Runs an item the table handles (copy, sort); the app opens links and comments itself. */
 	onAction: (action: CellMenuAction) => void;
-	/** A Markdown cell whose text the web anchors as shown: its inline nodes, the key of its block for Comment. */
-	block?: object;
+	/**
+	 * Which cell this is, for Comment and its highlight: the table's id, the row's index in the
+	 * table's data (null for the header), the column's index; `written` when the cell draws its
+	 * Markdown text as written (what a comment anchored by text takes, on an older server).
+	 */
+	cell: CellPlace;
 	/** A header cell: what VoiceOver calls it, and what activating it does (sort). */
 	header?: { label: string; onActivate: () => void };
 	/** The cell's box, which the menu lifts. */

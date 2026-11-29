@@ -56,8 +56,8 @@ function content(
 
 /**
  * The inline nodes a renderer's cell node draws, when it says (a Markdown cell's `CellText`
- * carries them as `block`): the cell menu reads its links from them, and the app anchors a
- * comment on the whole cell to them.
+ * carries them as `block`): the cell menu reads its links from them, and they say the cell is
+ * drawn as written.
  */
 function cellNodes(node: ReactNode): InlineNode[] | null {
 	if (!isValidElement<{ block?: unknown }>(node)) return null;
@@ -287,7 +287,7 @@ function TableGrid({
 										label,
 										onActivate: () => setState((previous) => cycleSort(previous, column.key)),
 									}}
-									block={headerNodes ?? undefined}
+									cell={{ table: id, row: null, column: index, written: headerNodes !== null }}
 									items={items}
 									onAction={(action) => perform(column.key, action)}
 								>
@@ -348,7 +348,7 @@ function TableGrid({
 											footnotes: footnotes.numbers,
 											display: numbers,
 										})}
-										block={nodes ?? undefined}
+										cell={{ table: id, row: index, column: columnIndex, written: nodes !== null }}
 										onAction={(action) => perform(column.key, action)}
 									>
 										{box}

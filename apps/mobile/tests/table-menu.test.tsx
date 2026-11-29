@@ -3,13 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { processColor, StyleSheet } from "react-native";
 import { Uniwind } from "uniwind";
 import "../src/global.css";
-import {
-	captureAnchor,
-	mapNormalizedRange,
-	resolveAnchor,
-	type AnchorFields,
-} from "@mdxserve/client/comments/anchor";
-import { marksOf } from "@mdxserve/client/comments/marks";
+import type { AnchorFields } from "@mdxserve/client/comments/anchor";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type {
 	BlockNode,
@@ -63,10 +57,10 @@ const TABLE: BlockNode = {
 
 const BUILTIN: BlockNode = {
 	type: "component",
-	id: null,
+	id: "prices",
 	name: "DataTable",
 	props: {
-		id: "prices",
+		rowKey: "item",
 		columns: [
 			{ key: "item", label: "Item", type: "text" },
 			{ key: "price", label: "Price", type: "currency", currency: "USD" },
@@ -131,20 +125,28 @@ async function choose(menu: Host, title: string) {
 	await act(async () => menu.props.onAction({ nativeEvent: { id } }));
 }
 
-function marksFor(tree: DocumentTree, quote: string) {
-	const blocks = collectTreeBlocks(tree);
-	const block = blocks.blocks.findIndex((candidate) => candidate.text === quote);
-	const range = mapNormalizedRange(blocks.blocks[block].nodes, 0, quote.length)!;
-	const anchor = captureAnchor(blocks.descriptions, { blockIndex: block, ...range })!;
-	const marks = marksOf(blocks, new Map([["thread", resolveAnchor(anchor, blocks.index)]]));
+/** A store with thread "thread" on one cell (`row` null: its header), active or not. */
+function threadOn(table: string, row: number | null, column: number, active = false) {
 	const pressMark = jest.fn();
+	const ids = ["thread"];
 	const store: CommentMarks = {
 		subscribe: () => () => {},
-		marksOf: (source) => marks.get(source),
-		activeThread: () => null,
+		marksOf: () => undefined,
+		cellThreads: (onTable, onRow, onColumn) =>
+			onTable === table && onRow === row && onColumn === column ? ids : undefined,
+		activeThread: () => (active ? "thread" : null),
 		pressMark,
 	};
 	return { store, pressMark };
+}
+
+/** The flattened style of the box of the table's cell at a shown row and column. */
+function boxStyle(table: string, shownRow: number, column: number) {
+	return StyleSheet.flatten(
+		screen.getByTestId(`data-table-${table}-cell-${shownRow}-${column}`, {
+			includeHiddenElements: true,
+		}).props.style,
+	);
 }
 
 async function draw(
@@ -153,10 +155,13 @@ async function draw(
 		menu = CellMenu,
 		startThread = jest.fn<(anchor: AnchorFields) => void>(),
 		marks = null,
+		cellAnchors = true,
 	}: {
 		menu?: typeof CellMenu | null;
 		startThread?: ((anchor: AnchorFields) => void) | null;
 		marks?: CommentMarks | null;
+		/** Whether the server stores cell anchors; false is a server from before them. */
+		cellAnchors?: boolean;
 	} = {},
 ) {
 	const copyText = jest.fn(async (_value: string) => {});
@@ -166,7 +171,9 @@ async function draw(
 			<BlockStateStorageContext value={createMemoryBlockStorage()}>
 				<DocumentEnvironmentProvider value={{ ...appDocumentEnvironment, openLink }}>
 					<CommentMarksContext value={marks}>
-						<DocumentSelectionContext value={{ blocks: collectTreeBlocks(tree), startThread }}>
+						<DocumentSelectionContext
+							value={{ blocks: collectTreeBlocks(tree), startThread, cellAnchors }}
+						>
 							<CellMenuContext value={menu}>
 								<NodeList nodes={tree.children as TreeNode[]} />
 							</CellMenuContext>
@@ -203,12 +210,13 @@ describe.each(["light", "dark"] as const)("a table cell's menu (%s)", (theme) =>
 			"Copy fraction: 0.125",
 			"Comment: ",
 		]);
-		// A converted duration shows text the tree has not got: Copy only, no Comment.
+		// A converted duration shows text the tree has not got; its comment is on the cell.
 		expect(titles(menuOf("1.5 s"))).toEqual([
 			"Copy text: 1.5 s",
 			"Copy milliseconds: 1500 ms",
 			"Copy seconds: 1.5 s",
 			"Copy minutes: 0.025 m",
+			"Comment: ",
 		]);
 		expect(titles(menuOf("Count"))).toEqual([
 			"Copy text: Count",
@@ -216,6 +224,22 @@ describe.each(["light", "dark"] as const)("a table cell's menu (%s)", (theme) =>
 			"Sort descending: ",
 			"Comment: ",
 		]);
+	});
+
+	it("draws a cell with a thread in the highlight's colour, the active one's in its own", async () => {
+		Uniwind.setTheme(theme);
+		await draw(documentOf(TABLE), { marks: threadOn("menu", 1, 0).store });
+		expect(boxStyle("menu", 1, 0).backgroundColor).toBe(variables["--comment-mark"]);
+		expect(boxStyle("menu", 0, 0).backgroundColor).toBeUndefined();
+		await draw(documentOf(TABLE, BUILTIN), { marks: threadOn("prices", 0, 1, true).store });
+		expect(boxStyle("prices", 0, 1).backgroundColor).toBe(variables["--comment-mark-active"]);
+		const header = screen.getByTestId("data-table-menu-header-2", { includeHiddenElements: true });
+		expect(StyleSheet.flatten(header.props.style).backgroundColor).toBeUndefined();
+		await draw(documentOf(TABLE), { marks: threadOn("menu", null, 2).store });
+		const tinted = screen.getByTestId("data-table-menu-header-2", { includeHiddenElements: true });
+		expect(StyleSheet.flatten(tinted.props.style).backgroundColor).toBe(
+			variables["--comment-mark"],
+		);
 	});
 });
 
@@ -263,8 +287,71 @@ describe("a table cell menu's actions", () => {
 		expect(openLink).toHaveBeenCalledWith("https://example.com/");
 	});
 
-	it("comments on the whole body cell and the whole header, as the web anchors them", async () => {
-		const { startThread } = await draw(documentOf(TABLE));
+	it("comments on a cell by its row and column, with its value as written", async () => {
+		const { startThread } = await draw(documentOf(TABLE, BUILTIN));
+		await choose(menuOf("Beta words"), "Comment");
+		expect(startThread).toHaveBeenLastCalledWith({
+			heading: "Guide",
+			block: "Beta words",
+			quote: "Beta words",
+			cell: {
+				version: 1,
+				table: "menu",
+				column: { label: "Name", index: 0 },
+				row: { id: "Beta words", occurrence: 1, index: 1 },
+				context: [
+					{ column: "Count", value: "42" },
+					{ column: "Share", value: "-15%" },
+					{ column: "Time", value: "250ms" },
+				],
+			},
+		});
+		// A converted duration: the value the document holds, not the one shown.
+		await choose(menuOf("1.5 s"), "Comment");
+		expect(startThread).toHaveBeenLastCalledWith(
+			expect.objectContaining({ quote: "1500ms", block: "1500ms" }),
+		);
+		// A builtin cell, every column type: its data's value, whatever it shows.
+		await choose(menuOf("$1,234.50"), "Comment");
+		expect(startThread).toHaveBeenLastCalledWith({
+			heading: "Guide",
+			block: "1234.5",
+			quote: "1234.5",
+			cell: {
+				version: 1,
+				table: "prices",
+				column: { key: "price", label: "Price", index: 1 },
+				row: { id: "Tea", occurrence: 1, index: 0 },
+				context: [],
+			},
+		});
+	});
+
+	it("comments on a column header of either table, with no row", async () => {
+		const { startThread } = await draw(documentOf(TABLE, BUILTIN));
+		await choose(menuOf("Time"), "Comment");
+		expect(startThread).toHaveBeenLastCalledWith({
+			heading: "Guide",
+			block: "Time",
+			quote: "Time",
+			cell: {
+				version: 1,
+				table: "menu",
+				column: { label: "Time", index: 3 },
+				context: [{ column: "Name" }, { column: "Count" }, { column: "Share" }],
+			},
+		});
+		await choose(menuOf("Price"), "Comment");
+		expect(startThread).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				quote: "Price",
+				cell: expect.objectContaining({ column: { key: "price", label: "Price", index: 1 } }),
+			}),
+		);
+	});
+
+	it("comments as before on a server without cell anchors: a Markdown cell as written only", async () => {
+		const { startThread } = await draw(documentOf(TABLE, BUILTIN), { cellAnchors: false });
 		await choose(menuOf("Beta words"), "Comment");
 		expect(startThread).toHaveBeenLastCalledWith({
 			heading: "Guide",
@@ -277,6 +364,9 @@ describe("a table cell menu's actions", () => {
 			block: "Time",
 			quote: "Time",
 		});
+		expect(titles(menuOf("1.5 s"))).not.toContain("Comment: ");
+		expect(titles(menuOf("$1,234.50"))).toEqual(["Copy text: $1,234.50", "Copy number: 1234.5"]);
+		expect(titles(menuOf("Price"))).not.toContain("Comment: ");
 	});
 
 	it("sorts from a header's menu", async () => {
@@ -291,24 +381,56 @@ describe("a table cell menu's actions", () => {
 		expect(screen.getAllByLabelText("Count column header", hidden).length).toBeGreaterThan(0);
 	});
 
-	it("offers no Comment where the reader may not write, nor on the builtin's cells", async () => {
+	it("offers no Comment where the reader may not write, and no menu on an empty cell", async () => {
 		await draw(documentOf(TABLE, BUILTIN), { startThread: null });
 		for (const menu of menus()) expect(titles(menu)).not.toContain("Comment: ");
-		await draw(documentOf(BUILTIN));
-		expect(titles(menuOf("$1,234.50"))).toEqual(["Copy text: $1,234.50", "Copy number: 1234.5"]);
-		expect(titles(menuOf("Price"))).not.toContain("Comment: ");
+		const empty = {
+			...BUILTIN,
+			props: { ...(BUILTIN as { props: object }).props, data: [{ item: "Tea", price: null }] },
+		} as BlockNode;
+		await draw(documentOf(empty));
+		// The header and the one filled cell.
+		expect(menus()).toHaveLength(3);
+		expect(titles(menuOf("Tea"))).toContain("Comment: ");
 	});
 
-	it("shows a highlighted cell's thread from its menu, and a tap on the highlight still opens it", async () => {
-		const tree = documentOf(TABLE);
-		const { store, pressMark } = marksFor(tree, "Beta words");
-		await draw(tree, { marks: store });
+	it("shows a cell's thread from its menu, and a tap on the cell opens it", async () => {
+		const { store, pressMark } = threadOn("menu", 1, 0);
+		await draw(documentOf(TABLE), { marks: store });
 		expect(titles(menuOf("Beta words"))).toContain("Show comment: ");
+		expect(titles(menuOf("Alpha at the site"))).not.toContain("Show comment: ");
 		await choose(menuOf("Beta words"), "Show comment");
 		expect(pressMark).toHaveBeenLastCalledWith(["thread"]);
 		pressMark.mockClear();
 		await fireEvent.press(screen.getByText("Beta words", { includeHiddenElements: true }));
 		expect(pressMark).toHaveBeenCalledWith(["thread"]);
+	});
+
+	it("keeps Show comment and the tap on a cell whose value was cleared", async () => {
+		const cleared = {
+			...BUILTIN,
+			props: { ...(BUILTIN as { props: object }).props, data: [{ item: "Tea", price: null }] },
+		} as BlockNode;
+		const { store, pressMark } = threadOn("prices", 0, 1);
+		await draw(documentOf(cleared), { marks: store });
+		const menu = menus().find((candidate) =>
+			(candidate.props.items as MenuItemSpec[]).some((item) => item.title === "Show comment"),
+		);
+		expect(menu && titles(menu)).toEqual(["Show comment: "]);
+		await choose(menu!, "Show comment");
+		expect(pressMark).toHaveBeenLastCalledWith(["thread"]);
+		expect(boxStyle("prices", 0, 1).backgroundColor).toBeDefined();
+	});
+
+	it("keeps the highlight on the same data cell when the table is sorted", async () => {
+		const { store } = threadOn("menu", 0, 0);
+		await draw(documentOf(TABLE), { marks: store });
+		expect(boxStyle("menu", 0, 0).backgroundColor).toBeDefined();
+		// Descending by name: Gamma, Beta words, then Alpha, the cell with the thread.
+		await choose(menuOf("Name"), "Sort descending");
+		expect(boxStyle("menu", 2, 0).backgroundColor).toBeDefined();
+		expect(boxStyle("menu", 0, 0).backgroundColor).toBeUndefined();
+		expect(boxStyle("menu", 1, 0).backgroundColor).toBeUndefined();
 	});
 
 	it("gives VoiceOver each item as an action of the cell, read as its text", async () => {

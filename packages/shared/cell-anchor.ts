@@ -288,7 +288,6 @@ function occurrenceOf(table: TableModel, row: number): number {
 /**
  * The anchor for a cell (`row` null: the column header), with the value it was written on.
  * Null when the value is empty, the cell does not exist, or the table's id is too long to store.
- * @internal Exported for its tests; the clients capture with it once they offer cell comments.
  */
 export function captureCell(
 	table: TableModel,
