@@ -5,6 +5,7 @@ import {
 	createSearchIndex,
 	indexedDoc,
 	searchCorpus,
+	type ClassifiedLines,
 	type IndexedDoc,
 	type SearchResult,
 } from "@mdxserve/shared/search";
@@ -15,6 +16,16 @@ import type { DocumentService } from "../document/service.js";
 import { leadingFrontmatter } from "../docs/frontmatter.js";
 
 export type { SearchResult } from "@mdxserve/shared/search";
+
+/** One document as the index reads it, with the section or tab of each of its body lines. */
+export interface CorpusEntry {
+	path: string;
+	label: string;
+	title: string;
+	classified: ClassifiedLines;
+	/** By body line (`classified`'s indexes): the target a hit on that line gets. */
+	targets: (string | null)[];
+}
 
 /** The lines of a section or tab, by its ID in the document tree. */
 interface TargetRange {
@@ -198,5 +209,23 @@ export class SearchService {
 				targetFor: (id, bodyIndex) => this.targetIdFor(id, byPath.get(id)?.mtime ?? 0, bodyIndex),
 			}),
 		};
+	}
+
+	/**
+	 * Every document of `roots` in tree order, as `search` reads it. The app's sample server
+	 * generator records it, so the phone ranks, excerpts and targets hits as this service does.
+	 */
+	corpus(roots: RootInfo[]): CorpusEntry[] {
+		return this.sync(roots).map((node) => {
+			const mtime = node.mtime ?? 0;
+			const doc = this.docCache.read(node.path, mtime);
+			return {
+				path: node.path,
+				label: this.indexed.get(node.path)?.path ?? node.name,
+				title: doc.h1 ?? node.name,
+				classified: classifyLines(doc.bodyLines),
+				targets: doc.bodyLines.map((_, index) => this.targetIdFor(node.path, mtime, index)),
+			};
+		});
 	}
 }
