@@ -84,16 +84,13 @@ export default function RootLayout() {
 									    is decided as the sheet opens. */}
 												{/* Comments: no bar; the Open and Resolved control sits under the grabber.
 									    Short for a document with no threads, else half height. The document behind
-									    it is dimmed, and a tap on it closes the sheet. Lifted to full height it moves
-									    the status bar to the top (app/comments.tsx), which slides there rather than
-									    fading (the sheet's preferredStatusBarUpdateAnimation). */}
+									    it is dimmed, and a tap on it closes the sheet. */}
 												<Stack.Screen
 													name="comments"
 													options={({ route }) => ({
 														...glassSheetOptions(initialDetent(viewParam(route.params)), "dimmed"),
 														title: "Comments",
 														headerShown: false,
-														statusBarAnimation: "slide",
 													})}
 													listeners={{
 														sheetDetentChange: (event) => setCommentsDetent(event.data.index),

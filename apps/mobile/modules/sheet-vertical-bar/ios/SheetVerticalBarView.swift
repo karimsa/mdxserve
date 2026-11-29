@@ -90,28 +90,17 @@ enum SheetVerticalBarOverride {
       return
     }
     install()
-    // Asked inside an animation with the sheet's own spring (critically damped, as a sheet
-    // settles), so the status bar moves between the axes with the sheet rather than fading out
-    // and back in. UIKit documents this for `setNeedsStatusBarAppearanceUpdate()` ("the changes
-    // are animated along with the rest of the animation block") and says it animates a vertical
-    // bar change itself; that the vertical bar request joins the block too is to be seen on a
-    // device. The sheet's screen asks for the slide status bar animation (app/_layout.tsx).
-    UIView.animate(
-      springDuration: 0.5, bounce: 0, options: [.allowUserInteraction, .beginFromCurrentState]
-    ) {
-      for controller in changed {
-        controller.setNeedsUpdateOfVerticalBarConfiguration()
-        controller.setNeedsStatusBarAppearanceUpdate()
-      }
-      // The presentations above each window's root as well, as expo-status-bar does, since the
-      // status bar is placed for the whole window.
-      let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-      for window in scenes.flatMap(\.windows) {
-        var controller = window.rootViewController
-        while let current = controller {
-          current.setNeedsUpdateOfVerticalBarConfiguration()
-          controller = current.presentedViewController
-        }
+    for controller in changed {
+      controller.setNeedsUpdateOfVerticalBarConfiguration()
+    }
+    // The presentations above each window's root as well, as expo-status-bar does, since the
+    // status bar is placed for the whole window.
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    for window in scenes.flatMap(\.windows) {
+      var controller = window.rootViewController
+      while let current = controller {
+        current.setNeedsUpdateOfVerticalBarConfiguration()
+        controller = current.presentedViewController
       }
     }
   }

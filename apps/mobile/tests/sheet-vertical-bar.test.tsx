@@ -58,20 +58,14 @@ function sheetBehavior(): unknown {
 	return marker === undefined ? null : marker.props.behavior;
 }
 
-/** The open sheet's native screen. */
-function openSheet(): Host {
+/** iOS reports the open sheet's new height, as react-native-screens does. */
+async function moveSheetTo(index: number): Promise<void> {
 	const sheet = hosts(screen.toJSON()).find(
 		(host) =>
 			typeof host.props.onSheetDetentChanged === "function" &&
 			(host.props.sheetAllowedDetents as unknown[] | undefined)?.length === 3,
 	);
 	if (sheet === undefined) throw new Error("No sheet is open");
-	return sheet;
-}
-
-/** iOS reports the open sheet's new height, as react-native-screens does. */
-async function moveSheetTo(index: number): Promise<void> {
-	const sheet = openSheet();
 	await act(async () =>
 		(sheet.props.onSheetDetentChanged as (event: unknown) => void)({
 			nativeEvent: { index, isStable: true },
@@ -112,12 +106,6 @@ describe("the comments sheet over a folded display's vertical bar", () => {
 		expect(sheetBehavior()).toBeNull();
 		await openComments();
 		expect(sheetBehavior()).toBe("automatic");
-	});
-
-	it("slides the status bar to its new place rather than fading it", async () => {
-		await renderRouter(APP_ROUTES);
-		await openComments();
-		expect(openSheet().props.statusBarAnimation).toBe("slide");
 	});
 
 	it("never changes the app's vertical bar, at any height of the sheet", async () => {
