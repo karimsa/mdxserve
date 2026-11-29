@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
+import { router } from "expo-router";
 import { Alert, type AlertButton } from "react-native";
 import { Uniwind } from "uniwind";
 import { forgetSampleChanges } from "../src/sample-server/controller";
@@ -125,6 +126,24 @@ describe.each(["light", "dark"] as const)(
 			await fireEvent.press(screen.getByRole("button", { name: "Send reply" }));
 			expect(await screen.findByText("Replied on the phone")).toBeOnTheScreen();
 			await until(async () => expect(await storedOverlay()).toContain("Replied on the phone"));
+		});
+
+		it("starts fresh when removed and added again, cached reads included (U21)", async () => {
+			await renderRouter(APP_ROUTES, { initialUrl: START_URL });
+			await screen.findByRole("heading", { name: "Start here" });
+			const box = () => screen.getAllByRole("checkbox")[1];
+			await waitFor(() => expect(box().props.accessibilityState?.disabled).not.toBe(true));
+			await fireEvent.press(box());
+			await until(() => expect(box().props.accessibilityState?.checked).toBe(true));
+			await act(async () => router.navigate(`/servers/${SAMPLE_SERVER_ID}`));
+			await fireEvent.press(await screen.findByLabelText("Remove Sample server"));
+			await pressAlertButton("Remove");
+			await until(async () => expect(await AsyncStorage.getItem(OVERLAY_KEY)).toBeNull());
+			await act(async () => router.navigate("/servers/add"));
+			await fireEvent.press(await screen.findByLabelText("Add Sample server"));
+			await act(async () => router.navigate(START_URL));
+			await screen.findByRole("heading", { name: "Start here" });
+			await until(() => expect(box().props.accessibilityState?.checked).toBe(false));
 		});
 
 		it("deletes a document, saying Reset brings it back (U17)", async () => {
