@@ -1,7 +1,8 @@
-import type { Root, RootContent } from "mdast";
+import type { Image, Root, RootContent } from "mdast";
 import type { MetadataPort } from "../docs/metadata-port.js";
 import { DocumentService } from "../document/service.js";
 import { DOCUMENT_DIAGNOSTIC_CODES } from "../document/diagnostics.js";
+import { isScreenshotSrc, loneImage } from "../document/screenshots.js";
 import { assetUrl } from "../assets/url.js";
 import type { Registry } from "../components/registry.js";
 import { parseComments } from "../comments/frontmatter.js";
@@ -76,43 +77,64 @@ export function analyzeTree(tree: Root): Diagnostic[] {
 	return diagnostics;
 }
 
-/** Alt text or path mentioning "screen" (screenshot, screen-recording, login-screen, …). */
+/** Alt text or path mentioning "screen" (screen-recording, login-screen, Screens/, …). */
 const SCREEN_WORD = /screen/i;
 
 /**
- * Collect advisory hints from the mdast tree. Today there is one: Markdown
- * images whose alt text or path mention "screen" are probably screenshots,
- * which the `<Screenshot>` builtin frames better than a bare `<img>`. Pure
- * and synchronous, like `analyzeTree`.
+ * Collect advisory hints from the mdast tree. A Markdown image whose path
+ * contains "screenshot" and is alone in its paragraph is already shown as
+ * the `<Screenshot>` builtin, so it gets none. Two kinds remain, each one
+ * hint listing its lines:
+ *
+ * - an image whose path contains "screenshot" but that is not alone in a
+ *   paragraph (it sits in a sentence, a link or a one-line builtin), so it
+ *   stays a plain inline image;
+ * - an image whose alt text or path mentions "screen" but whose path does not
+ *   contain "screenshot", which is probably a screenshot left unframed.
+ *
+ * Pure and synchronous, like `analyzeTree`.
  * @internal Exported for its tests.
  */
 export function collectHints(tree: Root): string[] {
-	const screenshotLines: number[] = [];
+	const inlineLines: number[] = [];
+	const unframedLines: number[] = [];
 
-	function visit(node: RootContent | Root) {
-		if (node.type === "image" && (SCREEN_WORD.test(node.alt ?? "") || SCREEN_WORD.test(node.url))) {
+	function visit(node: RootContent | Root, framed: Image | undefined) {
+		if (node.type === "image" && node !== framed) {
 			const line = node.position?.start.line;
-			if (line !== undefined) screenshotLines.push(line);
+			if (line !== undefined) {
+				if (isScreenshotSrc(node.url)) inlineLines.push(line);
+				else if (SCREEN_WORD.test(node.alt ?? "") || SCREEN_WORD.test(node.url))
+					unframedLines.push(line);
+			}
 		}
 		if ("children" in node && Array.isArray(node.children)) {
-			for (const child of node.children as RootContent[]) visit(child);
+			const lone = node.type === "paragraph" ? loneImage(node.children) : undefined;
+			const frames = lone?.type === "image" && isScreenshotSrc(lone.url) ? lone : undefined;
+			for (const child of node.children as RootContent[]) visit(child, frames);
 		}
 	}
 
-	visit(tree);
+	visit(tree, undefined);
 
 	const hints: string[] = [];
-	if (screenshotLines.length > 0) {
-		const where =
-			screenshotLines.length === 1
-				? `Line ${screenshotLines[0]} has a Markdown image that looks`
-				: `Lines ${screenshotLines.join(", ")} have Markdown images that look`;
+	if (inlineLines.length > 0) {
 		hints.push(
-			`${where} like a screenshot (the alt text or path mentions "screen"). Consider the <Screenshot src alt title caption> builtin for screenshots: it frames the image as a macOS window with an expand view that pans and zooms. Run \`mdxserve components show Screenshot\` for the props.`,
+			inlineLines.length === 1
+				? `Line ${inlineLines[0]} has a screenshot image (its path contains "screenshot") that is not alone in its paragraph, so it is shown as a plain image. ${ALONE_ADVICE}`
+				: `Lines ${inlineLines.join(", ")} have screenshot images (their paths contain "screenshot") that are not alone in their paragraphs, so they are shown as plain images. ${ALONE_ADVICE}`,
+		);
+	}
+	if (unframedLines.length > 0) {
+		hints.push(
+			`${unframedLines.length === 1 ? `Line ${unframedLines[0]} has a Markdown image that looks` : `Lines ${unframedLines.join(", ")} have Markdown images that look`} like a screenshot (the alt text or path mentions "screen"). An image alone in its paragraph whose path contains "screenshot" is shown as the <Screenshot> builtin, a macOS window frame with an expand view that pans and zooms: rename the file, or write <Screenshot src alt title caption> to add a caption. Run \`mdxserve components show Screenshot\` for the props.`,
 		);
 	}
 	return hints;
 }
+
+const ALONE_ADVICE =
+	"Put each one on its own line, with a blank line before and after, to show it as the <Screenshot> builtin: a macOS window frame with an expand view that pans and zooms.";
 
 export interface ValidateSourceInput {
 	metadata: MetadataPort;

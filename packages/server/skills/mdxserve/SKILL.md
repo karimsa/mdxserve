@@ -37,6 +37,11 @@ add clarity, and prefer features that degrade gracefully everywhere else.
    the content clearer: a warning the reader must not miss, per-OS or per-language variants of the
    same instructions, a status label, a small dataset that's clearer as a shape than a table.
    Outside mdxserve these show as raw tags, so use them sparingly and never for decoration.
+5. **Screenshots as plain images.** An image alone in its paragraph whose path contains
+   `screenshot` (any case) is shown as `<Screenshot>`, its alt text and title carried over:
+   `![The settings page](docs/screenshots/settings.png)`. Keep such images on their own line;
+   one inside a sentence or a link stays a plain image. Write `<Screenshot>` only to add a
+   `caption`.
 
 Don't: write raw HTML or inline styles; import or create custom components; use emoji as
 icons where a `Badge` or `Callout` would do; nest components for layout; put a component in a
@@ -51,7 +56,8 @@ A document is content, not code. mdxserve does not run anything a document write
 - No `className`, `style` or event handlers (`onClick` and the rest).
 - The lowercase elements that work are `kbd`, `abbr`, `sub`, `sup`, `mark`, `b`, `i`, `u`, `s`,
   `em`, `strong`, `small`, `br`, `span`, `details`, `summary`, `table` (with `thead`, `tbody`,
-  `tr`, `th` and `td` inside it), `a` and `img`. Prefer Markdown syntax over any of them.
+  `tr`, `th` and `td` inside it), `a`, `img` and `p`. A `<p>` is read as a Markdown paragraph,
+  and its attributes (`align="center"`) are ignored. Prefer Markdown syntax over any of them.
 - Links use http, https, mailto, a relative path or an `#anchor`.
 
 `mdxserve validate` reports each break as an error, and the page renders without it.

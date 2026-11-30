@@ -209,6 +209,25 @@ describe("restrictTree — lowercase elements", () => {
 		expect(elements(tree).map((element) => element.name)).toEqual([tag]);
 	});
 
+	it("keeps <p> and drops its plain attributes without a diagnostic", () => {
+		const { tree, diagnostics } = restrict('<p align="center" id="x" title={"t"}>Centred</p>\n');
+		expect(diagnostics).toEqual([]);
+		expect(elements(tree)).toMatchObject([{ name: "p", attributes: [] }]);
+	});
+
+	it("still reports a class, style, handler, spread or non-literal value on <p>", () => {
+		const { diagnostics } = restrict(
+			'<p class="x" style={{ color: "red" }} onClick={go} {...rest} align={side}>Text</p>\n',
+		);
+		expect(diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.prop])).toEqual([
+			["unsupported-attribute", "class"],
+			["unsupported-attribute", "style"],
+			["unsupported-attribute", "onClick"],
+			["non-literal-expression", undefined],
+			["non-literal-expression", "align"],
+		]);
+	});
+
 	it("unwraps an unsupported element and lists the supported ones", () => {
 		const { tree, diagnostics } = restrict("<div>\n\nInside a div.\n\n</div>\n");
 		expect(elements(tree)).toEqual([]);
@@ -216,6 +235,7 @@ describe("restrictTree — lowercase elements", () => {
 		expect(diagnostics).toHaveLength(1);
 		expect(diagnostics[0].code).toBe("unsupported-element");
 		expect(diagnostics[0].message).toContain("kbd, abbr");
+		expect(diagnostics[0].message).toContain("img, p");
 	});
 
 	it("reports each forbidden attribute of an element it unwraps, but not a plain one", () => {

@@ -11,6 +11,7 @@ import { builtinPropSchemas } from "@mdxserve/shared/builtins";
 import { escapeBareLt } from "./lenient.js";
 import { restrictTree } from "./restrict.js";
 import { unravelJsxParagraphs } from "./unravel.js";
+import { paragraphElements } from "./paragraphs.js";
 import { tableIdentities } from "./table-ids.js";
 import { convertDocument, type LineRange } from "./convert.js";
 import { buildToc } from "./toc.js";
@@ -79,7 +80,7 @@ export class DocumentService {
 			onDiagnostic: (diagnostic) => report({ severity: "error", ...diagnostic }),
 		});
 		const tables = tableIdentities(root);
-		unravelJsxParagraphs(root);
+		unravelJsxParagraphs(root, paragraphElements(root));
 
 		const { children, ranges } = convertDocument(root, {
 			registry: this.registry,

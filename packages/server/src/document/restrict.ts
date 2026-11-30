@@ -81,6 +81,14 @@ export const SUPPORTED_ELEMENTS: readonly string[] = [
  */
 export const TABLE_ELEMENTS: readonly string[] = ["thead", "tbody", "tr", "th", "td"];
 
+/**
+ * The paragraph element. It is kept here and turned into a Markdown paragraph
+ * by `paragraphElements`, so it never reaches the document tree as an element.
+ * Its attributes (a GitHub README's `align="center"`) are dropped without a
+ * diagnostic: a paragraph has no attributes to render them with.
+ */
+const PARAGRAPH_ELEMENT = "p";
+
 /** Builtins that no longer exist. Each is unwrapped like an unknown component, with its own message. */
 const REMOVED_COMPONENTS: readonly string[] = ["Button", "Dropdown", "Option"];
 
@@ -106,7 +114,7 @@ const SUPPORTED_SET = new Set(SUPPORTED_ELEMENTS);
 const TABLE_SET = new Set(TABLE_ELEMENTS);
 const REMOVED_SET = new Set(REMOVED_COMPONENTS);
 
-const ELEMENT_LIST = SUPPORTED_ELEMENTS.join(", ");
+const ELEMENT_LIST = [...SUPPORTED_ELEMENTS, PARAGRAPH_ELEMENT].join(", ");
 const LITERAL_HINT = "Write the value as a literal array, object, string or number.";
 
 type JsxElement = MdxJsxFlowElement | MdxJsxTextElement;
@@ -123,6 +131,9 @@ type Expression = MdxFlowExpression | MdxTextExpression;
  *   `false` and `null` as nothing) and is removed when it is not.
  * - An attribute expression is kept when it folds to a literal (the document
  *   converter folds it again) and dropped when it does not.
+ * - A `<p>` is kept without its attributes, and with no diagnostic for them
+ *   unless no tag allows them (`className`, `style`, `on*`, a spread, a
+ *   non-literal value).
  * - An unknown or removed component and an unsupported lowercase element are
  *   unwrapped: the tag goes, its children stay. `script` and `style` go with
  *   their children.
@@ -239,6 +250,11 @@ export function restrictTree(tree: Root, options: RestrictOptions): void {
 				});
 				return [];
 			}
+			if (name === PARAGRAPH_ELEMENT) {
+				restrictAttributes(node, name, [], undefined, { quiet: true });
+				restrictChildren(node, childInsideTable);
+				return [node];
+			}
 			const supported = SUPPORTED_SET.has(name) || (insideTable && TABLE_SET.has(name));
 			if (!supported) {
 				const where = TABLE_SET.has(name) ? " outside a <table>" : "";
@@ -299,13 +315,15 @@ export function restrictTree(tree: Root, options: RestrictOptions): void {
 	 * allowlist of a lowercase element; a builtin (`allowed` undefined) keeps
 	 * every prop except `className`, `style` and `on*`, which no tag allows.
 	 * `component` is the component each diagnostic names: none for a lowercase
-	 * element or a fragment.
+	 * element or a fragment. With `quiet`, an attribute that is only outside the
+	 * allowlist is dropped without a diagnostic.
 	 */
 	function restrictAttributes(
 		node: JsxElement,
 		tag: string,
 		allowed: readonly string[] | undefined,
 		component: string | undefined,
+		{ quiet = false }: { quiet?: boolean } = {},
 	): void {
 		const kept: (MdxJsxAttribute | MdxJsxExpressionAttribute)[] = [];
 		for (const attribute of node.attributes) {
@@ -323,7 +341,8 @@ export function restrictTree(tree: Root, options: RestrictOptions): void {
 				attributeName === "class" ||
 				attributeName === "style" ||
 				/^on/i.test(attributeName);
-			if (forbidden || (allowed !== undefined && !allowed.includes(attributeName))) {
+			const outside = allowed !== undefined && !allowed.includes(attributeName);
+			if (forbidden || (outside && !quiet)) {
 				report({
 					code: "unsupported-attribute",
 					message: unsupportedAttributeMessage(tag, attributeName, allowed),
@@ -370,6 +389,8 @@ export function restrictTree(tree: Root, options: RestrictOptions): void {
 					continue;
 				}
 			}
+			// A quiet tag drops the attribute here, once its value has been checked.
+			if (outside) continue;
 			kept.push(attribute);
 		}
 		node.attributes = kept;

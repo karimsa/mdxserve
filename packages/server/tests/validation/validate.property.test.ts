@@ -354,8 +354,10 @@ describe("analyzeTree — mermaid-chart", () => {
 });
 
 // ---- hints ----------------------------------------------------------------
-// A Markdown image is a screenshot candidate when its alt text or its path
-// mentions "screen"; every other image is left alone.
+// A Markdown image alone in its paragraph whose path contains "screenshot" is
+// already shown as the Screenshot builtin. One whose path contains it but that
+// shares its paragraph gets the "alone" hint; one whose alt text or path only
+// mentions "screen" gets the "looks like a screenshot" hint.
 
 const plainWordArb = fc.stringMatching(/^[a-z]{1,8}$/).filter((word) => !word.includes("screen"));
 
@@ -365,11 +367,23 @@ const screenshotImageArb = fc.oneof(
 		.map(([word, num]) => `![${word} screen](./${word}-${num}.png)`),
 	fc
 		.tuple(plainWordArb, fc.nat({ max: 99 }))
-		.map(([word, num]) => `![${word}](./Screenshot-${num}.png)`),
+		.map(([word, num]) => `![${word}](./Screen-${num}.png)`),
 	fc
 		.tuple(plainWordArb, fc.nat({ max: 99 }))
 		.map(([word, num]) => `![${word}](../SCREENS/${word}-${num}.jpg)`),
 );
+
+const framedScreenshotArb = fc
+	.tuple(
+		plainWordArb,
+		fc.constantFrom("Screenshot", "screenshot", "SCREENSHOT"),
+		fc.nat({ max: 99 }),
+	)
+	.map(([word, shot, num]) => `![${word} screen](./${shot}-${num}.png)`);
+
+const inlineScreenshotArb = fc
+	.tuple(plainWordArb, fc.constantFrom("Screenshot", "screenshots/"), fc.nat({ max: 99 }))
+	.map(([word, shot, num]) => `See ${word} ![${word}](./${shot}${num}.png) here.`);
 
 const plainImageArb = fc
 	.tuple(plainWordArb, fc.nat({ max: 99 }))
@@ -417,6 +431,35 @@ describe("collectHints — screenshot images", () => {
 					const expectedLines = screenshots.map((_, index) => firstLine + 2 * index);
 					const listed = (hints[0].match(/\d+/g) ?? []).map(Number);
 					expect(listed.slice(0, expectedLines.length)).toEqual(expectedLines);
+				},
+			),
+		);
+	});
+
+	it("an image alone in its paragraph whose path contains 'screenshot' gets no hint: it is already framed", () => {
+		fc.assert(
+			fc.property(
+				docArb,
+				fc.array(framedScreenshotArb, { minLength: 1, maxLength: 4 }),
+				(doc, framed) => {
+					const full = (doc ? [doc, ...framed] : framed).join("\n\n");
+					expect(collectHints(parse(full))).toEqual([]);
+				},
+			),
+		);
+	});
+
+	it("screenshot images inside a line of text yield one hint naming every line, apart from the unframed ones", () => {
+		fc.assert(
+			fc.property(
+				fc.array(inlineScreenshotArb, { minLength: 1, maxLength: 4 }),
+				fc.array(screenshotImageArb, { maxLength: 2 }),
+				(inline, unframed) => {
+					const hints = collectHints(parse([...inline, ...unframed].join("\n\n")));
+					expect(hints).toHaveLength(unframed.length > 0 ? 2 : 1);
+					expect(hints[0]).toContain("not alone in");
+					const listed = (hints[0].match(/^Lines? ([\d, ]+)/)?.[1] ?? "").split(", ").map(Number);
+					expect(listed).toEqual(inline.map((_, index) => 1 + 2 * index));
 				},
 			),
 		);

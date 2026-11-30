@@ -63,6 +63,26 @@ const tabs = fc
 	);
 const image = fc.constant("![shot](./shot.png)");
 
+/** "screenshot" with each letter in either case. */
+const screenshotWord = fc
+	.array(fc.boolean(), { minLength: 10, maxLength: 10 })
+	.map((upper) =>
+		[..."screenshot"]
+			.map((letter, index) => (upper[index] ? letter.toUpperCase() : letter))
+			.join(""),
+	);
+const screenshotSrc = fc
+	.tuple(fc.constantFrom("", "docs/", "./img/", "https://x.dev/"), word, screenshotWord, word)
+	.map(([dir, before, shot, after]) => `${dir}${before}-${shot}-${after}.png`);
+const screenshotImage = fc.oneof(
+	screenshotSrc.map((src) => `![shot](${src})`),
+	screenshotSrc.map((src) => `<img src="${src}" alt="shot" />`),
+);
+const centred = words.map(
+	(text) =>
+		`<p align="center">\n  <a href="https://x.dev"><img src="https://x.dev/badge.svg" alt="${text}" /></a>\n  ${text}\n</p>`,
+);
+
 const wellFormedBlock = fc.oneof(
 	{ weight: 4, arbitrary: heading },
 	{ weight: 3, arbitrary: paragraph },
@@ -77,6 +97,8 @@ const wellFormedBlock = fc.oneof(
 	details,
 	tabs,
 	image,
+	screenshotImage,
+	centred,
 );
 const brokenBlock = fc.constantFrom("Broken {1 +} block.", "<Callout>\n\nnever closed", "{");
 const anyBlock = fc.oneof({ weight: 9, arbitrary: wellFormedBlock }, brokenBlock);
@@ -274,6 +296,85 @@ describe("DocumentService.parse properties", () => {
 					expect(
 						diagnostics.some((diagnostic) => diagnostic.code === "invalid-tabs-structure"),
 					).toBe(stray);
+				},
+			),
+		);
+	});
+
+	it("parses a <p>, with or without attributes, on one line or several, as the paragraph it holds", () => {
+		const inline = fc.constantFrom(
+			"plain words",
+			"**bold**",
+			"_emphasis_",
+			"`code`",
+			"[a link](https://x.dev)",
+			"![an image](./a.png)",
+			"![a shot](./screenshot.png)",
+			'<img src="./b.png" alt="b" />',
+			'<a href="https://x.dev">anchor</a>',
+		);
+		fc.assert(
+			fc.property(
+				// A line of JSX alone is lifted out of its paragraph (`unravelJsxParagraphs`),
+				// which a `<p>` prevents, so the content holds some Markdown too.
+				fc
+					.array(inline, { minLength: 1, maxLength: 4 })
+					.filter((parts) => parts.some((part) => !part.startsWith("<"))),
+				fc.constantFrom("", ' align="center"', ' align="left" id="intro" title="t"'),
+				fc.boolean(),
+				fc.constantFrom("/root/doc.md", "/root/doc.mdx"),
+				(parts, attributes, multiline, docPath) => {
+					const content = parts.join(" ");
+					const wrapped = multiline
+						? `<p${attributes}>\n${content}\n</p>\n`
+						: `<p${attributes}>${content}</p>\n`;
+					const plain = parse(`${content}\n`, docPath);
+					const fromElement = parse(wrapped, docPath);
+					expect(fromElement.diagnostics).toEqual(plain.diagnostics);
+					expect(fromElement.tree).toEqual(plain.tree);
+					expect(JSON.stringify(fromElement.tree)).not.toContain('"tag":"p"');
+				},
+			),
+		);
+	});
+
+	it("shows each image alone in its paragraph whose path contains 'screenshot', in any case, as a Screenshot with a unique id", () => {
+		fc.assert(
+			fc.property(
+				fc.array(screenshotImage, { minLength: 1, maxLength: 5 }),
+				fc.array(heading, { maxLength: 2 }),
+				(images, headings) => {
+					const { tree } = parse([...images, ...headings].join("\n\n") + "\n");
+					const shots = idNodes(tree).filter(
+						(node) => "name" in node && node.name === "Screenshot",
+					);
+					expect(shots).toHaveLength(images.length);
+					const ids = shots.map((node) => (node as { id: string }).id);
+					expect(new Set(ids).size).toBe(ids.length);
+					for (const id of ids) expect(id.startsWith("~screenshot-")).toBe(true);
+				},
+			),
+		);
+	});
+
+	it("leaves a screenshot image that shares its paragraph an inline image", () => {
+		fc.assert(
+			fc.property(
+				screenshotSrc,
+				words,
+				fc.constantFrom("before", "after", "link", "pair"),
+				(src, text, where) => {
+					const shot = `![shot](${src})`;
+					const line = {
+						before: `${text} ${shot}`,
+						after: `${shot} ${text}`,
+						link: `[${shot}](https://x.dev)`,
+						pair: `${shot} ${shot}`,
+					}[where];
+					const { tree } = parse(`${line}\n`);
+					const json = JSON.stringify(tree);
+					expect(json).not.toContain('"name":"Screenshot"');
+					expect(json).toContain('"type":"image"');
 				},
 			),
 		);
