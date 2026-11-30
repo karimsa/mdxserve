@@ -34,7 +34,7 @@ export default function Comments() {
 
 /** Whether the keyboard is up or on its way up, from the moment iOS says it will show. */
 function useKeyboardUp(): boolean {
-	const [up, setUp] = useState(Keyboard.isVisible);
+	const [up, setUp] = useState(() => Keyboard.isVisible());
 	useEffect(() => {
 		const shows = Keyboard.addListener("keyboardWillShow", () => setUp(true));
 		const hides = Keyboard.addListener("keyboardWillHide", () => setUp(false));
