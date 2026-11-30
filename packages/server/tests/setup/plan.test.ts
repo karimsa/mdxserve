@@ -102,7 +102,7 @@ describe("oxmgr plan", () => {
 
 	it("formats a command as a user would type it", () => {
 		const { command, args } = oxmgrStartCommand(false);
-		expect(formatCommand(command, args)).toBe('oxmgr start mdxserve');
+		expect(formatCommand(command, args)).toBe("oxmgr start mdxserve");
 	});
 
 	it("reads whether `oxmgr list --json` has an mdxserve process", () => {

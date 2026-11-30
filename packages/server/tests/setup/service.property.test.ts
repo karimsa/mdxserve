@@ -169,9 +169,7 @@ describe("SetupService properties", () => {
 					expect(status).toEqual({
 						kind: "available",
 						hasEntry,
-						command: hasEntry
-							? "oxmgr restart mdxserve"
-							: 'oxmgr start mdxserve',
+						command: hasEntry ? "oxmgr restart mdxserve" : "oxmgr start mdxserve",
 					});
 				},
 			),

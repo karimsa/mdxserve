@@ -96,7 +96,7 @@ describe("SetupService oxmgr", () => {
 		expect(await service.detectOxmgr()).toEqual({
 			kind: "available",
 			hasEntry: false,
-			command: 'oxmgr start mdxserve',
+			command: "oxmgr start mdxserve",
 		});
 		expect(runner.log).toEqual([{ command: "oxmgr", args: ["list", "--json"], stdio: "captured" }]);
 	});
@@ -134,7 +134,7 @@ describe("SetupService oxmgr", () => {
 		const service = new SetupService({ pkgRoot: "/pkg", runner });
 		expect(await service.startUnderOxmgr(false)).toEqual({
 			kind: "error",
-			message: 'oxmgr start mdxserve exited 3\nline1\nboom',
+			message: "oxmgr start mdxserve exited 3\nline1\nboom",
 		});
 	});
 });
