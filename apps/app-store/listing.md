@@ -1,21 +1,18 @@
-<!--
-The App Store listing: every piece of copy App Store Connect shows, in one place. Edit it here.
-src/listing.ts reads it, so keep its shape:
-
-- Each "## " heading below is one field, and the field's value is everything up to the next
-  "## " heading, as written, without the blank lines around it. Nothing else may start a line
-  with "## ".
-- Screenshots is a table with one row per image: its shot id (src/shots.ts), headline and
-  subtitle.
-- URLs, Categories and Review contact are lists of "- Label: value" lines.
-
-The Storybook stories take each image's headline and subtitle from here. `yarn app-store
-metadata` writes fastlane deliver's folder from it (fastlane-metadata/), and
-`yarn app-store test` checks Apple's length limits. The review contact's phone number is not
-kept here: it is read from ~/.appstoreconnect/review-phone.txt when the folder is written.
--->
-
 # mdxserve on the App Store
+
+Every piece of copy App Store Connect shows, in one place. Edit it here: the screenshots and
+`yarn app-store upload` both read this file.
+
+How it is read (`src/listing.ts`):
+
+- Each level-two heading below is one field. Its value is everything up to the next one, as
+  written, without the blank lines around it. No other line may start with two hashes and a
+  space.
+- Screenshots is a table with one row per image: its shot id (`src/shots.ts`), headline and
+  subtitle.
+- URLs, Categories and Review contact are lists of `- Label: value` lines.
+- `yarn app-store test` checks Apple's length limits. The review contact's phone number is not
+  kept here: `yarn app-store metadata` reads it from `~/.appstoreconnect/review-phone.txt`.
 
 ## App name
 
