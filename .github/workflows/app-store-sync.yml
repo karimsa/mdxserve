@@ -1,0 +1,135 @@
+name: App Store sync
+
+# Keeps the App Store Connect listing (apps/app-store/listing.md and the committed
+# apps/app-store/screenshots/) equal to main. It edits the version being prepared and nothing
+# else: it never uploads a build, never submits for review and never releases. When no version
+# can take the listing (live, waiting for or in review) it skips with a notice.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/app-store/listing.md
+      - apps/app-store/screenshots/**
+      - apps/app-store/scripts/metadata.ts
+      - apps/app-store/scripts/upload.ts
+      - apps/app-store/src/deliver.ts
+      - apps/app-store/src/listing.ts
+      - apps/app-store/src/shots.ts
+      - apps/app-store/Gemfile
+      - apps/app-store/Gemfile.lock
+      - .github/workflows/app-store-sync.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+
+jobs:
+  sync:
+    name: Sync the App Store listing
+    runs-on: ubuntu-latest
+    # The secrets live in this environment, so the owner can add protection rules to it.
+    environment: app-store
+    timeout-minutes: 30
+
+    # One sync at a time. A newer push waits for the running one rather than cancelling it
+    # half way through an upload; a waiting one is replaced by the newest.
+    concurrency:
+      group: app-store-sync
+      cancel-in-progress: false
+
+    env:
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+      APP_STORE_REVIEW_PHONE: ${{ secrets.APP_STORE_REVIEW_PHONE }}
+
+    steps:
+      # A fork, or this repository before the owner adds the secrets, has none: skip cleanly.
+      - name: Check for the App Store Connect secrets
+        id: secrets
+        run: |
+          missing=""
+          for name in APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY APP_STORE_REVIEW_PHONE; do
+            if [ -z "${!name}" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice title=App Store sync::Skipped: the app-store environment has no$missing (see AGENTS.md, App Store listing)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::add-mask::$APP_STORE_CONNECT_KEY_ID"
+            echo "::add-mask::$APP_STORE_CONNECT_ISSUER_ID"
+            echo "::add-mask::$APP_STORE_REVIEW_PHONE"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@v6
+
+      - name: Set Node version
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+
+      - name: Enable Corepack
+        if: steps.secrets.outputs.ready == 'true'
+        run: corepack enable
+
+      - name: Restore Yarn cache
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: .yarn/cache
+          key: yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            yarn-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          yarn config set enableGlobalCache false
+          yarn --immutable
+
+      - name: Set up Ruby and fastlane
+        if: steps.secrets.outputs.ready == 'true'
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          working-directory: apps/app-store
+          bundler-cache: true
+
+      # fastlane's API key JSON, written from the secrets with Node so the .p8's newlines are
+      # escaped properly and nothing is echoed. Readable by the runner user only.
+      - name: Write the App Store Connect API key
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          key_path="$RUNNER_TEMP/app-store-connect-api-key.json"
+          node -e '
+            const fs = require("node:fs");
+            const json = JSON.stringify({
+              key_id: process.env.APP_STORE_CONNECT_KEY_ID,
+              issuer_id: process.env.APP_STORE_CONNECT_ISSUER_ID,
+              key: process.env.APP_STORE_CONNECT_KEY,
+              in_house: false,
+            });
+            fs.writeFileSync(process.argv[1], json, { mode: 0o600 });
+          ' "$key_path"
+          echo "APP_STORE_CONNECT_API_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+
+      # `yarn app-store upload` writes deliver's folders, asks App Store Connect whether a
+      # version can take the listing, and runs deliver unattended (APP_STORE_CI=1) if one can.
+      - name: Upload the listing and screenshots
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          APP_STORE_CI: "1"
+        run: yarn app-store upload
+
+      - name: Remove the API key
+        if: always() && steps.secrets.outputs.ready == 'true'
+        run: rm -f "$RUNNER_TEMP/app-store-connect-api-key.json"

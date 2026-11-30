@@ -128,21 +128,40 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
 - The Duo simulator boots folded and cannot be unfolded from the command line: take
   `captures/duo-inner.png` (2853×2007, the diagram full screen) on an unfolded iPhone Duo
 - `yarn app-store export` builds the Storybook (`apps/app-store/src/Shots.stories.tsx`, one
-  story per image, its copy from `listing.md`) and writes `apps/app-store/out/<shot>.png` at
-  each image's exact size, with no alpha channel. `yarn app-store storybook` shows the frames;
-  a missing capture is a placeholder
+  story per image, its copy from `listing.md`) and writes each image at its exact size, with no
+  alpha channel, to `apps/app-store/screenshots/<shot>.png`. Those are committed: they are what
+  goes to App Store Connect. `yarn app-store storybook` shows the frames
+- A shot whose capture is missing (today `duo-inner`) is a placeholder: export writes it to the
+  gitignored `out/<shot>.png` instead and never overwrites `screenshots/<shot>.png`, so a
+  placeholder is never committed or uploaded, and an export without the captures leaves the
+  committed images alone. A shot with no `screenshots/<shot>.png` is left out of the upload
 - `yarn app-store metadata` writes fastlane deliver's folders: `fastlane-metadata/` from
-  `listing.md`, and `fastlane-screenshots/en-US/` from `out/` for each shot that has a capture.
-  The review phone number is not in the repository (it is public): it comes from
-  `~/.appstoreconnect/review-phone.txt` or `APP_STORE_REVIEW_PHONE`
-- `yarn app-store upload` regenerates them and runs `fastlane deliver` with the API key at
+  `listing.md`, and `fastlane-screenshots/en-US/` from `screenshots/` (checking each image's size
+  and that it has no alpha). It needs no captures. The review phone number is not in the
+  repository (it is public): it comes from `~/.appstoreconnect/review-phone.txt` or
+  `APP_STORE_REVIEW_PHONE`
+- `yarn app-store upload` regenerates them, asks App Store Connect which version deliver would
+  edit and runs `fastlane deliver` (`src/deliver.ts` builds its arguments) with the API key at
   `~/.appstoreconnect/api-key.json` (or `APP_STORE_CONNECT_API_KEY_PATH`). It never uploads a
-  build, submits for review or releases. Never run it unasked
+  build, changes the version, runs precheck, submits for review or releases, and it replaces the
+  screenshots on App Store Connect. Locally it runs the fastlane on the `PATH` and deliver asks
+  before uploading; `APP_STORE_CI=1` runs `bundle exec fastlane` (pinned in
+  `apps/app-store/Gemfile`) with `--force`, which skips that question. Never run it unasked
+- The upload only writes to a draft: the version deliver would edit (the newest one not yet
+  live) must be Prepare for Submission. A version that is waiting for review, in review,
+  rejected or live is left alone: the upload prints why and exits 0 without running deliver.
+  The listing goes up once the next draft version exists in App Store Connect
+- The `App Store sync` workflow (`.github/workflows/app-store-sync.yml`) runs
+  `yarn app-store upload` with `APP_STORE_CI=1` on every push to `main` that changes the
+  listing, the screenshots or the scripts it runs, and on demand. Its secrets are in the GitHub
+  environment `app-store`: `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`,
+  `APP_STORE_CONNECT_KEY` (the `.p8` file's contents) and `APP_STORE_REVIEW_PHONE`. Without
+  them it skips with a notice instead of failing
 - `captures/`, `out/`, `fastlane-metadata/` and `fastlane-screenshots/` are generated and
-  gitignored: never commit them
+  gitignored: never commit them. Commit `screenshots/` whenever export changes it
 - Any change to a screen the set shows (the plan, the reader, the comments sheet, the diagram's
   full screen view, the table and its menu) means running `yarn app-store capture` and
-  `yarn app-store export` again and checking the images
+  `yarn app-store export` again, checking the images and committing `screenshots/`
 
 ## Architecture
 
