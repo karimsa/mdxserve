@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { router } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
-import { DeviceEventEmitter } from "react-native";
+import { DeviceEventEmitter, Keyboard } from "react-native";
 import { APP_ROUTES } from "./app-routes";
 
 jest.mock("expo-constants", () => ({
@@ -143,6 +143,26 @@ describe("the comments sheet over a folded display's vertical bar", () => {
 		await keyboard("keyboardWillShow");
 		await keyboard("keyboardWillHide");
 		expect(sheetBehavior()).toBe("disabled");
+	});
+
+	it("asks the keyboard whether it is up as a method of Keyboard, as Hermes needs", async () => {
+		// React Native's `Keyboard.isVisible` reads `this`: called unbound it throws on the device
+		// (strict mode), which the test runner's sloppy mode would hide.
+		const isVisible = jest.spyOn(Keyboard, "isVisible").mockImplementation(function (
+			this: unknown,
+		) {
+			if (this !== Keyboard) throw new TypeError("Keyboard.isVisible called without Keyboard");
+			return true;
+		});
+		try {
+			await renderRouter(APP_ROUTES);
+			await openComments();
+			expect(isVisible).toHaveBeenCalled();
+			// Up when the sheet opens: the sheet counts as lifted at once.
+			expect(sheetBehavior()).toBe("disabled");
+		} finally {
+			isVisible.mockRestore();
+		}
 	});
 
 	it("does nothing without the module (Expo Go, an older development build)", async () => {
