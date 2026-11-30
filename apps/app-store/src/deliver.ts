@@ -91,16 +91,10 @@ const DELIVER_EDIT_STATES = new Set([
 ]);
 
 /**
- * Of those, the states in which App Store Connect accepts changes to the listing's text and
- * screenshots. A version waiting for review is locked until it is pulled from review.
+ * The one state the sync writes to: a draft (Prepare for Submission) that has never been sent
+ * for review. A rejected or pulled version is left for the owner to fix by hand.
  */
-const EDITABLE_STATES = new Set([
-	"PREPARE_FOR_SUBMISSION",
-	"DEVELOPER_REJECTED",
-	"REJECTED",
-	"METADATA_REJECTED",
-	"INVALID_BINARY",
-]);
+const EDITABLE_STATES = new Set(["PREPARE_FOR_SUBMISSION"]);
 
 export type SyncPlan =
 	{ kind: "upload"; version: string; state: string } | { kind: "skip"; reason: string };

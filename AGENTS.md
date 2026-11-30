@@ -146,11 +146,10 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   screenshots on App Store Connect. Locally it runs the fastlane on the `PATH` and deliver asks
   before uploading; `APP_STORE_CI=1` runs `bundle exec fastlane` (pinned in
   `apps/app-store/Gemfile`) with `--force`, which skips that question. Never run it unasked
-- App Store Connect only takes listing changes on a version that is Prepare for Submission,
-  Rejected, Metadata Rejected, Developer Rejected or Invalid Binary; a live version takes only
-  its promotional text, and a version waiting for or in review takes nothing. When the version
-  deliver would edit is none of the editable ones, the upload prints why and exits 0 without
-  running deliver. The listing goes up once the next version exists in App Store Connect
+- The upload only writes to a draft: the version deliver would edit (the newest one not yet
+  live) must be Prepare for Submission. A version that is waiting for review, in review,
+  rejected or live is left alone: the upload prints why and exits 0 without running deliver.
+  The listing goes up once the next draft version exists in App Store Connect
 - The `App Store sync` workflow (`.github/workflows/app-store-sync.yml`) runs
   `yarn app-store upload` with `APP_STORE_CI=1` on every push to `main` that changes the
   listing, the screenshots or the scripts it runs, and on demand. Its secrets are in the GitHub

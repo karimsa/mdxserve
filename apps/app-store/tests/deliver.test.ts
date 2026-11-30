@@ -83,9 +83,9 @@ describe("syncPlan", () => {
 		).toEqual({ kind: "upload", version: "1.1", state: "PREPARE_FOR_SUBMISSION" });
 	});
 
-	it("uploads to a rejected version", () => {
-		for (const state of ["REJECTED", "DEVELOPER_REJECTED", "METADATA_REJECTED"])
-			expect(syncPlan([{ versionString: "1.0", state }]).kind).toBe("upload");
+	it("skips a rejected or pulled version: only a draft is synced", () => {
+		for (const state of ["REJECTED", "DEVELOPER_REJECTED", "METADATA_REJECTED", "INVALID_BINARY"])
+			expect(syncPlan([{ versionString: "1.0", state }]).kind).toBe("skip");
 	});
 
 	it("skips when the only version is live or in review", () => {
