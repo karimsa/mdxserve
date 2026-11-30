@@ -165,4 +165,37 @@ describe("listRoots", () => {
 		const after = await callerFor(roots).listRoots();
 		expect(after.roots).toEqual([{ name: path.basename(other), dir: other }]);
 	});
+
+	it("reports the git branch each root's folder is on, read afresh on each call", async () => {
+		const repo = await mkTmpDir("repo-");
+		await fs.mkdir(path.join(repo, ".git"));
+		await fs.writeFile(path.join(repo, ".git", "HEAD"), "ref: refs/heads/main\n");
+		const docs = path.join(repo, "docs");
+		await fs.mkdir(docs);
+		// A worktree of the same repository: `.git` is a file pointing at its git directory.
+		const worktree = await mkTmpDir("worktree-");
+		const worktreeGitDir = path.join(repo, ".git", "worktrees", "feature");
+		await fs.mkdir(worktreeGitDir, { recursive: true });
+		await fs.writeFile(path.join(worktreeGitDir, "HEAD"), "ref: refs/heads/feat/root-git-branch\n");
+		await fs.writeFile(path.join(worktree, ".git"), `gitdir: ${worktreeGitDir}\n`);
+		const plain = await mkTmpDir("plain-");
+		const roots = new RootsService(fixtureDir, os.homedir(), [docs, worktree, plain]);
+
+		const listed = await callerFor(roots).listRoots();
+		expect(listed.roots).toEqual([
+			{ name: "docs", dir: docs, gitBranch: { kind: "branch", name: "main" } },
+			{
+				name: path.basename(worktree),
+				dir: worktree,
+				gitBranch: { kind: "branch", name: "feat/root-git-branch" },
+			},
+			{ name: path.basename(plain), dir: plain },
+		]);
+		expect(listed.roots[2]).not.toHaveProperty("gitBranch");
+
+		const commit = "0123456789abcdef0123456789abcdef01234567";
+		await fs.writeFile(path.join(repo, ".git", "HEAD"), `${commit}\n`);
+		const detached = await callerFor(roots).listRoots();
+		expect(detached.roots[0]?.gitBranch).toEqual({ kind: "detached", commit: "0123456" });
+	});
 });

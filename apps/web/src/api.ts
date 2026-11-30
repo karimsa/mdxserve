@@ -91,6 +91,8 @@ async function refreshRoots(): Promise<boolean> {
 	}
 	queryClient.setQueryData(trpc.getDocTree.queryKey({}), tree);
 	void queryClient.invalidateQueries({ ...trpc.getFolderListing.queryFilter(), type: "active" });
+	// A new root's branch: the home page lists branches from `listRoots`.
+	void queryClient.invalidateQueries(trpc.listRoots.queryFilter());
 	const after = new Set(tree.roots.map((root) => root.dir));
 	lastReportedRoots = after;
 	const detail: RootsChangedDetail = {

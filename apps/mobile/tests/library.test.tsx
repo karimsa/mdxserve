@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
+import { ActionSheetIOS, Dimensions, StyleSheet } from "react-native";
 import { Uniwind } from "uniwind";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
@@ -9,7 +10,7 @@ import { firstAnswersIn, libraryRows, type RootsState } from "../src/library/row
 import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme, unusable } from "./stylesheet/analyze.js";
-import { classesInAppSource } from "./stylesheet/source-classes.js";
+import { classesInAppSource, classesInSource } from "./stylesheet/source-classes.js";
 
 jest.mock("expo-constants", () => ({
 	__esModule: true,
@@ -47,8 +48,17 @@ function known(id: string, name: string, url: string): KnownServer {
 
 // What each origin answers to getServerInfo, and the folders each server has.
 const mockProbeAnswers = new Map<string, ProbeResult>();
-const mockRoots = new Map<string, Array<{ name: string; dir: string }>>();
+const mockRoots = new Map<
+	string,
+	Array<{
+		name: string;
+		dir: string;
+		gitBranch?: { kind: "branch"; name: string } | { kind: "detached"; commit: string };
+	}>
+>();
 const mockListings = new Map<string, unknown>();
+/** How many times `listRoots` was asked, by origin. */
+const mockListRootsCalls = new Map<string, number>();
 
 /** A one-heading document, as `getDocument` sends it. */
 function mockDocument(heading: string) {
@@ -80,6 +90,7 @@ jest.mock("@mdxserve/client/api", () => ({
 	createApiClient: (origin: string) => ({
 		listRoots: {
 			query: async () => {
+				mockListRootsCalls.set(origin, (mockListRootsCalls.get(origin) ?? 0) + 1);
 				const roots = mockRoots.get(origin);
 				if (!roots) throw new Error("Unreachable");
 				return { roots };
@@ -110,6 +121,7 @@ beforeEach(async () => {
 	mockProbeAnswers.clear();
 	mockRoots.clear();
 	mockListings.clear();
+	mockListRootsCalls.clear();
 	await AsyncStorage.clear();
 });
 
@@ -218,6 +230,9 @@ describe("the Library's classes", () => {
 			const { classes } = resolveTheme(sheet, theme);
 			const names = [
 				...classesInAppSource("src/library/LibraryRowView.tsx"),
+				...classesInSource("primitives/BranchBadge.tsx", ["TONES"]),
+				...classesInAppSource("src/library/SortButton.tsx"),
+				...classesInAppSource("app/(tabs)/(library)/s/[serverId]/browse/[...path].tsx"),
 				...classesInAppSource("src/library/FolderEntryRow.tsx"),
 				...classesInAppSource("app/(tabs)/settings/index.tsx"),
 			];
@@ -255,6 +270,59 @@ describe.each(["light", "dark"] as const)("the Library (%s)", (theme) => {
 		expect(await library().findByLabelText("notes on Studio")).toBeOnTheScreen();
 		expect(await library().findByText("Unreachable")).toBeOnTheScreen();
 		expect(library().getByText("Attic")).toBeOnTheScreen();
+	});
+
+	/** The colour a `text-<token>` class gives in this theme. */
+	const tokenColor = (token: string) => resolveTheme(sheet, theme).classes[`text-${token}`]?.color;
+
+	it("shows the git branch each folder is on beside its server, a detached HEAD's commit, and nothing outside a repository", async () => {
+		await seed([known(STUDIO, "Studio", STUDIO_URL)]);
+		mockProbeAnswers.set(STUDIO_URL, { kind: "ok", info: info(STUDIO, "Studio") });
+		mockRoots.set(STUDIO_URL, [
+			{
+				name: "mdxserve",
+				dir: "/Users/me/mdxserve",
+				gitBranch: { kind: "branch", name: "main" },
+			},
+			{
+				name: "root-git-branch",
+				dir: "/Users/me/worktrees/root-git-branch",
+				gitBranch: { kind: "branch", name: "feat/root-git-branch" },
+			},
+			{
+				name: "release",
+				dir: "/Users/me/worktrees/release",
+				gitBranch: { kind: "detached", commit: "9fceb02" },
+			},
+			{ name: "notes", dir: "/Users/me/notes" },
+		]);
+		await renderRouter(APP_ROUTES);
+
+		const worktree = await library().findByLabelText(
+			"root-git-branch on Studio, branch feat/root-git-branch",
+		);
+		expect(within(worktree).getByText("Studio")).toBeOnTheScreen();
+		const branch = within(worktree).getByTestId("library-root-branch");
+		expect(branch).toHaveTextContent("feat/root-git-branch");
+		// A badge in the branch's own colour (`branchTone`): green for this name, amber for main.
+		expect(tokenColor("status-ok-fg")).toEqual(expect.any(String));
+		expect(tokenColor("status-ok-fg")).not.toBe(tokenColor("status-warn-fg"));
+		expect(StyleSheet.flatten(branch.props.style).color).toBe(tokenColor("status-ok-fg"));
+		// A long branch gives way in its middle, and keeps the row to one line.
+		expect(branch.props.numberOfLines).toBe(1);
+		expect(branch.props.ellipsizeMode).toBe("middle");
+		const main = library().getByLabelText("mdxserve on Studio, branch main");
+		expect(within(main).getByTestId("library-root-branch")).toHaveTextContent("main");
+		expect(
+			StyleSheet.flatten(within(main).getByTestId("library-root-branch").props.style).color,
+		).toBe(tokenColor("status-warn-fg"));
+		const detached = library().getByLabelText("release on Studio, detached at 9fceb02");
+		expect(within(detached).getByTestId("library-root-branch")).toHaveTextContent("9fceb02");
+		expect(
+			StyleSheet.flatten(within(detached).getByTestId("library-root-branch").props.style).color,
+		).toBe(tokenColor("text-muted"));
+		const notes = library().getByLabelText("notes on Studio");
+		expect(within(notes).queryByTestId("library-root-branch")).toBeNull();
 	});
 
 	it("shows a server as unreachable when a refresh fails after its folders loaded", async () => {
@@ -396,6 +464,23 @@ async function openNotes(entries: unknown[]) {
 	});
 }
 
+/**
+ * Choose `title` from the folder's Sort button: the system's action sheet, answered at once.
+ * The sheet's options are the orders' labels, the current one marked, then Cancel.
+ */
+async function chooseSort(title: string) {
+	const actionSheet = jest
+		.spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+		.mockImplementation((options, choose) => {
+			choose(options.options.findIndex((option) => option.replace(/ ✓$/, "") === title));
+		});
+	try {
+		await fireEvent.press(screen.getByLabelText("Sort"));
+	} finally {
+		actionSheet.mockRestore();
+	}
+}
+
 describe("a folder inside the Library tab", () => {
 	it("keeps the native tab items, and opens inside the Library tab", async () => {
 		await openNotes([]);
@@ -431,7 +516,7 @@ describe("a folder inside the Library tab", () => {
 		expect(screen.getByRole("heading", { name: "notes" })).toBeOnTheScreen();
 	});
 
-	it("sorts by name or by last modified from a native menu, and keeps the choice on the device", async () => {
+	it("sorts by name or by last modified from the title row's Sort button, and keeps the choice on the device", async () => {
 		await openNotes([
 			{ name: "alpha.md", isDir: false, isDoc: true, mtime: 100 },
 			{ name: "zulu.md", isDir: false, isDoc: true, mtime: 900 },
@@ -443,28 +528,19 @@ describe("a folder inside the Library tab", () => {
 			screen.getAllByLabelText(/^(Document|Folder) /).map((row) => row.props.accessibilityLabel);
 		expect(order()).toEqual(["Folder drafts", "Document alpha.md", "Document zulu.md"]);
 
-		const header = allHosts(screen.toJSON(), "RNSScreenStackHeaderConfig").find(
-			(candidate) => candidate.props.title === "notes",
-		)!;
-		const menu = header.props.headerRightBarButtonItems.find(
-			(item: { type: string }) => item.type === "menu",
-		);
-		expect(menu).toMatchObject({
-			accessibilityLabel: "Sort",
-			icon: { name: "arrow.up.arrow.down" },
-		});
-		expect(
-			menu.menu.items.map((item: { title: string; state: string }) => [item.title, item.state]),
-		).toEqual([
-			["Name", "on"],
-			["Last modified", "off"],
-		]);
-		const modified = menu.menu.items.find(
-			(item: { title: string }) => item.title === "Last modified",
-		);
-		await act(async () => {
-			header.props.onPressHeaderBarButtonMenuItem({ nativeEvent: { menuId: modified.menuId } });
-		});
+		const actionSheet = jest
+			.spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+			.mockImplementation((options, choose) => {
+				expect(options.title).toBe("Sort by");
+				expect(options.options).toEqual(["Name ✓", "Last modified", "Cancel"]);
+				expect(options.cancelButtonIndex).toBe(2);
+				choose(1);
+			});
+		try {
+			await fireEvent.press(screen.getByLabelText("Sort"));
+		} finally {
+			actionSheet.mockRestore();
+		}
 		expect(order()).toEqual(["Folder drafts", "Document zulu.md", "Document alpha.md"]);
 		expect(await AsyncStorage.getItem("mdxserve.listing.sort")).toBe("modified");
 	});
@@ -515,7 +591,7 @@ describe("the header: the wordmark leading, the server trailing", () => {
 		expect(headers[0].props.hideBackButton).toBe(false);
 	});
 
-	it("ends a folder's header with its server's name, after the Sort item, and shows only the path under the heading", async () => {
+	it("ends a folder's header with its server's name, puts Sort at the end of the title row, and shows only the path under the heading", async () => {
 		await openNotes([]);
 		await renderRouter(APP_ROUTES, { initialUrl: FOLDER_URL });
 		const path = await screen.findByTestId("folder-path");
@@ -530,10 +606,16 @@ describe("the header: the wordmark leading, the server trailing", () => {
 		);
 		expect(right.map(textOf)).toEqual(["Studio"]);
 		expect(right[0].props.hidesSharedBackground).toBe(true);
-		// The Sort menu stays a native bar item, which iOS may move beside a folded display.
+		// Sort is no bar item: it ends the title row, beside the folder's name.
 		expect(
-			header.props.headerRightBarButtonItems.map((item: { type: string }) => item.type),
-		).toEqual(["menu"]);
+			(header.props.headerRightBarButtonItems ?? []).map((item: { type: string }) => item.type),
+		).not.toContain("menu");
+		const sort = screen.getByTestId("folder-sort");
+		expect(sort.props.accessibilityLabel).toBe("Sort");
+		const titleRow = within(screen.getByTestId("folder-content")).getByRole("heading", {
+			name: "notes",
+		});
+		expect(titleRow.props.numberOfLines).toBe(1);
 		const content = within(screen.getByTestId("folder-content"));
 		expect(content.queryByText("Studio")).toBeNull();
 	});
@@ -565,6 +647,91 @@ function interceptNextSortWrite(fail: () => Promise<void>): () => void {
 	return () => setItem.mockImplementation(original);
 }
 
+const NARROW_WINDOW = { width: 390, height: 844, scale: 3, fontScale: 1 };
+const WIDE_WINDOW_SIZE = { width: 800, height: 900, scale: 3, fontScale: 1 };
+
+async function setWindow(size: typeof NARROW_WINDOW) {
+	await act(async () => Dimensions.set({ window: size, screen: size }));
+}
+
+/** The text of the folder or document header's trailing custom view. */
+function headerRight(title: string) {
+	const header = allHosts(screen.toJSON(), "RNSScreenStackHeaderConfig").find(
+		(candidate) => candidate.props.title === title,
+	)!;
+	return allHosts(header, "RNSScreenStackHeaderSubview").filter(
+		(subview) => subview.props.type === "right",
+	);
+}
+
+describe("the root's git branch inside it", () => {
+	afterEach(async () => {
+		await setWindow(WIDE_WINDOW_SIZE);
+	});
+
+	async function openBranchedNotes() {
+		await openNotes([{ name: "drafts", isDir: true, isDoc: false }]);
+		mockRoots.set(STUDIO_URL, [
+			{ name: "notes", dir: "/Users/me/notes", gitBranch: { kind: "branch", name: "main" } },
+		]);
+		mockListings.set(`${STUDIO_URL}/Users/me/notes/drafts`, {
+			path: "/Users/me/notes/drafts",
+			rootName: "notes",
+			rootDir: "/Users/me/notes",
+			entries: [],
+		});
+	}
+
+	it("sits beside the server's name in the bar of a wide window, in its colour, in subfolders too, from the Library's roots", async () => {
+		await setWindow(WIDE_WINDOW_SIZE);
+		await openBranchedNotes();
+		await renderRouter(APP_ROUTES);
+		await fireEvent.press(await library().findByLabelText("notes on Studio, branch main"));
+		await screen.findByLabelText("Folder drafts");
+		await waitFor(() => expect(textOf(headerRight("notes"))).toBe("Studiomain"));
+		const [right] = headerRight("notes");
+		expect(
+			allHosts(right, "View").some(
+				(view) => view.props.accessibilityLabel === "Studio, branch main",
+			),
+		).toBe(true);
+		expect(screen.queryByTestId("folder-branch")).toBeNull();
+
+		await fireEvent.press(screen.getByLabelText("Folder drafts"));
+		await screen.findByText("This folder is empty.");
+		await waitFor(() => expect(textOf(headerRight("drafts"))).toBe("Studiomain"));
+		// The Library's answer serves every screen inside the root: no request of their own.
+		expect(mockListRootsCalls.get(STUDIO_URL)).toBe(1);
+	});
+
+	it("goes under the title, beside the path, in a narrow window, and the bar keeps only the name", async () => {
+		await setWindow(NARROW_WINDOW);
+		await openBranchedNotes();
+		await renderRouter(APP_ROUTES, { initialUrl: FOLDER_URL });
+		const badge = await screen.findByTestId("folder-branch");
+		expect(badge).toHaveTextContent("main");
+		expect(badge.props.ellipsizeMode).toBe("middle");
+		expect(textOf(headerRight("notes"))).toBe("Studio");
+	});
+
+	it("is in a document's bar in a wide window", async () => {
+		await setWindow(WIDE_WINDOW_SIZE);
+		await openBranchedNotes();
+		await renderRouter(APP_ROUTES, { initialUrl: `/s/${STUDIO}/doc/Users/me/notes/drafts/a.md` });
+		await waitFor(() => expect(textOf(headerRight("a.md").at(-1))).toBe("Studiomain"));
+	});
+
+	it("is nowhere for a root outside a repository", async () => {
+		await setWindow(NARROW_WINDOW);
+		await openNotes([]);
+		await renderRouter(APP_ROUTES, { initialUrl: FOLDER_URL });
+		await screen.findByText("This folder is empty.");
+		expect(screen.queryByTestId("folder-branch")).toBeNull();
+		await setWindow(WIDE_WINDOW_SIZE);
+		expect(textOf(headerRight("notes"))).toBe("Studio");
+	});
+});
+
 describe("saving the sort order", () => {
 	it("keeps a newer choice when an earlier write fails, and says the earlier one was not saved", async () => {
 		await openNotes([
@@ -583,20 +750,7 @@ describe("saving the sort order", () => {
 		const restore = interceptNextSortWrite(
 			() => new Promise<void>((_resolve, reject) => (failFirst = reject)),
 		);
-		const choose = async (title: string) => {
-			const header = allHosts(screen.toJSON(), "RNSScreenStackHeaderConfig").find(
-				(candidate) => candidate.props.title === "notes",
-			)!;
-			const menu = header.props.headerRightBarButtonItems.find(
-				(item: { type: string }) => item.type === "menu",
-			);
-			const item = menu.menu.items.find(
-				(candidate: { title: string }) => candidate.title === title,
-			);
-			await act(async () => {
-				header.props.onPressHeaderBarButtonMenuItem({ nativeEvent: { menuId: item.menuId } });
-			});
-		};
+		const choose = chooseSort;
 		await choose("Last modified");
 		expect(screen.getByText("Saving the sort order…")).toBeOnTheScreen();
 		await choose("Name");
@@ -627,20 +781,7 @@ describe("saving the sort order", () => {
 		const restore = interceptNextSortWrite(
 			() => new Promise<void>((_resolve, reject) => (failFirst = reject)),
 		);
-		const choose = async (title: string) => {
-			const header = allHosts(screen.toJSON(), "RNSScreenStackHeaderConfig").find(
-				(candidate) => candidate.props.title === "notes",
-			)!;
-			const menu = header.props.headerRightBarButtonItems.find(
-				(item: { type: string }) => item.type === "menu",
-			);
-			const item = menu.menu.items.find(
-				(candidate: { title: string }) => candidate.title === title,
-			);
-			await act(async () => {
-				header.props.onPressHeaderBarButtonMenuItem({ nativeEvent: { menuId: item.menuId } });
-			});
-		};
+		const choose = chooseSort;
 		// Saved: Name. Last modified (its write hangs), then Name, then Last modified again.
 		await choose("Last modified");
 		await choose("Name");
@@ -668,17 +809,7 @@ describe("saving the sort order", () => {
 		await renderRouter(APP_ROUTES, { initialUrl: FOLDER_URL });
 		await screen.findByLabelText("Document alpha.md");
 		const restore = interceptNextSortWrite(() => Promise.reject(new Error("disk full")));
-		const header = allHosts(screen.toJSON(), "RNSScreenStackHeaderConfig").find(
-			(candidate) => candidate.props.title === "notes",
-		)!;
-		const menu = header.props.headerRightBarButtonItems.find(
-			(item: { type: string }) => item.type === "menu",
-		);
-		await act(async () => {
-			header.props.onPressHeaderBarButtonMenuItem({
-				nativeEvent: { menuId: menu.menu.items[1].menuId },
-			});
-		});
+		await chooseSort("Last modified");
 		expect(
 			await screen.findByText("The sort order was not saved on this device: Error: disk full"),
 		).toBeOnTheScreen();
@@ -698,17 +829,7 @@ describe("folder rows as the listing changes", () => {
 		await renderRouter(APP_ROUTES, { initialUrl: FOLDER_URL });
 		const alpha = await screen.findByLabelText("Document alpha.md");
 		const zulu = screen.getByLabelText("Document zulu.md");
-		const header = allHosts(screen.toJSON(), "RNSScreenStackHeaderConfig").find(
-			(candidate) => candidate.props.title === "notes",
-		)!;
-		const menu = header.props.headerRightBarButtonItems.find(
-			(item: { type: string }) => item.type === "menu",
-		);
-		await act(async () => {
-			header.props.onPressHeaderBarButtonMenuItem({
-				nativeEvent: { menuId: menu.menu.items[1].menuId },
-			});
-		});
+		await chooseSort("Last modified");
 		expect(
 			screen.getAllByLabelText(/^Document /).map((row) => row.props.accessibilityLabel),
 		).toEqual(["Document zulu.md", "Document alpha.md"]);

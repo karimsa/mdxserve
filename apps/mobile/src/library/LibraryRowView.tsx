@@ -1,4 +1,6 @@
 import { ActivityIndicator, View } from "react-native";
+import { gitBranchLabel } from "@mdxserve/client/format";
+import { BranchBadge } from "@mdxserve/ui/primitives/BranchBadge";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
@@ -15,18 +17,30 @@ export function LibraryRowView({
 }) {
 	const server = displayName(row.server);
 	if (row.kind === "root") {
+		const branch = row.root.gitBranch ? gitBranchLabel(row.root.gitBranch) : null;
 		return (
 			<Pressable
 				onPress={() => onOpen(row.server, row.root)}
-				accessibilityLabel={`${row.root.name} on ${server}`}
+				accessibilityLabel={`${row.root.name} on ${server}${branch ? `, ${branch.spoken}` : ""}`}
 				className="flex-row items-center gap-3 border-b border-border-subtle py-3"
 			>
 				<Icon name="folder" size="md" className="text-text-accent" />
 				<View className="flex-1">
 					<Text weight="semibold">{row.root.name}</Text>
-					<Text size="sm" tone="muted">
-						{server}
-					</Text>
+					{/* One line: the server, then the branch's badge, whose name gives way in its middle. */}
+					<View className="flex-row items-center gap-1.5">
+						<Text size="sm" tone="muted" numberOfLines={1} className="shrink">
+							{server}
+						</Text>
+						{branch ? (
+							<BranchBadge
+								tone={branch.tone}
+								icon={branch.icon}
+								text={branch.text}
+								testID="library-root-branch"
+							/>
+						) : null}
+					</View>
 				</View>
 				<Icon name="chevron-right" size="sm" className="text-text-subtle" />
 			</Pressable>

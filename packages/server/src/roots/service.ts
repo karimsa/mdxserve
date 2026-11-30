@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { expandHome } from "./paths.js";
 import { computeRootInfos, isInside, type RootInfo } from "./root-info.js";
+import { withGitBranches, type ListedRoot } from "./git-branch.js";
 
 export type AdmitRootsResult =
 	| { kind: "ok"; roots: string[]; rootInfos: RootInfo[] }
@@ -177,6 +178,11 @@ export class RootsService {
 	/** The currently mounted roots, in mount order. */
 	list(): RootInfo[] {
 		return [...this.mounted];
+	}
+
+	/** The mounted roots, each with the git branch its folder is on, if any. */
+	async listWithBranches(): Promise<ListedRoot[]> {
+		return withGitBranches(this.list());
 	}
 
 	/**
