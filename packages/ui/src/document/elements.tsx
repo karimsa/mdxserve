@@ -27,7 +27,7 @@ import Kbd from "../builtins/Kbd";
 import { Heading, headingClasses, Link } from "../primitives/Text";
 import { SPRINGS } from "../tokens/springs";
 import { CommentMarksContext, type CommentMarks } from "./comment-marks";
-import { useDocumentEnvironment } from "./environment";
+import { useDocumentEnvironment, type ImageView } from "./environment";
 import {
 	CODE_BACKGROUND,
 	CODE_SIZE,
@@ -525,9 +525,9 @@ export function Anchor({
  * An image at the width of the text, as tall as its aspect ratio makes it once it loads; the
  * environment's `renderImage` when it has one (the app's expo-image).
  */
-export function Picture({ src, alt, title }: { src: string; alt: string; title: string | null }) {
+export function Picture({ src, alt, title, width, height }: ImageView) {
 	const { renderImage } = useDocumentEnvironment();
-	if (renderImage) return renderImage({ src, alt, title });
+	if (renderImage) return renderImage({ src, alt, title, width, height });
 	return (
 		<Image
 			source={{ uri: src }}
@@ -625,7 +625,15 @@ export function RawElement({
 			<Text>{children}</Text>
 		);
 	if (tag === "img")
-		return <Picture src={String(props.src ?? "")} alt={String(props.alt ?? "")} title={null} />;
+		return (
+			<Picture
+				src={String(props.src ?? "")}
+				alt={String(props.alt ?? "")}
+				title={null}
+				width={cssPixels(props.width)}
+				height={cssPixels(props.height)}
+			/>
+		);
 	if (tag === "kbd") return <Kbd>{children}</Kbd>;
 	if (tag in PHRASING) return <Text className={PHRASING[tag]}>{children}</Text>;
 	// A table scrolls sideways in its own box, so a wide one never widens a narrow screen.
@@ -642,6 +650,14 @@ export function RawElement({
 	// bare run) are views; anything else is text, so a string never lands in a view.
 	if (BLOCK_TAGS.has(tag)) return <View className="my-1">{children}</View>;
 	return <Text>{children}</Text>;
+}
+
+/** An `<img>` attribute's length in CSS pixels ("96", "96px"); none for a percentage or junk. */
+function cssPixels(value: unknown): number | undefined {
+	if (typeof value !== "string" && typeof value !== "number") return undefined;
+	const match = /^\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*$/.exec(String(value));
+	const pixels = match ? Number(match[1]) : Number.NaN;
+	return pixels > 0 ? pixels : undefined;
 }
 
 /** The elements drawn as a view of blocks, besides `table` and `tr`. */
