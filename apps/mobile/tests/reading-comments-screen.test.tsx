@@ -9,6 +9,7 @@ import type { ProbeResult } from "../src/servers/connection";
 import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme } from "./stylesheet/analyze.js";
+import { inUnfoldedLandscape } from "./unfolded-landscape";
 
 jest.mock("expo-constants", () => ({
 	__esModule: true,
@@ -284,6 +285,9 @@ beforeEach(async () => {
 afterEach(async () => {
 	await act(() => Uniwind.setTheme("light"));
 });
+
+// The comments are a column beside the document here, as on an unfolded Duo in landscape.
+inUnfoldedLandscape();
 
 describe.each(["light", "dark"] as const)("comments on a document (%s)", (theme) => {
 	const { variables } = resolveTheme(sheet, theme);

@@ -191,8 +191,13 @@ function commentsItem() {
 	return items.find((item) => String(item.accessibilityLabel).startsWith("Comments"));
 }
 
+/** The unfolded iPhone Duo's inner display held in landscape, then in portrait. */
+const LANDSCAPE = { width: 951, height: 669, scale: 3, fontScale: 1 };
+const PORTRAIT = { width: 669, height: 951, scale: 3, fontScale: 1 };
+
+/** Opens the document in a window `width` wide: the unfolded display in landscape for 951. */
 async function openDocument(width: number) {
-	resize({ width, height: 852, scale: 3, fontScale: 1 });
+	resize(width === LANDSCAPE.width ? LANDSCAPE : { width, height: 852, scale: 3, fontScale: 1 });
 	await renderRouter(APP_ROUTES, { initialUrl: DOC_URL });
 	await screen.findByRole("heading", { name: "Guide" });
 }
@@ -237,9 +242,44 @@ function reply(body: string): CommentThread {
 }
 
 describe("where the comments go", () => {
-	it("is a sheet below 600 pt and a column beside the document from 600 pt (KA15)", () => {
-		expect(panelPlacement(599)).toBe("sheet");
-		expect(panelPlacement(600)).toBe("beside");
+	it("is a column beside the document only in a wide window wider than it is tall (KA15)", () => {
+		// The unfolded iPhone Duo in landscape, then in portrait, and folded.
+		expect(panelPlacement({ width: 951, height: 669 })).toBe("beside");
+		expect(panelPlacement({ width: 669, height: 951 })).toBe("sheet");
+		expect(panelPlacement({ width: 466, height: 678 })).toBe("sheet");
+		expect(panelPlacement({ width: 599, height: 400 })).toBe("sheet");
+		expect(panelPlacement({ width: 600, height: 599 })).toBe("beside");
+		expect(panelPlacement({ width: 700, height: 700 })).toBe("sheet");
+	});
+
+	it("is a sheet on the unfolded display held in portrait", async () => {
+		resize(PORTRAIT);
+		await renderRouter(APP_ROUTES, { initialUrl: DOC_URL });
+		await screen.findByRole("heading", { name: "Guide" });
+		await pressComments();
+		await screen.findByTestId("comments-sheet");
+		expect(screen.queryByTestId("comments-dock")).toBeNull();
+	});
+
+	it("keeps the comments open and the chosen thread when the display turns, column to sheet", async () => {
+		await openDocument(951);
+		await pressComments();
+		await screen.findByTestId("comments-panel");
+		await fireEvent.press(screen.getByLabelText("Show in the document: beta gamma"));
+		const chosen = () =>
+			screen.getByRole("button", { name: "Show in the document: beta gamma", selected: true });
+		expect(chosen()).toBeOnTheScreen();
+		// Turned to portrait: the column becomes the sheet, the same thread chosen in it.
+		await act(async () => resize(PORTRAIT));
+		await screen.findByTestId("comments-sheet");
+		expect(screen.queryByTestId("comments-dock")).toBeNull();
+		expect(chosen()).toBeOnTheScreen();
+		// Back to landscape: the sheet stays up until the reader closes it, the thread still chosen
+		// (a sheet that is up is never swapped for the column under the reader).
+		await act(async () => resize(LANDSCAPE));
+		expect(screen.getByTestId("comments-sheet")).toBeOnTheScreen();
+		expect(screen.queryByTestId("comments-dock")).toBeNull();
+		expect(chosen()).toBeOnTheScreen();
 	});
 
 	it("opens a form sheet over the document in a narrow window, not a column (KA15)", async () => {

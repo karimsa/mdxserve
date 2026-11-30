@@ -470,7 +470,7 @@ function DocumentReader({
 	});
 	const commentActions = useCommentActions(server, path);
 	const window = useWindowDimensions();
-	const placement = panelPlacement(window.width);
+	const placement = panelPlacement(window);
 	const reducedMotion = useReducedMotion();
 
 	const threads = comments.data?.threads ?? NO_THREADS;

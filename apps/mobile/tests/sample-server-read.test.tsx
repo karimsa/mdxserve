@@ -8,6 +8,7 @@ import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
 import { TREE_SCHEMA_VERSION } from "../src/servers/tree-schema";
 import { assetUrlOn } from "../src/servers/transport";
 import { APP_ROUTES } from "./app-routes";
+import { inUnfoldedLandscape } from "./unfolded-landscape";
 
 jest.mock("expo-constants", () => ({
 	__esModule: true,
@@ -66,6 +67,9 @@ afterEach(() => {
 function library() {
 	return within(screen.getByTestId("library-content"));
 }
+
+// The comments are a column beside the document here, as on an unfolded Duo in landscape.
+inUnfoldedLandscape();
 
 describe("reading the sample server offline", () => {
 	it("lists Examples, opens a folder and a document with its image, with no network call", async () => {
