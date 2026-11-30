@@ -1,21 +1,18 @@
-<!--
-The App Store listing: every piece of copy App Store Connect shows, in one place. Edit it here.
-src/listing.ts reads it, so keep its shape:
-
-- Each "## " heading below is one field, and the field's value is everything up to the next
-  "## " heading, as written, without the blank lines around it. Nothing else may start a line
-  with "## ".
-- Screenshots is a table with one row per image: its shot id (src/shots.ts), headline and
-  subtitle.
-- URLs, Categories and Review contact are lists of "- Label: value" lines.
-
-The Storybook stories take each image's headline and subtitle from here. `yarn app-store
-metadata` writes fastlane deliver's folder from it (fastlane-metadata/), and
-`yarn app-store test` checks Apple's length limits. The review contact's phone number is not
-kept here: it is read from ~/.appstoreconnect/review-phone.txt when the folder is written.
--->
-
 # mdxserve on the App Store
+
+Every piece of copy App Store Connect shows, in one place. Edit it here: the screenshots and
+`yarn app-store upload` both read this file.
+
+How it is read (`src/listing.ts`):
+
+- Each level-two heading below is one field. Its value is everything up to the next one, as
+  written, without the blank lines around it. No other line may start with two hashes and a
+  space.
+- Screenshots is a table with one row per image: its shot id (`src/shots.ts`), headline and
+  subtitle.
+- URLs, Categories and Review contact are lists of `- Label: value` lines.
+- `yarn app-store test` checks Apple's length limits. The review contact's phone number is not
+  kept here: `yarn app-store metadata` reads it from `~/.appstoreconnect/review-phone.txt`.
 
 ## App name
 
@@ -23,11 +20,11 @@ mdxserve
 
 ## Subtitle
 
-Review your agent's plans
+Review agent plans on iPhone
 
 ## Promotional text
 
-Review your agent's design docs like a PR, wherever you are. Comment on a line, your agent revises, and you resolve the thread. Your docs stay on your computer.
+Review your agent's design docs like a PR, anywhere. Your docs stay on your computer. Leave comments for your agent to drive changes and iterate until you're happy.
 
 ## Keywords
 
@@ -36,6 +33,8 @@ markdown,mdx,reader,viewer,design,doc,comment,diagram,mermaid,chart,table,ai,cod
 ## Description
 
 Review your agent's design docs like a PR, from your iPhone. Read the plan, comment on a line, and approve when the design holds up. Free and open source, with no account.
+
+Your docs stay private. The app connects directly to your own computer, with no cloud and no central server in between.
 
 A plan from a coding agent is easy to approve and hard to read. Give it a proper read wherever you are, so what gets built is what you agreed to.
 
@@ -56,18 +55,17 @@ Run the server yourself and your documents stay there. No cloud service, no anal
 
 WHAT'S IN THE APP
 
-- Native reader for Markdown and MDX, with a table of contents
-- Tables you can sort, with unit switching and in-cell bars
-- Charts, and Mermaid diagrams with full screen zoom
-- Comments on selected text or a table cell, in threads you resolve
-- Search across folders
-- Light and dark
-- Laid out for iPhone Duo, folded or unfolded
-- A built-in sample server, so you can try the app with nothing set up
+- Read your agent's markdown in a layout made for your phone
+- Manipulate markdown tables like they're spreadsheets, sorting and switching units to find what you need
+- See numbers as charts and designs as diagrams you can zoom and pan by touch
+- Comment on lines to have your agent make changes or explain decisions
+- Search across folders and machines for the doc you need
+- Read comfortably day or night in light and dark modes
+- Read on either screen, optimized for iPhone Duo, folded or unfolded
 
 GETTING STARTED
 
-Run "npx @karimsa/mdxserve serve" in a folder on your Mac or PC and scan the QR code it shows. You can also pick a server on the same Wi-Fi, type an address, or list the servers on your tailnet with your own Tailscale API key, which is kept in the iOS keychain.
+On your Mac or PC, run "npx @karimsa/mdxserve serve -w ." in your docs folder, then "npx @karimsa/mdxserve pair" and scan the QR code it shows. You can also pick a server on the same Wi-Fi, type an address, or list the servers on your tailnet with your own Tailscale API key, which is kept in the iOS keychain.
 
 The app reads and comments. It does not run agents or rewrite your documents.
 
@@ -101,7 +99,7 @@ Not affiliated with Tailscale Inc. Tailscale is a registered trademark of Tailsc
 
 ## App Review notes
 
-mdxserve is a free, open-source reader for Markdown and MDX folders that the user keeps on their own computer. The user runs the open-source mdxserve server (npm package @karimsa/mdxserve) on their Mac or PC, and this app is a client for it. There is no mdxserve account, no sign-in, no cloud service run by the developer, no analytics, no ads, no in-app purchases and no AI features in the app.
+mdxserve is a free, open-source reader for Markdown folders that the user keeps on their own computer. The user runs the open-source mdxserve server (npm package @karimsa/mdxserve) on their Mac or PC, and this app is a client for it. There is no mdxserve account, no sign-in, no cloud service run by the developer, no analytics, no ads, no in-app purchases and no AI features in the app.
 
 HOW TO REVIEW WITHOUT A SERVER
 On the first screen, tap "Don't have a server yet? Try the sample server", then Add. The sample server comes with the app and runs on the device, so every feature works with no network. It is a normal feature any user can add or remove.
