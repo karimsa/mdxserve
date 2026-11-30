@@ -26,6 +26,16 @@ const { box, tile, mark, wordmark } = lockup;
 /** Points per unit of the logo's grid at the tile's size. */
 const UNIT = tile.size / mark.grid;
 const TILE_TRANSFORM = `translate(${tile.x} ${tile.y}) scale(${UNIT})`;
+
+/**
+ * The hash's lower bar, which the logo leaves out because the teal arrow is drawn in its place.
+ * The opening draws it in white under the arrow, so once the arrow flies off the hash is whole.
+ * It is the top bar (`M14 26h34` in mark.hash.d) moved down to the arrow's line (y 40) and left
+ * by the strokes' slant (4 units across 36 down: 14 units lower is about 1.56 units left), and
+ * it sits within the arrow's line (x 12 to 52), so it is hidden while the arrow is there.
+ * @internal Exported for its tests.
+ */
+export const HASH_LOWER_BAR = "M12.44 40h34";
 const VIEW_BOX = `0 0 ${box} ${box}`;
 
 export interface OpeningOverlayProps {
@@ -49,7 +59,7 @@ function Layer({ children }: { children: React.ReactNode }) {
  * The launch screen drawn in the app: the same lockup (src/opening/lockup.json, which
  * `yarn mobile icon` writes with the launch images) on the page colour, centred in the window as
  * the launch screen centres its image. Each moving part is its own layer: the tile with the white
- * hash, the arrow, and the wordmark. It never takes a touch and VoiceOver never reaches it.
+ * hash (whole, its lower bar under the arrow), the arrow, and the wordmark. It never takes a touch and VoiceOver never reaches it.
  */
 export function OpeningOverlay({ playing, reducedMotion, onDrawn }: OpeningOverlayProps) {
 	// The app's theme, which follows the system's appearance, as the launch screen does.
@@ -111,7 +121,7 @@ export function OpeningOverlay({ playing, reducedMotion, onDrawn }: OpeningOverl
 			style={[styles.screen, { backgroundColor: theme.page }, fadeStyle]}
 		>
 			<View testID="opening-lockup" style={styles.box}>
-				<Animated.View style={[StyleSheet.absoluteFill, hashStyle]}>
+				<Animated.View testID="opening-hash" style={[StyleSheet.absoluteFill, hashStyle]}>
 					<Layer>
 						<G transform={TILE_TRANSFORM}>
 							<Rect
@@ -126,6 +136,13 @@ export function OpeningOverlay({ playing, reducedMotion, onDrawn }: OpeningOverl
 								strokeWidth={mark.strokeWidth}
 								strokeLinecap="round"
 								strokeLinejoin="round"
+								fill="none"
+							/>
+							<Path
+								d={HASH_LOWER_BAR}
+								stroke={mark.hash.color}
+								strokeWidth={mark.strokeWidth}
+								strokeLinecap="round"
 								fill="none"
 							/>
 						</G>

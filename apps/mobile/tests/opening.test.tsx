@@ -7,7 +7,7 @@ import { ServersProvider } from "../src/servers/ServersProvider";
 import type { KeyValueStorage } from "../src/servers/storage";
 import lockup from "../src/opening/lockup.json";
 import { ANTICIPATION, openingDuration, READY_TIMEOUT, REVEAL } from "../src/opening/motion";
-import { OpeningOverlay } from "../src/opening/OpeningOverlay";
+import { HASH_LOWER_BAR, OpeningOverlay } from "../src/opening/OpeningOverlay";
 
 // The app's own build, which shows its own launch screen, so the cold start's opening plays.
 jest.mock("expo-constants", () => ({
@@ -223,5 +223,19 @@ describe("the opening's lockup", () => {
 			paths(screen.getByTestId(testID, HIDDEN)).map((path) => path.props.d);
 		expect(layer("opening-arrow")).toEqual([lockup.mark.arrow.d]);
 		expect(layer("opening-wordmark")).toEqual([lockup.wordmark.mdx, lockup.wordmark.serve]);
+	});
+
+	it("keeps a whole white hash behind the arrow, so the hash is complete once it has flown", async () => {
+		await render(<OpeningOverlay playing={false} reducedMotion={false} onDrawn={() => {}} />);
+		const hash = paths(screen.getByTestId("opening-hash", HIDDEN));
+		expect(hash.map((path) => path.props.d)).toEqual([lockup.mark.hash.d, HASH_LOWER_BAR]);
+		// The same white as the rest of the hash (react-native-svg passes it on as a colour value).
+		expect(hash[1]!.props.stroke).toEqual(hash[0]!.props.stroke);
+		// On the arrow's line, and inside its span: hidden under the arrow until it leaves.
+		const [, arrowY] = /^M[\d.]+ ([\d.]+)h/.exec(lockup.mark.arrow.d)!;
+		const [, barX, barY, barLength] = /^M([\d.]+) ([\d.]+)h([\d.]+)$/.exec(HASH_LOWER_BAR)!;
+		expect(barY).toBe(arrowY);
+		expect(Number(barX)).toBeGreaterThanOrEqual(12);
+		expect(Number(barX) + Number(barLength)).toBeLessThanOrEqual(52);
 	});
 });
