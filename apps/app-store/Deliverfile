@@ -1,0 +1,2 @@
+# fastlane deliver asks to set itself up when it finds no Deliverfile, which fails in CI.
+# Every option comes from the command line in scripts/upload.ts, so this file is empty.
