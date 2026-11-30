@@ -76,6 +76,8 @@ export interface HeadingProps {
 	level: keyof typeof LEVELS;
 	/** The heading's anchor: its `id` on the web. */
 	nativeID?: string;
+	/** Cut at the end after this many lines; unlimited when absent. */
+	numberOfLines?: number;
 	className?: string;
 	children?: ReactNode;
 }
@@ -86,11 +88,18 @@ export function headingClasses(level: keyof typeof LEVELS): string {
 }
 
 /** A heading: `<h1>`…`<h6>` on the web, a header for VoiceOver in the app. */
-export function Heading({ level, nativeID, className = "", children }: HeadingProps) {
+export function Heading({
+	level,
+	nativeID,
+	numberOfLines,
+	className = "",
+	children,
+}: HeadingProps) {
 	return (
 		<NativeText
 			role="heading"
 			nativeID={nativeID}
+			numberOfLines={numberOfLines}
 			{...webProps({ "aria-level": level })}
 			className={`${headingClasses(level)} ${className}`}
 		>

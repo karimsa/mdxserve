@@ -1,10 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { LISTING_SORT_OPTIONS, sortListingEntries } from "@mdxserve/client/listing-sort";
+import { gitBranchLabel } from "@mdxserve/client/format";
+import { sortListingEntries } from "@mdxserve/client/listing-sort";
+import { BranchBadge } from "@mdxserve/ui/primitives/BranchBadge";
 import { Heading, Text } from "@mdxserve/ui/primitives/Text";
 import { entryLabel, FolderEntryRow } from "../../../../../../src/library/FolderEntryRow";
 import { useListingSort } from "../../../../../../src/library/ListingSortProvider";
+import { useBranchInBar, useRootBranch } from "../../../../../../src/library/root-branch";
+import { SortButton } from "../../../../../../src/library/SortButton";
 import { AnimatedList, AnimatedRow } from "../../../../../../src/library/ListMotion";
 import { ServerName } from "../../../../../../src/servers/ServerName";
 import {
@@ -55,6 +59,9 @@ function FolderListing({ server, dir }: { server: KnownServer; dir: string }) {
 	const pull = usePullToRefresh(listing.refetch);
 	const entries = listing.data ? sortListingEntries(listing.data.entries, sort) : undefined;
 	const name = baseName(dir);
+	const branch = useRootBranch(server, dir);
+	const branchLabel = branch ? gitBranchLabel(branch) : undefined;
+	const branchInBar = useBranchInBar();
 	return (
 		<ScrollView
 			contentInsetAdjustmentBehavior="automatic"
@@ -63,29 +70,43 @@ function FolderListing({ server, dir }: { server: KnownServer; dir: string }) {
 			testID="folder-content"
 		>
 			<Stack.Screen options={{ title: name }} />
-			{/* Sort is a native bar item with an icon, so iOS can put it in the vertical bar beside a
-			    folded display's content. The server's name ends the header, as plain text. */}
+			{/* The server's name ends the header, as plain text, with the root's branch beside it
+			    when the window is wide; narrower, the branch is under the title. */}
 			<Stack.Toolbar placement="right">
-				<Stack.Toolbar.Menu icon="arrow.up.arrow.down" accessibilityLabel="Sort" title="Sort by">
-					{LISTING_SORT_OPTIONS.map((option) => (
-						<Stack.Toolbar.MenuAction
-							key={option.value}
-							isOn={sort === option.value}
-							onPress={() => setSort(option.value)}
-						>
-							{option.label}
-						</Stack.Toolbar.MenuAction>
-					))}
-				</Stack.Toolbar.Menu>
 				<Stack.Toolbar.View hidesSharedBackground={true}>
-					<ServerName name={displayName(server)} />
+					<ServerName name={displayName(server)} branch={branchInBar ? branch : undefined} />
 				</Stack.Toolbar.View>
 			</Stack.Toolbar>
-			<Heading level={2}>{name}</Heading>
+			{/* The title, cut at the end before it reaches Sort, which ends the row. */}
+			<View className="flex-row items-center gap-2">
+				<View className="min-w-0 flex-1">
+					<Heading level={2} numberOfLines={1}>
+						{name}
+					</Heading>
+				</View>
+				<SortButton sort={sort} onChange={setSort} />
+			</View>
 			{/* The path, cut at its start when long; the server is named in the header. */}
-			<Text size="sm" tone="muted" numberOfLines={1} ellipsizeMode="head" testID="folder-path">
-				{dir}
-			</Text>
+			<View className="flex-row items-center gap-1.5">
+				<Text
+					size="sm"
+					tone="muted"
+					numberOfLines={1}
+					ellipsizeMode="head"
+					testID="folder-path"
+					className="shrink"
+				>
+					{dir}
+				</Text>
+				{branchLabel && !branchInBar ? (
+					<BranchBadge
+						tone={branchLabel.tone}
+						icon={branchLabel.icon}
+						text={branchLabel.text}
+						testID="folder-branch"
+					/>
+				) : null}
+			</View>
 			{problem === undefined ? (
 				saving ? (
 					<Text size="sm" tone="muted">
