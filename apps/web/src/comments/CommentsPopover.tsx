@@ -1,6 +1,6 @@
 import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { useAtom } from "jotai";
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CtlButton } from "./CtlButton";
 import { DraftThread } from "./DraftThread";
 import { threadAtPoint } from "./highlights";
@@ -135,6 +135,8 @@ export function CommentsPopover({
 	// Read when a request finishes, so a newer popover is not dismissed by an older resolve.
 	const shownId = useRef(model.popoverId);
 	shownId.current = model.popoverId;
+	// The thread whose resolve is being saved: its button shows so until the answer's list hides it.
+	const [resolvingId, setResolvingId] = useState<string | null>(null);
 
 	if (draft) {
 		return (
@@ -168,8 +170,11 @@ export function CommentsPopover({
 							icon="check"
 							label="Resolve thread"
 							disabled={model.writesDisabled}
+							busy={resolvingId === thread.id}
 							onClick={() => {
+								setResolvingId(thread.id);
 								void model.actions.setResolved(thread.id, true).then((saved) => {
+									setResolvingId((current) => (current === thread.id ? null : current));
 									if (saved && shownId.current === thread.id) close();
 								});
 							}}

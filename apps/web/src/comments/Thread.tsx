@@ -232,7 +232,8 @@ export function Thread({
 				tone="resolve"
 				icon={thread.resolved ? "rotate-ccw" : "check"}
 				label={thread.resolved ? "Reopen thread" : "Resolve thread"}
-				disabled={writesDisabled || resolving}
+				disabled={writesDisabled}
+				busy={resolving}
 				onClick={() => void toggleResolved()}
 			/>
 		);
