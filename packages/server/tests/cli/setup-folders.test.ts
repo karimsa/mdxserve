@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { offerFolders, type Prompter } from "../../src/cli/setup-folders.js";
+import type { Prompter } from "../../src/cli/prompt.js";
+import { offerFolders } from "../../src/cli/setup-folders.js";
+import { scriptedPrompter } from "../helpers/prompter.js";
 import type { RootInfo } from "../../src/roots/root-info.js";
 import { fakeLiveServer } from "../helpers/remote.js";
 
@@ -21,18 +23,6 @@ function serverWith(roots: string[], options: { refuse?: string } = {}) {
 		},
 	});
 	return { server, addCalls };
-}
-
-/** Answers each question from `answers` in turn, and records what was asked. */
-function scriptedPrompter(answers: boolean[]): Prompter & { asked: string[] } {
-	const asked: string[] = [];
-	return {
-		asked,
-		async confirm(question) {
-			asked.push(question);
-			return answers[asked.length - 1] ?? true;
-		},
-	};
 }
 
 async function run(options: {
@@ -59,14 +49,21 @@ async function run(options: {
 }
 
 describe("offerFolders", () => {
-	it("asks about each found folder by full path and reason, and adds the accepted ones", async () => {
+	it("shows one checklist of every found folder by full path and reason, and adds the kept ones", async () => {
 		const { server, addCalls } = serverWith([]);
-		const prompter = scriptedPrompter([true, false, true]);
+		const prompter = scriptedPrompter({
+			checklist: (offered) => offered.filter((dir) => dir !== "/home/me/.claude/plans"),
+		});
 		const { result, err } = await run({ server, interactive: true, prompter });
-		expect(prompter.asked).toEqual([
-			"Serve /work/docs (docs in the current folder)?",
-			"Serve /home/me/.claude/plans (Claude Code plans)?",
-			"Serve /home/me/.codex/plans (Codex plans)?",
+		expect(prompter.shown).toEqual([
+			{
+				message: "Folders to serve",
+				labels: [
+					"/work/docs (docs in the current folder)",
+					"/home/me/.claude/plans (Claude Code plans)",
+					"/home/me/.codex/plans (Codex plans)",
+				],
+			},
 		]);
 		expect(addCalls).toEqual([["/work/docs"], ["/home/me/.codex/plans"]]);
 		expect(result).toEqual({ ok: true });
@@ -78,7 +75,7 @@ describe("offerFolders", () => {
 		const { out } = await run({
 			server,
 			interactive: true,
-			prompter: scriptedPrompter([true]),
+			prompter: scriptedPrompter(),
 			existing: new Set(["/work/docs"]),
 		});
 		expect(out).toEqual([
@@ -89,21 +86,42 @@ describe("offerFolders", () => {
 		]);
 	});
 
+	it("adds nothing when the checklist is cancelled, and still succeeds", async () => {
+		const { server, addCalls } = serverWith([]);
+		const { out, result } = await run({
+			server,
+			interactive: true,
+			prompter: scriptedPrompter({ checklist: "cancel" }),
+		});
+		expect(addCalls).toEqual([]);
+		expect(result).toEqual({ ok: true });
+		expect(out.at(-1)).toBe("Cancelled; no folders added");
+	});
+
+	it("adds nothing when every folder is unchecked", async () => {
+		const { server, addCalls } = serverWith([]);
+		const { out } = await run({
+			server,
+			interactive: true,
+			prompter: scriptedPrompter({ checklist: () => [] }),
+		});
+		expect(addCalls).toEqual([]);
+		expect(out.at(-1)).toBe("no folders picked");
+	});
+
 	it("does not offer a folder the server already serves, or one inside a served root", async () => {
 		const { server, addCalls } = serverWith(["/work/docs", "/home/me/.claude"]);
-		const prompter = scriptedPrompter([]);
+		const prompter = scriptedPrompter();
 		await run({ server, interactive: true, prompter });
-		expect(prompter.asked).toEqual(["Serve /home/me/.codex/plans (Codex plans)?"]);
+		expect(prompter.shown.map((entry) => entry.labels)).toEqual([
+			["/home/me/.codex/plans (Codex plans)"],
+		]);
 		expect(addCalls).toEqual([["/home/me/.codex/plans"]]);
 	});
 
-	it("reports a refused folder, keeps going, and fails the step", async () => {
+	it("reports a refused folder, still adds the others, and fails the step", async () => {
 		const { server, addCalls } = serverWith([], { refuse: "/work/docs" });
-		const { result, err } = await run({
-			server,
-			interactive: true,
-			prompter: scriptedPrompter([]),
-		});
+		const { result, err } = await run({ server, interactive: true, prompter: scriptedPrompter() });
 		expect(addCalls).toHaveLength(3);
 		expect(err).toEqual(["mdxserve: refused"]);
 		expect(result).toEqual({ ok: false });
@@ -111,9 +129,9 @@ describe("offerFolders", () => {
 
 	it("without a terminal, asks nothing, adds nothing, and prints the commands", async () => {
 		const { server, addCalls } = serverWith([]);
-		const prompter = scriptedPrompter([]);
+		const prompter = scriptedPrompter();
 		const { out, result } = await run({ server, interactive: false, prompter });
-		expect(prompter.asked).toEqual([]);
+		expect(prompter.shown).toEqual([]);
 		expect(addCalls).toEqual([]);
 		expect(result).toEqual({ ok: true });
 		expect(out).toEqual([
@@ -126,14 +144,14 @@ describe("offerFolders", () => {
 	});
 
 	it("without a server, asks nothing and says to start one first", async () => {
-		const prompter = scriptedPrompter([]);
+		const prompter = scriptedPrompter();
 		const { out } = await run({
 			server: fakeLiveServer({ running: false }),
 			interactive: true,
 			prompter,
 			existing: new Set(["/home/me/.claude/plans"]),
 		});
-		expect(prompter.asked).toEqual([]);
+		expect(prompter.shown).toEqual([]);
 		expect(out).toEqual([
 			"==> Offering folders to serve",
 			"Found these folders; start a server (`mdxserve serve`), then serve them with:",
@@ -145,7 +163,7 @@ describe("offerFolders", () => {
 		const { out } = await run({
 			server: fakeLiveServer({ running: false }),
 			interactive: false,
-			prompter: scriptedPrompter([]),
+			prompter: scriptedPrompter(),
 			cwd: "/work/it's here",
 			existing: new Set(["/work/it's here/docs"]),
 		});
@@ -159,7 +177,7 @@ describe("offerFolders", () => {
 		const { out } = await run({
 			server,
 			interactive: true,
-			prompter: scriptedPrompter([]),
+			prompter: scriptedPrompter(),
 			existing: new Set(),
 		});
 		expect(out).toEqual([
@@ -172,10 +190,10 @@ describe("offerFolders", () => {
 		const server = fakeLiveServer({
 			remote: { listRoots: async () => ({ kind: "error", message: "boom" }) },
 		});
-		const prompter = scriptedPrompter([]);
+		const prompter = scriptedPrompter();
 		const { result, err } = await run({ server, interactive: true, prompter });
 		expect(result).toEqual({ ok: false });
 		expect(err).toEqual(["mdxserve: boom"]);
-		expect(prompter.asked).toEqual([]);
+		expect(prompter.shown).toEqual([]);
 	});
 });

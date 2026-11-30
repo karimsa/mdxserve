@@ -147,4 +147,35 @@ describe("SetupService properties", () => {
 		},
 		PROPERTY_TIMEOUT_MS,
 	);
+
+	it("detecting oxmgr only lists, and offers a restart exactly when mdxserve is listed", async () => {
+		await fc.assert(
+			fc.asyncProperty(
+				fc.boolean(),
+				fc.array(fc.oneof(fc.constant("mdxserve"), fc.string())),
+				async (installed, names) => {
+					const runner = fakeRunner({
+						available: new Set(installed ? ["oxmgr"] : []),
+						exitCodes: () => 0,
+						stdout: () => JSON.stringify(names.map((name) => ({ name }))),
+					});
+					const status = await new SetupService({ pkgRoot: "/pkg", runner }).detectOxmgr();
+					expect(runner.log.every((call) => call.args[0] === "list")).toBe(true);
+					if (!installed) {
+						expect(status).toEqual({ kind: "absent" });
+						return;
+					}
+					const hasEntry = names.includes("mdxserve");
+					expect(status).toEqual({
+						kind: "available",
+						hasEntry,
+						command: hasEntry
+							? "oxmgr restart mdxserve"
+							: 'oxmgr start --name mdxserve "mdxserve serve"',
+					});
+				},
+			),
+			{ numRuns: 50 },
+		);
+	});
 });

@@ -75,3 +75,66 @@ describe("SetupService", () => {
 		});
 	});
 });
+
+describe("SetupService oxmgr", () => {
+	const listing = (names: string[]) => JSON.stringify(names.map((name) => ({ name })));
+
+	it("reports oxmgr absent without running anything", async () => {
+		const runner = fakeRunner({ available: new Set(), exitCodes: () => 0 });
+		const service = new SetupService({ pkgRoot: "/pkg", runner });
+		expect(await service.detectOxmgr()).toEqual({ kind: "absent" });
+		expect(runner.log).toEqual([]);
+	});
+
+	it("offers to register mdxserve when oxmgr has no mdxserve process", async () => {
+		const runner = fakeRunner({
+			available: new Set(["oxmgr"]),
+			exitCodes: () => 0,
+			stdout: () => listing(["mdxserve-dev"]),
+		});
+		const service = new SetupService({ pkgRoot: "/pkg", runner });
+		expect(await service.detectOxmgr()).toEqual({
+			kind: "available",
+			hasEntry: false,
+			command: 'oxmgr start --name mdxserve "mdxserve serve"',
+		});
+		expect(runner.log).toEqual([{ command: "oxmgr", args: ["list", "--json"], stdio: "captured" }]);
+	});
+
+	it("restarts the existing mdxserve process rather than starting a second", async () => {
+		const runner = fakeRunner({
+			available: new Set(["oxmgr"]),
+			exitCodes: () => 0,
+			stdout: () => listing(["mdxserve"]),
+		});
+		const service = new SetupService({ pkgRoot: "/pkg", runner });
+		expect(await service.detectOxmgr()).toMatchObject({
+			hasEntry: true,
+			command: "oxmgr restart mdxserve",
+		});
+		expect(await service.startUnderOxmgr(true)).toEqual({ kind: "ok" });
+		expect(runner.log.at(-1)).toEqual({
+			command: "oxmgr",
+			args: ["restart", "mdxserve"],
+			stdio: "captured",
+		});
+	});
+
+	it("reports an unreadable oxmgr list as unknown", async () => {
+		const runner = fakeRunner({ available: new Set(["oxmgr"]), exitCodes: () => 1 });
+		const service = new SetupService({ pkgRoot: "/pkg", runner });
+		expect(await service.detectOxmgr()).toEqual({
+			kind: "unknown",
+			message: "could not read `oxmgr list --json`",
+		});
+	});
+
+	it("reports a failed start with its stderr", async () => {
+		const runner = fakeRunner({ available: new Set(["oxmgr"]), exitCodes: () => 3 });
+		const service = new SetupService({ pkgRoot: "/pkg", runner });
+		expect(await service.startUnderOxmgr(false)).toEqual({
+			kind: "error",
+			message: 'oxmgr start --name mdxserve "mdxserve serve" exited 3\nline1\nboom',
+		});
+	});
+});

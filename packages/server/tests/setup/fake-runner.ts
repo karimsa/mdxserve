@@ -9,6 +9,7 @@ export interface LoggedCall {
 export function fakeRunner(options: {
 	available: ReadonlySet<string>;
 	exitCodes: (command: string, args: string[]) => number;
+	stdout?: (command: string, args: string[]) => string;
 }): CommandRunner & { log: LoggedCall[] } {
 	const log: LoggedCall[] = [];
 	return {
@@ -19,7 +20,11 @@ export function fakeRunner(options: {
 		async run(command, args, runOptions) {
 			log.push({ command, args, stdio: runOptions.stdio });
 			const code = options.exitCodes(command, args);
-			return { code, stderr: code === 0 ? "" : "line1\nboom" };
+			return {
+				code,
+				stdout: options.stdout?.(command, args) ?? "",
+				stderr: code === 0 ? "" : "line1\nboom",
+			};
 		},
 	};
 }

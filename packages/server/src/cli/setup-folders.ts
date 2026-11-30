@@ -1,11 +1,7 @@
 import { mountedRoots, type LiveServer } from "../servers/mounted-roots.js";
 import { findFolderCandidates, type DirectoryResolver } from "../setup/folders.js";
+import type { Prompter } from "./prompt.js";
 import { runRootsAdd } from "./roots.js";
-
-/** Asks the user a yes/no question; an empty answer means yes. */
-export interface Prompter {
-	confirm(question: string): Promise<boolean>;
-}
 
 interface OfferFoldersDeps {
 	server: LiveServer;
@@ -65,11 +61,25 @@ export async function offerFolders(deps: OfferFoldersDeps): Promise<{ ok: boolea
 		return { ok: true };
 	}
 
+	const picked = await deps.prompter.checklist(
+		"Folders to serve",
+		candidates.map((candidate) => ({
+			value: candidate.dir,
+			label: `${candidate.dir} (${candidate.reason})`,
+		})),
+	);
+	if (picked.kind === "cancelled") {
+		deps.print("Cancelled; no folders added");
+		return { ok: true };
+	}
+	if (picked.values.length === 0) {
+		deps.print("no folders picked");
+		return { ok: true };
+	}
 	let allAdded = true;
-	for (const candidate of candidates) {
-		const accepted = await deps.prompter.confirm(`Serve ${candidate.dir} (${candidate.reason})?`);
-		if (!accepted) continue;
-		const outcome = await runRootsAdd([candidate.dir], {}, deps);
+	// One `roots add` per folder, so a refused folder does not keep the others out.
+	for (const dir of picked.values) {
+		const outcome = await runRootsAdd([dir], {}, deps);
 		for (const line of outcome.stdout) deps.print(line);
 		for (const line of outcome.stderr) deps.printError(line);
 		if (outcome.exitCode !== 0) allAdded = false;

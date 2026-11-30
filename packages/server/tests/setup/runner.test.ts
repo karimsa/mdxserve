@@ -28,6 +28,13 @@ describe("zxCommandRunner", () => {
 		expect(result.code).toBe(3);
 	});
 
+	it("captures stdout", async () => {
+		const result = await runner.run(process.execPath, ["-e", "console.log('hello')"], {
+			stdio: "captured",
+		});
+		expect(result.stdout).toBe("hello\n");
+	});
+
 	it("captures stderr", async () => {
 		const result = await runner.run(process.execPath, ["-e", "console.error('boom')"], {
 			stdio: "captured",
@@ -45,7 +52,7 @@ fs.writeFileSync(process.argv[1], JSON.stringify([0, 1, 2].map((fd) => {
 })));
 process.exit(4);`;
 		const result = await runner.run(process.execPath, ["-e", script, out], { stdio: "terminal" });
-		expect(result).toEqual({ code: 4, stderr: "" });
+		expect(result).toEqual({ code: 4, stdout: "", stderr: "" });
 		expect(JSON.parse(fs.readFileSync(out, "utf8"))).toEqual(streamIds());
 	});
 

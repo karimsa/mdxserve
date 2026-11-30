@@ -12,10 +12,10 @@ export function zxCommandRunner(): CommandRunner {
 		},
 		async run(command, args, options) {
 			if (options.stdio === "terminal") {
-				return { code: await runInteractive(command, args), stderr: "" };
+				return { code: await runInteractive(command, args), stdout: "", stderr: "" };
 			}
 			const output = await $({ nothrow: true, quiet: true, stdio: "pipe" })`${command} ${args}`;
-			return { code: output.exitCode ?? 1, stderr: output.stderr };
+			return { code: output.exitCode ?? 1, stdout: output.stdout, stderr: output.stderr };
 		},
 	};
 }

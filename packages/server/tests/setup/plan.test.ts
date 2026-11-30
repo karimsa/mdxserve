@@ -4,7 +4,10 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	discoverSkills,
+	formatCommand,
 	MCP_CLEANUPS,
+	oxmgrHasEntry,
+	oxmgrStartCommand,
 	planSetup,
 	skillsInstallCommand,
 } from "../../src/setup/plan.js";
@@ -85,5 +88,28 @@ describe("setup plan", () => {
 				interactive: false,
 			}),
 		).toEqual([]);
+	});
+});
+
+describe("oxmgr plan", () => {
+	it("registers `mdxserve serve` as the skill documents, or restarts the existing entry", () => {
+		expect(oxmgrStartCommand(false)).toEqual({
+			command: "oxmgr",
+			args: ["start", "--name", "mdxserve", "mdxserve serve"],
+		});
+		expect(oxmgrStartCommand(true)).toEqual({ command: "oxmgr", args: ["restart", "mdxserve"] });
+	});
+
+	it("formats a command as a user would type it", () => {
+		const { command, args } = oxmgrStartCommand(false);
+		expect(formatCommand(command, args)).toBe('oxmgr start --name mdxserve "mdxserve serve"');
+	});
+
+	it("reads whether `oxmgr list --json` has an mdxserve process", () => {
+		expect(oxmgrHasEntry('[{"name":"other"},{"name":"mdxserve","status":"stopped"}]')).toBe(true);
+		expect(oxmgrHasEntry('[{"name":"mdxserve-dev"}]')).toBe(false);
+		expect(oxmgrHasEntry("[]")).toBe(false);
+		expect(oxmgrHasEntry("not json")).toBeUndefined();
+		expect(oxmgrHasEntry('{"name":"mdxserve"}')).toBeUndefined();
 	});
 });

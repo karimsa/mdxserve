@@ -1,7 +1,14 @@
 import path from "node:path";
 import type { PreferencesService, PreferenceResult } from "../preferences/service.js";
 import type { AgentPort } from "../diagrams/types.js";
-import { discoverSkills, MCP_CLEANUPS, planSetup } from "./plan.js";
+import {
+	discoverSkills,
+	formatCommand,
+	MCP_CLEANUPS,
+	oxmgrHasEntry,
+	oxmgrStartCommand,
+	planSetup,
+} from "./plan.js";
 import type { CommandRunner } from "./runner.js";
 
 type CleanupStatus = "removed" | "absent" | "not-installed";
@@ -14,7 +21,17 @@ export type SetupResult =
 	  }
 	| { kind: "error"; message: string };
 
+/** Whether oxmgr can start the server, and the command it would run. */
+export type OxmgrStatus =
+	| { kind: "absent" }
+	| { kind: "unknown"; message: string }
+	| { kind: "available"; hasEntry: boolean; command: string };
+
 const STDERR_TAIL_LINES = 5;
+
+function stderrTail(stderr: string): string {
+	return stderr.trim().split("\n").slice(-STDERR_TAIL_LINES).join("\n");
+}
 
 export class SetupService {
 	private readonly pkgRoot: string;
@@ -80,7 +97,7 @@ export class SetupService {
 			if (step.ignoreFailure) {
 				statuses.set(step.command, result.code === 0 ? "removed" : "absent");
 			} else if (result.code !== 0) {
-				const tail = result.stderr.trim().split("\n").slice(-STDERR_TAIL_LINES).join("\n");
+				const tail = stderrTail(result.stderr);
 				const base = `installing skills failed (npx skills add exited ${result.code})`;
 				return { kind: "error", message: tail ? `${base}\n${tail}` : base };
 			}
@@ -94,5 +111,32 @@ export class SetupService {
 				status: statuses.get(cleanup.client) ?? "not-installed",
 			})),
 		};
+	}
+
+	/**
+	 * Whether oxmgr is installed, and whether it already has an `mdxserve`
+	 * process (then it is restarted rather than registered a second time).
+	 */
+	async detectOxmgr(): Promise<OxmgrStatus> {
+		if ((await this.runner.which("oxmgr")) === undefined) return { kind: "absent" };
+		const listed = await this.runner.run("oxmgr", ["list", "--json"], { stdio: "captured" });
+		const hasEntry = listed.code === 0 ? oxmgrHasEntry(listed.stdout) : undefined;
+		if (hasEntry === undefined) {
+			return { kind: "unknown", message: "could not read `oxmgr list --json`" };
+		}
+		const { command, args } = oxmgrStartCommand(hasEntry);
+		return { kind: "available", hasEntry, command: formatCommand(command, args) };
+	}
+
+	/** Starts (or restarts) the `mdxserve` process under oxmgr; does not wait for it to serve. */
+	async startUnderOxmgr(
+		hasEntry: boolean,
+	): Promise<{ kind: "ok" } | { kind: "error"; message: string }> {
+		const { command, args } = oxmgrStartCommand(hasEntry);
+		const result = await this.runner.run(command, args, { stdio: "captured" });
+		if (result.code === 0) return { kind: "ok" };
+		const tail = stderrTail(result.stderr);
+		const base = `${formatCommand(command, args)} exited ${result.code}`;
+		return { kind: "error", message: tail ? `${base}\n${tail}` : base };
 	}
 }

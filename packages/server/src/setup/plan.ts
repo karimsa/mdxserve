@@ -78,3 +78,42 @@ export function planSetup(options: {
 	}
 	return steps;
 }
+
+/** The oxmgr process name the `mdxserve:run` skill documents. */
+const OXMGR_NAME = "mdxserve";
+
+/**
+ * The oxmgr command the `mdxserve:run` skill documents: restart the existing
+ * `mdxserve` entry, or register one that runs `mdxserve serve`.
+ */
+export function oxmgrStartCommand(hasEntry: boolean): { command: "oxmgr"; args: string[] } {
+	return {
+		command: "oxmgr",
+		args: hasEntry ? ["restart", OXMGR_NAME] : ["start", "--name", OXMGR_NAME, "mdxserve serve"],
+	};
+}
+
+/** The command as a user would type it in a shell. */
+export function formatCommand(command: string, args: readonly string[]): string {
+	return [command, ...args.map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg))].join(" ");
+}
+
+/**
+ * Whether `oxmgr list --json` output lists an `mdxserve` process, or
+ * undefined when it is not the JSON array of processes it should be.
+ */
+export function oxmgrHasEntry(listJson: string): boolean | undefined {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(listJson);
+	} catch {
+		return undefined;
+	}
+	if (!Array.isArray(parsed)) return undefined;
+	return parsed.some(
+		(entry: unknown) =>
+			typeof entry === "object" &&
+			entry !== null &&
+			(entry as { name?: unknown }).name === OXMGR_NAME,
+	);
+}
