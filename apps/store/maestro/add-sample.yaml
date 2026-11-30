@@ -1,0 +1,10 @@
+# From a fresh install: adds the sample server from the first screen.
+appId: co.alibhai.mdxserve
+---
+- launchApp:
+    clearState: true
+- tapOn: "Try the sample server"
+- tapOn: "Add Sample server"
+- extendedWaitUntil:
+    visible: "Examples on Sample server"
+    timeout: 15000

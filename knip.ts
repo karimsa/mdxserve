@@ -129,6 +129,14 @@ const config: KnipConfig = {
 				"expo-dev-client",
 			],
 		},
+		"apps/store": {
+			// The App Store frames (Storybook) and the scripts `yarn store capture` and `yarn store
+			// export` run are its product. Its stories are listed here as production entries: knip's
+			// Storybook plugin would leave them, and so the frames, out of the production run.
+			entry: [".storybook/*.ts!", "src/**/*.stories.tsx!", "scripts/{capture,export}.ts!"],
+			storybook: false,
+			project: ["src/**/*.{ts,tsx,css}!", "scripts/**/*.ts!", ".storybook/*.ts!", "tests/**/*.ts"],
+		},
 		"apps/site": {
 			entry: ["src/main.tsx!", "deployment/*.mjs"],
 			project: ["src/**/*.{ts,tsx,css}!", "deployment/*.mjs"],

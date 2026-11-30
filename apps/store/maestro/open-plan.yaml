@@ -1,0 +1,14 @@
+# Opens the example plan (apps/mobile/sample-server/01-example-plan.mdx) and waits for it.
+# Document rows hide their labels from XCTest (expo-router's Link.Menu), so it is opened by its
+# deep link; iOS asks once whether to open it in mdxserve.
+appId: co.alibhai.mdxserve
+---
+- launchApp
+- openLink: "mdxserve://s/4d8f2a6e-1c3b-4e5f-9a7d-2b6c8e0f1a3d/doc/sample/Examples/01-example-plan.mdx"
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "Plan: Resize photos before upload"
+    timeout: 15000
+- waitForAnimationToEnd

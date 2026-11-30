@@ -1,0 +1,21 @@
+/* The frames' stylesheet: Manrope as the web client loads it (apps/web/src/design/tokens/fonts.css)
+ * and @mdxserve/ui's design tokens, always in their dark variant. The store set is dark, so the
+ * `dark` variant matches the whole page and the `light` one never does; Tailwind compiles the
+ * tokens' `@variant` blocks against them. No utilities are generated (`source(none)` is implied
+ * by importing no Tailwind layers): the frame reads the custom properties directly. */
+@import "@fontsource-variable/manrope/index.css";
+
+@custom-variant dark (&:where(:root, :root *));
+@custom-variant light (&:where(:root[data-store-light-never], :root[data-store-light-never] *));
+/* The app's own values (typography.css), as Uniwind defines the variant: a browser never matches it. */
+@custom-variant native (@media native);
+
+/* By path, as apps/web/src/app.css imports it. */
+@import "../../../packages/ui/src/theme.css";
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+	background: var(--surface-page);
+}

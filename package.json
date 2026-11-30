@@ -11,6 +11,7 @@
 		"registry": "yarn workspace @mdxserve/web registry",
 		"dev": "tsx scripts/dev.ts",
 		"mobile": "yarn workspace @mdxserve/mobile",
+		"store": "yarn workspace @mdxserve/store",
 		"typecheck": "tsc --noEmit && yarn workspaces foreach --all --exclude mdxserve-repo --parallel run typecheck",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
