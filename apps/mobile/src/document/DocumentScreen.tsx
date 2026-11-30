@@ -2,6 +2,7 @@ import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { sessionHeadersFor } from "./asset-headers";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import {
 	memo,
 	useCallback,
@@ -11,6 +12,7 @@ import {
 	useState,
 	type ComponentProps,
 	type ReactNode,
+	type RefObject,
 } from "react";
 import {
 	ActivityIndicator,
@@ -190,6 +192,18 @@ function Header({
 			</Stack.Toolbar>
 		</>
 	);
+}
+
+/** The space above the document's first line, below the bar. */
+const DOCUMENT_TOP_PADDING = 8;
+
+/**
+ * Keeps `target` at the bar's height, for scrolling a row below the bar. A component of its own
+ * so the height changing as the bar minimizes redraws only this, not the document.
+ */
+function HeaderHeightInto({ target }: { target: RefObject<number> }) {
+	target.current = useHeaderHeight();
+	return null;
 }
 
 /** A screen that is not the document: loading, an error, or a server that cannot be read. */
@@ -411,17 +425,26 @@ function DocumentReader({
 		[rows, index],
 	);
 
+	const headerHeight = useRef(0);
+
 	/**
 	 * Show node `id`: select every tab on the way to it, outermost first, then scroll its row to
 	 * the top, as `revealNode` does on the web. A node inside a block (a heading in a tab) brings
-	 * that block's top into view.
+	 * that block's top into view. The top is below the translucent bar the list runs under, with
+	 * the gap the document's first line has there.
 	 */
 	const revealRow = useCallback(
 		(item: number, tabSteps: readonly TabStep[]) => {
 			for (const step of tabSteps) tabSelection.select(step.tabsId, step.value);
 			// Once the selected tab has redrawn, so its row is measured with the tab it now shows.
 			requestAnimationFrame(() => {
-				void listRef.current?.scrollToIndex({ index: item, animated: true, viewPosition: 0 });
+				void listRef.current?.scrollToIndex({
+					index: item,
+					animated: true,
+					viewPosition: 0,
+					// FlashList adds this to the row's offset, so a negative one stops the row lower.
+					viewOffset: -(headerHeight.current + DOCUMENT_TOP_PADDING),
+				});
 			});
 		},
 		[tabSelection],
@@ -734,6 +757,7 @@ function DocumentReader({
 									<DocumentSelectionContext value={selection}>
 										<SelectableBlockContext value={selectableBlock}>
 											<CellMenuContext value={CellMenu}>
+												<HeaderHeightInto target={headerHeight} />
 												<Header
 													title={title}
 													server={server}
@@ -783,7 +807,7 @@ function DocumentReader({
 																...sideInsets,
 																// Beside the panel the document keeps a gutter from it, not from the window.
 																...(column ? { paddingRight: 16 } : {}),
-																paddingTop: 8,
+																paddingTop: DOCUMENT_TOP_PADDING,
 																paddingBottom: 32,
 															}}
 															refreshControl={

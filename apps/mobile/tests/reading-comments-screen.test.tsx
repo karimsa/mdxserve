@@ -395,6 +395,17 @@ describe.each(["light", "dark"] as const)("comments on a document (%s)", (theme)
 		expect(StyleSheet.flatten(status().parent!.props.style).paddingTop).toBe(8);
 	});
 
+	it("stops a thread's text below the bar, not under it", async () => {
+		mockThreads = [LINUX];
+		await openDocument();
+		await openPanel();
+		await fireEvent.press(screen.getByLabelText("Show in the document: Linux"));
+		await waitFor(() => expect(mockScrollToIndex).toHaveBeenCalled());
+		expect(mockScrollToIndex).toHaveBeenLastCalledWith(
+			expect.objectContaining({ viewPosition: 0, viewOffset: -(mockBarHeight + 8) }),
+		);
+	});
+
 	it("shows a reply written elsewhere after the server says the document changed (KA12)", async () => {
 		mockThreads = [BETA];
 		await openDocument();

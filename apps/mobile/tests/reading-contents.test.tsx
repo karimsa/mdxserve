@@ -171,6 +171,31 @@ jest.mock("@mdxserve/client/api", () => ({
 	}),
 }));
 
+// The translucent bar's height, which a revealed heading stops below.
+const mockBarHeight = 103;
+jest.mock("expo-router/react-navigation", () => ({
+	...jest.requireActual<object>("expo-router/react-navigation"),
+	useHeaderHeight: () => mockBarHeight,
+}));
+
+// The list's scrollToIndex is what moves the document to a chosen line, so the test watches it.
+const mockScrollToIndex = jest.fn();
+jest.mock("@shopify/flash-list", () => {
+	const actual = jest.requireActual<typeof import("@shopify/flash-list")>("@shopify/flash-list");
+	const { createElement } = jest.requireActual<typeof import("react")>("react");
+	return {
+		...actual,
+		FlashList: ({ ref, ...props }: { ref?: { current: unknown } }) =>
+			createElement(actual.FlashList as never, {
+				...props,
+				ref: (handle: { scrollToIndex: unknown } | null) => {
+					if (handle) handle.scrollToIndex = mockScrollToIndex;
+					if (ref) ref.current = handle;
+				},
+			}),
+	};
+});
+
 type MockDocListeners = Set<(path: string, cause: string) => void>;
 const mockDocListeners: MockDocListeners = new Set();
 
@@ -247,6 +272,7 @@ beforeEach(async () => {
 	mockProbeAnswers.set(STUDIO_URL, { kind: "ok", info: SERVER_INFO });
 	mockDocuments.clear();
 	mockDocListeners.clear();
+	mockScrollToIndex.mockClear();
 });
 
 afterEach(async () => {
@@ -340,6 +366,16 @@ describe.each(["light", "dark"] as const)("a document's Contents sheet (%s)", (t
 		expect(screen).toHavePathname(LIBRARY_URL);
 		expect(await screen.findByRole("tab", { name: "Linux", selected: true })).toBeOnTheScreen();
 		expect(screen.queryByTestId("contents-list")).toBeNull();
+	});
+
+	it("stops the chosen heading below the bar, not under it", async () => {
+		await openContents(LIBRARY_URL);
+		await fireEvent.press(screen.getByRole("button", { name: "Linux setup, heading level 3" }));
+		await waitFor(() => expect(mockScrollToIndex).toHaveBeenCalled());
+		// The document pads its first line by 8 below the bar; a revealed line stops there too.
+		expect(mockScrollToIndex).toHaveBeenLastCalledWith(
+			expect.objectContaining({ viewPosition: 0, viewOffset: -(mockBarHeight + 8) }),
+		);
 	});
 
 	it("closes on a swipe down (the route going back) and leaves the document as it was", async () => {
