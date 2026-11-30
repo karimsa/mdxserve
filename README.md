@@ -38,9 +38,19 @@ npm install -g @karimsa/mdxserve
 mdxserve setup      # optional: installs the agent skills for Claude Code and Codex
 ```
 
-`mdxserve setup` copies the agent skills (writing docs, and running the server) into your Claude Code and Codex skill folders
-(through `npx skills add`) and removes the MCP registration that older versions created. It is
-safe to re-run; run it again after upgrading so the installed skill matches the CLI.
+`mdxserve setup` installs the agent skills (writing docs, and running the server) through
+`npx skills add`, which asks you which skills to install, for which agents, and where. It then
+removes the MCP registration that older versions created and picks a local agent for diagram
+conversion. When no server is running and [oxmgr](https://github.com/Vladimir-Urik/OxMgr) is
+installed, it offers to start one under oxmgr (`oxmgr start mdxserve`,
+or `oxmgr restart mdxserve` when oxmgr already has an `mdxserve` process). Last, it shows the
+folders it found as one checklist, all checked: `./docs`, Claude Code's plans
+(`~/.claude/plans`) and Codex's plans (`~/.codex/plans`). Space toggles a folder, Enter adds
+the checked ones to the running server as `mdxserve roots add` would, and Esc or Ctrl-C adds
+nothing. Without a terminal (CI, a pipe) it asks nothing and starts nothing: it installs every
+skill globally for Claude Code, Codex and `~/.agents/skills`, and prints the oxmgr and
+`mdxserve roots add` commands instead. It is safe to re-run; run it again after upgrading so
+the installed skill matches the CLI.
 
 Interactive commands check for updates in the background at most once a day and show
 cached update notices on startup. Updates are never installed automatically. Disable
@@ -367,7 +377,7 @@ unknown components, prop names and values, and `id`s.
 process manager — [oxmgr](https://github.com/Vladimir-Urik/OxMgr) is one option:
 
 ```bash
-oxmgr start "mdxserve serve"
+oxmgr start mdxserve
 mdxserve roots add ~/notes
 
 oxmgr logs mdxserve      # tail the server log
