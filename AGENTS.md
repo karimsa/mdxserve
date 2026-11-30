@@ -146,23 +146,16 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   screenshots on App Store Connect. Locally it runs the fastlane on the `PATH` and deliver asks
   before uploading; `APP_STORE_CI=1` runs `bundle exec fastlane` (pinned in
   `apps/app-store/Gemfile`) with `--force`, which skips that question. Never run it unasked
-- By default the upload only writes to a draft: the version deliver would edit (the newest one
-  not yet live) must be Prepare for Submission. A version that is waiting for review, in review,
+- The upload only writes to a draft: the version deliver would edit (the newest one not yet
+  live) must be Prepare for Submission. A version that is waiting for review, in review,
   rejected or live is left alone: the upload prints why and exits 0 without running deliver.
   The listing goes up once the next draft version exists in App Store Connect
-- `APP_STORE_VERSION=<version>` (the workflow's manual `version` input, such as `0.7.0`) asks
-  for that exact version instead. It goes up when that version is Prepare for Submission,
-  Rejected, Metadata Rejected, Developer Rejected or Invalid Binary and is the one deliver edits;
-  a missing, locked (waiting for review, in review, live) or other version fails the run.
-  Deliver cannot be pointed at a version: it always edits the newest one not yet live, and its
-  `--app_version` renames that one, so never pass it
 - The `App Store sync` workflow (`.github/workflows/app-store-sync.yml`) runs
   `yarn app-store upload` with `APP_STORE_CI=1` on every push to `main` that changes the
-  listing, the screenshots or the scripts it runs, and on demand, with an optional `version`
-  input passed through `APP_STORE_VERSION`. Its secrets are in the GitHub environment
-  `app-store`: `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`,
+  listing, the screenshots or the scripts it runs, and on demand. Its secrets are in the GitHub
+  environment `app-store`: `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`,
   `APP_STORE_CONNECT_KEY` (the `.p8` file's contents) and `APP_STORE_REVIEW_PHONE`. Without
-  them a push skips with a notice, and a manual run with a `version` fails
+  them it skips with a notice instead of failing
 - `captures/`, `out/`, `fastlane-metadata/` and `fastlane-screenshots/` are generated and
   gitignored: never commit them. Commit `screenshots/` whenever export changes it
 - Any change to a screen the set shows (the plan, the reader, the comments sheet, the diagram's

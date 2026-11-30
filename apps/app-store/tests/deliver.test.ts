@@ -4,13 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import {
-	apiToken,
-	deliverArgs,
-	deliverScreenshots,
-	requestedVersion,
-	syncPlan,
-} from "../src/deliver";
+import { apiToken, deliverArgs, deliverScreenshots, syncPlan } from "../src/deliver";
 import { SHOTS, type ShotId } from "../src/shots";
 
 const committedDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../screenshots");
@@ -67,8 +61,6 @@ describe("deliverArgs", () => {
 			expect(flag(args, "--overwrite_screenshots")).toBe("true");
 			expect(args).not.toContain("--ipa");
 			expect(args).not.toContain("--pkg");
-			// --app_version would rename the version deliver edits to match it.
-			expect(args).not.toContain("--app_version");
 			expect(flag(args, "--api_key_path")).toBe("/k.json");
 			expect(flag(args, "--metadata_path")).toBe("/m");
 			expect(flag(args, "--screenshots_path")).toBe("/s");
@@ -81,7 +73,7 @@ describe("deliverArgs", () => {
 	});
 });
 
-describe("syncPlan on a push (no version asked for)", () => {
+describe("syncPlan", () => {
 	it("uploads to a version being prepared", () => {
 		expect(
 			syncPlan([
@@ -119,80 +111,6 @@ describe("syncPlan on a push (no version asked for)", () => {
 				{ versionString: "1.9", state: "WAITING_FOR_REVIEW" },
 			]),
 		).toMatchObject({ kind: "upload", version: "1.10" });
-	});
-});
-
-describe("syncPlan on a manual run with a version", () => {
-	const live = { versionString: "0.6.0", state: "READY_FOR_DISTRIBUTION" };
-
-	it("uploads to the version asked for when it is the one deliver edits and is editable", () => {
-		for (const state of [
-			"PREPARE_FOR_SUBMISSION",
-			"REJECTED",
-			"METADATA_REJECTED",
-			"DEVELOPER_REJECTED",
-			"INVALID_BINARY",
-		])
-			expect(syncPlan([live, { versionString: "0.7.0", state }], "0.7.0")).toEqual({
-				kind: "upload",
-				version: "0.7.0",
-				state,
-			});
-	});
-
-	it("fails when the version does not exist", () => {
-		const plan = syncPlan(
-			[live, { versionString: "0.7.0", state: "PREPARE_FOR_SUBMISSION" }],
-			"0.8.0",
-		);
-		expect(plan).toMatchObject({
-			kind: "fail",
-			reason: expect.stringContaining("no iOS version 0.8.0"),
-		});
-		expect(syncPlan([], "0.7.0").kind).toBe("fail");
-	});
-
-	it("fails when the version is waiting for review, in review or live", () => {
-		for (const state of [
-			"WAITING_FOR_REVIEW",
-			"IN_REVIEW",
-			"PENDING_DEVELOPER_RELEASE",
-			"READY_FOR_DISTRIBUTION",
-		])
-			expect(syncPlan([{ versionString: "0.7.0", state }], "0.7.0")).toMatchObject({
-				kind: "fail",
-				reason: expect.stringContaining(state),
-			});
-	});
-
-	it("fails when deliver would edit a newer version instead", () => {
-		const plan = syncPlan(
-			[
-				{ versionString: "0.7.0", state: "REJECTED" },
-				{ versionString: "0.8.0", state: "PREPARE_FOR_SUBMISSION" },
-			],
-			"0.7.0",
-		);
-		expect(plan).toMatchObject({ kind: "fail", reason: expect.stringContaining("0.8.0") });
-	});
-});
-
-describe("requestedVersion", () => {
-	it("is undefined when no version is given", () => {
-		expect(requestedVersion(undefined)).toBeUndefined();
-		expect(requestedVersion("")).toBeUndefined();
-		expect(requestedVersion("  ")).toBeUndefined();
-	});
-
-	it("takes one to three dot-separated numbers", () => {
-		expect(requestedVersion("1")).toBe("1");
-		expect(requestedVersion(" 0.7.0 ")).toBe("0.7.0");
-		expect(requestedVersion("10.2")).toBe("10.2");
-	});
-
-	it("refuses anything else", () => {
-		for (const value of ["v0.7.0", "0.7.0.1", "0.7.0-rc.1", "0..7", "0.7.0; rm -rf /", "$(id)"])
-			expect(() => requestedVersion(value), value).toThrow(/not an App Store version string/);
 	});
 });
 
