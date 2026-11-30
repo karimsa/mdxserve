@@ -75,8 +75,9 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   module (Expo Go, an older build) a long press on a body cell shows the same items in an action
   sheet. Table cells are never selectable text
 - `modules/sheet-vertical-bar` is an empty view the comments sheet renders (`app/comments.tsx`).
-  Lifted to full height, the sheet's own view controllers answer `disabled` for
-  `preferredVerticalBarBehavior`, so a folded Duo moves only the status bar to the top and the
+  Lifted to full height, or by the keyboard (which iOS reports as no new height), the sheet's
+  own view controllers answer `disabled` for `preferredVerticalBarBehavior`, so a folded Duo
+  moves only the status bar to the top and the
   document's bar items stay in the vertical bar. It wraps the base getter that expo-status-bar
   also replaces, in either order, so never change the app-wide behaviour (`src/vertical-bar.ts`)
   for one sheet. Without the module the bar is left to iOS
