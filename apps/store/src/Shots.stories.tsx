@@ -59,7 +59,7 @@ export const Data: Story = {
 	args: {
 		shot: "data",
 		headline: "Read the data your way",
-		subtitle: "Sort, filter and switch units in your view while the doc stays as is.",
+		subtitle: "Sort and switch units in your view while the doc stays as is.",
 	},
 };
 
