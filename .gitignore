@@ -23,9 +23,9 @@ apps/web/src/design-ref/
 packages/server/README.md
 packages/server/LICENSE
 
-# The App Store screenshots' captures, Storybook build and exports (`yarn app-store capture`,
-# `yarn app-store export`) and fastlane deliver's folders (`yarn app-store metadata`):
-# generated, never committed
+# The App Store screenshots' raw simulator captures (`yarn app-store capture`), Storybook build,
+# placeholder exports (`out/`) and fastlane deliver's folders (`yarn app-store metadata`):
+# generated, never committed. The finished screenshots (`apps/app-store/screenshots/`) are.
 apps/app-store/captures/
 apps/app-store/out/
 apps/app-store/storybook-static/

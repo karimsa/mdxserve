@@ -1,5 +1,11 @@
 // `yarn app-store export`: builds the Storybook, opens each shot's story in Chromium at its exact
-// size and writes `out/<shot>.png`, opaque (App Store Connect refuses an alpha channel).
+// size and writes the image, opaque (App Store Connect refuses an alpha channel):
+//
+// - a shot with a capture goes to `screenshots/<shot>.png`, which is committed: it is what
+//   `yarn app-store metadata` and the App Store sync workflow upload.
+// - a shot without one (its frame is a placeholder) goes to `out/<shot>.png`, gitignored, for a
+//   look only. It never overwrites the committed image, so a clone without the captures cannot
+//   replace the real screenshots with placeholders, and a shot never committed is never uploaded.
 //
 //   tsx scripts/export.ts [--skip-build]
 import { execFileSync } from "node:child_process";
@@ -13,6 +19,7 @@ import { SHOTS, type Shot } from "../src/shots.ts";
 
 const storeRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const staticDir = path.join(storeRoot, "storybook-static");
+const committedDir = path.join(storeRoot, "screenshots");
 const outDir = path.join(storeRoot, "out");
 
 const TYPES: Record<string, string> = {
@@ -57,6 +64,7 @@ async function main() {
 	if (!process.argv.includes("--skip-build"))
 		execFileSync("yarn", ["build-storybook"], { cwd: storeRoot, stdio: "inherit" });
 	fs.mkdirSync(outDir, { recursive: true });
+	fs.mkdirSync(committedDir, { recursive: true });
 	const { origin, close } = await serveStatic();
 	const browser = await chromium.launch();
 	try {
@@ -73,7 +81,10 @@ async function main() {
 				throw new Error(`${shot.id}: its capture did not load`);
 			await page.evaluate(() => document.fonts.ready.then(() => undefined));
 			const png = await frame.screenshot({ animations: "disabled" });
-			const file = path.join(outDir, `${shot.id}.png`);
+			const placeholder = (await frame.getAttribute("data-ready")) === "placeholder";
+			const file = path.join(placeholder ? outDir : committedDir, `${shot.id}.png`);
+			// A real image replaces any placeholder of it left from an earlier export.
+			if (!placeholder) fs.rmSync(path.join(outDir, `${shot.id}.png`), { force: true });
 			// Flatten onto the page colour and drop the alpha channel.
 			await sharp(png).flatten({ background: "#000000" }).removeAlpha().png().toFile(file);
 			const meta = await sharp(file).metadata();
@@ -82,7 +93,6 @@ async function main() {
 					`${shot.id}: exported ${meta.width}×${meta.height}, expected ${shot.canvas.width}×${shot.canvas.height}`,
 				);
 			if (meta.hasAlpha) throw new Error(`${shot.id}: the exported image has an alpha channel`);
-			const placeholder = (await frame.getAttribute("data-ready")) === "placeholder";
 			console.log(
 				`${path.relative(process.cwd(), file)}  ${meta.width}×${meta.height}, ${meta.channels} channels${placeholder ? "  (no capture: placeholder)" : ""}`,
 			);

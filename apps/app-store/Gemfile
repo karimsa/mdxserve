@@ -1,0 +1,5 @@
+# fastlane for `yarn app-store upload` in CI (the App Store sync workflow runs it with
+# `bundle exec`). Locally the upload runs whichever fastlane is on the PATH.
+source "https://rubygems.org"
+
+gem "fastlane", "2.242.0"

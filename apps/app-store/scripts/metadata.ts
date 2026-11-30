@@ -1,22 +1,28 @@
-// `yarn app-store metadata`: writes fastlane deliver's folders from listing.md.
+// `yarn app-store metadata`: writes fastlane deliver's folders from listing.md and screenshots/.
 //
 // - fastlane-metadata/: the listing's text, one file per field (deliver's layout), with the
 //   review contact's phone number from $APP_STORE_REVIEW_PHONE or
 //   ~/.appstoreconnect/review-phone.txt: the repository is public, so it never holds it.
-// - fastlane-screenshots/en-US/: out/<shot>.png for every shot with a real capture
-//   (captures/<shot>.png), numbered in the set's order. A shot without one is left out.
+// - fastlane-screenshots/en-US/: the committed screenshots/<shot>.png, numbered in the set's
+//   order, each checked for its exact App Store size and the absence of an alpha channel. A shot
+//   with no committed image (its capture is missing, so export only wrote a placeholder to out/)
+//   is left out.
 //
-// Both folders are gitignored and written from scratch each time.
+// Both folders are gitignored and written from scratch each time. Neither needs captures/, so
+// CI runs it from a fresh clone.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+import { deliverScreenshots } from "../src/deliver.ts";
 import { deliverMetadata, parseListing } from "../src/listing.ts";
-import { SHOTS } from "../src/shots.ts";
+import { shotById, SHOTS, type ShotId } from "../src/shots.ts";
 
 const storeRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const metadataDir = path.join(storeRoot, "fastlane-metadata");
 const screenshotsDir = path.join(storeRoot, "fastlane-screenshots");
+const committedDir = path.join(storeRoot, "screenshots");
 const PHONE_FILE = path.join(os.homedir(), ".appstoreconnect", "review-phone.txt");
 
 /** The review contact's phone number, which App Store Connect requires. */
@@ -42,25 +48,29 @@ function writeMetadata(): void {
 	console.log(`${path.relative(process.cwd(), metadataDir)}/  ${files.size} files`);
 }
 
-function copyScreenshots(): void {
+async function copyScreenshots(): Promise<void> {
 	const target = path.join(screenshotsDir, "en-US");
 	fs.rmSync(screenshotsDir, { recursive: true, force: true });
 	fs.mkdirSync(target, { recursive: true });
-	for (const [index, shot] of SHOTS.entries()) {
-		if (!fs.existsSync(path.join(storeRoot, "captures", `${shot.id}.png`))) {
-			console.log(`${shot.id}: no capture, left out`);
-			continue;
-		}
-		const image = path.join(storeRoot, "out", `${shot.id}.png`);
-		if (!fs.existsSync(image))
+	const committed = new Set<ShotId>(
+		SHOTS.map((shot) => shot.id).filter((id) =>
+			fs.existsSync(path.join(committedDir, `${id}.png`)),
+		),
+	);
+	for (const shot of SHOTS)
+		if (!committed.has(shot.id)) console.log(`${shot.id}: no screenshots/${shot.id}.png, left out`);
+	for (const { id, name } of deliverScreenshots(committed)) {
+		const image = path.join(committedDir, `${id}.png`);
+		const { canvas } = shotById(id);
+		const meta = await sharp(image).metadata();
+		if (meta.width !== canvas.width || meta.height !== canvas.height || meta.hasAlpha)
 			throw new Error(
-				`${shot.id} has a capture but no out/${shot.id}.png: run yarn app-store export`,
+				`screenshots/${id}.png is ${meta.width}×${meta.height}${meta.hasAlpha ? " with alpha" : ""}; App Store Connect takes ${canvas.width}×${canvas.height} with no alpha: run yarn app-store export`,
 			);
-		const name = `${index + 1}_${shot.id}.png`;
 		fs.copyFileSync(image, path.join(target, name));
-		console.log(`${path.relative(process.cwd(), path.join(target, name))}`);
+		console.log(path.relative(process.cwd(), path.join(target, name)));
 	}
 }
 
 writeMetadata();
-copyScreenshots();
+await copyScreenshots();
