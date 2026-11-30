@@ -24,6 +24,7 @@ import { deviceKeyStore } from "../src/tailscale/device-key-store";
 import { TailscaleProvider } from "../src/tailscale/TailscaleProvider";
 import { useStatusBarStyle } from "../src/status-bar";
 import { useVerticalBarBehavior } from "../src/vertical-bar";
+import { useOrientationLock } from "../src/orientation-lock";
 
 /** The `view` key a sheet route was opened with. */
 function viewParam(params: unknown): string | undefined {
@@ -53,6 +54,8 @@ export default function RootLayout() {
 	const colorScheme = useColorScheme();
 	const statusBarStyle = useStatusBarStyle();
 	const verticalBarBehavior = useVerticalBarBehavior();
+	// Portrait on a phone, every way up but upside down on an unfolded display.
+	useOrientationLock();
 	// The comments sheet's height as iOS last reported it (null: not moved since it opened). Lifted
 	// to full height it covers a folded display's vertical bar (CommentsLiftedContext).
 	const [commentsDetent, setCommentsDetent] = useState<number | null>(null);

@@ -41,7 +41,9 @@ const config: ExpoConfig = {
 	// `npm version` in packages/server sets for each release (AGENTS.md, Releasing). The build
 	// number is EAS's own (`appVersionSource: "remote"`, `autoIncrement`).
 	version: cli.version,
-	orientation: "portrait",
+	// Every orientation but upside down: a phone is locked to portrait at run time, and an
+	// unfolded iPhone Duo turns (src/orientation-lock.ts).
+	orientation: "default",
 	scheme: "mdxserve",
 	userInterfaceStyle: "automatic",
 	// assets/icon.png, assets/mark.png and the launch images (assets/opening-*.png) are rendered
