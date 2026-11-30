@@ -50,11 +50,23 @@ export interface Shot {
 
 export type ShotId = "reader" | "comments" | "diagram" | "data" | "duo-inner" | "duo-outer";
 
-const IPHONE_LAYOUT: FrameLayout = { scale: 1, phone: { x: 78, y: 640, width: 1049 } };
+/**
+ * App Store Connect's iPhone page shows the 6.9" set and scales it down for smaller iPhones, so
+ * the captures (6.3", 1206×2622) are framed on a 6.9" canvas: the approved layout times 1320/1206.
+ */
+const IPHONE_SCALE = 1320 / 1206;
+const IPHONE_LAYOUT: FrameLayout = {
+	scale: IPHONE_SCALE,
+	phone: {
+		x: Math.round(78 * IPHONE_SCALE),
+		y: Math.round(640 * IPHONE_SCALE),
+		width: Math.round(1049 * IPHONE_SCALE),
+	},
+};
 
 const iphone = (id: ShotId): Shot => ({
 	id,
-	canvas: { width: 1206, height: 2622 },
+	canvas: { width: 1320, height: 2868 },
 	device: IPHONE,
 	layout: IPHONE_LAYOUT,
 });
