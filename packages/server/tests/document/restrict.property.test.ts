@@ -171,7 +171,8 @@ const treeArb: fc.Arbitrary<Root> = fc
 // ---- Properties ---------------------------------------------------------
 
 const components = new Set(fixtureComponentNames);
-const supported = new Set(SUPPORTED_ELEMENTS);
+// `<p>` is kept, with no attributes, for `paragraphElements` to turn into a paragraph.
+const supported = new Set([...SUPPORTED_ELEMENTS, "p"]);
 const tableParts = new Set(TABLE_ELEMENTS);
 const ALLOWED: Record<string, string[]> = {
 	abbr: ["title"],

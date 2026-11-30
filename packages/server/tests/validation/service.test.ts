@@ -251,7 +251,7 @@ describe("ValidationService.validateDoc — hints", () => {
 	});
 
 	it("an image whose path mentions 'screen' gets the hint too, case-insensitively", async () => {
-		const abs = await writeDoc("path.mdx", "![Dashboard](./assets/ScreenShot-1.png)\n");
+		const abs = await writeDoc("path.mdx", "![Dashboard](./assets/ScreenCap-1.png)\n");
 		const outcome = await serviceWith().validateDoc({ path: abs });
 		expect(outcome.kind).toBe("ok");
 		if (outcome.kind !== "ok") return;
@@ -270,6 +270,36 @@ describe("ValidationService.validateDoc — hints", () => {
 		expect(outcome.result.hints).toHaveLength(1);
 		expect(outcome.result.hints[0]).toContain("Lines 1, 5");
 		expect(outcome.result.hints[0]).not.toContain("7");
+	});
+
+	it("an image alone in its paragraph whose path contains 'screenshot' is framed, so not hinted about", async () => {
+		const abs = await writeDoc("auto.md", "![Login screen](./ScreenShot-1.png)\n");
+		const outcome = await serviceWith().validateDoc({ path: abs });
+		expect(outcome.kind).toBe("ok");
+		if (outcome.kind !== "ok") return;
+		expect(outcome.result.hints).toEqual([]);
+	});
+
+	it("a screenshot image inside a sentence gets a hint to give it a paragraph of its own", async () => {
+		const abs = await writeDoc("inline.md", "# Hi\n\nAs shown ![Login](./screenshot.png) here.\n");
+		const outcome = await serviceWith().validateDoc({ path: abs });
+		expect(outcome.kind).toBe("ok");
+		if (outcome.kind !== "ok") return;
+		expect(outcome.result.hints).toHaveLength(1);
+		expect(outcome.result.hints[0]).toContain("Line 3 has a screenshot image");
+		expect(outcome.result.hints[0]).toContain("not alone in its paragraph");
+	});
+
+	it("a <p align> block is no longer an error", async () => {
+		const abs = await writeDoc(
+			"readme.md",
+			'<p align="center">\n  <img src="logo.svg" alt="Logo" />\n</p>\n\n# Project\n',
+		);
+		const outcome = await serviceWith().validateDoc({ path: abs });
+		expect(outcome.kind).toBe("ok");
+		if (outcome.kind !== "ok") return;
+		expect(outcome.result.ok).toBe(true);
+		expect(outcome.result.diagnostics).toEqual([]);
 	});
 
 	it("an already-framed <Screenshot> is not hinted about", async () => {

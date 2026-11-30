@@ -710,3 +710,191 @@ describe("DocumentService.parse — ids that equal a repeated heading's slug", (
 		expect(codes(single.diagnostics)).toEqual(["id-conflicts-with-heading"]);
 	});
 });
+
+function preambleOf(tree: { children: BlockNode[] }): BlockNode[] {
+	const [first] = tree.children;
+	return first?.type === "preamble" ? first.children : [];
+}
+
+describe("DocumentService.parse — <p> elements", () => {
+	it("makes a centred README header of a logo and badges two paragraphs, with no diagnostic", () => {
+		const { tree, diagnostics, ranges } = parse(
+			[
+				'<p align="center">',
+				'  <img src="logo.svg" alt="Logo" width="96" />',
+				"</p>",
+				"",
+				'<p align="center">',
+				'  <a href="https://npm.im/x"><img src="https://img.shields.io/npm/v/x" alt="npm" /></a>',
+				'  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT" /></a>',
+				"</p>",
+				"",
+			].join("\n"),
+			"/docs/README.md",
+		);
+		expect(diagnostics).toEqual([]);
+		expect(preambleOf(tree)).toEqual([
+			{
+				type: "paragraph",
+				children: [
+					{
+						type: "element",
+						id: null,
+						tag: "img",
+						attrs: { src: "asset:/docs/README.md:logo.svg", alt: "Logo", width: "96" },
+						children: [],
+					},
+				],
+			},
+			{
+				type: "paragraph",
+				children: [
+					{
+						type: "element",
+						id: null,
+						tag: "a",
+						attrs: { href: "https://npm.im/x" },
+						children: [
+							{
+								type: "element",
+								id: null,
+								tag: "img",
+								attrs: { src: "https://img.shields.io/npm/v/x", alt: "npm" },
+								children: [],
+							},
+						],
+					},
+					{ type: "text", value: " " },
+					{
+						type: "element",
+						id: null,
+						tag: "a",
+						attrs: { href: "LICENSE" },
+						children: [
+							{
+								type: "element",
+								id: null,
+								tag: "img",
+								attrs: { src: "https://img.shields.io/badge/license-MIT-blue", alt: "MIT" },
+								children: [],
+							},
+						],
+					},
+				],
+			},
+		]);
+		expect(ranges.get("~preamble")).toEqual({ startLine: 1, endLine: 8 });
+	});
+
+	it("parses the content of a <p> as it would be parsed in a paragraph", () => {
+		const plain = parse("Some **bold** [link](x.md) and `code`.\n");
+		expect(parse("<p>Some **bold** [link](x.md) and `code`.</p>\n").tree).toEqual(plain.tree);
+		expect(parse("<p>\nSome **bold** [link](x.md) and `code`.\n</p>\n").tree).toEqual(plain.tree);
+	});
+
+	it("keeps a <br> and joins the lines of a <p> into one paragraph", () => {
+		const { tree, diagnostics } = parse('<p align="center">\n  First<br />\n  second\n</p>\n');
+		expect(diagnostics).toEqual([]);
+		expect(preambleOf(tree)).toEqual([
+			{
+				type: "paragraph",
+				children: [
+					{ type: "text", value: "First" },
+					{ type: "element", id: null, tag: "br", attrs: {}, children: [] },
+					{ type: "text", value: "\nsecond" },
+				],
+			},
+		]);
+	});
+
+	it("unwraps a <p> inside a line of text", () => {
+		const { tree, diagnostics } = parse("Before <p>inside</p> after.\n");
+		expect(diagnostics).toEqual([]);
+		expect(JSON.stringify(preambleOf(tree))).not.toContain('"tag":"p"');
+		expect(preambleOf(tree)).toMatchObject([{ type: "paragraph" }]);
+	});
+
+	it("keeps a block inside a <p> a block", () => {
+		const { tree } = parse("<p>\nIntro\n\n- one\n- two\n\nOutro\n</p>\n");
+		expect(preambleOf(tree).map((node) => node.type)).toEqual(["paragraph", "list", "paragraph"]);
+	});
+});
+
+describe("DocumentService.parse — screenshot images", () => {
+	it("shows an image alone in its paragraph whose path contains 'screenshot' as the Screenshot builtin", () => {
+		const { tree, diagnostics, ranges } = parse(
+			'# Tour\n\n![The reader](docs/screenshots/reader-light.jpg "Reader")\n',
+		);
+		expect(diagnostics).toEqual([]);
+		const section = tree.children[0] as Extract<BlockNode, { type: "section" }>;
+		expect(section.children).toEqual([
+			{
+				type: "component",
+				id: "~screenshot-reader-light",
+				name: "Screenshot",
+				props: {
+					src: "asset:/docs/guide.mdx:docs/screenshots/reader-light.jpg",
+					alt: "The reader",
+					title: "Reader",
+				},
+				children: [],
+			},
+		]);
+		expect(ranges.get("~screenshot-reader-light")).toEqual({ startLine: 3, endLine: 3 });
+	});
+
+	it("matches 'screenshot' in any case, in a reference image and an <img>, and keeps an <img>'s width", () => {
+		const { tree } = parse(
+			'![a][shot]\n\n<img src="https://x.dev/ScreenShot.PNG" alt="b" width="600" />\n\n<p align="center"><img src="SCREENSHOT-3.png" alt="c" width="50%" /></p>\n\n[shot]: ./Screenshots/home.png\n',
+		);
+		expect(preambleOf(tree)).toEqual([
+			{
+				type: "component",
+				id: "~screenshot-home",
+				name: "Screenshot",
+				props: { src: "asset:/docs/guide.mdx:./Screenshots/home.png", alt: "a" },
+				children: [],
+			},
+			{
+				type: "component",
+				id: "~screenshot-screenshot",
+				name: "Screenshot",
+				props: { src: "https://x.dev/ScreenShot.PNG", alt: "b", width: 600 },
+				children: [],
+			},
+			{
+				type: "component",
+				id: "~screenshot-screenshot-3",
+				name: "Screenshot",
+				props: { src: "asset:/docs/guide.mdx:SCREENSHOT-3.png", alt: "c", width: "50%" },
+				children: [],
+			},
+		]);
+	});
+
+	it("leaves an image in a sentence, a link or beside another image as an image", () => {
+		const { tree } = parse(
+			"See ![a](screenshot.png) here.\n\n[![b](screenshot.png)](https://x.dev)\n\n![c](screenshot-1.png) ![d](screenshot-2.png)\n",
+		);
+		const text = JSON.stringify(tree);
+		expect(text).not.toContain('"name":"Screenshot"');
+		expect(text.match(/"type":"image"/g)).toHaveLength(4);
+	});
+
+	it("leaves an image whose path does not contain 'screenshot' alone", () => {
+		const { tree } = parse("![Login screen](./login.png)\n");
+		expect(preambleOf(tree)).toMatchObject([{ type: "paragraph", children: [{ type: "image" }] }]);
+	});
+
+	it("gives screenshots with the same file name distinct ids, apart from headings", () => {
+		const { tree } = parse(
+			"# Screenshot home\n\n![a](a/home.screenshot.png)\n\n![b](b/home.screenshot.png)\n\n![c](screenshot-home.png)\n",
+		);
+		expect(idsOf(tree)).toEqual([
+			"screenshot-home",
+			"~screenshot-homescreenshot",
+			"~screenshot-homescreenshot>~2",
+			"~screenshot-screenshot-home",
+		]);
+	});
+});
