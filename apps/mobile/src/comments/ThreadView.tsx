@@ -180,6 +180,7 @@ export function ThreadView({
 	// Which cell the thread is on: a value such as "120" alone says nothing.
 	const place = cellLabel ?? null;
 	const upgrade = writer?.model.upgradeOf(thread);
+	const resolving = writer?.model.pending.has(resolveKey) ?? false;
 
 	async function sendReply() {
 		if (!writer) return;
@@ -272,19 +273,22 @@ export function ThreadView({
 					{quote}
 				</Pressable>
 				{writer ? (
+					// While the write is out, until the list it answers with shows, the button says so,
+					// as the send button does (CommentField).
 					<Pressable
 						role="button"
 						accessibilityLabel={thread.resolved ? "Reopen thread" : "Resolve thread"}
-						aria-disabled={writer.model.pending.has(resolveKey)}
-						disabled={writer.model.pending.has(resolveKey)}
+						aria-disabled={resolving}
+						aria-busy={resolving}
+						disabled={resolving}
 						onPress={() => void toggleResolved()}
 						hitSlop={{ top: 6, bottom: 6 }}
 						className="h-8 w-11 items-center justify-center rounded-full bg-surface-accent-soft"
 					>
 						<Icon
-							name={thread.resolved ? "rotate-ccw" : "check"}
+							name={resolving ? "loader" : thread.resolved ? "rotate-ccw" : "check"}
 							size={16}
-							className="text-text-accent"
+							className={resolving ? "text-text-subtle" : "text-text-accent"}
 						/>
 					</Pressable>
 				) : null}

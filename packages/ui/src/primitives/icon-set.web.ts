@@ -51,6 +51,7 @@ import Info from "lucide-react/dist/esm/icons/info.mjs";
 import Lightbulb from "lucide-react/dist/esm/icons/lightbulb.mjs";
 import ListChecks from "lucide-react/dist/esm/icons/list-checks.mjs";
 import TableOfContents from "lucide-react/dist/esm/icons/table-of-contents.mjs";
+import Loader from "lucide-react/dist/esm/icons/loader.mjs";
 import Maximize from "lucide-react/dist/esm/icons/maximize.mjs";
 import MessageSquare from "lucide-react/dist/esm/icons/message-square.mjs";
 import Minus from "lucide-react/dist/esm/icons/minus.mjs";
@@ -96,6 +97,7 @@ export const staticIcons: Record<string, LucideIcon> = {
 	lightbulb: Lightbulb,
 	"list-checks": ListChecks,
 	"table-of-contents": TableOfContents,
+	loader: Loader,
 	maximize: Maximize,
 	"message-square": MessageSquare,
 	minus: Minus,

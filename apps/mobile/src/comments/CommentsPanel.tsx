@@ -1,6 +1,7 @@
 import NativeSegmentedControl, {
 	type SegmentedControlProps,
 } from "@react-native-segmented-control/segmented-control";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useEffect, useRef, type ComponentType } from "react";
 import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -209,17 +210,21 @@ export function CommentsList({
 /**
  * The comments beside the document in a wide window (600 pt and over): the same control,
  * centred, and list as the sheet, in a column on the trailing side. The document's Comments
- * item opens and closes it.
+ * item opens and closes it. The column runs up under the translucent bar, as the document does,
+ * and starts below it: the document's list insets itself by the bar's height
+ * (`contentInsetAdjustmentBehavior`) and then its 8 pt top padding, so the control's top lines up
+ * with the document's first line.
  */
 export function CommentsColumn(props: ListProps) {
 	const insets = useSafeAreaInsets();
+	const headerHeight = useHeaderHeight();
 	return (
 		<View
 			testID="comments-panel"
 			className="border-l border-border-default bg-surface-page"
-			style={{ flex: 1, paddingRight: insets.right }}
+			style={{ flex: 1, paddingTop: headerHeight, paddingRight: insets.right }}
 		>
-			<View className="items-center px-4 py-3">
+			<View className="items-center px-4 pt-2 pb-3">
 				<StatusControl model={props.model} width={STATUS_WIDTH} />
 			</View>
 			<CommentsList {...props} />

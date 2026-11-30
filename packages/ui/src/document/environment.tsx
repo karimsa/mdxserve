@@ -17,6 +17,9 @@ export interface ImageView {
 	src: string;
 	alt: string;
 	title: string | null;
+	/** An `<img>`'s own `width` and `height` attributes, in CSS pixels, when it gives them. */
+	width?: number;
+	height?: number;
 }
 
 /** What the document's editing UI wraps: a section's lines, or a block builtin. */

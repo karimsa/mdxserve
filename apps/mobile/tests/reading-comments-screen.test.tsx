@@ -9,6 +9,7 @@ import type { ProbeResult } from "../src/servers/connection";
 import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme } from "./stylesheet/analyze.js";
+import { inUnfoldedLandscape } from "./unfolded-landscape";
 
 jest.mock("expo-constants", () => ({
 	__esModule: true,
@@ -167,6 +168,13 @@ jest.mock("@mdxserve/client/api", () => ({
 	}),
 }));
 
+// The translucent bar's height on an unfolded Duo, which the document and the column start below.
+const mockBarHeight = 103;
+jest.mock("expo-router/react-navigation", () => ({
+	...jest.requireActual<object>("expo-router/react-navigation"),
+	useHeaderHeight: () => mockBarHeight,
+}));
+
 // The list's scrollToIndex is what moves the document to a thread's text, so the test watches it.
 jest.mock("@shopify/flash-list", () => {
 	const actual = jest.requireActual<typeof import("@shopify/flash-list")>("@shopify/flash-list");
@@ -278,6 +286,9 @@ afterEach(async () => {
 	await act(() => Uniwind.setTheme("light"));
 });
 
+// The comments are a column beside the document here, as on an unfolded Duo in landscape.
+inUnfoldedLandscape();
+
 describe.each(["light", "dark"] as const)("comments on a document (%s)", (theme) => {
 	const { variables } = resolveTheme(sheet, theme);
 
@@ -372,6 +383,31 @@ describe.each(["light", "dark"] as const)("comments on a document (%s)", (theme)
 			expect(mockScrollToIndex).toHaveBeenCalledWith(expect.objectContaining({ index: row })),
 		);
 		expect(row).toBeGreaterThan(0);
+	});
+
+	it("starts the column below the translucent bar, level with the document's first line", async () => {
+		mockThreads = [BETA];
+		await openDocument();
+		await openPanel();
+		expect(StyleSheet.flatten(screen.getByTestId("comments-panel").props.style).paddingTop).toBe(
+			mockBarHeight,
+		);
+		// The document's list insets itself by the bar, then pads its first line by 8.
+		const list = screen.getByTestId("document-content");
+		expect(list.props.contentInsetAdjustmentBehavior).toBe("automatic");
+		expect(StyleSheet.flatten(list.props.contentContainerStyle).paddingTop).toBe(8);
+		expect(StyleSheet.flatten(status().parent!.props.style).paddingTop).toBe(8);
+	});
+
+	it("stops a thread's text below the bar, not under it", async () => {
+		mockThreads = [LINUX];
+		await openDocument();
+		await openPanel();
+		await fireEvent.press(screen.getByLabelText("Show in the document: Linux"));
+		await waitFor(() => expect(mockScrollToIndex).toHaveBeenCalled());
+		expect(mockScrollToIndex).toHaveBeenLastCalledWith(
+			expect.objectContaining({ viewPosition: 0, viewOffset: -(mockBarHeight + 8) }),
+		);
 	});
 
 	it("shows a reply written elsewhere after the server says the document changed (KA12)", async () => {

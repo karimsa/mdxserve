@@ -2,6 +2,7 @@ import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { sessionHeadersFor } from "./asset-headers";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import {
 	memo,
 	useCallback,
@@ -11,6 +12,7 @@ import {
 	useState,
 	type ComponentProps,
 	type ReactNode,
+	type RefObject,
 } from "react";
 import {
 	ActivityIndicator,
@@ -49,6 +51,7 @@ import {
 	type DocumentEnvironment,
 } from "@mdxserve/ui/document/environment";
 import {
+	BlockChildren,
 	FOOTNOTES_ID,
 	FootnoteContext,
 	NodeList,
@@ -60,6 +63,7 @@ import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Heading, Text } from "@mdxserve/ui/primitives/Text";
 import { SPRINGS } from "@mdxserve/ui/tokens/springs";
 import { CommentsColumn } from "../comments/CommentsPanel";
+import { ColumnWidthContext } from "./column-width";
 import { commentsKey, useCommentActions, useDocThreads } from "../comments/data";
 import { useCommentsModel, type CommentsStore } from "../comments/model";
 import { PANEL_WIDTH, panelPlacement } from "../comments/placement";
@@ -197,6 +201,21 @@ function Header({
 	);
 }
 
+/** The document's gutter from the comments column beside it, in place of the window's. */
+const COLUMN_GUTTER = 16;
+
+/** The space above the document's first line, below the bar. */
+const DOCUMENT_TOP_PADDING = 8;
+
+/**
+ * Keeps `target` at the bar's height, for scrolling a row below the bar. A component of its own
+ * so the height changing as the bar minimizes redraws only this, not the document.
+ */
+function HeaderHeightInto({ target }: { target: RefObject<number> }) {
+	target.current = useHeaderHeight();
+	return null;
+}
+
 /** A screen that is not the document: loading, an error, or a server that cannot be read. */
 function StateView({
 	title,
@@ -270,7 +289,8 @@ const RowView = memo(function RowView({
 }) {
 	return (
 		<View>
-			<NodeList nodes={nodes} />
+			{/* A row is one block, or a line of phrasing elements drawn as one line of text. */}
+			<BlockChildren nodes={nodes} />
 			<RowMarker store={store} row={row} />
 		</View>
 	);
@@ -416,17 +436,26 @@ function DocumentReader({
 		[rows, index],
 	);
 
+	const headerHeight = useRef(0);
+
 	/**
 	 * Show node `id`: select every tab on the way to it, outermost first, then scroll its row to
 	 * the top, as `revealNode` does on the web. A node inside a block (a heading in a tab) brings
-	 * that block's top into view.
+	 * that block's top into view. The top is below the translucent bar the list runs under, with
+	 * the gap the document's first line has there.
 	 */
 	const revealRow = useCallback(
 		(item: number, tabSteps: readonly TabStep[]) => {
 			for (const step of tabSteps) tabSelection.select(step.tabsId, step.value);
 			// Once the selected tab has redrawn, so its row is measured with the tab it now shows.
 			requestAnimationFrame(() => {
-				void listRef.current?.scrollToIndex({ index: item, animated: true, viewPosition: 0 });
+				void listRef.current?.scrollToIndex({
+					index: item,
+					animated: true,
+					viewPosition: 0,
+					// FlashList adds this to the row's offset, so a negative one stops the row lower.
+					viewOffset: -(headerHeight.current + DOCUMENT_TOP_PADDING),
+				});
 			});
 		},
 		[tabSelection],
@@ -450,7 +479,8 @@ function DocumentReader({
 	});
 	const commentActions = useCommentActions(server, path);
 	const window = useWindowDimensions();
-	const placement = panelPlacement(window.width);
+	const placement = panelPlacement(window);
+	const [measuredPane, setMeasuredPane] = useState<number | null>(null);
 	const reducedMotion = useReducedMotion();
 
 	const threads = comments.data?.threads ?? NO_THREADS;
@@ -722,6 +752,13 @@ function DocumentReader({
 	// In a wide window the comments are a column beside the document, unless a sheet opened in
 	// a narrow one is still up.
 	const column = panelOpen && placement === "beside" && sheetKey === null;
+	// The text column's width, for an image in a line of text to size itself in numbers: the
+	// document pane's measured width, or the window's less the column until it is measured.
+	const paneWidth = measuredPane ?? window.width - (column ? PANEL_WIDTH : 0);
+	const columnWidth = Math.max(
+		0,
+		paneWidth - sideInsets.paddingLeft - (column ? COLUMN_GUTTER : sideInsets.paddingRight),
+	);
 	const glide = SPRINGS.glide;
 	const entering = reducedMotion
 		? FadeIn
@@ -739,6 +776,7 @@ function DocumentReader({
 									<DocumentSelectionContext value={selection}>
 										<SelectableBlockContext value={selectableBlock}>
 											<CellMenuContext value={CellMenu}>
+												<HeaderHeightInto target={headerHeight} />
 												<Header
 													title={title}
 													server={server}
@@ -761,44 +799,50 @@ function DocumentReader({
 													behavior="padding"
 													style={{ flex: 1, flexDirection: "row" }}
 												>
-													<View style={{ flex: 1 }} testID="document-pane">
-														<FlashList
-															ref={listRef}
-															data={items}
-															keyExtractor={(item) =>
-																item.kind === "row" ? item.row.key : "~footnotes"
-															}
-															getItemType={(item) =>
-																item.kind === "row" ? rowType(item.row) : "footnotes"
-															}
-															renderItem={({ item, index: position }) =>
-																item.kind === "row" ? (
-																	<RowView
-																		nodes={item.row.nodes}
-																		row={position}
-																		store={model.store}
+													<View
+														style={{ flex: 1 }}
+														onLayout={(event) => setMeasuredPane(event.nativeEvent.layout.width)}
+														testID="document-pane"
+													>
+														<ColumnWidthContext value={columnWidth}>
+															<FlashList
+																ref={listRef}
+																data={items}
+																keyExtractor={(item) =>
+																	item.kind === "row" ? item.row.key : "~footnotes"
+																}
+																getItemType={(item) =>
+																	item.kind === "row" ? rowType(item.row) : "footnotes"
+																}
+																renderItem={({ item, index: position }) =>
+																	item.kind === "row" ? (
+																		<RowView
+																			nodes={item.row.nodes}
+																			row={position}
+																			store={model.store}
+																		/>
+																	) : index ? (
+																		<Footnotes index={index} />
+																	) : null
+																}
+																ListHeaderComponent={header}
+																contentInsetAdjustmentBehavior="automatic"
+																contentContainerStyle={{
+																	...sideInsets,
+																	// Beside the panel the document keeps a gutter from it, not from the window.
+																	...(column ? { paddingRight: COLUMN_GUTTER } : {}),
+																	paddingTop: DOCUMENT_TOP_PADDING,
+																	paddingBottom: 32,
+																}}
+																refreshControl={
+																	<RefreshControl
+																		refreshing={pull.refreshing}
+																		onRefresh={pull.onRefresh}
 																	/>
-																) : index ? (
-																	<Footnotes index={index} />
-																) : null
-															}
-															ListHeaderComponent={header}
-															contentInsetAdjustmentBehavior="automatic"
-															contentContainerStyle={{
-																...sideInsets,
-																// Beside the panel the document keeps a gutter from it, not from the window.
-																...(column ? { paddingRight: 16 } : {}),
-																paddingTop: 8,
-																paddingBottom: 32,
-															}}
-															refreshControl={
-																<RefreshControl
-																	refreshing={pull.refreshing}
-																	onRefresh={pull.onRefresh}
-																/>
-															}
-															testID="document-content"
-														/>
+																}
+																testID="document-content"
+															/>
+														</ColumnWidthContext>
 													</View>
 													{column ? (
 														<Animated.View

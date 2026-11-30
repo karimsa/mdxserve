@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { router } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
+import { DeviceEventEmitter, Keyboard } from "react-native";
 import { APP_ROUTES } from "./app-routes";
 
 jest.mock("expo-constants", () => ({
@@ -73,6 +74,18 @@ async function moveSheetTo(index: number): Promise<void> {
 	);
 }
 
+/** The keyboard's show or hide, as React Native's keyboard observer reports it. */
+async function keyboard(event: "keyboardWillShow" | "keyboardWillHide"): Promise<void> {
+	const height = event === "keyboardWillShow" ? 336 : 0;
+	await act(async () =>
+		DeviceEventEmitter.emit(event, {
+			duration: 250,
+			easing: "keyboard",
+			endCoordinates: { screenX: 0, screenY: 852 - height, width: 393, height },
+		}),
+	);
+}
+
 async function openComments(): Promise<void> {
 	await act(async () => router.push("/comments"));
 }
@@ -114,6 +127,42 @@ describe("the comments sheet over a folded display's vertical bar", () => {
 		await moveSheetTo(FULL);
 		await moveSheetTo(HALF);
 		expect(mockSetVerticalBarBehavior).not.toHaveBeenCalled();
+	});
+
+	it("moves the status bar to the top while the keyboard lifts the sheet, at any height", async () => {
+		await renderRouter(APP_ROUTES);
+		await openComments();
+		await moveSheetTo(HALF);
+		// iOS lifts the sheet over the vertical bar for the keyboard and reports no new height.
+		await keyboard("keyboardWillShow");
+		expect(sheetBehavior()).toBe("disabled");
+		await keyboard("keyboardWillHide");
+		expect(sheetBehavior()).toBe("automatic");
+		// Lifted to full height, it stays disabled when the keyboard goes.
+		await moveSheetTo(FULL);
+		await keyboard("keyboardWillShow");
+		await keyboard("keyboardWillHide");
+		expect(sheetBehavior()).toBe("disabled");
+	});
+
+	it("asks the keyboard whether it is up as a method of Keyboard, as Hermes needs", async () => {
+		// React Native's `Keyboard.isVisible` reads `this`: called unbound it throws on the device
+		// (strict mode), which the test runner's sloppy mode would hide.
+		const isVisible = jest.spyOn(Keyboard, "isVisible").mockImplementation(function (
+			this: unknown,
+		) {
+			if (this !== Keyboard) throw new TypeError("Keyboard.isVisible called without Keyboard");
+			return true;
+		});
+		try {
+			await renderRouter(APP_ROUTES);
+			await openComments();
+			expect(isVisible).toHaveBeenCalled();
+			// Up when the sheet opens: the sheet counts as lifted at once.
+			expect(sheetBehavior()).toBe("disabled");
+		} finally {
+			isVisible.mockRestore();
+		}
 	});
 
 	it("does nothing without the module (Expo Go, an older development build)", async () => {

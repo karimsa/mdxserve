@@ -6,6 +6,7 @@ import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
 import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
+import { inUnfoldedLandscape } from "./unfolded-landscape";
 
 jest.mock("expo-constants", () => ({
 	__esModule: true,
@@ -298,6 +299,9 @@ beforeEach(async () => {
 	mockProbeAnswers.set(STUDIO_URL, { kind: "ok", info: info() });
 });
 
+// The comments are a column beside the document here, as on an unfolded Duo in landscape.
+inUnfoldedLandscape();
+
 describe("writing comments on a document", () => {
 	it("sends a reply and empties the field (KA5)", async () => {
 		mockThreads = [BETA];
@@ -350,6 +354,61 @@ describe("writing comments on a document", () => {
 			threadId: "beta",
 			resolved: false,
 		});
+	});
+
+	it("shows Resolve and Reopen as busy from the press until the list moves the thread", async () => {
+		mockThreads = [BETA, SECOND];
+		const resolving = deferred<{ threads: CommentThread[] }>();
+		const reopening = deferred<{ threads: CommentThread[] }>();
+		mockSetResolved.mockImplementationOnce(() => resolving.promise);
+		mockSetResolved.mockImplementationOnce(() => reopening.promise);
+		await openDocument();
+		await openPanel();
+		await selectThread("beta gamma");
+		const resolve = (busy?: boolean) =>
+			within(screen.getByTestId("thread-beta")).getByRole("button", {
+				name: "Resolve thread",
+				...(busy === undefined ? {} : { busy, disabled: busy }),
+			});
+		expect(resolve(false)).toBeOnTheScreen();
+		await fireEvent.press(resolve());
+		await waitFor(() => expect(resolve(true)).toBeOnTheScreen());
+		// A second press while it is out sends nothing.
+		await fireEvent.press(resolve());
+		await act(async () => resolving.resolve({ threads: [resolvedCopy(BETA), SECOND] }));
+		await waitFor(() => expect(screen.queryByTestId("thread-beta")).toBeNull());
+		expect(mockSetResolved).toHaveBeenCalledTimes(1);
+
+		await fireEvent(status(), "change", { nativeEvent: { selectedSegmentIndex: 1 } });
+		await selectThread("beta gamma");
+		const reopen = (busy?: boolean) =>
+			within(screen.getByTestId("thread-beta")).getByRole("button", {
+				name: "Reopen thread",
+				...(busy === undefined ? {} : { busy, disabled: busy }),
+			});
+		await fireEvent.press(reopen());
+		await waitFor(() => expect(reopen(true)).toBeOnTheScreen());
+		await act(async () => reopening.resolve({ threads: [BETA, SECOND] }));
+		await waitFor(() => expect(status().props.values).toEqual(["Open · 2", "Resolved · 0"]));
+	});
+
+	it("leaves Resolve ready again with the server's message when the write fails", async () => {
+		mockThreads = [BETA];
+		mockSetResolved.mockRejectedValueOnce(new Error("The server hiccuped"));
+		await openDocument();
+		await openPanel();
+		await selectThread("beta gamma");
+		await fireEvent.press(
+			within(screen.getByTestId("thread-beta")).getByRole("button", { name: "Resolve thread" }),
+		);
+		expect(await screen.findByText("The server hiccuped")).toBeOnTheScreen();
+		expect(
+			within(screen.getByTestId("thread-beta")).getByRole("button", {
+				name: "Resolve thread",
+				busy: false,
+				disabled: false,
+			}),
+		).toBeOnTheScreen();
 	});
 
 	it("edits a person's message, and offers no edit on an agent's (KA8)", async () => {

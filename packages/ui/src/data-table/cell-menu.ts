@@ -77,6 +77,25 @@ const PLAIN_NUMBER = new Intl.NumberFormat("en-US", {
 });
 
 /**
+ * A value converted to another unit, which is only as exact as the division that made it: 6
+ * significant digits ("1228.8 KB", not "1228.79980469 KB"), and from a million up every whole
+ * digit and no fraction, so a large value keeps its last digits. Whole numbers stay exact.
+ */
+const CONVERTED_NUMBER = new Intl.NumberFormat("en-US", {
+	maximumSignificantDigits: 6,
+	useGrouping: false,
+});
+const WHOLE_NUMBER = new Intl.NumberFormat("en-US", {
+	maximumFractionDigits: 0,
+	useGrouping: false,
+});
+function formatConverted(converted: number): string {
+	return Math.abs(converted) >= 1_000_000
+		? WHOLE_NUMBER.format(converted)
+		: CONVERTED_NUMBER.format(converted);
+}
+
+/**
  * The time units a duration is copied or shown in, by the name its item spells out. Weeks and
  * years are left out: nobody counts a table's durations in them, and `ms` takes a year as 365.25
  * days.
@@ -96,7 +115,8 @@ const TIME_UNIT_NAMES: Record<string, string> = {
  * sign and then the fraction the data holds; for time and bytes, the value in each unit it is
  * something in once rounded to `places` decimal places, smallest first, converted with the
  * table's own factors (`unitFactor`), and always in the column's own unit and the unit the cell
- * is shown in (`shownUnit`), so the precise value and the unit on screen are always there. None
+ * is shown in (`shownUnit`), so the precise value and the unit on screen are always there. The
+ * column's own unit is the value the data holds; another is rounded (`formatConverted`). None
  * for text.
  */
 function rawForms(
@@ -122,7 +142,7 @@ function rawForms(
 					return [];
 				return {
 					title: `Copy ${unitName(type, unit)}`,
-					text: `${PLAIN_NUMBER.format(converted)} ${unit}`,
+					text: `${unit === column.unit ? PLAIN_NUMBER.format(converted) : formatConverted(converted)} ${unit}`,
 					always: true,
 				};
 			});

@@ -81,8 +81,8 @@ describe("cellMenuItems over generated cells", () => {
 					if (column.type === "time" || column.type === "bytes") {
 						// A unit is offered exactly when the value is something in it at the places
 						// (2 with rounding off), and always in the column's unit and the one shown;
-						// smallest first, each converting back to the value within the 12 significant
-						// digits it is written with.
+						// smallest first, each converting back to the value: within the 12 significant
+						// digits the column's own unit is written with, and the 6 another unit is.
 						const places = numbers.round ? numbers.places : 2;
 						const units = (column.type === "time" ? ["ms", "s", "m", "h", "d"] : byteUnits).filter(
 							(candidate) =>
@@ -102,7 +102,8 @@ describe("cellMenuItems over generated cells", () => {
 							const back =
 								(Number(number) * unitFactor(column.type, shownUnit)) /
 								unitFactor(column.type, column.unit);
-							expect(Math.abs(back - value)).toBeLessThanOrEqual(Math.abs(value) * 1e-11);
+							const digits = shownUnit === column.unit ? 1e-11 : 5e-6;
+							expect(Math.abs(back - value)).toBeLessThanOrEqual(Math.abs(value) * digits);
 						}
 						return;
 					}
