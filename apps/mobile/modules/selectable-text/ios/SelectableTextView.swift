@@ -85,6 +85,18 @@ final class RunTextView: UITextView {
     }
     UIPasteboard.general.string = selected
   }
+
+  /// A text view that stops being first responder (a tap elsewhere) hides its selection but keeps
+  /// its range, and the next tap in it, which makes it first responder again, shows that range
+  /// again. The selection goes with the focus, so a later tap selects nothing, and a tap on a
+  /// link or a highlight is not taken for one that clears a selection (`selectedAtTouch`).
+  override func resignFirstResponder() -> Bool {
+    let resigned = super.resignFirstResponder()
+    if resigned, selectedRange.length > 0 {
+      selectedRange = NSRange(location: 0, length: 0)
+    }
+    return resigned
+  }
 }
 
 /// A block of document text the reader can select. The text is drawn by a non-editable,
