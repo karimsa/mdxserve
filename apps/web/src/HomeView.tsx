@@ -1,5 +1,7 @@
 import { motion } from "framer-motion";
-import { shortenHome } from "@mdxserve/client/format";
+import { useQuery } from "@tanstack/react-query";
+import { gitBranchLabel, shortenHome } from "@mdxserve/client/format";
+import { trpc } from "./api";
 import { stagger } from "./motion";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { HomeEmptyState } from "./HomeEmptyState";
@@ -33,6 +35,14 @@ export function HomeView({ route }: { route: Extract<Route, { kind: "home" }> })
 	// so the list doesn't flash empty.
 	const roots = liveRoots ?? route.roots;
 	const treeByDir = new Map((liveRoots ?? []).map((root) => [root.dir, root.tree]));
+	// The branch each root is on comes from `listRoots`, asked again whenever this page mounts:
+	// a checkout elsewhere sends no signal. An older server sends none.
+	const { data: listed } = useQuery(trpc.listRoots.queryOptions());
+	const branchByDir = new Map(
+		(listed?.roots ?? []).flatMap((root) =>
+			root.gitBranch ? [[root.dir, gitBranchLabel(root.gitBranch)] as const] : [],
+		),
+	);
 
 	if (roots.length === 0) return <HomeEmptyState />;
 
@@ -45,6 +55,7 @@ export function HomeView({ route }: { route: Extract<Route, { kind: "home" }> })
 		>
 			{roots.map((root) => {
 				const docCount = countDocs(treeByDir.get(root.dir) ?? null);
+				const branch = branchByDir.get(root.dir);
 				return (
 					<motion.div
 						key={root.dir}
@@ -62,8 +73,22 @@ export function HomeView({ route }: { route: Extract<Route, { kind: "home" }> })
 								<span className="truncate font-sans font-medium leading-normal text-[length:var(--size-md)]">
 									{root.name}
 								</span>
-								<span className="truncate font-mono font-normal leading-normal text-[length:var(--size-xs)] text-text-subtle">
-									{shortenHome(root.dir)}
+								<span className="flex min-w-0 items-center font-mono font-normal leading-normal text-[length:var(--size-xs)] text-text-subtle">
+									<span className="truncate">{shortenHome(root.dir)}</span>
+									{branch ? (
+										<span
+											className="flex min-w-0 max-w-[60%] shrink-0 items-center gap-1 pl-1.5"
+											title={branch.spoken}
+											data-testid="home-root-branch"
+										>
+											<span aria-hidden="true">·</span>
+											<Icon name={branch.icon} size="sm" className="shrink-0" />
+											<span className="sr-only">{branch.spoken}</span>
+											<span className="truncate" aria-hidden="true">
+												{branch.text}
+											</span>
+										</span>
+									) : null}
 								</span>
 							</span>
 							<span className="ml-auto flex shrink-0 items-center gap-4 pl-4 font-mono font-normal leading-[1.62] text-[length:var(--size-xs)] text-text-subtle tabular-nums">

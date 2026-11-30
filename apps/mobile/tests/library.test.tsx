@@ -47,7 +47,14 @@ function known(id: string, name: string, url: string): KnownServer {
 
 // What each origin answers to getServerInfo, and the folders each server has.
 const mockProbeAnswers = new Map<string, ProbeResult>();
-const mockRoots = new Map<string, Array<{ name: string; dir: string }>>();
+const mockRoots = new Map<
+	string,
+	Array<{
+		name: string;
+		dir: string;
+		gitBranch?: { kind: "branch"; name: string } | { kind: "detached"; commit: string };
+	}>
+>();
 const mockListings = new Map<string, unknown>();
 
 /** A one-heading document, as `getDocument` sends it. */
@@ -255,6 +262,46 @@ describe.each(["light", "dark"] as const)("the Library (%s)", (theme) => {
 		expect(await library().findByLabelText("notes on Studio")).toBeOnTheScreen();
 		expect(await library().findByText("Unreachable")).toBeOnTheScreen();
 		expect(library().getByText("Attic")).toBeOnTheScreen();
+	});
+
+	it("shows the git branch each folder is on beside its server, a detached HEAD's commit, and nothing outside a repository", async () => {
+		await seed([known(STUDIO, "Studio", STUDIO_URL)]);
+		mockProbeAnswers.set(STUDIO_URL, { kind: "ok", info: info(STUDIO, "Studio") });
+		mockRoots.set(STUDIO_URL, [
+			{
+				name: "mdxserve",
+				dir: "/Users/me/mdxserve",
+				gitBranch: { kind: "branch", name: "main" },
+			},
+			{
+				name: "root-git-branch",
+				dir: "/Users/me/worktrees/root-git-branch",
+				gitBranch: { kind: "branch", name: "feat/root-git-branch" },
+			},
+			{
+				name: "release",
+				dir: "/Users/me/worktrees/release",
+				gitBranch: { kind: "detached", commit: "9fceb02" },
+			},
+			{ name: "notes", dir: "/Users/me/notes" },
+		]);
+		await renderRouter(APP_ROUTES);
+
+		const worktree = await library().findByLabelText(
+			"root-git-branch on Studio, branch feat/root-git-branch",
+		);
+		expect(within(worktree).getByText("Studio")).toBeOnTheScreen();
+		const branch = within(worktree).getByTestId("library-root-branch");
+		expect(branch).toHaveTextContent("feat/root-git-branch");
+		// A long branch gives way in its middle, and keeps the row to one line.
+		expect(branch.props.numberOfLines).toBe(1);
+		expect(branch.props.ellipsizeMode).toBe("middle");
+		const main = library().getByLabelText("mdxserve on Studio, branch main");
+		expect(within(main).getByTestId("library-root-branch")).toHaveTextContent("main");
+		const detached = library().getByLabelText("release on Studio, detached at 9fceb02");
+		expect(within(detached).getByTestId("library-root-branch")).toHaveTextContent("9fceb02");
+		const notes = library().getByLabelText("notes on Studio");
+		expect(within(notes).queryByTestId("library-root-branch")).toBeNull();
 	});
 
 	it("shows a server as unreachable when a refresh fails after its folders loaded", async () => {

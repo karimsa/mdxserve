@@ -1,9 +1,12 @@
+import type { GitBranch } from "@karimsa/mdxserve/src/roots/git-branch";
 import { displayName, type KnownServer } from "../servers/store";
 
 /** A mounted folder, as `listRoots` returns it. */
 export interface Root {
 	name: string;
 	dir: string;
+	/** The git branch the folder is on; absent outside a repository and from an older server. */
+	gitBranch?: GitBranch;
 }
 
 /** What one server's `listRoots` query holds now. */

@@ -2,6 +2,7 @@ import { z } from "zod";
 import path from "node:path";
 import { TRPCError } from "@trpc/server";
 import { procedure, requireLoopback } from "../api/trpc.js";
+import { withGitBranches } from "./git-branch.js";
 
 // A root added/removed at runtime is named by the caller (the CLI, or a
 // future settings UI), not resolved against some server-side cwd the way
@@ -15,7 +16,15 @@ const absolutePath = z
 
 const rootInfoSchema = z.object({ name: z.string(), dir: z.string() });
 
-const listRootsResultSchema = z.object({ roots: z.array(rootInfoSchema) });
+// Optional, so a client that predates it ignores it and a newer client reads an older server.
+const gitBranchSchema = z.discriminatedUnion("kind", [
+	z.object({ kind: z.literal("branch"), name: z.string() }),
+	z.object({ kind: z.literal("detached"), commit: z.string() }),
+]);
+
+const listedRootSchema = rootInfoSchema.extend({ gitBranch: gitBranchSchema.optional() });
+
+const listRootsResultSchema = z.object({ roots: z.array(listedRootSchema) });
 
 const addRootsInput = z.object({ dirs: z.array(absolutePath).min(1).max(50) });
 const addRootsResultSchema = z.object({
@@ -30,11 +39,11 @@ const removeRootsResultSchema = z.object({
 });
 
 const listRoots = procedure(
-	"Returns every currently mounted root, in mount order, with its display name. Used by `mdxserve roots list`.",
+	"Returns every currently mounted root, in mount order, with its display name and the git branch its folder is on, if any. Used by `mdxserve roots list` and the clients' root lists.",
 )
 	.output(listRootsResultSchema)
-	.query(({ ctx }) => {
-		return { roots: ctx.rootInfos };
+	.query(async ({ ctx }) => {
+		return { roots: await withGitBranches(ctx.rootInfos) };
 	});
 
 const addRoots = procedure(
