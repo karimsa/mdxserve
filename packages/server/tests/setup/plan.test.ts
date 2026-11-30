@@ -4,7 +4,10 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	discoverSkills,
+	formatCommand,
 	MCP_CLEANUPS,
+	oxmgrHasEntry,
+	oxmgrStartCommand,
 	planSetup,
 	skillsInstallCommand,
 } from "../../src/setup/plan.js";
@@ -37,8 +40,15 @@ describe("setup plan", () => {
 		]);
 	});
 
-	it("builds the skills install command", () => {
-		expect(skillsInstallCommand("/pkg/skills")).toEqual({
+	it("passes only the source to an interactive skills install", () => {
+		expect(skillsInstallCommand("/pkg/skills", true)).toEqual({
+			command: "npx",
+			args: ["-y", "skills", "add", "/pkg/skills"],
+		});
+	});
+
+	it("answers the skills prompts with flags when not interactive", () => {
+		expect(skillsInstallCommand("/pkg/skills", false)).toEqual({
 			command: "npx",
 			args: [
 				"-y",
@@ -62,13 +72,44 @@ describe("setup plan", () => {
 			skillsRoot: "/pkg/skills",
 			hasSkills: true,
 			available: new Set(["codex"]),
+			interactive: true,
 		});
 		expect(steps.map((step) => step.command)).toEqual(["npx", "codex"]);
-		expect(steps[0]).toMatchObject({ inherit: true, ignoreFailure: false });
-		expect(steps[1]).toMatchObject({ inherit: false, ignoreFailure: true });
+		expect(steps[0]).toMatchObject({ stdio: "terminal", ignoreFailure: false });
+		expect(steps[1]).toMatchObject({ stdio: "captured", ignoreFailure: true });
 	});
 
 	it("plans nothing when there are no skills and no clients", () => {
-		expect(planSetup({ skillsRoot: "/x", hasSkills: false, available: new Set() })).toEqual([]);
+		expect(
+			planSetup({
+				skillsRoot: "/x",
+				hasSkills: false,
+				available: new Set(),
+				interactive: false,
+			}),
+		).toEqual([]);
+	});
+});
+
+describe("oxmgr plan", () => {
+	it("registers `mdxserve serve` as the skill documents, or restarts the existing entry", () => {
+		expect(oxmgrStartCommand(false)).toEqual({
+			command: "oxmgr",
+			args: ["start", "mdxserve"],
+		});
+		expect(oxmgrStartCommand(true)).toEqual({ command: "oxmgr", args: ["restart", "mdxserve"] });
+	});
+
+	it("formats a command as a user would type it", () => {
+		const { command, args } = oxmgrStartCommand(false);
+		expect(formatCommand(command, args)).toBe("oxmgr start mdxserve");
+	});
+
+	it("reads whether `oxmgr list --json` has an mdxserve process", () => {
+		expect(oxmgrHasEntry('[{"name":"other"},{"name":"mdxserve","status":"stopped"}]')).toBe(true);
+		expect(oxmgrHasEntry('[{"name":"mdxserve-dev"}]')).toBe(false);
+		expect(oxmgrHasEntry("[]")).toBe(false);
+		expect(oxmgrHasEntry("not json")).toBeUndefined();
+		expect(oxmgrHasEntry('{"name":"mdxserve"}')).toBeUndefined();
 	});
 });

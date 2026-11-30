@@ -97,6 +97,9 @@ Install the skills that teach your coding agent to write documents that render w
 mdxserve setup
 ```
 
+It also offers to keep the server running with oxmgr, and to serve the folders it finds: `./docs`
+and your Claude Code and Codex plans.
+
 ### Reading on another device
 
 `mdxserve pair` prints a QR code and a link for a phone or another computer. They work once, for
