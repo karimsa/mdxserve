@@ -2,7 +2,7 @@
 
 # mdxserve
 
-A folder of Markdown, ready to read in your browser.
+The prettiest way to review the documents your agents write.
 
 [![npm version](https://img.shields.io/npm/v/@karimsa/mdxserve)](https://www.npmjs.com/package/@karimsa/mdxserve)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
