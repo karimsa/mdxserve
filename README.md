@@ -33,7 +33,7 @@ answer.
   editing the file. Threads are saved in the document's frontmatter, so they travel with it.
 - **Edit in place.** Double-click a section to change it. The edit is written back to the file on
   disk.
-- **Made for agents too.** `mdxserve setup` installs skills that teach Claude Code and Codex to
+- **Made for agents too.** `mdxserve setup` installs skills that teach your coding agent to
   write documents that render well here, and `mdxserve validate` checks a file before you read
   it.
 
@@ -91,7 +91,7 @@ To serve more folders, repeat `-w`, or add one while the server runs:
 mdxserve roots add ~/work/docs
 ```
 
-If you use Claude Code or Codex, install the agent skills:
+Install the skills that teach your coding agent to write documents that render well here:
 
 ```bash
 mdxserve setup
@@ -107,9 +107,9 @@ other devices is [Tailscale](https://tailscale.com): when Tailscale is running, 
 prints the `tailscale serve` command to run at startup. See
 [Through `tailscale serve`](docs/advanced.md#through-tailscale-serve).
 
-## iPhone app
+## Mobile app
 
-An iPhone app is coming to the App Store. It lets you review your agent's design docs like a
+Apps are coming for iOS, iPadOS and Android. They let you review your agent's design docs like a
 pull request, wherever you are: read the plan, comment on a line, and resolve the thread once
 your agent has revised it. The app connects to the server on your computer, so your documents
 stay there.
