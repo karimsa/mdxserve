@@ -102,6 +102,28 @@ describe("cellMenuItems for the builtin's columns", () => {
 		]);
 	});
 
+	it("rounds a value converted to another unit to 6 significant digits, keeping whole numbers whole", () => {
+		const bytes = column("bytes", { unit: "B" });
+		expect(listed(cellMenuItems({ column: bytes, value: 1_258_291, unit: "MB" }))).toEqual([
+			"Copy text: 1.2 MB",
+			"Copy bytes: 1258291 B",
+			"Copy KB: 1228.8 KB",
+			"Copy MB: 1.2 MB",
+		]);
+		// From a million up, every whole digit stays and the fraction goes.
+		expect(
+			listed(cellMenuItems({ column: bytes, value: 1_234_567_891 })).filter((line) =>
+				line.startsWith("Copy KB"),
+			),
+		).toEqual(["Copy KB: 1205633 KB"]);
+		// The column's own unit is the value the data holds, unrounded.
+		expect(
+			cellMenuItems({ column: column("bytes", { unit: "KB" }), value: 1228.7998 })
+				.map((item) => item.subtitle)
+				.slice(1),
+		).toEqual(["1258291 B", "1228.7998 KB", "1.2 MB"]);
+	});
+
 	it("tests the units at the reader's places, and always offers the column's unit and the one shown", () => {
 		const time = column("time", { unit: "ms" });
 		const titles = (places: number, round = true) =>
@@ -147,7 +169,7 @@ describe("cellMenuItems for the builtin's columns", () => {
 			"Copy text: 1.23 s",
 			"Copy milliseconds: 1234 ms",
 			"Copy seconds: 1.234 s",
-			"Copy minutes: 0.0205666666667 m",
+			"Copy minutes: 0.0205667 m",
 		]);
 	});
 
