@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
+import { StyleSheet } from "react-native";
 import { Uniwind } from "uniwind";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
@@ -9,7 +10,7 @@ import { firstAnswersIn, libraryRows, type RootsState } from "../src/library/row
 import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme, unusable } from "./stylesheet/analyze.js";
-import { classesInAppSource } from "./stylesheet/source-classes.js";
+import { classesInAppSource, classesInSource } from "./stylesheet/source-classes.js";
 
 jest.mock("expo-constants", () => ({
 	__esModule: true,
@@ -225,6 +226,7 @@ describe("the Library's classes", () => {
 			const { classes } = resolveTheme(sheet, theme);
 			const names = [
 				...classesInAppSource("src/library/LibraryRowView.tsx"),
+				...classesInSource("primitives/BranchBadge.tsx", ["TONES"]),
 				...classesInAppSource("src/library/FolderEntryRow.tsx"),
 				...classesInAppSource("app/(tabs)/settings/index.tsx"),
 			];
@@ -264,6 +266,9 @@ describe.each(["light", "dark"] as const)("the Library (%s)", (theme) => {
 		expect(library().getByText("Attic")).toBeOnTheScreen();
 	});
 
+	/** The colour a `text-<token>` class gives in this theme. */
+	const tokenColor = (token: string) => resolveTheme(sheet, theme).classes[`text-${token}`]?.color;
+
 	it("shows the git branch each folder is on beside its server, a detached HEAD's commit, and nothing outside a repository", async () => {
 		await seed([known(STUDIO, "Studio", STUDIO_URL)]);
 		mockProbeAnswers.set(STUDIO_URL, { kind: "ok", info: info(STUDIO, "Studio") });
@@ -293,13 +298,23 @@ describe.each(["light", "dark"] as const)("the Library (%s)", (theme) => {
 		expect(within(worktree).getByText("Studio")).toBeOnTheScreen();
 		const branch = within(worktree).getByTestId("library-root-branch");
 		expect(branch).toHaveTextContent("feat/root-git-branch");
+		// A badge in the branch's own colour (`branchTone`): green for this name, amber for main.
+		expect(tokenColor("status-ok-fg")).toEqual(expect.any(String));
+		expect(tokenColor("status-ok-fg")).not.toBe(tokenColor("status-warn-fg"));
+		expect(StyleSheet.flatten(branch.props.style).color).toBe(tokenColor("status-ok-fg"));
 		// A long branch gives way in its middle, and keeps the row to one line.
 		expect(branch.props.numberOfLines).toBe(1);
 		expect(branch.props.ellipsizeMode).toBe("middle");
 		const main = library().getByLabelText("mdxserve on Studio, branch main");
 		expect(within(main).getByTestId("library-root-branch")).toHaveTextContent("main");
+		expect(
+			StyleSheet.flatten(within(main).getByTestId("library-root-branch").props.style).color,
+		).toBe(tokenColor("status-warn-fg"));
 		const detached = library().getByLabelText("release on Studio, detached at 9fceb02");
 		expect(within(detached).getByTestId("library-root-branch")).toHaveTextContent("9fceb02");
+		expect(
+			StyleSheet.flatten(within(detached).getByTestId("library-root-branch").props.style).color,
+		).toBe(tokenColor("text-muted"));
 		const notes = library().getByLabelText("notes on Studio");
 		expect(within(notes).queryByTestId("library-root-branch")).toBeNull();
 	});

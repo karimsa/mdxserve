@@ -86,7 +86,15 @@ describe("the home page's root list", () => {
 		const worktree = rowFor("/Users/me/worktrees/root-git-branch");
 		const branch = worktree.querySelector('[data-testid="home-root-branch"]')!;
 		expect(branch.getAttribute("title")).toBe("branch feat/root-git-branch");
-		expect(branch.querySelector(".truncate")?.textContent).toBe("feat/root-git-branch");
+		expect(branch.textContent).toContain("feat/root-git-branch");
+		// A badge in the branch's own colour (`branchTone`), and the neutral one when detached.
+		expect(branch.getAttribute("data-tone")).toBe("green");
+		expect(branch.innerHTML).toContain("text-status-ok-fg");
+		expect(
+			rowFor("/Users/me/mdxserve")
+				.querySelector('[data-testid="home-root-branch"]')
+				?.getAttribute("data-tone"),
+		).toBe("amber");
 		expect(worktree.textContent).toContain("~/worktrees/root-git-branch");
 
 		const detached = rowFor("/Users/me/worktrees/release");
@@ -94,6 +102,9 @@ describe("the home page's root list", () => {
 			"detached at 9fceb02",
 		);
 		expect(detached.textContent).toContain("9fceb02");
+		expect(
+			detached.querySelector('[data-testid="home-root-branch"]')?.getAttribute("data-tone"),
+		).toBe("neutral");
 
 		expect(rowFor("/Users/me/notes").querySelector('[data-testid="home-root-branch"]')).toBeNull();
 	});

@@ -1,5 +1,6 @@
 import { ActivityIndicator, View } from "react-native";
 import { gitBranchLabel } from "@mdxserve/client/format";
+import { BranchBadge } from "@mdxserve/ui/primitives/BranchBadge";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
@@ -26,28 +27,18 @@ export function LibraryRowView({
 				<Icon name="folder" size="md" className="text-text-accent" />
 				<View className="flex-1">
 					<Text weight="semibold">{row.root.name}</Text>
-					{/* One line: the server, then the branch, which gives way in its middle first. */}
-					<View className="flex-row items-center">
+					{/* One line: the server, then the branch's badge, whose name gives way in its middle. */}
+					<View className="flex-row items-center gap-1.5">
 						<Text size="sm" tone="muted" numberOfLines={1} className="shrink">
 							{server}
 						</Text>
 						{branch ? (
-							<>
-								<Text size="sm" tone="muted" className="px-1.5">
-									·
-								</Text>
-								<Icon name={branch.icon} size="sm" className="mr-1 text-text-muted" />
-								<Text
-									size="sm"
-									tone="muted"
-									numberOfLines={1}
-									ellipsizeMode="middle"
-									className="shrink"
-									testID="library-root-branch"
-								>
-									{branch.text}
-								</Text>
-							</>
+							<BranchBadge
+								tone={branch.tone}
+								icon={branch.icon}
+								text={branch.text}
+								testID="library-root-branch"
+							/>
 						) : null}
 					</View>
 				</View>

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { gitBranchLabel, shortenHome } from "@mdxserve/client/format";
 import { trpc } from "./api";
 import { stagger } from "./motion";
+import { BranchBadge } from "@mdxserve/ui/primitives/BranchBadge";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { HomeEmptyState } from "./HomeEmptyState";
 import { useTree, type Route, type TreeNode } from "./router";
@@ -77,15 +78,14 @@ export function HomeView({ route }: { route: Extract<Route, { kind: "home" }> })
 									<span className="truncate">{shortenHome(root.dir)}</span>
 									{branch ? (
 										<span
-											className="flex min-w-0 max-w-[60%] shrink-0 items-center gap-1 pl-1.5"
+											className="flex min-w-0 max-w-[60%] shrink-0 pl-1.5"
 											title={branch.spoken}
 											data-testid="home-root-branch"
+											data-tone={branch.tone}
 										>
-											<span aria-hidden="true">·</span>
-											<Icon name={branch.icon} size="sm" className="shrink-0" />
 											<span className="sr-only">{branch.spoken}</span>
-											<span className="truncate" aria-hidden="true">
-												{branch.text}
+											<span aria-hidden="true" className="flex min-w-0">
+												<BranchBadge tone={branch.tone} icon={branch.icon} text={branch.text} />
 											</span>
 										</span>
 									) : null}
