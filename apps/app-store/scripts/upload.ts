@@ -2,8 +2,10 @@
 // fastlane deliver, after `yarn app-store metadata` has written them. It never uploads a build,
 // never submits the version for review and never releases it (`src/deliver.ts` has the command).
 //
-// It first asks App Store Connect which version deliver would edit. When none can take the
-// listing (it is live, waiting for or in review), it says why and exits 0 without running deliver.
+// It first asks App Store Connect which version deliver would edit. By default it uploads only
+// to a draft (Prepare for Submission); otherwise it says why and exits 0 without running deliver.
+// With APP_STORE_VERSION (the workflow's manual `version` input, such as 0.7.0) it uploads to
+// that exact version if it is editable and is the one deliver edits, and fails if not.
 //
 // The App Store Connect API key is the JSON file fastlane takes (key_id, issuer_id, key), at
 // $APP_STORE_CONNECT_API_KEY_PATH or ~/.appstoreconnect/api-key.json. Locally it runs the
@@ -15,7 +17,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { apiToken, BUNDLE_ID, deliverArgs, syncPlan, type ApiKey } from "../src/deliver.ts";
+import {
+	apiToken,
+	BUNDLE_ID,
+	deliverArgs,
+	requestedVersion,
+	syncPlan,
+	type ApiKey,
+} from "../src/deliver.ts";
 
 const storeRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const metadataDir = path.join(storeRoot, "fastlane-metadata");
@@ -25,6 +34,10 @@ const ci = process.env.APP_STORE_CI === "1";
 
 function notice(message: string): void {
 	console.log(ci ? `::notice title=App Store sync::${message}` : message);
+}
+
+function error(message: string): void {
+	console.error(ci ? `::error title=App Store sync::${message}` : message);
 }
 
 /** GETs `pathAndQuery` from App Store Connect's API. */
@@ -61,6 +74,7 @@ async function storeVersions(apiKey: ApiKey) {
 }
 
 async function main() {
+	const requested = requestedVersion(process.env.APP_STORE_VERSION);
 	const apiKeyPath =
 		process.env.APP_STORE_CONNECT_API_KEY_PATH ??
 		path.join(os.homedir(), ".appstoreconnect", "api-key.json");
@@ -72,9 +86,14 @@ async function main() {
 		if (!fs.existsSync(dir)) throw new Error(`${dir} is missing: run yarn app-store metadata`);
 
 	const apiKey = JSON.parse(fs.readFileSync(apiKeyPath, "utf8")) as ApiKey;
-	const plan = syncPlan(await storeVersions(apiKey));
+	const plan = syncPlan(await storeVersions(apiKey), requested);
 	if (plan.kind === "skip") {
 		notice(`Not syncing the App Store listing: ${plan.reason}.`);
+		return;
+	}
+	if (plan.kind === "fail") {
+		error(`Not syncing the App Store listing: ${plan.reason}.`);
+		process.exitCode = 1;
 		return;
 	}
 	console.log(`Syncing the App Store listing to version ${plan.version} (${plan.state}).`);

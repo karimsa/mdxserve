@@ -1,9 +1,10 @@
 name: App Store sync
 
 # Keeps the App Store Connect listing (apps/app-store/listing.md and the committed
-# apps/app-store/screenshots/) equal to main. It edits the version being prepared and nothing
-# else: it never uploads a build, never submits for review and never releases. When no version
-# can take the listing (live, waiting for or in review) it skips with a notice.
+# apps/app-store/screenshots/) equal to main. It never uploads a build, never submits for review
+# and never releases. A push edits only a draft (Prepare for Submission) version and otherwise
+# skips with a notice. A manual run with a `version` edits that version if App Store Connect
+# lets its listing change, and fails if it cannot.
 on:
   push:
     branches: [main]
@@ -19,6 +20,16 @@ on:
       - apps/app-store/Gemfile.lock
       - .github/workflows/app-store-sync.yml
   workflow_dispatch:
+    inputs:
+      version:
+        description: >-
+          App Store version to edit, such as 0.7.0. Leave empty to edit only a version in
+          Prepare for Submission, as a push does. Given, the run edits that version when it is
+          Prepare for Submission, Rejected, Metadata Rejected, Developer Rejected or Invalid
+          Binary, and fails otherwise.
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -45,9 +56,12 @@ jobs:
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
       APP_STORE_REVIEW_PHONE: ${{ secrets.APP_STORE_REVIEW_PHONE }}
+      # The manual run's version, passed as data: the script validates it. Empty on a push.
+      APP_STORE_VERSION: ${{ inputs.version }}
 
     steps:
       # A fork, or this repository before the owner adds the secrets, has none: skip cleanly.
+      # A manual run that asked for a version fails instead, so the request is not lost.
       - name: Check for the App Store Connect secrets
         id: secrets
         run: |
@@ -57,7 +71,10 @@ jobs:
               missing="$missing $name"
             fi
           done
-          if [ -n "$missing" ]; then
+          if [ -n "$missing" ] && [ -n "$APP_STORE_VERSION" ]; then
+            echo "::error title=App Store sync::Cannot edit the requested version: the app-store environment has no$missing (see AGENTS.md, App Store listing)."
+            exit 1
+          elif [ -n "$missing" ]; then
             echo "::notice title=App Store sync::Skipped: the app-store environment has no$missing (see AGENTS.md, App Store listing)."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
@@ -123,7 +140,8 @@ jobs:
           echo "APP_STORE_CONNECT_API_KEY_PATH=$key_path" >> "$GITHUB_ENV"
 
       # `yarn app-store upload` writes deliver's folders, asks App Store Connect whether a
-      # version can take the listing, and runs deliver unattended (APP_STORE_CI=1) if one can.
+      # version can take the listing (a draft, or the APP_STORE_VERSION asked for), and runs
+      # deliver unattended (APP_STORE_CI=1) if one can.
       - name: Upload the listing and screenshots
         if: steps.secrets.outputs.ready == 'true'
         env:

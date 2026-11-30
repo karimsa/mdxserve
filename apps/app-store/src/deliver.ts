@@ -79,7 +79,9 @@ export interface StoreVersion {
 
 /**
  * The states deliver takes a version in as the one to edit (`get_edit_app_store_version` in
- * fastlane's spaceship): it edits the newest of them.
+ * fastlane 2.242.0's spaceship): it edits the newest of them. Deliver cannot be pointed at any
+ * other version: every upload step asks for that one, and `--app_version` only renames it
+ * (`ensure_version!`), which `--skip_app_version_update true` turns off.
  */
 const DELIVER_EDIT_STATES = new Set([
 	"PREPARE_FOR_SUBMISSION",
@@ -91,39 +93,103 @@ const DELIVER_EDIT_STATES = new Set([
 ]);
 
 /**
- * The one state the sync writes to: a draft (Prepare for Submission) that has never been sent
- * for review. A rejected or pulled version is left for the owner to fix by hand.
+ * The one state a push to main writes to: a draft (Prepare for Submission) that has never been
+ * sent for review. A rejected or pulled version is left for the owner to fix by hand.
  */
-const EDITABLE_STATES = new Set(["PREPARE_FOR_SUBMISSION"]);
+const DRAFT_STATES = new Set(["PREPARE_FOR_SUBMISSION"]);
+
+/**
+ * The states a version named by hand may be in: deliver's, less Waiting for Review, which App
+ * Store Connect locks until the version is pulled from review.
+ */
+const EDITABLE_STATES = new Set([
+	"PREPARE_FOR_SUBMISSION",
+	"DEVELOPER_REJECTED",
+	"REJECTED",
+	"METADATA_REJECTED",
+	"INVALID_BINARY",
+]);
+
+/** An App Store version string: one to three numbers separated by dots, such as `0.7.0`. */
+const VERSION_STRING = /^\d+(\.\d+){0,2}$/;
+
+/**
+ * The version a manual run asks for (`APP_STORE_VERSION`, the workflow's `version` input), or
+ * undefined when none is given. Anything that is not a version string is an error.
+ */
+export function requestedVersion(value: string | undefined): string | undefined {
+	const trimmed = value?.trim() ?? "";
+	if (trimmed === "") return undefined;
+	if (!VERSION_STRING.test(trimmed))
+		throw new Error(
+			`"${trimmed}" is not an App Store version string: give one like 0.7.0 (up to three numbers separated by dots)`,
+		);
+	return trimmed;
+}
 
 export type SyncPlan =
-	{ kind: "upload"; version: string; state: string } | { kind: "skip"; reason: string };
+	| { kind: "upload"; version: string; state: string }
+	| { kind: "skip"; reason: string }
+	| { kind: "fail"; reason: string };
 
 function compareVersions(first: string, second: string): number {
 	return first.localeCompare(second, undefined, { numeric: true });
 }
 
-/**
- * Whether the listing can go up now. Deliver would wait over twenty minutes for a version to
- * edit and then fail. A version that is live or in review takes no changes but its promotional
- * text, and deliver's live mode (`--edit_live`) cannot send that alone: it still waits for an
- * editable app info and sets the release type. So with no editable version the sync is skipped.
- */
-export function syncPlan(versions: readonly StoreVersion[]): SyncPlan {
-	const target = versions
+/** The version deliver would edit: the newest in one of its edit states. */
+function deliverTarget(versions: readonly StoreVersion[]): StoreVersion | undefined {
+	return versions
 		.filter((version) => DELIVER_EDIT_STATES.has(version.state))
 		.sort((first, second) => compareVersions(first.versionString, second.versionString))
 		.at(-1);
-	if (target && EDITABLE_STATES.has(target.state))
-		return { kind: "upload", version: target.versionString, state: target.state };
+}
+
+function listVersions(versions: readonly StoreVersion[]): string {
 	const states = versions.map((version) => `${version.versionString} ${version.state}`);
-	const listed = states.length > 0 ? states.join(", ") : "none";
-	return {
-		kind: "skip",
-		reason: target
-			? `version ${target.versionString} is ${target.state}, which App Store Connect does not let the listing change in: pull it from review, or wait for a new version (versions: ${listed})`
-			: `no version is being prepared, so App Store Connect only lets the promotional text change: create the next version in App Store Connect and the listing syncs on the next push or manual run (versions: ${listed})`,
-	};
+	return states.length > 0 ? states.join(", ") : "none";
+}
+
+/**
+ * Whether the listing can go up now, and to which version.
+ *
+ * With no `requested` version (a push to main) it goes up only when the version deliver would
+ * edit is a draft; otherwise the sync is skipped. Deliver would wait over twenty minutes for a
+ * version to edit and then fail, and a live version takes no change but its promotional text,
+ * which deliver's live mode (`--edit_live`) cannot send alone.
+ *
+ * With a `requested` version (a manual run) that exact version must exist, be editable and be
+ * the one deliver edits; anything else fails, so a request the job cannot honour is seen.
+ */
+export function syncPlan(versions: readonly StoreVersion[], requested?: string): SyncPlan {
+	const target = deliverTarget(versions);
+	const listed = `versions: ${listVersions(versions)}`;
+	if (requested === undefined) {
+		if (target && DRAFT_STATES.has(target.state))
+			return { kind: "upload", version: target.versionString, state: target.state };
+		return {
+			kind: "skip",
+			reason: target
+				? `version ${target.versionString} is ${target.state}, not a draft (Prepare for Submission): run the workflow by hand with its version to sync it anyway, or wait for a new version (${listed})`
+				: `no version is being prepared: create the next version in App Store Connect and the listing syncs on the next push or manual run (${listed})`,
+		};
+	}
+	const version = versions.find((candidate) => candidate.versionString === requested);
+	if (!version)
+		return {
+			kind: "fail",
+			reason: `App Store Connect has no iOS version ${requested} (${listed})`,
+		};
+	if (!EDITABLE_STATES.has(version.state))
+		return {
+			kind: "fail",
+			reason: `version ${requested} is ${version.state}; App Store Connect only takes listing changes on a version that is Prepare for Submission, Rejected, Metadata Rejected, Developer Rejected or Invalid Binary (${listed})`,
+		};
+	if (target !== version)
+		return {
+			kind: "fail",
+			reason: `deliver always edits the newest version not yet live, which is ${target?.versionString} (${target?.state}), not ${requested}, and cannot be pointed at another: not uploading (${listed})`,
+		};
+	return { kind: "upload", version: version.versionString, state: version.state };
 }
 
 /** The App Store Connect API key in fastlane's JSON format. */
