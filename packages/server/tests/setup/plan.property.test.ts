@@ -11,15 +11,16 @@ describe("planSetup properties", () => {
 				fc.string({ minLength: 1 }),
 				fc.boolean(),
 				availableArb,
-				(skillsRoot, hasSkills, available) => {
-					const steps = planSetup({ skillsRoot, hasSkills, available });
+				fc.boolean(),
+				(skillsRoot, hasSkills, available, interactive) => {
+					const steps = planSetup({ skillsRoot, hasSkills, available, interactive });
 					const expected = MCP_CLEANUPS.filter((cleanup) => available.has(cleanup.client)).map(
 						(cleanup) => cleanup.client,
 					);
 					const commands = steps.map((step) => step.command);
 					expect(commands).toEqual(hasSkills ? ["npx", ...expected] : expected);
 					for (const step of steps) {
-						expect(step.inherit).toBe(step.command === "npx");
+						expect(step.stdio).toBe(step.command === "npx" ? "terminal" : "captured");
 						expect(step.ignoreFailure).toBe(step.command !== "npx");
 					}
 				},

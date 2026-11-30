@@ -594,9 +594,10 @@ only when it clarifies, and validate the file afterwards. It points the agent at
 (`mdxserve:run`) tells an agent how to run the server: check for one, start it (under `oxmgr`
 when it is installed), manage roots, stop it, and publish it with `tailscale serve`.
 `mdxserve setup` installs both with
-`npx skills add` for Claude Code, Codex, and `~/.agents/skills`; re-run `mdxserve setup` after
-upgrading (or, in a checkout, after editing anything under `packages/server/skills/`), since the skills CLI
-copies rather than symlinks.
+`npx skills add`, which asks in the terminal which skills to install, for which agents, where, and
+whether to copy or symlink them; without a terminal it installs both globally for Claude Code,
+Codex, and `~/.agents/skills`. Re-run `mdxserve setup` after upgrading (or, in a checkout, after
+editing anything under `packages/server/skills/`) unless you chose to symlink them.
 
 ## The cache
 

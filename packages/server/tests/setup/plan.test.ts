@@ -37,8 +37,15 @@ describe("setup plan", () => {
 		]);
 	});
 
-	it("builds the skills install command", () => {
-		expect(skillsInstallCommand("/pkg/skills")).toEqual({
+	it("passes only the source to an interactive skills install", () => {
+		expect(skillsInstallCommand("/pkg/skills", true)).toEqual({
+			command: "npx",
+			args: ["-y", "skills", "add", "/pkg/skills"],
+		});
+	});
+
+	it("answers the skills prompts with flags when not interactive", () => {
+		expect(skillsInstallCommand("/pkg/skills", false)).toEqual({
 			command: "npx",
 			args: [
 				"-y",
@@ -62,13 +69,21 @@ describe("setup plan", () => {
 			skillsRoot: "/pkg/skills",
 			hasSkills: true,
 			available: new Set(["codex"]),
+			interactive: true,
 		});
 		expect(steps.map((step) => step.command)).toEqual(["npx", "codex"]);
-		expect(steps[0]).toMatchObject({ inherit: true, ignoreFailure: false });
-		expect(steps[1]).toMatchObject({ inherit: false, ignoreFailure: true });
+		expect(steps[0]).toMatchObject({ stdio: "terminal", ignoreFailure: false });
+		expect(steps[1]).toMatchObject({ stdio: "captured", ignoreFailure: true });
 	});
 
 	it("plans nothing when there are no skills and no clients", () => {
-		expect(planSetup({ skillsRoot: "/x", hasSkills: false, available: new Set() })).toEqual([]);
+		expect(
+			planSetup({
+				skillsRoot: "/x",
+				hasSkills: false,
+				available: new Set(),
+				interactive: false,
+			}),
+		).toEqual([]);
 	});
 });

@@ -18,24 +18,23 @@ export function discoverSkills(skillsRoot: string): string[] {
 		.sort();
 }
 
-/** @internal Exported for its tests. */
-export function skillsInstallCommand(skillsRoot: string): { command: "npx"; args: string[] } {
+/**
+ * Interactively, `skills add` is told only where the skills are and asks the
+ * user the rest itself (which skills, which agents, scope, install method).
+ * Without a terminal to ask on, the flags answer those prompts as before: all
+ * skills, globally, for Claude Code, Codex and `~/.agents/skills`.
+ * `npx -y` only lets npx fetch the `skills` package without asking.
+ * @internal Exported for its tests.
+ */
+export function skillsInstallCommand(
+	skillsRoot: string,
+	interactive: boolean,
+): { command: "npx"; args: string[] } {
+	const base = ["-y", "skills", "add", skillsRoot];
+	if (interactive) return { command: "npx", args: base };
 	return {
 		command: "npx",
-		args: [
-			"-y",
-			"skills",
-			"add",
-			skillsRoot,
-			"-g",
-			"-a",
-			"claude-code",
-			"codex",
-			"universal",
-			"-s",
-			"*",
-			"-y",
-		],
+		args: [...base, "-g", "-a", "claude-code", "codex", "universal", "-s", "*", "-y"],
 	};
 }
 
@@ -53,7 +52,7 @@ export const MCP_CLEANUPS: readonly McpCleanup[] = [
 export interface SetupStep {
 	command: string;
 	args: string[];
-	inherit: boolean;
+	stdio: "terminal" | "captured";
 	ignoreFailure: boolean;
 }
 
@@ -61,18 +60,19 @@ export function planSetup(options: {
 	skillsRoot: string;
 	hasSkills: boolean;
 	available: ReadonlySet<string>;
+	interactive: boolean;
 }): SetupStep[] {
 	const steps: SetupStep[] = [];
 	if (options.hasSkills) {
-		const { command, args } = skillsInstallCommand(options.skillsRoot);
-		steps.push({ command, args, inherit: true, ignoreFailure: false });
+		const { command, args } = skillsInstallCommand(options.skillsRoot, options.interactive);
+		steps.push({ command, args, stdio: "terminal", ignoreFailure: false });
 	}
 	for (const cleanup of MCP_CLEANUPS) {
 		if (!options.available.has(cleanup.client)) continue;
 		steps.push({
 			command: cleanup.client,
 			args: [...cleanup.args],
-			inherit: false,
+			stdio: "captured",
 			ignoreFailure: true,
 		});
 	}

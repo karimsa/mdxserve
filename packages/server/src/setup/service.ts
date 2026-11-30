@@ -59,7 +59,8 @@ export class SetupService {
 		}
 	}
 
-	async run(): Promise<SetupResult> {
+	/** `interactive`: a terminal is attached, so `skills add` may ask the user its own questions. */
+	async run(options: { interactive: boolean }): Promise<SetupResult> {
 		const skillsRoot = path.join(this.pkgRoot, "skills");
 		const hasSkills = discoverSkills(skillsRoot).length > 0;
 
@@ -69,8 +70,13 @@ export class SetupService {
 		}
 
 		const statuses = new Map<string, CleanupStatus>();
-		for (const step of planSetup({ skillsRoot, hasSkills, available })) {
-			const result = await this.runner.run(step.command, step.args, { inherit: step.inherit });
+		for (const step of planSetup({
+			skillsRoot,
+			hasSkills,
+			available,
+			interactive: options.interactive,
+		})) {
+			const result = await this.runner.run(step.command, step.args, { stdio: step.stdio });
 			if (step.ignoreFailure) {
 				statuses.set(step.command, result.code === 0 ? "removed" : "absent");
 			} else if (result.code !== 0) {

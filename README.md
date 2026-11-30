@@ -38,9 +38,15 @@ npm install -g @karimsa/mdxserve
 mdxserve setup      # optional: installs the agent skills for Claude Code and Codex
 ```
 
-`mdxserve setup` copies the agent skills (writing docs, and running the server) into your Claude Code and Codex skill folders
-(through `npx skills add`) and removes the MCP registration that older versions created. It is
-safe to re-run; run it again after upgrading so the installed skill matches the CLI.
+`mdxserve setup` installs the agent skills (writing docs, and running the server) through
+`npx skills add`, which asks you which skills to install, for which agents, and where. It then
+removes the MCP registration that older versions created, picks a local agent for diagram
+conversion, and offers to serve the folders it finds: `./docs`, Claude Code's plans
+(`~/.claude/plans`) and Codex's plans (`~/.codex/plans`). Each is a yes/no question, and a yes
+runs `mdxserve roots add` for it, so start the server first. Without a terminal (CI, a pipe) it
+asks nothing: it installs every skill globally for Claude Code, Codex and `~/.agents/skills`, and
+prints the `mdxserve roots add` command for each folder instead. It is safe to re-run; run it
+again after upgrading so the installed skill matches the CLI.
 
 Interactive commands check for updates in the background at most once a day and show
 cached update notices on startup. Updates are never installed automatically. Disable

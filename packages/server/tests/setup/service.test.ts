@@ -24,7 +24,7 @@ describe("SetupService", () => {
 	it("installs skills and removes old MCP registrations", async () => {
 		const root = await makePkg(["mdxserve"]);
 		const runner = fakeRunner({ available: new Set(["claude", "codex"]), exitCodes: () => 0 });
-		const result = await new SetupService({ pkgRoot: root, runner }).run();
+		const result = await new SetupService({ pkgRoot: root, runner }).run({ interactive: false });
 		expect(result).toEqual({
 			kind: "ok",
 			skills: "installed",
@@ -39,7 +39,7 @@ describe("SetupService", () => {
 	it("reports an error with stderr when the skills install fails", async () => {
 		const root = await makePkg(["mdxserve"]);
 		const runner = fakeRunner({ available: new Set(["claude"]), exitCodes: () => 2 });
-		const result = await new SetupService({ pkgRoot: root, runner }).run();
+		const result = await new SetupService({ pkgRoot: root, runner }).run({ interactive: false });
 		expect(result).toEqual({
 			kind: "error",
 			message: "installing skills failed (npx skills add exited 2)\nline1\nboom",
@@ -50,7 +50,7 @@ describe("SetupService", () => {
 	it("skips skills when none ship and marks missing clients", async () => {
 		const root = await makePkg([]);
 		const runner = fakeRunner({ available: new Set(), exitCodes: () => 0 });
-		const result = await new SetupService({ pkgRoot: root, runner }).run();
+		const result = await new SetupService({ pkgRoot: root, runner }).run({ interactive: false });
 		expect(result).toEqual({
 			kind: "ok",
 			skills: "none",
@@ -65,7 +65,7 @@ describe("SetupService", () => {
 	it("treats a failing cleanup as absent", async () => {
 		const root = await makePkg([]);
 		const runner = fakeRunner({ available: new Set(["codex"]), exitCodes: () => 1 });
-		const result = await new SetupService({ pkgRoot: root, runner }).run();
+		const result = await new SetupService({ pkgRoot: root, runner }).run({ interactive: false });
 		expect(result).toMatchObject({
 			kind: "ok",
 			cleanups: [

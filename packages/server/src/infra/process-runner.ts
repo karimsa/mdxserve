@@ -4,21 +4,41 @@ import spawn from "cross-spawn";
 import { $, which } from "zx";
 import type { CommandRunner } from "../setup/runner.js";
 
-/** Setup's legacy runner and non-interactive agents share the process boundary. */
+/** Setup's runner and non-interactive agents share the process boundary. */
 export function zxCommandRunner(): CommandRunner {
 	return {
 		async which(name) {
 			return (await which(name, { nothrow: true })) ?? undefined;
 		},
 		async run(command, args, options) {
-			const output = await $({
-				nothrow: true,
-				quiet: !options.inherit,
-				stdio: options.inherit ? "inherit" : "pipe",
-			})`${command} ${args}`;
+			if (options.stdio === "terminal") {
+				return { code: await runInteractive(command, args), stderr: "" };
+			}
+			const output = await $({ nothrow: true, quiet: true, stdio: "pipe" })`${command} ${args}`;
 			return { code: output.exitCode ?? 1, stderr: output.stderr };
 		},
 	};
+}
+
+/**
+ * Hands the terminal to a child: its stdin, stdout and stderr are this
+ * process's, so its own prompts reach the user. No timeout and no capture, as
+ * the user decides how long it runs. Ctrl-C reaches the child through the
+ * terminal's process group; this process ignores it meanwhile and reports the
+ * child's exit instead of dying first. Resolves 127 when it cannot be started.
+ */
+async function runInteractive(command: string, args: string[]): Promise<number> {
+	const ignoreInterrupt = () => {};
+	process.on("SIGINT", ignoreInterrupt);
+	try {
+		return await new Promise<number>((resolve) => {
+			const child = spawn(command, args, { stdio: "inherit", shell: false });
+			child.on("error", () => resolve(127));
+			child.on("close", (code, signal) => resolve(code ?? (signal ? 130 : 1)));
+		});
+	} finally {
+		process.off("SIGINT", ignoreInterrupt);
+	}
 }
 export interface ProcessOptions {
 	cwd: string;
