@@ -7,18 +7,24 @@ import { useDocumentEnvironment, type ImageView } from "@mdxserve/ui/document/en
 const LOADING_HEIGHT = 96;
 
 /**
- * A document's image through expo-image (cached on the device). Until it loads it holds a box
- * the width of the text; then it takes its own size, never wider than the text, at its aspect
- * ratio. Its width and height are worked out here from the text's width (`imageBox`), not left
- * to `maxWidth` and `aspectRatio`: Yoga takes the height from the unclamped width, so a wide
- * image drew in a box as tall as its own pixel width, the picture centred in empty space. One that cannot load says so in a quiet line, with its alt text. VoiceOver reads the
- * alt text as the image's label.
+ * A document's image through expo-image (cached on the device), sized as the web sizes an
+ * `<img>`: one image pixel to a point (expo-image reports a remote image at scale 1, and an SVG
+ * at its own `width` and `height`), never wider than the text, as tall as its aspect ratio
+ * makes it. Until it loads it holds a short box the width of the text.
+ *
+ * The frame is as wide as the text and no wider than the image, and the image fills the frame
+ * at its aspect ratio. Both are percentages, so nothing waits for a layout pass: an image sits
+ * inside a line of text, where an inline view's `onLayout` cannot be counted on. Two images in
+ * one line stay side by side while they fit. An image never takes `width` with `maxWidth` and
+ * `aspectRatio` together: Yoga takes the height from the unclamped width.
+ *
+ * One that cannot load says so in a quiet line, with its alt text. VoiceOver reads the alt
+ * text as the image's label.
  */
 export function DocumentImage({ src, alt }: ImageView) {
 	// The session's Bearer header, for an image on a server that needs pairing.
 	const headers = useDocumentEnvironment().assetHeaders?.(src);
 	const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-	const [available, setAvailable] = useState<number | null>(null);
 	// A failure is remembered for this URL with these credentials: a new token tries again.
 	const attempt = `${src} ${headers?.Authorization ?? ""}`;
 	const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -29,11 +35,11 @@ export function DocumentImage({ src, alt }: ImageView) {
 			</Text>
 		);
 	}
-	const style = (size && available !== null ? imageBox(size, available) : null) ?? styles.loading;
+	const known = size !== null && size.width > 0 && size.height > 0;
 	return (
 		<View
-			className="my-2 w-full"
-			onLayout={(event) => setAvailable(event.nativeEvent.layout.width)}
+			className="my-2"
+			style={known ? { width: "100%", maxWidth: size.width } : styles.loadingFrame}
 		>
 			<Image
 				source={{ uri: src, headers }}
@@ -44,26 +50,17 @@ export function DocumentImage({ src, alt }: ImageView) {
 				transition={0}
 				onLoad={(event) => setSize({ width: event.source.width, height: event.source.height })}
 				onError={() => setFailedSrc(attempt)}
-				style={[styles.image, style]}
+				style={[
+					styles.image,
+					known ? { width: "100%", aspectRatio: size.width / size.height } : styles.loading,
+				]}
 			/>
 		</View>
 	);
 }
 
-/**
- * The box an image of `size` takes in `available` points of width: its own size, scaled down
- * to fit, never up. Null for an image with no size.
- */
-function imageBox(
-	size: { width: number; height: number },
-	available: number,
-): { width: number; height: number } | null {
-	if (!(size.width > 0 && size.height > 0 && available > 0)) return null;
-	const width = Math.min(size.width, available);
-	return { width, height: (width * size.height) / size.width };
-}
-
 const styles = StyleSheet.create({
 	image: { borderRadius: 6 },
+	loadingFrame: { width: "100%" },
 	loading: { width: "100%", height: LOADING_HEIGHT },
 });

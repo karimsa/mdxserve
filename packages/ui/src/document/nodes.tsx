@@ -138,7 +138,7 @@ const INLINE_TYPES = new Set<TreeNode["type"]>([
  * inside a `Text`) and nothing at all on the web, so the HTML stays as it was. A builtin or
  * element joins the run it follows.
  */
-function BlockChildren({ nodes }: { nodes: readonly TreeNode[] }) {
+export function BlockChildren({ nodes }: { nodes: readonly TreeNode[] }) {
 	const parts: ReactNode[] = [];
 	let run: { start: number; nodes: TreeNode[] } | null = null;
 	const closeRun = () => {
@@ -151,9 +151,13 @@ function BlockChildren({ nodes }: { nodes: readonly TreeNode[] }) {
 		run = null;
 	};
 	nodes.forEach((node, index) => {
+		const next = nodes[index + 1];
 		const inline =
 			INLINE_TYPES.has(node.type) ||
-			(run !== null && (node.type === "component" || node.type === "element"));
+			(run !== null && (node.type === "component" || node.type === "element")) ||
+			// Two phrasing elements in a row (`<a><img></a><a><img></a>`, a line of badges)
+			// share a line, as the web draws them; one on its own stays as it is.
+			(isPhrasing(node) && next !== undefined && isPhrasing(next));
 		if (inline) {
 			run ??= { start: index, nodes: [] };
 			run.nodes.push(node);
@@ -164,6 +168,36 @@ function BlockChildren({ nodes }: { nodes: readonly TreeNode[] }) {
 	});
 	closeRun();
 	return <>{parts}</>;
+}
+
+/** The elements that sit in a line of text, as the web lays them out. */
+const PHRASING_ELEMENTS = new Set([
+	"a",
+	"img",
+	"span",
+	"b",
+	"i",
+	"u",
+	"s",
+	"em",
+	"strong",
+	"small",
+	"sub",
+	"sup",
+	"mark",
+	"abbr",
+	"kbd",
+]);
+
+/**
+ * Whether `node` sits in a line of text: an inline node, or a phrasing element (`<a>`,
+ * `<img>`). Consecutive ones among a container's blocks share one line (`BlockChildren`), and
+ * the app's document list keeps them in one row.
+ */
+export function isPhrasing(node: TreeNode): boolean {
+	return (
+		INLINE_TYPES.has(node.type) || (node.type === "element" && PHRASING_ELEMENTS.has(node.tag))
+	);
 }
 
 /** Builtins that draw their children inside their own text (a badge's label), as runs of it. */

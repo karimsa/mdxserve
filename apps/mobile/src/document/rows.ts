@@ -4,6 +4,7 @@ import type {
 	SectionNode,
 	TreeNode,
 } from "@mdxserve/client/document/tree-types";
+import { isPhrasing } from "@mdxserve/ui/document/nodes";
 
 /** One row of the document's list: the nodes it draws, keyed so a refetch keeps its place. */
 export interface DocumentRow {
@@ -45,6 +46,17 @@ function single(node: TreeNode): readonly TreeNode[] {
 	return nodes;
 }
 
+/** One `nodes` array per line of phrasing nodes, by its first node, while its nodes are the same. */
+const lines = new WeakMap<TreeNode, readonly TreeNode[]>();
+
+function line(nodes: readonly TreeNode[]): readonly TreeNode[] {
+	const cached = lines.get(nodes[0]);
+	if (cached && cached.length === nodes.length && cached.every((node, at) => node === nodes[at]))
+		return cached;
+	lines.set(nodes[0], nodes);
+	return nodes;
+}
+
 /** Every node id inside `node`, itself included: tabs, headings in tabs, builtins, errors. */
 function idsIn(node: unknown, found: string[]): string[] {
 	if (node === null || typeof node !== "object") return found;
@@ -64,7 +76,8 @@ function idsIn(node: unknown, found: string[]): string[] {
  * and then its children, as the shared renderer draws it, so a document that is one long
  * `# Title` section still becomes one row per block rather than one row in all. The preamble
  * is flattened the same way. Every other block is one row, footnote definitions excepted: they
- * are drawn with the footnotes at the end.
+ * are drawn with the footnotes at the end. Two or more phrasing elements in a row (a line of
+ * `<a><img></a>` badges) are one row, drawn as one line of text, as the web draws them.
  */
 export function documentRows(tree: DocumentTree): DocumentRows {
 	const rows: DocumentRow[] = [];
@@ -72,7 +85,26 @@ export function documentRows(tree: DocumentTree): DocumentRows {
 	const rowOfNode = new WeakMap<object, number>();
 
 	function add(nodes: readonly BlockNode[], parentKey: string): void {
+		let skip = 0;
 		nodes.forEach((node, index) => {
+			if (skip > 0) {
+				skip -= 1;
+				return;
+			}
+			let end = index;
+			while (end + 1 < nodes.length && isPhrasing(nodes[end]) && isPhrasing(nodes[end + 1]))
+				end += 1;
+			if (end > index) {
+				const run = nodes.slice(index, end + 1);
+				for (const member of run) {
+					for (const inner of idsIn(member, []))
+						if (!rowOf.has(inner)) rowOf.set(inner, rows.length);
+					rowOfNode.set(member, rows.length);
+				}
+				rows.push({ key: `${parentKey}/${index}`, nodes: line(run) });
+				skip = end - index;
+				return;
+			}
 			const id = "id" in node && typeof node.id === "string" ? node.id : null;
 			const key = id === null ? `${parentKey}/${index}` : `#${id}`;
 			if (node.type === "section") {

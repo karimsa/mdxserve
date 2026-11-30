@@ -51,6 +51,7 @@ import {
 	type DocumentEnvironment,
 } from "@mdxserve/ui/document/environment";
 import {
+	BlockChildren,
 	FOOTNOTES_ID,
 	FootnoteContext,
 	NodeList,
@@ -279,7 +280,8 @@ const RowView = memo(function RowView({
 }) {
 	return (
 		<View>
-			<NodeList nodes={nodes} />
+			{/* A row is one block, or a line of phrasing elements drawn as one line of text. */}
+			<BlockChildren nodes={nodes} />
 			<RowMarker store={store} row={row} />
 		</View>
 	);
