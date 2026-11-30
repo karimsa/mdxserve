@@ -1,0 +1,47 @@
+# The four iPhone shots (apps/store/src/shots.ts), from a fresh install: add the sample server from
+# the first screen, then open the example plan for each shot. `yarn store capture` runs it and
+# copies each `takeScreenshot` into captures/.
+appId: co.alibhai.mdxserve
+---
+- runFlow: add-sample.yaml
+
+# Reader: the top of the plan.
+- runFlow: open-plan.yaml
+- takeScreenshot: reader
+
+# Diagram: the flowchart full screen.
+- runFlow: open-diagram.yaml
+- takeScreenshot: diagram
+- tapOn: "Done"
+- waitForAnimationToEnd
+
+# Data: Resized in KB, sorted largest first, and a cell's menu with its value in other units.
+- scrollUntilVisible:
+    element:
+      id: data-table-upload-measurements-header-2
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- longPressOn:
+    id: data-table-upload-measurements-header-2
+- tapOn: "Change unit.*"
+- tapOn: "Show in KB"
+- waitForAnimationToEnd
+- tapOn:
+    id: data-table-upload-measurements-header-2
+- tapOn:
+    id: data-table-upload-measurements-header-2
+- waitForAnimationToEnd
+- longPressOn:
+    id: data-table-upload-measurements-cell-0-2
+- waitForAnimationToEnd
+- takeScreenshot: data
+
+# Comments: the thread on "keeps the original on the device", with the agent's reply.
+- stopApp
+- runFlow: open-plan.yaml
+- tapOn: "Comments, 1 open"
+- tapOn:
+    id: thread-keep-originals
+- waitForAnimationToEnd
+- takeScreenshot: comments

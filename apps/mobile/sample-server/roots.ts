@@ -28,6 +28,8 @@ export const SAMPLE_ROOTS: readonly SampleRoot[] = [
 			// The web's section editor is what it is about, and the app has not got one.
 			{ from: "../../../example", exclude: ["08-diagram-authoring.md"] },
 			{ from: "00-start-here.md" },
+			// An agent's plan with a review thread: the App Store screenshots show it (apps/store).
+			{ from: "01-example-plan.mdx" },
 		],
 	},
 	{

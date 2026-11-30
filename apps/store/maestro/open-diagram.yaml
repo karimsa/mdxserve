@@ -1,0 +1,19 @@
+# In the open plan: waits for the flowchart to be drawn, then opens it full screen.
+appId: co.alibhai.mdxserve
+---
+- scrollUntilVisible:
+    element:
+      id: diagram-open
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "Rendering diagram…"
+    timeout: 60000
+- tapOn:
+    id: diagram-open
+- extendedWaitUntil:
+    visible:
+      id: diagram-screen-area
+    timeout: 60000
+- waitForAnimationToEnd

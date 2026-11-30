@@ -73,6 +73,7 @@ describe("the sample server's generated data", () => {
 		expect(examples.root).toEqual({ name: "Examples", dir: "/sample/Examples" });
 		const documents = Object.keys(examples.documents);
 		expect(documents).toContain("/sample/Examples/00-start-here.md");
+		expect(documents).toContain("/sample/Examples/01-example-plan.mdx");
 		expect(documents).toContain("/sample/Examples/01-markdown.md");
 		expect(documents).toContain("/sample/Examples/nested/deep/05-nested-page.md");
 		expect(documents.some((document) => document.includes("08-diagram-authoring"))).toBe(false);

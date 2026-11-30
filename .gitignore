@@ -23,5 +23,11 @@ apps/web/src/design-ref/
 packages/server/README.md
 packages/server/LICENSE
 
+# The App Store screenshots' captures, Storybook build and exports (`yarn store capture`,
+# `yarn store export`): generated, never committed
+apps/store/captures/
+apps/store/out/
+apps/store/storybook-static/
+
 # Design documents and mockups stay local
 docs/design/
