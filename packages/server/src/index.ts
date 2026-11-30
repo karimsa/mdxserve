@@ -1,4 +1,8 @@
 import { setupDiagrams } from "./cli/setup-diagrams.js";
+import { offerFolders } from "./cli/setup-folders.js";
+import { offerServer } from "./cli/setup-server.js";
+import { terminalPrompter } from "./cli/prompt.js";
+import { resolveDirectory } from "./setup/folders.js";
 import os from "node:os";
 import path from "node:path";
 import { Command } from "commander";
@@ -455,15 +459,16 @@ cache
 program
 	.command("setup")
 	.description(
-		"Install the mdxserve skills (writing docs, running the server) for Claude Code and Codex (via `npx skills add`), and remove the MCP registration earlier versions created. Safe to re-run; re-run after upgrading.",
+		"Install the mdxserve skills (writing docs, running the server) with `npx skills add`, which asks which skills and agents in a terminal; remove the MCP registration earlier versions created; pick a diagram agent; offer to start the server under oxmgr when none runs; and offer to serve ./docs and Claude Code's and Codex's plans folders. Safe to re-run; re-run after upgrading.",
 	)
 	.action(async () => {
+		const interactive = process.stdin.isTTY === true && process.stdout.isTTY === true;
 		console.log("==> Installing skills");
 		const service = new SetupService({
 			pkgRoot: getPackageRoot(),
 			runner: zxCommandRunner(),
 		});
-		const result = await service.run();
+		const result = await service.run({ interactive });
 		if (result.kind === "error") {
 			console.error(`mdxserve: ${result.message}`);
 			process.exitCode = 1;
@@ -486,6 +491,30 @@ program
 			console.error(error instanceof Error ? error.message : "Diagram setup failed");
 			process.exitCode = 1;
 		}
+		const server = liveServerFrom(new ServerRegistry());
+		const prompter = terminalPrompter();
+		const print = (line: string) => console.log(line);
+		const printError = (line: string) => console.error(line);
+		await offerServer({
+			service,
+			server,
+			interactive,
+			prompter,
+			sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+			print,
+			printError,
+		});
+		const offered = await offerFolders({
+			server,
+			cwd: process.cwd(),
+			home: os.homedir(),
+			interactive,
+			prompter,
+			resolveDirectory,
+			print,
+			printError,
+		});
+		if (!offered.ok) process.exitCode = 1;
 	});
 
 await notifyAboutUpdates();

@@ -517,10 +517,25 @@ names the fix, and the page still renders without the offending part:
 | `mdx-syntax`             | A `#`/`##` section that does not parse (a stray `{` or `<`, an unclosed tag)                         | The section's source, as text                                   |
 
 Supported lowercase elements: `kbd`, `abbr`, `sub`, `sup`, `mark`, `b`, `i`, `u`, `s`, `em`,
-`strong`, `small`, `br`, `span`, `details`, `summary`, `table`, `a` and `img`, plus `thead`,
+`strong`, `small`, `br`, `span`, `details`, `summary`, `table`, `a`, `img` and `p`, plus `thead`,
 `tbody`, `tr`, `th` and `td` inside a `table`. Their allowed attributes are `title` on `abbr`,
 `open` and `id` on `details`, `href` and `title` on `a`, `src`, `alt`, `title`, `width` and
 `height` on `img`, and `colspan`, `rowspan` and `align` on `th` and `td`.
+
+A `<p>` becomes an ordinary paragraph, so a GitHub-style README header reads cleanly. Its
+content is parsed as a paragraph's: the lines inside it, and the `<img>`, `<a>` and `<br>`
+written on lines of their own, join into one paragraph, so a row of `<a><img /></a>` badges
+stays one row. A list or a builtin inside it stays a block. Its attributes, such as
+`align="center"`, are dropped without a diagnostic, since a paragraph has none; `className`,
+`style`, `on*`, a spread or a non-literal value is still `unsupported-attribute` or
+`non-literal-expression`, as on any tag. An unclosed `<img>` is still an `mdx-syntax` error:
+write `<img … />`.
+
+An image alone in its paragraph (a Markdown image, a reference image or an `<img>`, alone in a
+`<p>` too) whose path contains `screenshot`, in any case, is shown as the `Screenshot`
+builtin: its `src`, `alt` and `title` carry over, and an `<img>`'s `width` too. An image that
+shares its paragraph with text, another image or a link around it stays an inline image, since
+a `Screenshot` is a block.
 
 A literal in a prop reaches the component as is. In prose, a string or number shows as its
 text, an array or object as its `JSON.stringify` text, and `true`, `false` and `null` show
@@ -534,13 +549,14 @@ same across edits elsewhere in the document. A stateful component's authored `id
 reader's state for it (the selected tab, a table's sort and filters, an open `details`) is
 kept under.
 
-| Node                                                                      | ID                                                                                        |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| A section whose heading text is unique                                    | The heading's slug: `## Install it` is `install-it`                                       |
-| A section whose heading text repeats                                      | Its path of slugs from the top heading, joined with `>`: `guide>install>examples`         |
-| `DataTable`, `Tabs`, `Diff`, `FileTree`, `Chart`, `Screenshot`, `details` | The authored `id`: a letter, then letters, digits, `-` and `_`                            |
-| A tab                                                                     | The `Tabs` id, `>`, and the tab's `value` (the label, lowercased, by default): `os>macos` |
-| Content before the first heading                                          | `~preamble`                                                                               |
+| Node                                                                      | ID                                                                                                                                                 |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A section whose heading text is unique                                    | The heading's slug: `## Install it` is `install-it`                                                                                                |
+| A section whose heading text repeats                                      | Its path of slugs from the top heading, joined with `>`: `guide>install>examples`                                                                  |
+| `DataTable`, `Tabs`, `Diff`, `FileTree`, `Chart`, `Screenshot`, `details` | The authored `id`: a letter, then letters, digits, `-` and `_`                                                                                     |
+| A tab                                                                     | The `Tabs` id, `>`, and the tab's `value` (the label, lowercased, by default): `os>macos`                                                          |
+| A screenshot image shown as `Screenshot`                                  | `~screenshot-` and the slug of its file name: `shots/Reader-Light.png` is `~screenshot-reader-light`; a second image with the same name gets `>~2` |
+| Content before the first heading                                          | `~preamble`                                                                                                                                        |
 
 A heading inside a tab is pathed from its tab (`os>macos>install`), so the same heading in
 two tabs is not a repeat. These ids are what the JSON document tree (`getDocument`,
@@ -579,11 +595,14 @@ suggesting a column whose values are all different when there is one:
 | `invalid-row-key`   | A row with no value for `rowKey` (missing, `null` or empty), or a `rowKey` that names no column and no field | Those rows have an empty id; a key that names nothing falls back to the first column |
 | `duplicate-row-key` | Two rows with the same `rowKey` value                                                                        | They are told apart by their order and other cells                                   |
 
-The result also carries `hints`: an array of advisory strings that never affect `ok`. Today
-there is one — a Markdown image whose alt text or path mentions "screen" is probably a
-screenshot, and the hint points the agent at the builtin `<Screenshot>` component, which frames
-it as a macOS window with an expand view. The text output prints each as a `hint:` line after
-the diagnostics.
+The result also carries `hints`: an array of advisory strings that never affect `ok`. There are
+two, both about Markdown images. One names the images whose path contains "screenshot" but
+that are not alone in their paragraph, so they stay plain images rather than the `Screenshot`
+builtin. The other names the images whose alt text or path mentions "screen" without
+containing "screenshot", which are probably screenshots: renaming the file or writing
+`<Screenshot>` frames them as a macOS window with an expand view. An image already shown as a
+`Screenshot` gets no hint. The text output prints each as a `hint:` line after the
+diagnostics.
 
 ## The agent skill
 
@@ -594,9 +613,10 @@ only when it clarifies, and validate the file afterwards. It points the agent at
 (`mdxserve:run`) tells an agent how to run the server: check for one, start it (under `oxmgr`
 when it is installed), manage roots, stop it, and publish it with `tailscale serve`.
 `mdxserve setup` installs both with
-`npx skills add` for Claude Code, Codex, and `~/.agents/skills`; re-run `mdxserve setup` after
-upgrading (or, in a checkout, after editing anything under `packages/server/skills/`), since the skills CLI
-copies rather than symlinks.
+`npx skills add`, which asks in the terminal which skills to install, for which agents, where, and
+whether to copy or symlink them; without a terminal it installs both globally for Claude Code,
+Codex, and `~/.agents/skills`. Re-run `mdxserve setup` after upgrading (or, in a checkout, after
+editing anything under `packages/server/skills/`) unless you chose to symlink them.
 
 ## The cache
 
