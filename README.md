@@ -42,7 +42,7 @@ mdxserve setup      # optional: installs the agent skills for Claude Code and Co
 `npx skills add`, which asks you which skills to install, for which agents, and where. It then
 removes the MCP registration that older versions created and picks a local agent for diagram
 conversion. When no server is running and [oxmgr](https://github.com/Vladimir-Urik/OxMgr) is
-installed, it offers to start one under oxmgr (`oxmgr start --name mdxserve "mdxserve serve"`,
+installed, it offers to start one under oxmgr (`oxmgr start mdxserve`,
 or `oxmgr restart mdxserve` when oxmgr already has an `mdxserve` process). Last, it shows the
 folders it found as one checklist, all checked: `./docs`, Claude Code's plans
 (`~/.claude/plans`) and Codex's plans (`~/.codex/plans`). Space toggles a folder, Enter adds
@@ -377,7 +377,7 @@ unknown components, prop names and values, and `id`s.
 process manager — [oxmgr](https://github.com/Vladimir-Urik/OxMgr) is one option:
 
 ```bash
-oxmgr start "mdxserve serve"
+oxmgr start mdxserve
 mdxserve roots add ~/notes
 
 oxmgr logs mdxserve      # tail the server log

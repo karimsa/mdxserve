@@ -95,14 +95,14 @@ describe("oxmgr plan", () => {
 	it("registers `mdxserve serve` as the skill documents, or restarts the existing entry", () => {
 		expect(oxmgrStartCommand(false)).toEqual({
 			command: "oxmgr",
-			args: ["start", "--name", "mdxserve", "mdxserve serve"],
+			args: ["start", "mdxserve"],
 		});
 		expect(oxmgrStartCommand(true)).toEqual({ command: "oxmgr", args: ["restart", "mdxserve"] });
 	});
 
 	it("formats a command as a user would type it", () => {
 		const { command, args } = oxmgrStartCommand(false);
-		expect(formatCommand(command, args)).toBe('oxmgr start --name mdxserve "mdxserve serve"');
+		expect(formatCommand(command, args)).toBe('oxmgr start mdxserve');
 	});
 
 	it("reads whether `oxmgr list --json` has an mdxserve process", () => {

@@ -4,7 +4,7 @@ import type { OxmgrStatus } from "../../src/setup/service.js";
 import { fakeLiveServer } from "../helpers/remote.js";
 import { scriptedPrompter } from "../helpers/prompter.js";
 
-const START = 'oxmgr start --name mdxserve "mdxserve serve"';
+const START = 'oxmgr start mdxserve';
 
 /** A server that is not running until `start` is called, then answers after `pollsUntilUp` checks. */
 function startableServer(pollsUntilUp: number) {

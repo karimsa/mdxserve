@@ -83,13 +83,14 @@ export function planSetup(options: {
 const OXMGR_NAME = "mdxserve";
 
 /**
- * The oxmgr command the `mdxserve:run` skill documents: restart the existing
- * `mdxserve` entry, or register one that runs `mdxserve serve`.
+ * The simplest oxmgr command: restart the existing
+ * `mdxserve` entry, or start one (`oxmgr start mdxserve` names it after the command, and
+ * `mdxserve` with no verb runs `serve`).
  */
 export function oxmgrStartCommand(hasEntry: boolean): { command: "oxmgr"; args: string[] } {
 	return {
 		command: "oxmgr",
-		args: hasEntry ? ["restart", OXMGR_NAME] : ["start", "--name", OXMGR_NAME, "mdxserve serve"],
+		args: hasEntry ? ["restart", OXMGR_NAME] : ["start", OXMGR_NAME],
 	};
 }
 

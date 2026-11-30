@@ -171,7 +171,7 @@ describe("SetupService properties", () => {
 						hasEntry,
 						command: hasEntry
 							? "oxmgr restart mdxserve"
-							: 'oxmgr start --name mdxserve "mdxserve serve"',
+							: 'oxmgr start mdxserve',
 					});
 				},
 			),
