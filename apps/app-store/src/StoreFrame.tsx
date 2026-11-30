@@ -11,7 +11,7 @@ export interface StoreFrameProps {
 /**
  * One App Store image at its exact pixel size: the headline and subtitle centred at the top, and
  * the phone holding a capture of the app, running off the bottom edge. Colours and the face come
- * from @mdxserve/ui's tokens (store.css). `data-store-frame` is what `yarn store export`
+ * from @mdxserve/ui's tokens (store.css). `data-store-frame` is what `yarn app-store export`
  * screenshots; `data-ready` is set once the capture has loaded or failed.
  */
 export function StoreFrame({ shot, headline, subtitle, capture }: StoreFrameProps) {
@@ -141,8 +141,8 @@ function Placeholder({ shot }: { shot: Shot }) {
 				No capture: {shot.id}.png
 			</div>
 			<div style={{ fontSize: 36 * scale, fontWeight: 500 }}>
-				{shot.device.name}, {shot.device.screen.width}×{shot.device.screen.height}. Run yarn store
-				capture, or drop the screenshot into apps/store/captures/.
+				{shot.device.name}, {shot.device.screen.width}×{shot.device.screen.height}. Run yarn
+				app-store capture, or drop the screenshot into apps/app-store/captures/.
 			</div>
 		</div>
 	);

@@ -1,8 +1,9 @@
 /**
  * The App Store screenshot set: one entry per image, with the size App Store Connect takes for
- * it, the capture of the app it frames and where the phone sits. `yarn store capture` writes the
- * captures (`captures/<shot>.png`), the stories frame them (`Shots.stories.tsx`, which holds the
- * copy) and `yarn store export` renders each story at its size (`out/<shot>.png`).
+ * it, the capture of the app it frames and where the phone sits. `yarn app-store capture`
+ * writes the captures (`captures/<shot>.png`), the stories frame them (`Shots.stories.tsx`, with
+ * the copy from `listing.md`) and `yarn app-store export` renders each story at its size
+ * (`out/<shot>.png`).
  */
 
 interface Size {

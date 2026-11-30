@@ -23,11 +23,14 @@ apps/web/src/design-ref/
 packages/server/README.md
 packages/server/LICENSE
 
-# The App Store screenshots' captures, Storybook build and exports (`yarn store capture`,
-# `yarn store export`): generated, never committed
-apps/store/captures/
-apps/store/out/
-apps/store/storybook-static/
+# The App Store screenshots' captures, Storybook build and exports (`yarn app-store capture`,
+# `yarn app-store export`) and fastlane deliver's folders (`yarn app-store metadata`):
+# generated, never committed
+apps/app-store/captures/
+apps/app-store/out/
+apps/app-store/storybook-static/
+apps/app-store/fastlane-metadata/
+apps/app-store/fastlane-screenshots/
 
 # Design documents and mockups stay local
 docs/design/

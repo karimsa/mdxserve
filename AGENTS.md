@@ -22,7 +22,7 @@
 | `apps/web/`        | `@mdxserve/web` (private)                   | the browser client (`src/`) and its tests                           |
 | `apps/site/`       | `@mdxserve/site` (private)                  | the project website, deployed to Vercel                             |
 | `apps/mobile/`     | `@mdxserve/mobile` (private)                | the Expo iOS app (`app/` routes, `src/`) and its tests              |
-| `apps/store/`      | `@mdxserve/store` (private)                 | the App Store screenshots: Storybook frames, capture and export     |
+| `apps/app-store/`  | `@mdxserve/app-store` (private)             | the App Store listing: its copy (`listing.md`), screenshots, upload |
 
 The root holds the shared tooling, `scripts/dev.ts` and `scripts/changelog.ts`.
 A workspace depends on another with a `workspace:*` range. The server's esbuild bundle inlines
@@ -107,24 +107,41 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
 - `app.config.ts` holds the app's identity: bundle identifier, Apple team, Expo account and
   EAS project. Never run `eas build` or `eas submit` unasked
 
-## App Store screenshots
+## App Store listing
 
-`apps/store/` makes the App Store images from the real app, never from drawn screens:
+`apps/app-store/` holds everything App Store Connect shows: the copy and the images.
 
-- `yarn store capture` builds a Release build of the app (`EXPO_PUBLIC_APP_VARIANT=release`),
+- `apps/app-store/listing.md` is the only copy of the listing's text: name, subtitle,
+  promotional text, keywords, description, each screenshot's headline and subtitle, URLs,
+  categories, copyright and the App Review notes and contact. `src/listing.ts` reads it (its top
+  comment says how), so edit the copy there and nowhere else. Prettier leaves it alone: its
+  values go to App Store Connect byte for byte. `yarn app-store test` checks Apple's length
+  limits and that every shot has copy
+- The images come from the real app, never from drawn screens.
+  `yarn app-store capture` builds a Release build of the app (`EXPO_PUBLIC_APP_VARIANT=release`),
   installs it on an iPhone 17 Pro and an iPhone Duo simulator (dark, 9:41, full bars) and runs
-  the Maestro flows in `apps/store/maestro/`, which add the sample server and open the example
-  plan (`apps/mobile/sample-server/01-example-plan.mdx`). It writes `apps/store/captures/<shot>.png`.
-  It needs Xcode, the simulator runtimes and Maestro, so it runs locally, never in CI
+  the Maestro flows in `apps/app-store/maestro/`, which add the sample server and open the
+  example plan (`apps/mobile/sample-server/01-example-plan.mdx`). It writes
+  `apps/app-store/captures/<shot>.png`. It needs Xcode, the simulator runtimes and Maestro, so
+  it runs locally, never in CI
 - The Duo simulator boots folded and cannot be unfolded from the command line: take
   `captures/duo-inner.png` (2853×2007, the diagram full screen) on an unfolded iPhone Duo
-- `yarn store export` builds the Storybook (`apps/store/src/Shots.stories.tsx`, one story per
-  image, with its copy) and writes `apps/store/out/<shot>.png` at each image's exact size, with no
-  alpha channel. `yarn store storybook` shows the frames; a missing capture is a placeholder
-- `captures/` and `out/` are generated and gitignored: never commit them
+- `yarn app-store export` builds the Storybook (`apps/app-store/src/Shots.stories.tsx`, one
+  story per image, its copy from `listing.md`) and writes `apps/app-store/out/<shot>.png` at
+  each image's exact size, with no alpha channel. `yarn app-store storybook` shows the frames;
+  a missing capture is a placeholder
+- `yarn app-store metadata` writes fastlane deliver's folders: `fastlane-metadata/` from
+  `listing.md`, and `fastlane-screenshots/en-US/` from `out/` for each shot that has a capture.
+  The review phone number is not in the repository (it is public): it comes from
+  `~/.appstoreconnect/review-phone.txt` or `APP_STORE_REVIEW_PHONE`
+- `yarn app-store upload` regenerates them and runs `fastlane deliver` with the API key at
+  `~/.appstoreconnect/api-key.json` (or `APP_STORE_CONNECT_API_KEY_PATH`). It never uploads a
+  build, submits for review or releases. Never run it unasked
+- `captures/`, `out/`, `fastlane-metadata/` and `fastlane-screenshots/` are generated and
+  gitignored: never commit them
 - Any change to a screen the set shows (the plan, the reader, the comments sheet, the diagram's
-  full screen view, the table and its menu) means running `yarn store capture` and
-  `yarn store export` again and checking the images
+  full screen view, the table and its menu) means running `yarn app-store capture` and
+  `yarn app-store export` again and checking the images
 
 ## Architecture
 

@@ -1,6 +1,6 @@
-# The four iPhone shots (apps/store/src/shots.ts), from a fresh install: add the sample server from
-# the first screen, then open the example plan for each shot. `yarn store capture` runs it and
-# copies each `takeScreenshot` into captures/.
+# The four iPhone shots (apps/app-store/src/shots.ts), from a fresh install: add the sample
+# server from the first screen, then open the example plan for each shot. `yarn app-store
+# capture` runs it and copies each `takeScreenshot` into captures/.
 appId: co.alibhai.mdxserve
 ---
 - runFlow: add-sample.yaml

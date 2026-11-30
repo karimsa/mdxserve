@@ -1,4 +1,4 @@
-// `yarn store export`: builds the Storybook, opens each shot's story in Chromium at its exact
+// `yarn app-store export`: builds the Storybook, opens each shot's story in Chromium at its exact
 // size and writes `out/<shot>.png`, opaque (App Store Connect refuses an alpha channel).
 //
 //   tsx scripts/export.ts [--skip-build]

@@ -1,0 +1,49 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import listingSource from "../listing.md?raw";
+import { captureUrl } from "./captures";
+import { parseListing, screenshotCopy } from "./listing";
+import { shotById, type ShotId } from "./shots";
+import { StoreFrame } from "./StoreFrame";
+
+interface ShotStoryProps {
+	shot: ShotId;
+	headline: string;
+	subtitle: string;
+}
+
+function ShotStory({ shot, headline, subtitle }: ShotStoryProps) {
+	return (
+		<StoreFrame
+			shot={shotById(shot)}
+			headline={headline}
+			subtitle={subtitle}
+			capture={captureUrl(shot)}
+		/>
+	);
+}
+
+/** The App Store set, in its order. Each story is one image at its exact size. */
+const meta = {
+	title: "Store/Shots",
+	component: ShotStory,
+	parameters: { layout: "fullscreen" },
+} satisfies Meta<typeof ShotStory>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const listing = parseListing(listingSource);
+
+/** The story of `shot`, with its headline and subtitle from listing.md. */
+function story(shot: ShotId): Story {
+	const { headline, subtitle } = screenshotCopy(listing, shot);
+	return { args: { shot, headline, subtitle } };
+}
+
+export const Reader = story("reader");
+export const Comments = story("comments");
+export const Diagram = story("diagram");
+export const Data = story("data");
+export const DuoInner = story("duo-inner");
+export const DuoOuter = story("duo-outer");
