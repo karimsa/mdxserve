@@ -2,7 +2,6 @@ import { z } from "zod";
 import path from "node:path";
 import { TRPCError } from "@trpc/server";
 import { procedure, requireLoopback } from "../api/trpc.js";
-import { withGitBranches } from "./git-branch.js";
 
 // A root added/removed at runtime is named by the caller (the CLI, or a
 // future settings UI), not resolved against some server-side cwd the way
@@ -43,7 +42,7 @@ const listRoots = procedure(
 )
 	.output(listRootsResultSchema)
 	.query(async ({ ctx }) => {
-		return { roots: await withGitBranches(ctx.rootInfos) };
+		return { roots: await ctx.roots.listWithBranches() };
 	});
 
 const addRoots = procedure(

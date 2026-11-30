@@ -6,7 +6,7 @@ import type { RootInfo } from "./root-info.js";
 export type GitBranch = { kind: "branch"; name: string } | { kind: "detached"; commit: string };
 
 /** A mounted root as `listRoots` reports it. */
-interface ListedRoot extends RootInfo {
+export interface ListedRoot extends RootInfo {
 	/** Absent when the root is in no git repository, or its HEAD cannot be read. */
 	gitBranch?: GitBranch;
 }
