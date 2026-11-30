@@ -7,7 +7,16 @@ import {
 	type ReactNode,
 } from "react";
 import { Check } from "lucide-react-native/icons";
-import { Animated, Image, Pressable, ScrollView, Text, View } from "react-native";
+import {
+	Animated,
+	Image,
+	PixelRatio,
+	Pressable,
+	ScrollView,
+	Text,
+	useWindowDimensions,
+	View,
+} from "react-native";
 import { useResolveClassNames } from "uniwind";
 import { splitByMarks, type TextMark } from "@mdxserve/client/comments/marks";
 import { cutCodeRuns, type CodeRun } from "@mdxserve/client/document/code-runs";
@@ -241,12 +250,13 @@ export function TightText({ block, children }: Children & Block) {
  */
 export function CellText({ header, children }: Children & Block & { header: boolean }) {
 	const align = useContext(CellAlignContext);
+	const type = `font-sans leading-normal ${header ? "text-[length:var(--size-xs)]" : "text-[length:var(--size-sm)]"}`;
 	return (
 		<Text
 			style={TABULAR}
-			className={`shrink ${ALIGN[align]} font-sans leading-normal ${header ? "text-[length:var(--size-xs)] font-semibold text-text-muted" : "text-[length:var(--size-sm)] text-text-body"}`}
+			className={`shrink ${ALIGN[align]} ${type} ${header ? "font-semibold text-text-muted" : "text-text-body"}`}
 		>
-			{children}
+			<SurroundingTextContext value={type}>{children}</SurroundingTextContext>
 		</Text>
 	);
 }
@@ -378,8 +388,67 @@ export function MarkedText({
 	);
 }
 
-/** JetBrains Mono's descender, as a share of its size (hhea: −300 of 1000 units). */
+/**
+ * JetBrains Mono's ascender, descender and x-height, as shares of its size (hhea 1020 and −300,
+ * OS/2 x-height 550, of 1000 units).
+ */
+const MONO_ASCENT = 1.02;
 const MONO_DESCENT = 0.3;
+const MONO_X_HEIGHT = 0.55;
+/**
+ * Manrope's ascender, descender and x-height, as shares of its size (hhea 2132 and −600, OS/2
+ * x-height 1080, of 2000 units).
+ */
+const SANS_ASCENT = 1.066;
+const SANS_DESCENT = 0.3;
+const SANS_X_HEIGHT = 0.54;
+/**
+ * How far below a line's bottom TextKit's default font (Helvetica 12 pt) reaches: React Native
+ * gives an inline view's character no font, so TextKit gives it this one.
+ */
+const DEFAULT_FONT_DESCENT = 2.76;
+
+/**
+ * The classes of the text an inline code chip sits in, for its size and line height: the
+ * prose's, unless a heading or a table cell says otherwise.
+ */
+const SurroundingTextContext = createContext(PROSE);
+
+/**
+ * How far to move a chip down so its code's baseline is the surrounding text's, raised by
+ * `chipLift`, in points rounded to the pixel; the sizes are as drawn, with the reader's text size
+ * (`fontScale`) applied.
+ * React Native on iOS (RCTTextLayoutManager) puts an inline view's bottom at the bottom of its
+ * line box plus its character's font's descender, the default font's, as TextKit lays the line
+ * out:
+ *
+ * - The baseline is the surrounding font's descender (rounded to the point) above the line box's
+ *   bottom, and the glyphs then move up by `RCTApplyBaselineOffset`'s centring offset when the
+ *   line is taller than the font.
+ * - The chip is as tall as the code's own line (ascender to descender), rounded up to the pixel
+ *   as React Native sizes an inline view, and the code's baseline is its ascender below the top.
+ */
+function chipShift(code: number, size: number, lineHeight: number | undefined, pixel: number) {
+	const lift = chipLift(code, size);
+	const fontLine = size * (SANS_ASCENT + SANS_DESCENT);
+	const line = lineHeight ?? fontLine;
+	const centring = line >= fontLine ? (line - fontLine) / 2 : 0;
+	const bottomBelowBaseline = Math.round(size * SANS_DESCENT) + centring - DEFAULT_FONT_DESCENT;
+	const chip = Math.ceil((code * (MONO_ASCENT + MONO_DESCENT) + 0.01) * pixel) / pixel;
+	const baselineAboveBottom = chip - code * MONO_ASCENT;
+	return Math.round((baselineAboveBottom - bottomBelowBaseline - lift) * pixel) / pixel;
+}
+
+/**
+ * How far a chip's code rises above the text's baseline, in points: half the difference of the
+ * two x-heights, so the code's lowercase is centred on the text's. This is optical, not
+ * typographic: on a shared baseline the code's shorter lowercase (7.2 pt against prose's 8.9 pt)
+ * reads as sitting low. The native selectable text lifts a chip by the same rule (`chipLift` in
+ * SelectableTextView.swift).
+ */
+function chipLift(code: number, size: number): number {
+	return Math.max(0, (size * SANS_X_HEIGHT - code * MONO_X_HEIGHT) / 2);
+}
 
 /**
  * Inline code, sized to sit with the prose (`--size-sm`, JetBrains Mono) and never changing the
@@ -387,15 +456,24 @@ const MONO_DESCENT = 0.3;
  *
  * iOS draws a nested `Text`'s background over the whole line box and cannot pad or round it,
  * so a short code word with no space in it (an identifier, a flag, a short path) is a chip of
- * its own: a view inside the line, as tall as the code's own glyphs, rounded and padded like the
- * web's `<code>`. React Native sets an inline view's bottom on the line's baseline, so the chip
- * moves down by the code's descender to put its text on that baseline. Anything longer, or with
- * a space, must be able to wrap, and a view cannot: it is accent-coloured monospaced text with no
- * background, so a wrapped path never becomes a slab.
+ * its own: a view inside the line, as tall as the code's own line, rounded and padded like the
+ * web's `<code>`, moved by `chipShift` so its text shares the line's baseline and its box is
+ * centred where the web's is. Anything longer, or with a space, must be able to wrap, and a view
+ * cannot: it is accent-coloured monospaced text with no background, so a wrapped path never
+ * becomes a slab.
  */
 export function InlineCode({ value, source }: { value: string; source?: object }) {
 	const { fontSize } = useResolveClassNames(CODE_SIZE);
 	const size = typeof fontSize === "number" ? fontSize : FALLBACK_CODE_SIZE;
+	const around = useResolveClassNames(useContext(SurroundingTextContext));
+	// React Native scales a `Text`'s size and line height by the reader's text size.
+	const { fontScale } = useWindowDimensions();
+	const shift = chipShift(
+		size * fontScale,
+		(typeof around.fontSize === "number" ? around.fontSize : FALLBACK_PROSE_SIZE) * fontScale,
+		typeof around.lineHeight === "number" ? around.lineHeight * fontScale : undefined,
+		PixelRatio.get(),
+	);
 	const { marks, active, press } = useMarks(source);
 	if (!isChip(value)) {
 		return (
@@ -414,7 +492,7 @@ export function InlineCode({ value, source }: { value: string; source?: object }
 	const runs = source !== undefined && (markClass === null || !all.every(covers));
 	return (
 		<View
-			style={{ transform: [{ translateY: Math.round(size * MONO_DESCENT * 2) / 2 }] }}
+			style={{ transform: [{ translateY: shift }] }}
 			className={`rounded-xs px-1 ${markClass ?? CODE_BACKGROUND}`}
 		>
 			<Text
@@ -427,8 +505,9 @@ export function InlineCode({ value, source }: { value: string; source?: object }
 	);
 }
 
-/** `--size-sm`, until the stylesheet answers. */
+/** `--size-sm` and `--size-prose`, until the stylesheet answers. */
 const FALLBACK_CODE_SIZE = 13;
+const FALLBACK_PROSE_SIZE = 16.5;
 
 export function Anchor({
 	href,
@@ -483,7 +562,7 @@ export function SectionHeading({
 			}}
 			fallback={
 				<Heading level={level} nativeID={id} className={`mt-6 mb-2 ${className}`}>
-					{children}
+					<SurroundingTextContext value={headingClasses(level)}>{children}</SurroundingTextContext>
 				</Heading>
 			}
 		/>
