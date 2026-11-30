@@ -34,8 +34,8 @@ export type DiagramEvent =
 
 /**
  * How long a request may go without a drawing or an error before the source is shown (M4).
- * `yarn store capture` (apps/store) builds the app with a longer one: the iOS simulator takes
- * several seconds to start each WebView's web content process, which a phone does not.
+ * `yarn app-store capture` (apps/app-store) builds the app with a longer one: the iOS simulator
+ * takes several seconds to start each WebView's web content process, which a phone does not.
  */
 export const DIAGRAM_TIMEOUT_MS = Number(process.env.EXPO_PUBLIC_DIAGRAM_TIMEOUT_MS) || 8000;
 

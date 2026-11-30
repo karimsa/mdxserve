@@ -1,4 +1,4 @@
-// `yarn store capture`: captures the app's screens for the App Store set on the iOS simulator.
+// `yarn app-store capture`: captures the app's screens for the App Store set on the iOS simulator.
 // It builds a Release build of apps/mobile, installs it on an iPhone 17 Pro simulator and an
 // iPhone Duo simulator (dark, 9:41, full bars), runs maestro/iphone.yaml and maestro/duo-outer.yaml,
 // and copies each screenshot to captures/<shot>.png. The simulator cannot be unfolded from the
