@@ -33,43 +33,52 @@ describe("SetupService properties", () => {
 		"matches the plan oracle, ordering and skills invariants",
 		async () => {
 			await fc.assert(
-				fc.asyncProperty(namesArb, availableArb, async (names, available) => {
-					const root = await makePkg(names);
-					const skillsRoot = path.join(root, "skills");
-					const runner = fakeRunner({ available, exitCodes: () => 0 });
-					const result = await new SetupService({ pkgRoot: root, runner }).run();
+				fc.asyncProperty(
+					namesArb,
+					availableArb,
+					fc.boolean(),
+					async (names, available, interactive) => {
+						const root = await makePkg(names);
+						const skillsRoot = path.join(root, "skills");
+						const runner = fakeRunner({ available, exitCodes: () => 0 });
+						const result = await new SetupService({ pkgRoot: root, runner }).run({ interactive });
 
-					const hasSkills = names.length > 0;
-					const planned = planSetup({ skillsRoot, hasSkills, available }).map((step) => ({
-						command: step.command,
-						args: step.args,
-						inherit: step.inherit,
-					}));
-					expect(runner.log).toEqual(planned);
+						const hasSkills = names.length > 0;
+						const planned = planSetup({ skillsRoot, hasSkills, available, interactive }).map(
+							(step) => ({ command: step.command, args: step.args, stdio: step.stdio }),
+						);
+						expect(runner.log).toEqual(planned);
 
-					if (hasSkills) {
-						const first = runner.log[0];
-						expect(first.command).toBe("npx");
-						expect(first.args.slice(0, 4)).toEqual(["-y", "skills", "add", skillsRoot]);
-						expect(first.args.filter((arg) => arg === "-y")).toHaveLength(2);
-						for (const flag of ["-g", "-s", "*"]) expect(first.args).toContain(flag);
-					} else {
-						expect(runner.log.some((call) => call.command === "npx")).toBe(false);
-					}
-
-					expect(result.kind).toBe("ok");
-					if (result.kind !== "ok") return;
-					expect(result.skills).toBe(hasSkills ? "installed" : "none");
-					expect(result.cleanups.map((cleanup) => cleanup.client)).toEqual(
-						MCP_CLEANUPS.map((cleanup) => cleanup.client),
-					);
-					for (const cleanup of result.cleanups) {
-						if (!available.has(cleanup.client)) {
-							expect(cleanup.status).toBe("not-installed");
-							expect(runner.log.some((call) => call.command === cleanup.client)).toBe(false);
+						if (hasSkills) {
+							const first = runner.log[0];
+							expect(first.command).toBe("npx");
+							expect(first.stdio).toBe("terminal");
+							expect(first.args.slice(0, 4)).toEqual(["-y", "skills", "add", skillsRoot]);
+							if (interactive) {
+								// Only the source: the skills CLI asks the user everything else.
+								expect(first.args).toHaveLength(4);
+							} else {
+								expect(first.args.filter((arg) => arg === "-y")).toHaveLength(2);
+								for (const flag of ["-g", "-s", "*"]) expect(first.args).toContain(flag);
+							}
+						} else {
+							expect(runner.log.some((call) => call.command === "npx")).toBe(false);
 						}
-					}
-				}),
+
+						expect(result.kind).toBe("ok");
+						if (result.kind !== "ok") return;
+						expect(result.skills).toBe(hasSkills ? "installed" : "none");
+						expect(result.cleanups.map((cleanup) => cleanup.client)).toEqual(
+							MCP_CLEANUPS.map((cleanup) => cleanup.client),
+						);
+						for (const cleanup of result.cleanups) {
+							if (!available.has(cleanup.client)) {
+								expect(cleanup.status).toBe("not-installed");
+								expect(runner.log.some((call) => call.command === cleanup.client)).toBe(false);
+							}
+						}
+					},
+				),
 				{ numRuns: 30 },
 			);
 		},
@@ -85,14 +94,17 @@ describe("SetupService properties", () => {
 					availableArb,
 					codeArb,
 					fc.dictionary(fc.constantFrom("claude", "codex"), codeArb),
-					async (names, available, skillsCode, cleanupCodes) => {
+					fc.boolean(),
+					async (names, available, skillsCode, cleanupCodes, interactive) => {
 						const root = await makePkg(names);
 						const runner = fakeRunner({
 							available,
 							exitCodes: (command) =>
 								command === "npx" ? skillsCode : (cleanupCodes[command] ?? 0),
 						});
-						const result = await new SetupService({ pkgRoot: root, runner }).run();
+						const result = await new SetupService({ pkgRoot: root, runner }).run({
+							interactive,
+						});
 						if (names.length > 0 && skillsCode !== 0) {
 							expect(result.kind).toBe("error");
 							return;
@@ -117,17 +129,51 @@ describe("SetupService properties", () => {
 		"is idempotent: two runs yield identical logs",
 		async () => {
 			await fc.assert(
-				fc.asyncProperty(namesArb, availableArb, async (names, available) => {
-					const root = await makePkg(names);
-					const first = fakeRunner({ available, exitCodes: () => 0 });
-					const second = fakeRunner({ available, exitCodes: () => 0 });
-					await new SetupService({ pkgRoot: root, runner: first }).run();
-					await new SetupService({ pkgRoot: root, runner: second }).run();
-					expect(second.log).toEqual(first.log);
-				}),
+				fc.asyncProperty(
+					namesArb,
+					availableArb,
+					fc.boolean(),
+					async (names, available, interactive) => {
+						const root = await makePkg(names);
+						const first = fakeRunner({ available, exitCodes: () => 0 });
+						const second = fakeRunner({ available, exitCodes: () => 0 });
+						await new SetupService({ pkgRoot: root, runner: first }).run({ interactive });
+						await new SetupService({ pkgRoot: root, runner: second }).run({ interactive });
+						expect(second.log).toEqual(first.log);
+					},
+				),
 				{ numRuns: 30 },
 			);
 		},
 		PROPERTY_TIMEOUT_MS,
 	);
+
+	it("detecting oxmgr only lists, and offers a restart exactly when mdxserve is listed", async () => {
+		await fc.assert(
+			fc.asyncProperty(
+				fc.boolean(),
+				fc.array(fc.oneof(fc.constant("mdxserve"), fc.string())),
+				async (installed, names) => {
+					const runner = fakeRunner({
+						available: new Set(installed ? ["oxmgr"] : []),
+						exitCodes: () => 0,
+						stdout: () => JSON.stringify(names.map((name) => ({ name }))),
+					});
+					const status = await new SetupService({ pkgRoot: "/pkg", runner }).detectOxmgr();
+					expect(runner.log.every((call) => call.args[0] === "list")).toBe(true);
+					if (!installed) {
+						expect(status).toEqual({ kind: "absent" });
+						return;
+					}
+					const hasEntry = names.includes("mdxserve");
+					expect(status).toEqual({
+						kind: "available",
+						hasEntry,
+						command: hasEntry ? "oxmgr restart mdxserve" : "oxmgr start mdxserve",
+					});
+				},
+			),
+			{ numRuns: 50 },
+		);
+	});
 });

@@ -44,6 +44,8 @@ import FileText from "lucide-react/dist/esm/icons/file-text.mjs";
 import Folder from "lucide-react/dist/esm/icons/folder.mjs";
 import FolderOpen from "lucide-react/dist/esm/icons/folder-open.mjs";
 import FolderPlus from "lucide-react/dist/esm/icons/folder-plus.mjs";
+import GitBranch from "lucide-react/dist/esm/icons/git-branch.mjs";
+import GitCommitHorizontal from "lucide-react/dist/esm/icons/git-commit-horizontal.mjs";
 import ImageIcon from "lucide-react/dist/esm/icons/image.mjs";
 import Info from "lucide-react/dist/esm/icons/info.mjs";
 import Lightbulb from "lucide-react/dist/esm/icons/lightbulb.mjs";
@@ -87,6 +89,8 @@ export const staticIcons: Record<string, LucideIcon> = {
 	folder: Folder,
 	"folder-open": FolderOpen,
 	"folder-plus": FolderPlus,
+	"git-branch": GitBranch,
+	"git-commit-horizontal": GitCommitHorizontal,
 	image: ImageIcon,
 	info: Info,
 	lightbulb: Lightbulb,

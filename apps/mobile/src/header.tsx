@@ -1,11 +1,12 @@
 import { useRef, type ComponentProps } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { BlurView } from "expo-blur";
 import type { Stack } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
 import { Wordmark } from "@mdxserve/ui/brand/Wordmark";
+import { WIDE_WINDOW } from "./vertical-bar";
 
 type StackOptions = Extract<NonNullable<ComponentProps<typeof Stack>["screenOptions"]>, object>;
 
@@ -62,22 +63,50 @@ export function barBackgroundOpacity(height: number, tallest: number, top: numbe
 }
 
 /**
+ * The background's opacity and, when it must outlast the bar's own height, its height. In a
+ * narrow window a folded iPhone Duo moves the bar's items into its vertical bar, so as the bar
+ * minimizes nothing is left across the top and the background fades with it
+ * (`barBackgroundOpacity`). In a wide window (`WIDE_WINDOW`: an unfolded Duo, whose vertical bar
+ * is off) the minimized bar still draws its items across the top, over the content, so the
+ * background stays whole and as tall as the bar at its tallest.
+ *
+ * @internal Exported for its tests.
+ */
+export function barBackgroundLayout(
+	height: number,
+	tallest: number,
+	top: number,
+	wide: boolean,
+): { opacity: number; height: number | undefined } {
+	if (wide) return { opacity: 1, height: Math.max(height, tallest) };
+	return { opacity: barBackgroundOpacity(height, tallest, top), height: undefined };
+}
+
+/**
  * The bar's background, drawn by the app: content under the bar blurred, with the page colour
  * over it at `BAR_TINT_OPACITY`. React Navigation lays it out over the status bar and the bar,
- * the screen's full width, and it takes no touches, so the bar's items above it keep theirs. It
- * fades out as the bar minimizes, and is gone when the bar is.
+ * the screen's full width, and it takes no touches, so the bar's items above it keep theirs. In
+ * a narrow window it fades out as the bar minimizes; in a wide one it stays (`barBackgroundLayout`).
  */
 function BarBackground() {
 	const dark = useUniwind().theme === "dark";
 	const height = useHeaderHeight();
 	const top = useSafeAreaInsets().top;
-	const tallest = useRef(height);
-	tallest.current = Math.max(tallest.current, height);
-	const opacity = barBackgroundOpacity(height, tallest.current, top);
+	const wide = useWindowDimensions().width >= WIDE_WINDOW;
+	// The tallest bar in this width: unfolding or folding starts again from the bar now.
+	const tallest = useRef({ wide, height });
+	if (tallest.current.wide !== wide) tallest.current = { wide, height };
+	tallest.current.height = Math.max(tallest.current.height, height);
+	const layout = barBackgroundLayout(height, tallest.current.height, top, wide);
 	return (
 		<View
 			pointerEvents="none"
-			style={[StyleSheet.absoluteFill, { opacity }]}
+			style={[
+				layout.height === undefined
+					? StyleSheet.absoluteFill
+					: { position: "absolute", top: 0, left: 0, right: 0, height: layout.height },
+				{ opacity: layout.opacity },
+			]}
 			testID="header-background"
 		>
 			<BlurView

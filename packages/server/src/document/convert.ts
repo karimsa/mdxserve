@@ -2,6 +2,8 @@ import type {
 	Code,
 	Definition,
 	Heading,
+	Image,
+	ImageReference,
 	List,
 	PhrasingContent,
 	Root,
@@ -27,6 +29,7 @@ import {
 	type SectionItem,
 } from "./sections.js";
 import { rowKeyProblems } from "./row-keys.js";
+import { isScreenshotSrc, loneImage } from "./screenshots.js";
 import type { TableIdentity } from "./table-ids.js";
 import type { BlockNode, ComponentNode, ElementNode, InlineNode, TabNode } from "./schema.js";
 
@@ -278,8 +281,12 @@ export function convertDocument(root: Root, options: ConvertOptions): ConvertRes
 		switch (node.type) {
 			case "mdxserveFailedChunk":
 				return [convertFailedChunk(node)];
-			case "paragraph":
+			case "paragraph": {
+				const image = loneImage(node.children);
+				const screenshot = image && screenshotOf(image, node);
+				if (screenshot) return [screenshot];
 				return [{ type: "paragraph", children: convertInlines(node.children, scope) }];
+			}
 			case "heading":
 				// Only reached when a heading has no container to open a section in.
 				return [{ type: "paragraph", children: convertInlines(node.children, scope) }];
@@ -305,6 +312,10 @@ export function convertDocument(root: Root, options: ConvertOptions): ConvertRes
 				];
 			case "mdxJsxFlowElement":
 				if (node.name === "Tabs") return convertTabs(node, scope);
+				if (node.name === "img") {
+					const screenshot = screenshotOf(node, node);
+					if (screenshot) return [screenshot];
+				}
 				return [convertJsx(node, scope, "flow") as BlockNode];
 			default:
 				// yaml, definitions (resolved into their references), and anything
@@ -357,6 +368,58 @@ export function convertDocument(root: Root, options: ConvertOptions): ConvertRes
 			align: (node.align ?? []).map((align) => align ?? null),
 			head: (head?.children ?? []).map((cell) => convertInlines(cell.children, scope)),
 			rows: rows.map((row) => row.children.map((cell) => convertInlines(cell.children, scope))),
+		};
+	}
+
+	// ---- screenshots ----------------------------------------------------------
+
+	/**
+	 * An image alone in its paragraph (or on its own line, as `<img>`) whose
+	 * source names a screenshot, as the `Screenshot` builtin: its src, alt and
+	 * title, and an `<img>`'s width. Its id is made from the file name, so it
+	 * stays put when other blocks move; `~` keeps it apart from every heading
+	 * anchor and authored id. Undefined for any other image.
+	 */
+	function screenshotOf(
+		image: Image | ImageReference | JsxElement,
+		node: FlowNode,
+	): ComponentNode | undefined {
+		const facts = imageFacts(image);
+		if (facts === undefined || !isScreenshotSrc(facts.src)) return undefined;
+		const id = ids.claim(`~screenshot-${fileSlug(facts.src)}`);
+		nodeRange(id, node);
+		const props: Record<string, Json> = { src: resolveAsset(facts.src), alt: facts.alt };
+		if (facts.title) props.title = facts.title;
+		if (facts.width !== undefined) props.width = facts.width;
+		return { type: "component", id, name: "Screenshot", props, children: [] };
+	}
+
+	function imageFacts(image: Image | ImageReference | JsxElement): ImageFacts | undefined {
+		if (image.type === "image") {
+			return { src: image.url, alt: image.alt ?? "", title: image.title ?? null };
+		}
+		if (image.type === "imageReference") {
+			const definition = definitions.get(image.identifier);
+			if (!definition) return undefined;
+			return { src: definition.url, alt: image.alt ?? "", title: definition.title ?? null };
+		}
+		const attributes = foldAttributes(image);
+		const src = attributes.get("src")?.value;
+		if (typeof src !== "string") return undefined;
+		const alt = attributes.get("alt")?.value;
+		const title = attributes.get("title")?.value;
+		const width = attributes.get("width")?.value;
+		return {
+			src,
+			alt: typeof alt === "string" ? alt : "",
+			title: typeof title === "string" ? title : null,
+			// `width="600"` is pixels on an `<img>`; Screenshot reads a bare string as CSS.
+			width:
+				typeof width === "string" && /^\d+(\.\d+)?$/.test(width)
+					? Number(width)
+					: typeof width === "string" || typeof width === "number"
+						? width
+						: undefined,
 		};
 	}
 
@@ -813,6 +876,21 @@ function collectDefinitions(root: Root): Map<string, Definition> {
 	};
 	visit(root);
 	return definitions;
+}
+
+/** What an image shows, as written: its source before it is resolved. */
+interface ImageFacts {
+	src: string;
+	alt: string;
+	title: string | null;
+	width?: number | string;
+}
+
+/** The slug of a URL's file name without its extension, such as `reader-light`; `image` when it has none. */
+function fileSlug(url: string): string {
+	const path = url.split(/[?#]/)[0];
+	const name = path.split(/[/\\]/).pop() ?? "";
+	return headingSlug(name.replace(/\.[^.]*$/, "")) || "image";
 }
 
 function foldAttributes(node: JsxElement): FoldedAttributes {

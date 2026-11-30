@@ -3,12 +3,13 @@ import type { CommandRunner } from "../../src/setup/runner.js";
 export interface LoggedCall {
 	command: string;
 	args: string[];
-	inherit: boolean;
+	stdio: "terminal" | "captured";
 }
 
 export function fakeRunner(options: {
 	available: ReadonlySet<string>;
 	exitCodes: (command: string, args: string[]) => number;
+	stdout?: (command: string, args: string[]) => string;
 }): CommandRunner & { log: LoggedCall[] } {
 	const log: LoggedCall[] = [];
 	return {
@@ -17,9 +18,13 @@ export function fakeRunner(options: {
 			return options.available.has(name) ? `/usr/bin/${name}` : undefined;
 		},
 		async run(command, args, runOptions) {
-			log.push({ command, args, inherit: runOptions.inherit });
+			log.push({ command, args, stdio: runOptions.stdio });
 			const code = options.exitCodes(command, args);
-			return { code, stderr: code === 0 ? "" : "line1\nboom" };
+			return {
+				code,
+				stdout: options.stdout?.(command, args) ?? "",
+				stderr: code === 0 ? "" : "line1\nboom",
+			};
 		},
 	};
 }

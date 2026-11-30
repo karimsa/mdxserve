@@ -73,6 +73,7 @@ import { assetUrlOn } from "../servers/transport";
 import { isSampleServer } from "../sample-server/identity";
 import { serverBlockStorage } from "./table-storage";
 import { ServerName } from "../servers/ServerName";
+import { useBranchInBar, useRootBranch } from "../library/root-branch";
 import { UnreachableServerError, useServerQueryOptions } from "../servers/server-query";
 import { useImageToken } from "../servers/use-session";
 import { useServers } from "../servers/ServersProvider";
@@ -164,6 +165,10 @@ function Header({
 	/** The Comments item: how many threads are open, and what pressing it does. */
 	comments?: { open: number; onPress: () => void };
 }) {
+	// The root's branch beside the server's name, when the window is wide enough for it.
+	const { path } = useLocalSearchParams<{ path: string[] }>();
+	const branch = useRootBranch(server, pathFromSegments(path));
+	const branchInBar = useBranchInBar();
 	return (
 		<>
 			<Stack.Screen options={{ title }} />
@@ -184,7 +189,7 @@ function Header({
 				) : null}
 				{server ? (
 					<Stack.Toolbar.View hidesSharedBackground={true}>
-						<ServerName name={displayName(server)} />
+						<ServerName name={displayName(server)} branch={branchInBar ? branch : undefined} />
 					</Stack.Toolbar.View>
 				) : null}
 			</Stack.Toolbar>
