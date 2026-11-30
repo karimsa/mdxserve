@@ -63,6 +63,7 @@ import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Heading, Text } from "@mdxserve/ui/primitives/Text";
 import { SPRINGS } from "@mdxserve/ui/tokens/springs";
 import { CommentsColumn } from "../comments/CommentsPanel";
+import { ColumnWidthContext } from "./column-width";
 import { commentsKey, useCommentActions, useDocThreads } from "../comments/data";
 import { useCommentsModel, type CommentsStore } from "../comments/model";
 import { PANEL_WIDTH, panelPlacement } from "../comments/placement";
@@ -194,6 +195,9 @@ function Header({
 		</>
 	);
 }
+
+/** The document's gutter from the comments column beside it, in place of the window's. */
+const COLUMN_GUTTER = 16;
 
 /** The space above the document's first line, below the bar. */
 const DOCUMENT_TOP_PADDING = 8;
@@ -471,6 +475,7 @@ function DocumentReader({
 	const commentActions = useCommentActions(server, path);
 	const window = useWindowDimensions();
 	const placement = panelPlacement(window);
+	const [measuredPane, setMeasuredPane] = useState<number | null>(null);
 	const reducedMotion = useReducedMotion();
 
 	const threads = comments.data?.threads ?? NO_THREADS;
@@ -742,6 +747,13 @@ function DocumentReader({
 	// In a wide window the comments are a column beside the document, unless a sheet opened in
 	// a narrow one is still up.
 	const column = panelOpen && placement === "beside" && sheetKey === null;
+	// The text column's width, for an image in a line of text to size itself in numbers: the
+	// document pane's measured width, or the window's less the column until it is measured.
+	const paneWidth = measuredPane ?? window.width - (column ? PANEL_WIDTH : 0);
+	const columnWidth = Math.max(
+		0,
+		paneWidth - sideInsets.paddingLeft - (column ? COLUMN_GUTTER : sideInsets.paddingRight),
+	);
 	const glide = SPRINGS.glide;
 	const entering = reducedMotion
 		? FadeIn
@@ -782,44 +794,50 @@ function DocumentReader({
 													behavior="padding"
 													style={{ flex: 1, flexDirection: "row" }}
 												>
-													<View style={{ flex: 1 }} testID="document-pane">
-														<FlashList
-															ref={listRef}
-															data={items}
-															keyExtractor={(item) =>
-																item.kind === "row" ? item.row.key : "~footnotes"
-															}
-															getItemType={(item) =>
-																item.kind === "row" ? rowType(item.row) : "footnotes"
-															}
-															renderItem={({ item, index: position }) =>
-																item.kind === "row" ? (
-																	<RowView
-																		nodes={item.row.nodes}
-																		row={position}
-																		store={model.store}
+													<View
+														style={{ flex: 1 }}
+														onLayout={(event) => setMeasuredPane(event.nativeEvent.layout.width)}
+														testID="document-pane"
+													>
+														<ColumnWidthContext value={columnWidth}>
+															<FlashList
+																ref={listRef}
+																data={items}
+																keyExtractor={(item) =>
+																	item.kind === "row" ? item.row.key : "~footnotes"
+																}
+																getItemType={(item) =>
+																	item.kind === "row" ? rowType(item.row) : "footnotes"
+																}
+																renderItem={({ item, index: position }) =>
+																	item.kind === "row" ? (
+																		<RowView
+																			nodes={item.row.nodes}
+																			row={position}
+																			store={model.store}
+																		/>
+																	) : index ? (
+																		<Footnotes index={index} />
+																	) : null
+																}
+																ListHeaderComponent={header}
+																contentInsetAdjustmentBehavior="automatic"
+																contentContainerStyle={{
+																	...sideInsets,
+																	// Beside the panel the document keeps a gutter from it, not from the window.
+																	...(column ? { paddingRight: COLUMN_GUTTER } : {}),
+																	paddingTop: DOCUMENT_TOP_PADDING,
+																	paddingBottom: 32,
+																}}
+																refreshControl={
+																	<RefreshControl
+																		refreshing={pull.refreshing}
+																		onRefresh={pull.onRefresh}
 																	/>
-																) : index ? (
-																	<Footnotes index={index} />
-																) : null
-															}
-															ListHeaderComponent={header}
-															contentInsetAdjustmentBehavior="automatic"
-															contentContainerStyle={{
-																...sideInsets,
-																// Beside the panel the document keeps a gutter from it, not from the window.
-																...(column ? { paddingRight: 16 } : {}),
-																paddingTop: DOCUMENT_TOP_PADDING,
-																paddingBottom: 32,
-															}}
-															refreshControl={
-																<RefreshControl
-																	refreshing={pull.refreshing}
-																	onRefresh={pull.onRefresh}
-																/>
-															}
-															testID="document-content"
-														/>
+																}
+																testID="document-content"
+															/>
+														</ColumnWidthContext>
 													</View>
 													{column ? (
 														<Animated.View

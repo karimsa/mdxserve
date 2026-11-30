@@ -1,7 +1,7 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /** The space every screen keeps from the window's edges, inside the safe area. */
-const GUTTER = 16;
+export const SIDE_GUTTER = 16;
 
 /**
  * Left and right padding that keeps a screen's content beside whatever the system draws on
@@ -11,5 +11,5 @@ const GUTTER = 16;
  */
 export function useSideInsets(): { paddingLeft: number; paddingRight: number } {
 	const insets = useSafeAreaInsets();
-	return { paddingLeft: GUTTER + insets.left, paddingRight: GUTTER + insets.right };
+	return { paddingLeft: SIDE_GUTTER + insets.left, paddingRight: SIDE_GUTTER + insets.right };
 }
