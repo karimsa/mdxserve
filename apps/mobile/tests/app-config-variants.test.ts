@@ -67,12 +67,12 @@ describe("the app config per EAS build profile", () => {
 	});
 
 	it.each([...RELEASE_PROFILES, "development" as const])(
-		"declares an iPhone app only in the %s profile",
+		"declares an iPhone and iPad app in the %s profile",
 		(profile) => {
 			const { config } = introspect(profileEnv(profile));
-			expect(config.ios?.supportsTablet).toBe(false);
+			expect(config.ios?.supportsTablet).toBe(true);
 			// TARGETED_DEVICE_FAMILY, which Xcode writes as UIDeviceFamily: 1 is iPhone, 2 iPad.
-			expect(IOSConfig.DeviceFamily.getDeviceFamilies(config)).toEqual([1]);
+			expect(IOSConfig.DeviceFamily.getDeviceFamilies(config)).toEqual([1, 2]);
 		},
 	);
 

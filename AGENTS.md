@@ -41,7 +41,7 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   from the EAS `development` profile (`developmentClient: true`, internal distribution). Some
   behaviour only exists there: Expo Go 58.0.5 has no `ExpoStatusBar` native module, so
   `verticalBarBehaviorIOS` (iPhone Duo's top bar when unfolded) does nothing in Expo Go
-- The app is iPhone only (`supportsTablet: false`); an iPad runs it in iPhone compatibility mode
+- The app runs on iPhone and iPad (`supportsTablet: true`); its layouts were designed for iPhone
 - A release build is one from the EAS `preview` or `production` profile, which set
   `EXPO_PUBLIC_APP_VARIANT=release` in `eas.json` (`development` sets `development`; Metro for
   Expo Go has none). It has no component gallery (`src/gallery/`, with the selection and table

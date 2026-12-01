@@ -51,8 +51,8 @@ const config: ExpoConfig = {
 	ios: {
 		bundleIdentifier: "co.alibhai.mdxserve",
 		appleTeamId: "2C843H3ZG6",
-		// iPhone only for now. An iPad runs the app in iPhone compatibility mode.
-		supportsTablet: false,
+		// iPhone and iPad: an iPad runs the app at its own size, not in iPhone compatibility mode.
+		supportsTablet: true,
 		// Expo Go has its own Info.plist, so these apply only to a development or TestFlight build.
 		infoPlist: {
 			// Plain HTTP to a server on the local network (`http://192.168.1.10:4040`,
