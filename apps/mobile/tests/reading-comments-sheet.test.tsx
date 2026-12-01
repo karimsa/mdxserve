@@ -393,15 +393,15 @@ describe("where the comments go", () => {
 		await screen.findByTestId("comments-panel");
 		expect(styleOf("comments-dock").width).toBe(PANEL_WIDTH);
 		expect(styleOf("comments-dock").height).toBeUndefined();
-		// The column is drawn over the area, in the room the document's margin leaves, so the
-		// document's width changes in one step and the column's slide moves nothing else.
+		// The column is drawn over the area, in the room the list's padding leaves, so the list
+		// lays its rows out once and the column's slide moves nothing else.
 		expect(styleOf("comments-dock")).toMatchObject({
 			position: "absolute",
 			top: 0,
 			right: 0,
 			bottom: 0,
 		});
-		expect(styleOf("document-pane").marginRight).toBe(PANEL_WIDTH);
+		expect(styleOf("document-pane").flex).toBe(1);
 		expect(screen.getByTestId("comments-status").props.values).toEqual([
 			"Open · 1",
 			"Resolved · 0",

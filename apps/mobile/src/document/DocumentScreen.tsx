@@ -26,11 +26,12 @@ import {
 	View,
 } from "react-native";
 import Animated, {
-	FadeIn,
-	FadeOut,
-	SlideInRight,
-	SlideOutRight,
+	runOnJS,
+	useAnimatedStyle,
 	useReducedMotion,
+	useSharedValue,
+	withSpring,
+	withTiming,
 } from "react-native-reanimated";
 import {
 	indexDocument,
@@ -61,7 +62,7 @@ import { CellMenuContext } from "@mdxserve/ui/data-table/cell-menu";
 import { SelectableBlockContext } from "@mdxserve/ui/document/text-runs";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Heading, Text } from "@mdxserve/ui/primitives/Text";
-import { SPRINGS } from "@mdxserve/ui/tokens/springs";
+import { DURATIONS } from "@mdxserve/ui/tokens/springs";
 import { CommentsColumn } from "../comments/CommentsPanel";
 import { ColumnWidthContext } from "./column-width";
 import { commentsKey, useCommentActions, useDocThreads } from "../comments/data";
@@ -203,6 +204,47 @@ function Header({
 
 /** The document's gutter from the comments column beside it, in place of the window's. */
 const COLUMN_GUTTER = 16;
+
+/**
+ * The comments column's slide, in and out: softer and slower than `SPRINGS.glide`, because the
+ * column is as tall as the window. Critically damped, so it settles without overshoot.
+ */
+const COLUMN_SPRING = { stiffness: 120, damping: 22, mass: 1 };
+
+/**
+ * The comments column, drawn over the trailing edge of the document's area. It slides on a
+ * spring of its own (a fade with Reduce Motion) and stays mounted until it has slid away, so
+ * nothing else's layout or animation is tied to it.
+ */
+function CommentsDock({ open, children }: { open: boolean; children: ReactNode }) {
+	const reducedMotion = useReducedMotion();
+	const [shown, setShown] = useState(open);
+	const progress = useSharedValue(0);
+	useEffect(() => {
+		if (open) setShown(true);
+		const settled = (finished?: boolean) => {
+			"worklet";
+			if (finished && !open) runOnJS(setShown)(false);
+		};
+		progress.value = reducedMotion
+			? withTiming(open ? 1 : 0, { duration: DURATIONS.base }, settled)
+			: withSpring(open ? 1 : 0, COLUMN_SPRING, settled);
+	}, [open, reducedMotion, progress]);
+	const motion = useAnimatedStyle(() =>
+		reducedMotion
+			? { opacity: progress.value }
+			: { transform: [{ translateX: (1 - progress.value) * PANEL_WIDTH }] },
+	);
+	if (!open && !shown) return null;
+	return (
+		<Animated.View
+			style={[{ position: "absolute", top: 0, right: 0, bottom: 0, width: PANEL_WIDTH }, motion]}
+			testID="comments-dock"
+		>
+			{children}
+		</Animated.View>
+	);
+}
 
 /** The space above the document's first line, below the bar. */
 const DOCUMENT_TOP_PADDING = 8;
@@ -481,7 +523,6 @@ function DocumentReader({
 	const window = useWindowDimensions();
 	const placement = panelPlacement(window);
 	const [measuredArea, setMeasuredArea] = useState<number | null>(null);
-	const reducedMotion = useReducedMotion();
 
 	const threads = comments.data?.threads ?? NO_THREADS;
 	// A restricted server's reader sees the threads a document has and has no way to add one.
@@ -761,11 +802,6 @@ function DocumentReader({
 		0,
 		paneWidth - sideInsets.paddingLeft - (column ? COLUMN_GUTTER : sideInsets.paddingRight),
 	);
-	const glide = SPRINGS.glide;
-	const entering = reducedMotion
-		? FadeIn
-		: SlideInRight.springify().stiffness(glide.stiffness).damping(glide.damping).mass(glide.mass);
-	const exiting = reducedMotion ? FadeOut : SlideOutRight;
 
 	return (
 		<DocumentEnvironmentProvider value={environment}>
@@ -802,14 +838,11 @@ function DocumentReader({
 													style={{ flex: 1 }}
 													onLayout={(event) => setMeasuredArea(event.nativeEvent.layout.width)}
 												>
-													{/* The document takes its final width in one step when the column opens or
-													    closes, so its text wraps once. The column is drawn over this area, in
-													    the room that margin leaves, and slides on its own: neither waits on the
-													    other's animation. */}
-													<View
-														style={{ flex: 1, marginRight: column ? PANEL_WIDTH : 0 }}
-														testID="document-pane"
-													>
+													{/* The list keeps the area's whole width, and room for the column is padding inside
+													    it: the list lays its rows out at their final width in the same render the
+													    column opens or closes in, so the text wraps once. The column is drawn over
+													    that padding and slides on its own. */}
+													<View style={{ flex: 1 }} testID="document-pane">
 														<ColumnWidthContext value={columnWidth}>
 															<FlashList
 																ref={listRef}
@@ -836,7 +869,7 @@ function DocumentReader({
 																contentContainerStyle={{
 																	...sideInsets,
 																	// Beside the panel the document keeps a gutter from it, not from the window.
-																	...(column ? { paddingRight: COLUMN_GUTTER } : {}),
+																	...(column ? { paddingRight: PANEL_WIDTH + COLUMN_GUTTER } : {}),
 																	paddingTop: DOCUMENT_TOP_PADDING,
 																	paddingBottom: 32,
 																}}
@@ -846,32 +879,20 @@ function DocumentReader({
 																		onRefresh={pull.onRefresh}
 																	/>
 																}
+																scrollIndicatorInsets={{ right: column ? PANEL_WIDTH : 0 }}
 																testID="document-content"
 															/>
 														</ColumnWidthContext>
 													</View>
-													{column ? (
-														<Animated.View
-															entering={entering}
-															exiting={exiting}
-															style={{
-																position: "absolute",
-																top: 0,
-																right: 0,
-																bottom: 0,
-																width: PANEL_WIDTH,
-															}}
-															testID="comments-dock"
-														>
-															<CommentsColumn
-																model={model}
-																loading={sheetView.loading}
-																failure={sheetView.failure}
-																onRetry={sheetView.onRetry}
-																actions={sheetView.actions}
-															/>
-														</Animated.View>
-													) : null}
+													<CommentsDock open={column}>
+														<CommentsColumn
+															model={model}
+															loading={sheetView.loading}
+															failure={sheetView.failure}
+															onRetry={sheetView.onRetry}
+															actions={sheetView.actions}
+														/>
+													</CommentsDock>
 												</KeyboardAvoidingView>
 											</CellMenuContext>
 										</SelectableBlockContext>
