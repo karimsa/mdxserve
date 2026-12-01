@@ -3,9 +3,9 @@
 // web client (`yarn build`), starts the built server on a free port with a temporary
 // MDXSERVE_HOME and two documents (the example plan the iPhone app ships, and the benchmark
 // report in fixtures/), opens each in Chromium in the light and the dark theme, opens the
-// comment thread the site talks about and writes src/shots/<shot>-<theme>.png, and
-// public/og-image.png for link previews. Local only: never run in CI or on Vercel, and the PNGs
-// are committed.
+// comment thread the site talks about and writes src/shots/<shot>-<theme>.png. It also draws
+// the link preview banner (og-banner.html, beside this file) and writes public/og-image.png.
+// Local only: never run in CI or on Vercel, and the PNGs are committed.
 //
 //   tsx scripts/capture.ts [--skip-build]
 //
@@ -16,7 +16,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Page } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 
 const siteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = path.resolve(siteRoot, "../..");
@@ -108,6 +108,25 @@ async function shootBenchmark(page: Page, url: string, out: string) {
 	await page.screenshot({ path: out, clip: { x: 135, y: 84, width: 700, height: 596 } });
 }
 
+/** A font file as a `data:` URL, so the banner page loads nothing from disk or the network. */
+function fontUrl(file: string): string {
+	const bytes = fs.readFileSync(path.join(repoRoot, "node_modules/@fontsource-variable", file));
+	return `data:font/woff2;base64,${bytes.toString("base64")}`;
+}
+
+/** The image link previews show (the og:image of index.html): og-banner.html at 1200 x 630. */
+async function drawBanner(browser: Browser, out: string) {
+	const html = fs
+		.readFileSync(path.join(siteRoot, "scripts/og-banner.html"), "utf8")
+		.replace("MANROPE_URL", fontUrl("manrope/files/manrope-latin-wght-normal.woff2"))
+		.replace("MONO_URL", fontUrl("jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2"));
+	const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+	await page.setContent(html);
+	await page.evaluate(() => document.fonts.ready);
+	await page.screenshot({ path: out });
+	await page.close();
+}
+
 const skipBuild = process.argv.includes("--skip-build");
 if (!skipBuild) execFileSync("yarn", ["build"], { cwd: repoRoot, stdio: "inherit" });
 
@@ -182,15 +201,7 @@ try {
 				out: path.join(shotsDir, `guide-thread-${theme}.png`),
 			});
 		}
-		// The image link previews show (the og:image of index.html): 1200 x 630.
-		await shoot({
-			theme: "light",
-			take: shootPlan,
-			document: "resize-photos.mdx",
-			viewport: { width: 1200, height: 682 },
-			scale: 1,
-			out: path.join(siteRoot, "public/og-image.png"),
-		});
+		await drawBanner(browser, path.join(siteRoot, "public/og-image.png"));
 	} finally {
 		await browser.close();
 	}
