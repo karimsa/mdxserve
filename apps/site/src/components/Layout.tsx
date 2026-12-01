@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Link } from "../router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, usePath } from "../router";
 import { setTheme, useTheme } from "../theme";
 import { Container, GITHUB_URL, Logo, NPM_URL, Wordmark } from "./parts";
 
@@ -41,34 +41,93 @@ function ThemeToggle() {
 const NAV_LINK =
 	"text-sm font-semibold text-text-muted no-underline hover:text-text-heading aria-[current=page]:font-bold aria-[current=page]:text-text-accent";
 
+/** The same links twice over: in a row from `md` up, and in the menu below it. */
+function NavLinks({ className }: { className: string }) {
+	return (
+		<>
+			<Link to="/get-started" className={className}>
+				Get started
+			</Link>
+			<Link to="/#phone" className={className}>
+				iPhone app
+			</Link>
+			<Link to="/privacy" className={className}>
+				Privacy
+			</Link>
+			<a href={GITHUB_URL} className={className}>
+				GitHub
+			</a>
+		</>
+	);
+}
+
+function MenuButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+	return (
+		<button
+			type="button"
+			className="flex size-9 cursor-pointer items-center justify-center rounded-lg border border-border-default bg-surface-card text-text-muted hover:text-text-heading md:hidden"
+			aria-label={open ? "Close menu" : "Open menu"}
+			aria-expanded={open}
+			aria-controls="site-menu"
+			onClick={onToggle}
+		>
+			<svg
+				viewBox="0 0 24 24"
+				width="18"
+				height="18"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.8"
+				strokeLinecap="round"
+				aria-hidden="true"
+			>
+				<path d={open ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} />
+			</svg>
+		</button>
+	);
+}
+
+/**
+ * One row at every width: the logo, then the links from `md` up, then the theme toggle. Below
+ * `md` the links move into a menu the last button opens, so the bar never wraps.
+ */
 function Header() {
+	const path = usePath();
+	const [menuOpen, setMenuOpen] = useState(false);
+
+	useEffect(() => {
+		setMenuOpen(false);
+	}, [path]);
+
 	return (
 		<header className="border-b border-border-default bg-surface-page">
-			<Container className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3.5">
+			<Container className="flex items-center gap-3 py-3.5 md:gap-6">
 				<Link
 					to="/"
-					className="flex flex-1 items-center gap-2.5 no-underline"
+					className="flex min-w-0 flex-1 items-center gap-2.5 no-underline"
 					aria-label="mdxserve home"
 				>
 					<Logo />
 					<Wordmark />
 				</Link>
-				<nav aria-label="Site" className="flex flex-wrap items-center gap-x-6 gap-y-1">
-					<Link to="/get-started" className={NAV_LINK}>
-						Get started
-					</Link>
-					<Link to="/#phone" className={NAV_LINK}>
-						iPhone app
-					</Link>
-					<Link to="/privacy" className={NAV_LINK}>
-						Privacy
-					</Link>
-					<a href={GITHUB_URL} className={NAV_LINK}>
-						GitHub
-					</a>
+				<nav aria-label="Site" className="hidden items-center gap-6 md:flex">
+					<NavLinks className={NAV_LINK} />
 				</nav>
 				<ThemeToggle />
+				<MenuButton open={menuOpen} onToggle={() => setMenuOpen((open) => !open)} />
 			</Container>
+			{menuOpen ? (
+				<nav
+					id="site-menu"
+					aria-label="Site"
+					className="border-t border-border-subtle md:hidden"
+					onClick={() => setMenuOpen(false)}
+				>
+					<Container className="flex flex-col py-2">
+						<NavLinks className={`${NAV_LINK} flex min-h-11 items-center text-base`} />
+					</Container>
+				</nav>
+			) : null}
 		</header>
 	);
 }

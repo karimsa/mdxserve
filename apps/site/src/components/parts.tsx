@@ -121,7 +121,7 @@ export function CommandLine({ command }: { command: string }) {
 			<span aria-hidden="true" className="text-teal-300 select-none">
 				$
 			</span>
-			<code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">{command}</code>
+			<code className="min-w-0 flex-1 break-words">{command}</code>
 			<CopyButton text={command} />
 		</div>
 	);
