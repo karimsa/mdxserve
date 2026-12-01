@@ -1,3 +1,35 @@
+v0.8.0
+
+What's new
+
+- feat(store): Build the App Store screenshots from the real app ([#178](https://github.com/karimsa/mdxserve/pull/178))
+
+- feat(app-store): Keep the App Store listing in one Markdown file ([#180](https://github.com/karimsa/mdxserve/pull/180))
+
+- feat(setup): Let setup ask its questions, offer common folders and start the server ([#184](https://github.com/karimsa/mdxserve/pull/184))
+
+- feat: Rewrite the README, read <p> as a paragraph and frame screenshot images ([#183](https://github.com/karimsa/mdxserve/pull/183))
+
+- feat: Show the git branch each served folder is on ([#186](https://github.com/karimsa/mdxserve/pull/186))
+
+- feat(site): Redesign the website around reviewing agent docs ([#188](https://github.com/karimsa/mdxserve/pull/188))
+
+- feat(site): Show a dark banner in link previews and shorten the description ([#189](https://github.com/karimsa/mdxserve/pull/189))
+
+Bug fixes
+
+- fix(mobile): Leave a whole hash behind when the opening's arrow flies off ([#176](https://github.com/karimsa/mdxserve/pull/176))
+
+- fix(mobile): Sit inline code on the sentence's baseline ([#172](https://github.com/karimsa/mdxserve/pull/172))
+
+- fix(store): Drop filtering from the data screenshot's subtitle ([#179](https://github.com/karimsa/mdxserve/pull/179))
+
+- fix(app-store): Rewrite the listing copy and let mdxserve render it ([#181](https://github.com/karimsa/mdxserve/pull/181))
+
+- fix(mobile): Fix comment, selection and table copy bugs found on the iPhone Duo ([#182](https://github.com/karimsa/mdxserve/pull/182))
+
+- fix(app-store): Sync the listing from CI and frame the screenshots for 6.9-inch iPhone and iPhone Duo ([#187](https://github.com/karimsa/mdxserve/pull/187))
+
 v0.7.0
 
 What's new
