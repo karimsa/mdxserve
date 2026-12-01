@@ -1,0 +1,13 @@
+/* The site's stylesheet entry (vite.config.ts). The site shows the reader's own components, so
+ * it builds the reader's stylesheet as the web client does (apps/web/src/index.css): Tailwind
+ * and Uniwind, then app.css, which brings the design tokens (@mdxserve/ui's theme.css), the
+ * fonts and the styles of the table, the chart, the code block and the diagram viewer. The
+ * site's own rules come last. Tailwind scans the site and the packages whose components it
+ * renders. */
+@import "tailwindcss" source(none);
+@import "uniwind";
+@import "../../../web/src/app.css";
+@import "./site.css";
+@source "../";
+@source "../../../web/src";
+@source "../../../../packages/ui/src";

@@ -6,14 +6,24 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 /**
- * Whether a changed path is something the site's build reads. The site imports nothing from
- * the other workspaces (apps/site/DEPLOYMENT.md), but `yarn install --immutable` at the
- * repository root reads the root manifest (its `packageManager` and `engines`), the lockfile,
- * the Yarn settings and every workspace's manifest before the site builds.
+ * Whether a changed path is something the site's build reads. The site renders the reader's own
+ * components (apps/site/DEPLOYMENT.md), so it builds from the web client and the packages that
+ * client uses, and imports the App Store screenshots. `yarn install --immutable` at the
+ * repository root also reads the root manifest (its `packageManager` and `engines`), the
+ * lockfile, the Yarn settings and every workspace's manifest before the site builds.
  */
+const SITE_SOURCE_FOLDERS = [
+	"apps/site/",
+	"apps/web/",
+	"apps/app-store/screenshots/",
+	"packages/ui/",
+	"packages/shared/",
+	"packages/client/",
+];
+
 export function isSiteBuildInput(path: string): boolean {
 	return (
-		path.startsWith("apps/site/") ||
+		SITE_SOURCE_FOLDERS.some((folder) => path.startsWith(folder)) ||
 		path.startsWith(".yarn/") ||
 		["vercel.json", ".vercelignore", "package.json", "yarn.lock", ".yarnrc.yml"].includes(path) ||
 		/^(apps|packages)\/[^/]+\/package\.json$/.test(path)

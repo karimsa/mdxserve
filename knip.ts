@@ -145,8 +145,15 @@ const config: KnipConfig = {
 			ignoreBinaries: ["fastlane"],
 		},
 		"apps/site": {
-			entry: ["src/main.tsx!", "deployment/*.mjs"],
-			project: ["src/**/*.{ts,tsx,css}!", "deployment/*.mjs"],
+			// The page Vite builds loads src/main.tsx; `yarn site capture` writes the screenshots
+			// the pages import and public/og-image.png.
+			entry: ["src/main.tsx!", "scripts/capture.ts!", "deployment/*.mjs"],
+			project: ["src/**/*.{ts,tsx,css}!", "scripts/**/*.ts!", "deployment/*.mjs"],
+			ignoreDependencies: [
+				// Uniwind's Vite plugin points `react-native` at react-native-web (vite.config.ts); no
+				// file imports it by name.
+				"react-native-web",
+			],
 		},
 	},
 	compilers: { css: cssImports },

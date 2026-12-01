@@ -13,16 +13,16 @@
 
 ## Workspaces
 
-| Workspace          | Package                                     | Holds                                                               |
-| ------------------ | ------------------------------------------- | ------------------------------------------------------------------- |
-| `packages/server/` | `@karimsa/mdxserve`, the only one published | the server and CLI (`src/`), its tests, build scripts and `skills/` |
-| `packages/shared/` | `@mdxserve/shared` (private)                | code both the server and the web client run                         |
-| `packages/client/` | `@mdxserve/client` (private)                | DOM-free client code the web client and the app both run            |
-| `packages/ui/`     | `@mdxserve/ui` (private)                    | components the web client and the app both render (`src/`)          |
-| `apps/web/`        | `@mdxserve/web` (private)                   | the browser client (`src/`) and its tests                           |
-| `apps/site/`       | `@mdxserve/site` (private)                  | the project website, deployed to Vercel                             |
-| `apps/mobile/`     | `@mdxserve/mobile` (private)                | the Expo iOS app (`app/` routes, `src/`) and its tests              |
-| `apps/app-store/`  | `@mdxserve/app-store` (private)             | the App Store listing: its copy (`listing.md`), screenshots, upload |
+| Workspace          | Package                                     | Holds                                                                           |
+| ------------------ | ------------------------------------------- | ------------------------------------------------------------------------------- |
+| `packages/server/` | `@karimsa/mdxserve`, the only one published | the server and CLI (`src/`), its tests, build scripts and `skills/`             |
+| `packages/shared/` | `@mdxserve/shared` (private)                | code both the server and the web client run                                     |
+| `packages/client/` | `@mdxserve/client` (private)                | DOM-free client code the web client and the app both run                        |
+| `packages/ui/`     | `@mdxserve/ui` (private)                    | components the web client and the app both render (`src/`)                      |
+| `apps/web/`        | `@mdxserve/web` (private)                   | the browser client (`src/`) and its tests                                       |
+| `apps/site/`       | `@mdxserve/site` (private)                  | the project website, deployed to Vercel, built from the reader's own components |
+| `apps/mobile/`     | `@mdxserve/mobile` (private)                | the Expo iOS app (`app/` routes, `src/`) and its tests                          |
+| `apps/app-store/`  | `@mdxserve/app-store` (private)             | the App Store listing: its copy (`listing.md`), screenshots, upload             |
 
 The root holds the shared tooling, `scripts/dev.ts` and `scripts/changelog.ts`.
 A workspace depends on another with a `workspace:*` range. The server's esbuild bundle inlines
@@ -107,6 +107,35 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   across the top instead, so keep them symbols
 - `app.config.ts` holds the app's identity: bundle identifier, Apple team, Expo account and
   EAS project. Never run `eas build` or `eas submit` unasked
+
+## Website
+
+`apps/site/` is the project website (`/`, `/get-started`, `/privacy`, `/support`), a static Vite and
+React single-page app that Vercel builds with `yarn workspace @mdxserve/site build`
+(`apps/site/DEPLOYMENT.md`). Run it with `yarn workspace @mdxserve/site dev`, through `oxmgr`.
+
+- Wherever a page shows a table, a chart or a diagram, it renders the reader's real component,
+  never a drawn copy: `DataTable` and `Chart` (`@mdxserve/web/src/builtins/`, which wrap
+  `@mdxserve/ui`) and `CodeBlock` with a `mermaid` fence (`@mdxserve/web/src/CodeBlock`), fed the
+  example plan's data (`src/sample.ts`, from `apps/mobile/sample-server/01-example-plan.mdx`). The site
+  builds the reader's stylesheet and Vite setup (`vite.config.ts`, `src/styles/index.css`) as
+  `apps/web` does, and reads the design tokens from `@mdxserve/ui`: it keeps no copy of them
+- The site is the only workspace that may import `@mdxserve/web` (`yarn lint` enforces it). Mermaid
+  and the code highlighter are bundled lazy chunks, never loaded from a CDN, and the site makes
+  no request to another origin
+- The phone images are the committed App Store screenshots (`apps/app-store/screenshots/`),
+  imported, not copied
+- Whatever needs the whole reader (its chrome and comment threads) is a real screenshot:
+  `yarn site capture` builds the server and web client (`--skip-build` reuses the last build),
+  serves `apps/site/fixtures/upload-benchmark.md` and a copy of the example plan from a temporary
+  folder named `docs` (`--auth none`, `--no-advertise`, its own `MDXSERVE_HOME`) and drives it with
+  Playwright, writing `src/shots/<shot>-<theme>.png` and `public/og-image.png`. Commit them. It runs
+  locally only, never in CI or on Vercel. Re-run it whenever the reader's comment threads, table or
+  chrome change visibly, or when `01-example-plan.mdx` or the fixture changes. A shot must show no
+  local path
+- The site stores its theme choice, and the table state the reader's `DataTable` keeps in
+  `localStorage`, in the browser only, and sets no cookies: `/privacy` says so, so change it when
+  that changes
 
 ## App Store listing
 
@@ -311,6 +340,8 @@ Adapters contain no business logic:
   read; a token that changes with the theme sits in a `@variant light` and a `@variant dark`
   block, which follow `data-theme` on the web and Uniwind's theme (the system's) in the app
 - The server, its tests included, never imports the web client or `@mdxserve/ui`.
+- Only the website (`apps/site/`) may import `@mdxserve/web`: it renders the web client's own table,
+  chart and diagram viewer. No other workspace does.
 
 ## General philosophy
 
