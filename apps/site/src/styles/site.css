@@ -22,3 +22,10 @@
 		text-decoration-color: currentColor;
 	}
 }
+
+/* A live table, chart or diagram (components/Live.tsx) sits in the site's own layout, where the
+   prose margins the reader gives each block would push it out of line with its neighbour.
+   Unlayered, like the reader's rules it replaces. */
+.site-live > * {
+	margin-block: 0;
+}
