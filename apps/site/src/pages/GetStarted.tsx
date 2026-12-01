@@ -280,7 +280,7 @@ const NEXT = [
 	{
 		title: "Pairing and networks",
 		body: "Phones, Tailscale and auth modes",
-		path: "docs/advanced.md",
+		path: "docs/remote-access.md",
 	},
 	{
 		title: "What a document can use",

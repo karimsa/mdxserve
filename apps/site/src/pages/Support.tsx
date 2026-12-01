@@ -31,7 +31,7 @@ const PROBLEMS: { question: string; answer: ReactNode }[] = [
 			<>
 				The server listens only on your computer by default. The recommended way to reach it from
 				elsewhere is Tailscale.{" "}
-				<a href={`${GITHUB_URL}/blob/main/docs/advanced.md`}>Read how to set it up</a>.
+				<a href={`${GITHUB_URL}/blob/main/docs/remote-access.md`}>Read how to set it up</a>.
 			</>
 		),
 	},

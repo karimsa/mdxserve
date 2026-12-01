@@ -12,14 +12,14 @@ Each domain module's `controller.ts` in `packages/server/src/` (`roots/`, `listi
 
 ## Transport rules
 
-| Request                                         | Response                                                           |
-| ----------------------------------------------- | ------------------------------------------------------------------ |
-| Query                                           | `GET`                                                              |
-| Mutation                                        | `POST` with a JSON body                                            |
-| `POST` with any other content type              | `415`                                                              |
-| Mutation over `GET`                             | `405`                                                              |
-| Mutation whose `Origin` doesn't match `Host`    | `403` — see [LAN exposure](./advanced.md#exposing-it-on-a-network) |
-| Any mutation in `--permissions restricted` mode | `403`, including calls from loopback or a reverse proxy            |
+| Request                                         | Response                                                                |
+| ----------------------------------------------- | ----------------------------------------------------------------------- |
+| Query                                           | `GET`                                                                   |
+| Mutation                                        | `POST` with a JSON body                                                 |
+| `POST` with any other content type              | `415`                                                                   |
+| Mutation over `GET`                             | `405`                                                                   |
+| Mutation whose `Origin` doesn't match `Host`    | `403` — see [LAN exposure](./remote-access.md#exposing-it-on-a-network) |
+| Any mutation in `--permissions restricted` mode | `403`, including calls from loopback or a reverse proxy                 |
 
 The request and response encoding is tRPC's; the reference client is the one the CLI and the
 stdio bridge use, in `packages/server/src/servers/`. Reach for that (or any tRPC client pointed at the

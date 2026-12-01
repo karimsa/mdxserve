@@ -108,7 +108,7 @@ ten minutes.
 By default the server listens only on this computer. The recommended way to reach it from your
 other devices is [Tailscale](https://tailscale.com): when Tailscale is running, the server
 prints the `tailscale serve` command to run at startup. See
-[Through `tailscale serve`](docs/advanced.md#through-tailscale-serve).
+[Through `tailscale serve`](docs/remote-access.md#through-tailscale-serve).
 
 ## Mobile app
 
@@ -122,8 +122,12 @@ stay there.
 - [mdxserve.karim.build](https://mdxserve.karim.build): the project site
 - [`example/`](./example): a tour of the Markdown, components, charts and diagrams a document
   can use
-- [`docs/advanced.md`](./docs/advanced.md): pairing, serving on a network, comments, page
-  metadata, the document rules and the command line verbs agents use
+- [`docs/document-spec.md`](./docs/document-spec.md): the document rules, ids and anchors, page
+  metadata and comments
+- [`docs/remote-access.md`](./docs/remote-access.md): pairing, `tailscale serve` and serving on
+  a network
+- [`docs/advanced.md`](./docs/advanced.md): the one server per user, roots and URLs, and the
+  command line verbs agents use
 - [`docs/http-api.md`](./docs/http-api.md): the server's typed HTTP API
 - `mdxserve --help` lists every command and flag, and `mdxserve components search` lists the
   built-in components
