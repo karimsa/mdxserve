@@ -5,15 +5,26 @@ appId: co.alibhai.mdxserve
 ---
 - runFlow: add-sample.yaml
 
-# Reader: the top of the plan.
 - runFlow: open-plan.yaml
-- takeScreenshot: ipad-reader
 
 # Diagram: the flowchart full screen.
 - runFlow: open-diagram.yaml
 - takeScreenshot: ipad-diagram
 - tapOn: "Done"
 - waitForAnimationToEnd
+
+# Reader: the top of the plan. An iPad's screen is tall enough to show the flowchart under it,
+# so this comes after the diagram shot, once the flowchart has been drawn.
+- scrollUntilVisible:
+    element: "Plan: Resize photos before upload"
+    direction: UP
+    timeout: 20000
+# The title can come into view before the page is at its very top.
+- swipe:
+    start: 50%, 35%
+    end: 50%, 85%
+- waitForAnimationToEnd
+- takeScreenshot: ipad-reader
 
 # Data: Resized in KB, sorted largest first, and a cell's menu with its value in other units.
 - scrollUntilVisible:
