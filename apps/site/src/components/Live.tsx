@@ -12,10 +12,12 @@ import { UPLOAD_CHART, UPLOAD_FLOWCHART, UPLOAD_TABLE } from "../sample";
 
 /**
  * In a document the reader's blocks carry prose margins. On the site each sits in a layout of
- * its own, so `site-live` (site.css) removes them.
+ * its own, so `site-live` (site.css) removes them. `not-prose` is the reader's marker for a
+ * block that keeps its own typography: its code block pads its lines only under that class or
+ * inside a document.
  */
 function Live({ children }: { children: ReactNode }) {
-	return <div className="site-live min-w-0">{children}</div>;
+	return <div className="site-live not-prose min-w-0">{children}</div>;
 }
 
 /**
