@@ -31,6 +31,9 @@ apps/app-store/out/
 apps/app-store/storybook-static/
 apps/app-store/fastlane-metadata/
 apps/app-store/fastlane-screenshots/
+# Apple's iPhone Duo bezels (Apple Design Resources): their licence forbids redistributing them,
+# so they are never committed. AGENTS.md says where to get them.
+apps/app-store/bezels/
 
 # Design documents and mockups stay local
 docs/design/

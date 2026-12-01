@@ -133,6 +133,18 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   subtitle (its `copy` in `shots.ts`); only `duo-outer` and `duo-inner` have rows of their own
 - The Duo simulator boots folded and cannot be unfolded from the command line: take
   `captures/duo-inner.png` (2853×2007, the diagram full screen) on an unfolded iPhone Duo
+- The Duo shots are framed in Apple's own iPhone Duo bezel (Night Sky), drawn over the capture.
+  Its licence lets the screenshots show it but forbids redistributing the files, and the
+  repository is public, so the bezels are never committed: they live in the gitignored
+  `apps/app-store/bezels/`. To get them, download
+  `https://devimages-cdn.apple.com/design/resources/download/Bezel-iPhone-Duo.dmg` from
+  https://developer.apple.com/design/resources/, open it and accept its licence, and copy
+  `iPhone Duo - Night Sky - Outer Closed Portrait.png` and
+  `iPhone Duo - Night Sky - Inner Open Landscape.png` into `apps/app-store/bezels/` under those
+  names. Never script the download or the mount: a person accepts the licence. Each bezel's
+  screen opening, measured from its alpha, is in `shots.ts`. Without the bezels Storybook draws
+  the phone instead, the tests that read them skip, and `yarn app-store export` refuses to write
+  a captured Duo shot
 - `yarn app-store export` builds the Storybook (`apps/app-store/src/Shots.stories.tsx`, one
   story per image, its copy from `listing.md`) and writes each image at its exact size, with no
   alpha channel, to `apps/app-store/screenshots/<shot>.png`. Those are committed: they are what

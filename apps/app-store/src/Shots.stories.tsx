@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import listingSource from "../listing.md?raw";
+import { bezelUrl } from "./bezels";
 import { captureUrl } from "./captures";
 import { parseListing, screenshotCopy } from "./listing";
 import { shotById, type ShotId } from "./shots";
@@ -12,12 +13,14 @@ interface ShotStoryProps {
 }
 
 function ShotStory({ shot, headline, subtitle }: ShotStoryProps) {
+	const { bezel } = shotById(shot).device;
 	return (
 		<StoreFrame
 			shot={shotById(shot)}
 			headline={headline}
 			subtitle={subtitle}
 			capture={captureUrl(shot)}
+			bezel={bezel && bezelUrl(bezel.file)}
 		/>
 	);
 }

@@ -1,5 +1,11 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { frameGeometry, shotById, SHOTS } from "../src/shots";
+import { bezelGeometry, frameGeometry, shotById, SHOTS } from "../src/shots";
+
+const bezelsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bezels");
 
 describe("the store shots", () => {
 	it("lays the iPhone frame out as the approved 1206×2622 canvas does, scaled to 6.9 inches", () => {
@@ -31,4 +37,60 @@ describe("the store shots", () => {
 	it("has one shot per id", () => {
 		expect(new Set(SHOTS.map((shot) => shot.id)).size).toBe(SHOTS.length);
 	});
+
+	it("fills each bezel's opening with its capture at the capture's own aspect ratio", () => {
+		const bezelled = SHOTS.filter((shot) => shot.device.bezel);
+		expect(bezelled.map((shot) => shot.id)).toEqual([
+			"duo-reader",
+			"duo-comments",
+			"duo-outer",
+			"duo-data",
+			"duo-inner",
+		]);
+		for (const shot of bezelled) {
+			const geometry = bezelGeometry(shot);
+			if (!geometry) throw new Error(`${shot.id} has no bezel geometry`);
+			const { width, height } = shot.device.screen;
+			expect(geometry.screen.width / geometry.screen.height).toBeCloseTo(width / height, 6);
+			expect(geometry.bezel.x).toBeGreaterThanOrEqual(0);
+			expect(geometry.bezel.x + geometry.bezel.width).toBeLessThanOrEqual(shot.canvas.width);
+			expect(geometry.bezel.y + geometry.bezel.height).toBeGreaterThan(shot.canvas.height);
+		}
+		expect(bezelGeometry(shotById("reader"))).toBeUndefined();
+	});
+
+	// The bezels are never committed (their licence forbids it), so this runs only where they are.
+	for (const shot of [shotById("duo-outer"), shotById("duo-inner")]) {
+		const bezel = shot.device.bezel;
+		if (!bezel) throw new Error(`${shot.id} has no bezel`);
+		const file = path.join(bezelsDir, bezel.file);
+		it.skipIf(!fs.existsSync(file))(`measured ${bezel.file}'s opening from its alpha`, async () => {
+			const { data, info } = await sharp(file)
+				.ensureAlpha()
+				.raw()
+				.toBuffer({ resolveWithObject: true });
+			expect({ width: info.width, height: info.height }).toEqual(bezel.size);
+			const alpha = (column: number, row: number) =>
+				data[(row * info.width + column) * info.channels + 3];
+			const { x, y, width, height } = bezel.opening;
+			const middleX = x + Math.floor(width / 2);
+			const middleY = y + Math.floor(height / 2);
+			// Each straight edge's first pixel inside the opening is clear (alpha below 128, as it was
+			// measured), the one outside it is not.
+			for (const inside of [
+				alpha(x, middleY),
+				alpha(x + width - 1, middleY),
+				alpha(middleX, y),
+				alpha(middleX, y + height - 1),
+			])
+				expect(inside).toBeLessThan(128);
+			for (const outside of [
+				alpha(x - 1, middleY),
+				alpha(x + width, middleY),
+				alpha(middleX, y - 1),
+				alpha(middleX, y + height),
+			])
+				expect(outside).toBeGreaterThanOrEqual(128);
+		});
+	}
 });
