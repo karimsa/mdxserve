@@ -1,9 +1,10 @@
 // `yarn app-store capture`: captures the app's screens for the App Store set on the iOS simulator.
 // It builds a Release build of apps/mobile, installs it on an iPhone 17 Pro simulator and an
-// iPhone Duo simulator (dark, 9:41, full bars), runs maestro/iphone.yaml and maestro/duo-outer.yaml,
-// and copies each screenshot to captures/<shot>.png. The simulator cannot be unfolded from the
-// command line, so captures/duo-inner.png is a screenshot from a device. Local only: it needs
-// Xcode, the iOS simulator runtimes and Maestro.
+// iPhone Duo simulator (dark, 9:41, full bars), runs maestro/iphone.yaml and maestro/duo.yaml,
+// and copies each screenshot to captures/<shot>.png. Both flows take the same screens, so every
+// iPhone shot has a Duo version on the folded Duo's outer display (duo-outer is the diagram's).
+// The simulator cannot be unfolded from the command line, so captures/duo-inner.png is a
+// screenshot from a device. Local only: it needs Xcode, the iOS simulator runtimes and Maestro.
 //
 //   tsx scripts/capture.ts [--skip-build] [--only iphone|duo]
 //
@@ -253,7 +254,8 @@ async function main() {
 	if (!process.argv.includes("--skip-build")) buildApp();
 	if (only !== "duo")
 		await captureOn(IPHONE, "iphone.yaml", ["reader", "diagram", "data", "comments"]);
-	if (only !== "iphone") await captureOn(DUO, "duo-outer.yaml", ["duo-outer"]);
+	if (only !== "iphone")
+		await captureOn(DUO, "duo.yaml", ["duo-reader", "duo-outer", "duo-data", "duo-comments"]);
 	if (!fs.existsSync(path.join(capturesDir, "duo-inner.png")))
 		console.log(
 			"captures/duo-inner.png is missing: take it on an unfolded iPhone Duo (2853×2007, the diagram full screen) and drop it in.",

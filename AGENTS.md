@@ -125,8 +125,26 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   example plan (`apps/mobile/sample-server/01-example-plan.mdx`). It writes
   `apps/app-store/captures/<shot>.png`. It needs Xcode, the simulator runtimes and Maestro, so
   it runs locally, never in CI
+- The set (`apps/app-store/src/shots.ts`) is two display sets, which App Store Connect tells
+  apart by image size: iPhone 6.9" (reader, comments, diagram, data, 1320×2868) and iPhone Duo,
+  which has a folded version of each (`duo-reader`, `duo-comments`, `duo-outer` for the diagram,
+  `duo-data`, 1398×2034) and then the unfolded `duo-inner`. `maestro/iphone.yaml` and
+  `maestro/duo.yaml` take the same screens. A Duo version shows its iPhone shot's headline and
+  subtitle (its `copy` in `shots.ts`); only `duo-outer` and `duo-inner` have rows of their own
 - The Duo simulator boots folded and cannot be unfolded from the command line: take
   `captures/duo-inner.png` (2853×2007, the diagram full screen) on an unfolded iPhone Duo
+- The Duo shots are framed in Apple's own iPhone Duo bezel (Night Sky), drawn over the capture.
+  Its licence lets the screenshots show it but forbids redistributing the files, and the
+  repository is public, so the bezels are never committed: they live in the gitignored
+  `apps/app-store/bezels/`. To get them, download
+  `https://devimages-cdn.apple.com/design/resources/download/Bezel-iPhone-Duo.dmg` from
+  https://developer.apple.com/design/resources/, open it and accept its licence, and copy
+  `iPhone Duo - Night Sky - Outer Closed Portrait.png` and
+  `iPhone Duo - Night Sky - Inner Open Landscape.png` into `apps/app-store/bezels/` under those
+  names. Never script the download or the mount: a person accepts the licence. Each bezel's
+  screen opening, measured from its alpha, is in `shots.ts`. Without the bezels Storybook draws
+  the phone instead, the tests that read them skip, and `yarn app-store export` refuses to write
+  a captured Duo shot
 - `yarn app-store export` builds the Storybook (`apps/app-store/src/Shots.stories.tsx`, one
   story per image, its copy from `listing.md`) and writes each image at its exact size, with no
   alpha channel, to `apps/app-store/screenshots/<shot>.png`. Those are committed: they are what
@@ -137,7 +155,8 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   committed images alone. A shot with no `screenshots/<shot>.png` is left out of the upload
 - `yarn app-store metadata` writes fastlane deliver's folders: `fastlane-metadata/` from
   `listing.md`, and `fastlane-screenshots/en-US/` from `screenshots/` (checking each image's size
-  and that it has no alpha). It needs no captures. The review phone number is not in the
+  and that it has no alpha), each named `<position>_<shot>.png` by its place in `SHOTS`: deliver
+  orders each display set by a natural sort of the names. It needs no captures. The review phone number is not in the
   repository (it is public): it comes from `~/.appstoreconnect/review-phone.txt` or
   `APP_STORE_REVIEW_PHONE`
 - `yarn app-store upload` regenerates them, asks App Store Connect which version deliver would

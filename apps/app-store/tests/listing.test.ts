@@ -29,14 +29,14 @@ describe("the App Store listing", () => {
 
 	it("has copy for every shot, short enough for its frame", () => {
 		for (const shot of SHOTS) {
-			const { headline, subtitle } = screenshotCopy(listing, shot.id);
+			const { headline, subtitle } = screenshotCopy(listing, shot.copy);
 			expect(characters(headline), `${shot.id}'s headline`).toBeLessThanOrEqual(34);
 			expect(characters(subtitle), `${shot.id}'s subtitle`).toBeLessThanOrEqual(70);
 		}
 	});
 
-	it("has no copy for a shot the set does not have", () => {
-		const ids = new Set<string>(SHOTS.map((shot) => shot.id));
+	it("has no copy that no shot shows", () => {
+		const ids = new Set<string>(SHOTS.map((shot) => shot.copy));
 		for (const copy of listing.screenshots) expect(ids).toContain(copy.shot);
 		expect(new Set(listing.screenshots.map((copy) => copy.shot)).size).toBe(
 			listing.screenshots.length,

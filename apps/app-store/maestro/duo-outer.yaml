@@ -1,9 +1,0 @@
-# iPhone Duo folded (the simulator boots folded): the flowchart full screen, its controls in the
-# side bar. The simulator cannot be unfolded from the command line, so the unfolded shot
-# (duo-inner) is a screenshot from a device (AGENTS.md, App Store screenshots).
-appId: co.alibhai.mdxserve
----
-- runFlow: add-sample.yaml
-- runFlow: open-plan.yaml
-- runFlow: open-diagram.yaml
-- takeScreenshot: duo-outer

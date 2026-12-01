@@ -3,6 +3,8 @@
 //
 // - a shot with a capture goes to `screenshots/<shot>.png`, which is committed: it is what
 //   `yarn app-store metadata` and the App Store sync workflow upload.
+//   A Duo shot is framed in Apple's bezel (`bezels/`, gitignored): export refuses to write a
+//   captured Duo shot without it.
 // - a shot without one (its frame is a placeholder) goes to `out/<shot>.png`, gitignored, for a
 //   look only. It never overwrites the committed image, so a clone without the captures cannot
 //   replace the real screenshots with placeholders, and a shot never committed is never uploaded.
@@ -79,9 +81,19 @@ async function main() {
 			await frame.waitFor({ timeout: 30_000 });
 			if ((await frame.getAttribute("data-ready")) === "failed")
 				throw new Error(`${shot.id}: its capture did not load`);
-			await page.evaluate(() => document.fonts.ready.then(() => undefined));
-			const png = await frame.screenshot({ animations: "disabled" });
 			const placeholder = (await frame.getAttribute("data-ready")) === "placeholder";
+			// A real image is never framed in the drawn phone when Apple's bezel belongs there: that
+			// would replace the committed image with a worse one.
+			if (!placeholder && (await frame.getAttribute("data-bezel")) === "missing")
+				throw new Error(
+					`${shot.id}: Apple's bezel is missing from apps/app-store/bezels/ (AGENTS.md, "App Store listing", says where to get it)`,
+				);
+			await page.evaluate(() => document.fonts.ready.then(() => undefined));
+			// The bezel loads apart from the capture: wait for every image to be drawable.
+			await page.evaluate(() =>
+				Promise.all(Array.from(document.images, (image) => image.decode())).then(() => undefined),
+			);
+			const png = await frame.screenshot({ animations: "disabled" });
 			const file = path.join(placeholder ? outDir : committedDir, `${shot.id}.png`);
 			// A real image replaces any placeholder of it left from an earlier export.
 			if (!placeholder) fs.rmSync(path.join(outDir, `${shot.id}.png`), { force: true });

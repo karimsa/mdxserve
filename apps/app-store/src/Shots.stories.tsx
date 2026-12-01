@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import listingSource from "../listing.md?raw";
+import { bezelUrl } from "./bezels";
 import { captureUrl } from "./captures";
 import { parseListing, screenshotCopy } from "./listing";
 import { shotById, type ShotId } from "./shots";
@@ -12,12 +13,14 @@ interface ShotStoryProps {
 }
 
 function ShotStory({ shot, headline, subtitle }: ShotStoryProps) {
+	const { bezel } = shotById(shot).device;
 	return (
 		<StoreFrame
 			shot={shotById(shot)}
 			headline={headline}
 			subtitle={subtitle}
 			capture={captureUrl(shot)}
+			bezel={bezel && bezelUrl(bezel.file)}
 		/>
 	);
 }
@@ -35,9 +38,12 @@ type Story = StoryObj<typeof meta>;
 
 const listing = parseListing(listingSource);
 
-/** The story of `shot`, with its headline and subtitle from listing.md. */
+/**
+ * The story of `shot`, with its headline and subtitle from listing.md: its own row, or its iPhone
+ * counterpart's for a Duo version.
+ */
 function story(shot: ShotId): Story {
-	const { headline, subtitle } = screenshotCopy(listing, shot);
+	const { headline, subtitle } = screenshotCopy(listing, shotById(shot).copy);
 	return { args: { shot, headline, subtitle } };
 }
 
@@ -45,5 +51,8 @@ export const Reader = story("reader");
 export const Comments = story("comments");
 export const Diagram = story("diagram");
 export const Data = story("data");
-export const DuoInner = story("duo-inner");
+export const DuoReader = story("duo-reader");
+export const DuoComments = story("duo-comments");
 export const DuoOuter = story("duo-outer");
+export const DuoData = story("duo-data");
+export const DuoInner = story("duo-inner");

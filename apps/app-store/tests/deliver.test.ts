@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { apiToken, deliverArgs, deliverScreenshots, syncPlan } from "../src/deliver";
-import { SHOTS, type ShotId } from "../src/shots";
+import { shotById, SHOTS, type ShotId } from "../src/shots";
 
 const committedDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../screenshots");
 
@@ -17,13 +17,42 @@ function flag(args: string[], name: string): string | undefined {
 
 describe("deliverScreenshots", () => {
 	it("leaves out a shot with no committed image and keeps the others' positions", () => {
-		const committed = new Set<ShotId>(["reader", "comments", "diagram", "data", "duo-outer"]);
+		const committed = new Set<ShotId>(
+			SHOTS.map((shot) => shot.id).filter((id) => id !== "duo-inner"),
+		);
 		expect(deliverScreenshots(committed)).toEqual([
 			{ id: "reader", name: "1_reader.png" },
 			{ id: "comments", name: "2_comments.png" },
 			{ id: "diagram", name: "3_diagram.png" },
 			{ id: "data", name: "4_data.png" },
-			{ id: "duo-outer", name: "6_duo-outer.png" },
+			{ id: "duo-reader", name: "5_duo-reader.png" },
+			{ id: "duo-comments", name: "6_duo-comments.png" },
+			{ id: "duo-outer", name: "7_duo-outer.png" },
+			{ id: "duo-data", name: "8_duo-data.png" },
+		]);
+	});
+
+	it("orders each display set as the iPhone set reads, the unfolded Duo shot last", () => {
+		const files = deliverScreenshots(new Set(SHOTS.map((shot) => shot.id)));
+		// App Store Connect files an image in a display set by its size (both Duo sizes are one
+		// set), and deliver orders each set by a natural sort of the file names.
+		const inSet = (device: string) =>
+			files
+				.filter((file) => shotById(file.id).device.name.startsWith(device))
+				.map((file) => file.name)
+				.sort((first, second) => first.localeCompare(second, undefined, { numeric: true }));
+		expect(inSet("iPhone 17")).toEqual([
+			"1_reader.png",
+			"2_comments.png",
+			"3_diagram.png",
+			"4_data.png",
+		]);
+		expect(inSet("iPhone Duo")).toEqual([
+			"5_duo-reader.png",
+			"6_duo-comments.png",
+			"7_duo-outer.png",
+			"8_duo-data.png",
+			"9_duo-inner.png",
 		]);
 	});
 

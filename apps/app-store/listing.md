@@ -8,8 +8,9 @@ How it is read (`src/listing.ts`):
 - Each level-two heading below is one field. Its value is everything up to the next one, as
   written, without the blank lines around it. No other line may start with two hashes and a
   space.
-- Screenshots is a table with one row per image: its shot id (`src/shots.ts`), headline and
-  subtitle.
+- Screenshots is a table of each image's shot id (`src/shots.ts`), headline and subtitle. The
+  iPhone Duo version of reader, comments and data shows that shot's row, so it has none of its
+  own; duo-outer (the diagram, folded) and duo-inner (unfolded) have their own.
 - URLs, Categories and Review contact are lists of `- Label: value` lines.
 - `yarn app-store test` checks Apple's length limits. The review contact's phone number is not
   kept here: `yarn app-store metadata` reads it from `~/.appstoreconnect/review-phone.txt`.
