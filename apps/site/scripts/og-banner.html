@@ -1,0 +1,201 @@
+<!doctype html>
+<!--
+	The link preview banner (the og:image of index.html), 1200 by 630. `yarn site capture`
+	(capture.ts) puts the two font files in place of the names in the font-face rules, renders this page
+	in Chromium and writes public/og-image.png. Dark only, with the dark theme's colours
+	(packages/ui/src/tokens/colors.css) written out, because no stylesheet is loaded here. The
+	table is the first three rows of the example plan's measurements, sorted by Before.
+-->
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>mdxserve link preview banner</title>
+		<style>
+			@font-face {
+				font-family: "Manrope";
+				font-weight: 200 800;
+				src: url("MANROPE_URL") format("woff2");
+			}
+			@font-face {
+				font-family: "JetBrains Mono";
+				font-weight: 100 800;
+				src: url("MONO_URL") format("woff2");
+			}
+			body {
+				margin: 0;
+			}
+			.banner {
+				box-sizing: border-box;
+				display: flex;
+				flex-direction: column;
+				gap: 36px;
+				width: 1200px;
+				height: 630px;
+				padding: 52px 64px 0;
+				overflow: hidden;
+				background: #030712;
+				color: #d1d5db;
+				font-family: "Manrope", sans-serif;
+			}
+			.mono {
+				font-family: "JetBrains Mono", monospace;
+			}
+			.teal {
+				color: #63c1be;
+			}
+			.head {
+				display: flex;
+				align-items: center;
+				gap: 28px;
+			}
+			.brand {
+				display: flex;
+				align-items: baseline;
+				gap: 18px;
+				margin-bottom: 4px;
+			}
+			.wordmark {
+				color: #f9fafb;
+				font-size: 26px;
+				font-weight: 800;
+			}
+			.wordmark span {
+				font-weight: 500;
+			}
+			.promise {
+				font-size: 20px;
+			}
+			h1 {
+				margin: 0;
+				color: #f9fafb;
+				font-size: 60px;
+				font-weight: 800;
+				line-height: 1.05;
+				letter-spacing: -0.03em;
+			}
+			.panels {
+				display: flex;
+				flex-grow: 1;
+				gap: 28px;
+			}
+			.panel {
+				box-sizing: border-box;
+				display: flex;
+				flex: 1 1 0;
+				flex-direction: column;
+				gap: 14px;
+				min-width: 0;
+				padding: 28px 30px;
+				border: 1px solid #374151;
+				border-bottom: none;
+				border-radius: 18px 18px 0 0;
+				background: #0b1120;
+			}
+			.panel.read {
+				background: #111827;
+				box-shadow:
+					0 8px 16px rgb(0 0 0 / 45%),
+					0 30px 70px rgb(0 0 0 / 55%);
+			}
+			.label {
+				color: #d1d5db;
+				font-size: 17px;
+				letter-spacing: 0.09em;
+				text-transform: uppercase;
+			}
+			.source {
+				margin: 0;
+				color: #f3f4f6;
+				font-size: 25px;
+				line-height: 2.05;
+			}
+			.table {
+				display: grid;
+				grid-template-columns: 1fr 1fr 1.7fr;
+				color: #f9fafb;
+				font-size: 27px;
+			}
+			.table div {
+				padding: 21px 0;
+				border-bottom: 1px solid #1f2937;
+			}
+			.table .header {
+				padding: 12px 0;
+				border-bottom-color: #374151;
+				color: #9ca3af;
+				font-weight: 700;
+			}
+			.table .last {
+				border-bottom: none;
+			}
+			.table .number {
+				text-align: right;
+			}
+			.table .bar {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				padding-left: 28px;
+			}
+			.table .bar span {
+				height: 11px;
+				border-radius: 6px;
+				background: #2ba5a2;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="banner">
+			<div class="head">
+				<svg
+					width="84"
+					height="84"
+					viewBox="0 0 64 64"
+					fill="none"
+					stroke-width="4.5"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<rect width="64" height="64" rx="14" fill="#0c1a2b" stroke="#1f2937" stroke-width="1.5" />
+					<path d="M26 14l-4 36M40 14l-4 36M14 26h34" stroke="#f3f4f6" />
+					<path d="M12 40h40M46 34l6 6-6 6" stroke="#5eb8b0" />
+				</svg>
+				<div>
+					<div class="brand">
+						<span class="wordmark">mdx<span class="teal">serve</span></span>
+						<span class="promise mono teal">Free · Private · Open source</span>
+					</div>
+					<h1>Review your agent's docs in style</h1>
+				</div>
+			</div>
+			<div class="panels">
+				<div class="panel">
+					<div class="label mono">What your agent wrote</div>
+					<pre class="source mono">
+| Photo  | Original | Before |
+| ------ | -------- | ------ |
+| Beach  | 6815744  | 9400   |
+| Street | 4718592  | 6600   |
+| Night  | 8388608  | 11800  |</pre>
+				</div>
+				<div class="panel read">
+					<div class="label mono teal">What you read</div>
+					<div class="table">
+						<div class="header">Photo</div>
+						<div class="header number">Original</div>
+						<div class="header bar teal">Before ↓</div>
+						<div>Night</div>
+						<div class="number">8 MB</div>
+						<div class="bar"><span style="flex: 0 0 58%"></span>11.8 s</div>
+						<div>Beach</div>
+						<div class="number">6.5 MB</div>
+						<div class="bar"><span style="flex: 0 0 46%"></span>9.4 s</div>
+						<div class="last">Street</div>
+						<div class="last number">4.5 MB</div>
+						<div class="last bar"><span style="flex: 0 0 32%"></span>6.6 s</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</body>
+</html>

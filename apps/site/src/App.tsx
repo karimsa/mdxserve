@@ -16,8 +16,7 @@ interface Route {
 const routes: Record<string, Route> = {
 	"/": {
 		title: "mdxserve: review your agent's docs like a PR",
-		description:
-			"Read your coding agent's plans on your own computer, comment on a line, and resolve the thread when your agent revises. Free, open source, and nothing leaves your machine.",
+		description: "Review your agent's docs in style",
 		Page: Home,
 	},
 	"/get-started": {
