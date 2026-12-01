@@ -125,6 +125,12 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   example plan (`apps/mobile/sample-server/01-example-plan.mdx`). It writes
   `apps/app-store/captures/<shot>.png`. It needs Xcode, the simulator runtimes and Maestro, so
   it runs locally, never in CI
+- The set (`apps/app-store/src/shots.ts`) is two display sets, which App Store Connect tells
+  apart by image size: iPhone 6.9" (reader, comments, diagram, data, 1320×2868) and iPhone Duo,
+  which has a folded version of each (`duo-reader`, `duo-comments`, `duo-outer` for the diagram,
+  `duo-data`, 1398×2034) and then the unfolded `duo-inner`. `maestro/iphone.yaml` and
+  `maestro/duo.yaml` take the same screens. A Duo version shows its iPhone shot's headline and
+  subtitle (its `copy` in `shots.ts`); only `duo-outer` and `duo-inner` have rows of their own
 - The Duo simulator boots folded and cannot be unfolded from the command line: take
   `captures/duo-inner.png` (2853×2007, the diagram full screen) on an unfolded iPhone Duo
 - `yarn app-store export` builds the Storybook (`apps/app-store/src/Shots.stories.tsx`, one
@@ -137,7 +143,8 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   committed images alone. A shot with no `screenshots/<shot>.png` is left out of the upload
 - `yarn app-store metadata` writes fastlane deliver's folders: `fastlane-metadata/` from
   `listing.md`, and `fastlane-screenshots/en-US/` from `screenshots/` (checking each image's size
-  and that it has no alpha). It needs no captures. The review phone number is not in the
+  and that it has no alpha), each named `<position>_<shot>.png` by its place in `SHOTS`: deliver
+  orders each display set by a natural sort of the names. It needs no captures. The review phone number is not in the
   repository (it is public): it comes from `~/.appstoreconnect/review-phone.txt` or
   `APP_STORE_REVIEW_PHONE`
 - `yarn app-store upload` regenerates them, asks App Store Connect which version deliver would

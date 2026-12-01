@@ -13,7 +13,9 @@ export const BUNDLE_ID = "co.alibhai.mdxserve";
  * The screenshots deliver uploads, in the set's order: every shot with a committed image
  * (`screenshots/<shot>.png`). A shot whose capture is missing has none, since `yarn app-store
  * export` writes a placeholder to `out/` only, so it is left out. Each file is named
- * `<position>_<shot>.png`, the position in the whole set, which deliver sorts by.
+ * `<position>_<shot>.png`, the position in `SHOTS`. Deliver files each image in a display set by
+ * its size (the iPhone 6.9" set, or the iPhone Duo set for both Duo sizes) and orders each set by
+ * a natural sort of the file names, so each set keeps the order `SHOTS` lists it in.
  */
 export function deliverScreenshots(committed: ReadonlySet<ShotId>): { id: ShotId; name: string }[] {
 	return SHOTS.flatMap((shot, index) =>

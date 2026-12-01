@@ -1,9 +1,15 @@
 /**
  * The App Store screenshot set: one entry per image, with the size App Store Connect takes for
- * it, the capture of the app it frames and where the phone sits. `yarn app-store capture`
- * writes the captures (`captures/<shot>.png`), the stories frame them (`Shots.stories.tsx`, with
- * the copy from `listing.md`) and `yarn app-store export` renders each story at its size
- * (`screenshots/<shot>.png`, committed; a placeholder for a missing capture goes to `out/`).
+ * it, the capture of the app it frames, where the phone sits and whose copy it shows. `yarn
+ * app-store capture` writes the captures (`captures/<shot>.png`), the stories frame them
+ * (`Shots.stories.tsx`, with the copy from `listing.md`) and `yarn app-store export` renders each
+ * story at its size (`screenshots/<shot>.png`, committed; a placeholder for a missing capture
+ * goes to `out/`).
+ *
+ * App Store Connect files each image in a display set by its size: the iPhone 6.9" set (reader,
+ * comments, diagram, data) and the iPhone Duo set, which has a folded version of each of those
+ * (duo-reader, duo-comments, duo-outer for the diagram, duo-data) and then the unfolded shot
+ * (duo-inner). `SHOTS` lists them in that order, which is the order each set shows.
  */
 
 interface Size {
@@ -42,13 +48,30 @@ interface FrameLayout {
 export interface Shot {
 	/** The story's export name, the capture's and the exported image's base name. */
 	id: ShotId;
+	/**
+	 * The shot whose row in listing.md's Screenshots table gives this one's headline and subtitle:
+	 * its own id, or for a Duo version of an iPhone shot, the iPhone shot's.
+	 */
+	copy: CopyId;
 	/** The image App Store Connect takes, in pixels. */
 	canvas: Size;
 	device: Device;
 	layout: FrameLayout;
 }
 
-export type ShotId = "reader" | "comments" | "diagram" | "data" | "duo-inner" | "duo-outer";
+export type ShotId =
+	| "reader"
+	| "comments"
+	| "diagram"
+	| "data"
+	| "duo-reader"
+	| "duo-comments"
+	| "duo-outer"
+	| "duo-data"
+	| "duo-inner";
+
+/** The shots with a row of their own in listing.md's Screenshots table. */
+type CopyId = "reader" | "comments" | "diagram" | "data" | "duo-outer" | "duo-inner";
 
 /**
  * App Store Connect's iPhone page shows the 6.9" set and scales it down for smaller iPhones, so
@@ -64,11 +87,21 @@ const IPHONE_LAYOUT: FrameLayout = {
 	},
 };
 
-const iphone = (id: ShotId): Shot => ({
+const iphone = (id: ShotId & CopyId): Shot => ({
 	id,
+	copy: id,
 	canvas: { width: 1320, height: 2868 },
 	device: IPHONE,
 	layout: IPHONE_LAYOUT,
+});
+
+/** iPhone Duo folded: the outer display, the phone across the canvas below the copy. */
+const duoOuter = (id: ShotId, copy: CopyId): Shot => ({
+	id,
+	copy,
+	canvas: { width: 1398, height: 2034 },
+	device: DUO_OUTER,
+	layout: { scale: 1, phone: { x: 100, y: 600, width: 1198 } },
 });
 
 export const SHOTS: readonly Shot[] = [
@@ -76,17 +109,16 @@ export const SHOTS: readonly Shot[] = [
 	iphone("comments"),
 	iphone("diagram"),
 	iphone("data"),
+	duoOuter("duo-reader", "reader"),
+	duoOuter("duo-comments", "comments"),
+	duoOuter("duo-outer", "duo-outer"),
+	duoOuter("duo-data", "data"),
 	{
 		id: "duo-inner",
+		copy: "duo-inner",
 		canvas: { width: 2853, height: 2007 },
 		device: DUO_INNER,
 		layout: { scale: 1.1, phone: { x: 290, y: 520, width: 2273 } },
-	},
-	{
-		id: "duo-outer",
-		canvas: { width: 1398, height: 2034 },
-		device: DUO_OUTER,
-		layout: { scale: 1, phone: { x: 100, y: 600, width: 1198 } },
 	},
 ];
 

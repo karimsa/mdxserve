@@ -1,0 +1,53 @@
+# The iPhone Duo shots (apps/app-store/src/shots.ts) on the folded Duo's outer display, which is
+# how the simulator boots: the same screens as iphone.yaml, so each iPhone shot has a Duo
+# version. The diagram's is duo-outer, its controls in the side bar. The simulator cannot be
+# unfolded from the command line, so the unfolded shot (duo-inner) is a screenshot from a device
+# (AGENTS.md, App Store listing).
+appId: co.alibhai.mdxserve
+---
+- runFlow: add-sample.yaml
+
+# Reader: the top of the plan.
+- runFlow: open-plan.yaml
+- takeScreenshot: duo-reader
+
+# Diagram: the flowchart full screen.
+- runFlow: open-diagram.yaml
+- takeScreenshot: duo-outer
+- tapOn: "Done"
+- waitForAnimationToEnd
+
+# Data: Resized in KB, sorted largest first, and a cell's menu with its value in other units.
+- scrollUntilVisible:
+    element:
+      id: data-table-upload-measurements-header-2
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- longPressOn:
+    id: data-table-upload-measurements-header-2
+- tapOn: "Change unit.*"
+- tapOn: "Show in KB"
+- waitForAnimationToEnd
+- tapOn:
+    id: data-table-upload-measurements-header-2
+- tapOn:
+    id: data-table-upload-measurements-header-2
+- waitForAnimationToEnd
+- longPressOn:
+    id: data-table-upload-measurements-cell-0-2
+# The menu can still be opening once the lift settles: wait for it.
+- extendedWaitUntil:
+    visible: "Copy KB.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: duo-data
+
+# Comments: the thread on "keeps the original on the device", with the agent's reply.
+- stopApp
+- runFlow: open-plan.yaml
+- tapOn: "Comments, 1 open"
+- tapOn:
+    id: thread-keep-originals
+- waitForAnimationToEnd
+- takeScreenshot: duo-comments
