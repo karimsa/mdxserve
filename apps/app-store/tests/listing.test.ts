@@ -16,7 +16,7 @@ describe("the App Store listing", () => {
 	it("keeps within App Store Connect's limits", () => {
 		expect(characters(listing.name)).toBeLessThanOrEqual(30);
 		expect(characters(listing.subtitle)).toBeLessThanOrEqual(30);
-		expect(characters(listing.promotionalText)).toBeLessThanOrEqual(170);
+		expect(characters(listing.promotionalText ?? "")).toBeLessThanOrEqual(170);
 		expect(characters(listing.description)).toBeLessThanOrEqual(4000);
 		expect(bytes(listing.reviewNotes)).toBeLessThanOrEqual(4000);
 	});
@@ -55,6 +55,16 @@ describe("the App Store listing", () => {
 		expect(files.get("en-US/description.txt")).toBe(`${listing.description}\n`);
 		expect(files.get("review_information/phone_number.txt")).toBe("+1 555 555 0100\n");
 		expect(files.get("review_information/notes.txt")).toBe(`${listing.reviewNotes}\n`);
+	});
+
+	it("writes the promotional text only when the listing has one", () => {
+		const without = deliverMetadata({ ...listing, promotionalText: undefined }, "+1 555 555 0100");
+		expect(without.has("en-US/promotional_text.txt")).toBe(false);
+		const withText = deliverMetadata(
+			{ ...listing, promotionalText: "Now on iPad." },
+			"+1 555 555 0100",
+		);
+		expect(withText.get("en-US/promotional_text.txt")).toBe("Now on iPad.\n");
 	});
 });
 

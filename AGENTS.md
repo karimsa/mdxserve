@@ -142,7 +142,8 @@ React single-page app that Vercel builds with `yarn workspace @mdxserve/site bui
 `apps/app-store/` holds everything App Store Connect shows: the copy and the images.
 
 - `apps/app-store/listing.md` is the only copy of the listing's text: name, subtitle,
-  promotional text, keywords, description, each screenshot's headline and subtitle, URLs,
+  keywords, description, an optional promotional text (left out today: App Store Connect shows
+  it directly above the description, so it is for news), each screenshot's headline and subtitle, URLs,
   categories, copyright and the App Review notes and contact. `src/listing.ts` reads it (its top
   comment says how), so edit the copy there and nowhere else. Prettier leaves it alone: its
   values go to App Store Connect byte for byte. `yarn app-store test` checks Apple's length

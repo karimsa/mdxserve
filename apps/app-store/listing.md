@@ -12,6 +12,9 @@ How it is read (`src/listing.ts`):
   iPhone Duo version of reader, comments and data shows that shot's row, so it has none of its
   own; duo-outer (the diagram, folded) and duo-inner (unfolded) have their own.
 - URLs, Categories and Review contact are lists of `- Label: value` lines.
+- Promotional text is optional and left out for now. App Store Connect shows it directly above
+  the description, so it is for news, never a second opening line. To set one, add a
+  "Promotional text" section (170 characters at most).
 - `yarn app-store test` checks Apple's length limits. The review contact's phone number is not
   kept here: `yarn app-store metadata` reads it from `~/.appstoreconnect/review-phone.txt`.
 
@@ -22,10 +25,6 @@ mdxserve
 ## Subtitle
 
 Review agent plans on iPhone
-
-## Promotional text
-
-Review your agent's design docs like a PR, anywhere. Your docs stay on your computer. Leave comments for your agent to drive changes and iterate until you're happy.
 
 ## Keywords
 

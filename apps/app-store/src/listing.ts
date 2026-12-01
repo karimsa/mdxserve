@@ -2,7 +2,8 @@
  * The App Store listing (`listing.md`), read into its fields. The file's top comment says how it
  * is laid out: one `## ` section per field, a table for the screenshots, and `- Label: value`
  * lists for the URLs, categories and review contact. A missing section, label or table row is
- * an error, so a typo never reaches App Store Connect as an empty field.
+ * an error, so a typo never reaches App Store Connect as an empty field. Only "Promotional text"
+ * may be left out: App Store Connect shows it above the description, and it is for news.
  */
 
 export interface ScreenshotCopy {
@@ -15,7 +16,8 @@ export interface ScreenshotCopy {
 export interface Listing {
 	name: string;
 	subtitle: string;
-	promotionalText: string;
+	/** Absent when `listing.md` has no "## Promotional text" section. */
+	promotionalText: string | undefined;
 	keywords: string;
 	description: string;
 	screenshots: ScreenshotCopy[];
@@ -101,7 +103,7 @@ export function parseListing(source: string): Listing {
 	return {
 		name: section(found, "App name"),
 		subtitle: section(found, "Subtitle"),
-		promotionalText: section(found, "Promotional text"),
+		promotionalText: found.has("Promotional text") ? section(found, "Promotional text") : undefined,
 		keywords: section(found, "Keywords"),
 		description: section(found, "Description"),
 		screenshots: screenshotRows(section(found, "Screenshots")),
@@ -127,6 +129,8 @@ export function screenshotCopy(listing: Listing, id: string): ScreenshotCopy {
 /**
  * fastlane deliver's metadata folder for `listing`, as relative path → contents (each file ends
  * in a newline). `phone` is the review contact's number, which the repository never holds.
+ * Without promotional text there is no `promotional_text.txt`, and deliver leaves that field as
+ * it is on App Store Connect.
  */
 export function deliverMetadata(listing: Listing, phone: string): Map<string, string> {
 	const files: [string, string][] = [
@@ -135,7 +139,6 @@ export function deliverMetadata(listing: Listing, phone: string): Map<string, st
 		["secondary_category.txt", listing.categories.secondary],
 		["en-US/name.txt", listing.name],
 		["en-US/subtitle.txt", listing.subtitle],
-		["en-US/promotional_text.txt", listing.promotionalText],
 		["en-US/keywords.txt", listing.keywords],
 		["en-US/description.txt", listing.description],
 		["en-US/marketing_url.txt", listing.urls.marketing],
@@ -147,5 +150,7 @@ export function deliverMetadata(listing: Listing, phone: string): Map<string, st
 		["review_information/phone_number.txt", phone],
 		["review_information/notes.txt", listing.reviewNotes],
 	];
+	if (listing.promotionalText !== undefined)
+		files.push(["en-US/promotional_text.txt", listing.promotionalText]);
 	return new Map(files.map(([file, value]) => [file, `${value}\n`]));
 }
