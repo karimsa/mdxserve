@@ -25,15 +25,28 @@ describe("decideBuild", () => {
 		);
 	});
 
-	it("skips a change to the app, the web client and the shared components", () => {
+	it("skips a change to the app, the App Store listing and the CHANGELOG", () => {
 		expect(
 			onBranch([
 				"apps/mobile/app/index.tsx",
-				"apps/web/src/entry.tsx",
-				"packages/ui/src/tokens/colors.ts",
+				"apps/app-store/listing.md",
+				"apps/app-store/scripts/export.ts",
 				"CHANGELOG.md",
 			]).build,
 		).toBe(false);
+	});
+
+	it("builds a change to what the site renders: the web client, the shared packages and the screenshots", () => {
+		for (const path of [
+			"apps/web/src/Mermaid.tsx",
+			"packages/ui/src/builtins/DataTable.web.tsx",
+			"packages/ui/src/theme.css",
+			"packages/shared/builtins/chart.ts",
+			"packages/client/comments/cells.ts",
+			"apps/app-store/screenshots/reader.png",
+		]) {
+			expect(onBranch(["docs/development.md", path]).build, path).toBe(true);
+		}
 	});
 
 	it("builds a change to what the root install reads", () => {
@@ -55,7 +68,7 @@ describe("decideBuild", () => {
 
 	it("does not mistake a nested package.json or a similar folder for a build input", () => {
 		expect(
-			onBranch(["apps/web/tests/fixtures/package.json", "apps/site-old/index.html"]).build,
+			onBranch(["apps/mobile/tests/fixtures/package.json", "apps/site-old/index.html"]).build,
 		).toBe(false);
 	});
 

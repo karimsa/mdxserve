@@ -1,6 +1,6 @@
 # Site deployment
 
-The site is a static Vite and React app in `apps/site/`, the private `@mdxserve/site` workspace. It shares the repository's root `yarn.lock`, but nothing in it is part of what mdxserve publishes to npm. It imports nothing from the other workspaces and needs no mdxserve server.
+The site is a static Vite and React app in `apps/site/`, the private `@mdxserve/site` workspace. It shares the repository's root `yarn.lock`, but nothing in it is part of what mdxserve publishes to npm. It shows the reader's own table, chart and diagram viewer, so it builds from `apps/web` (its `@mdxserve/web` dependency; the web client builds from `packages/ui`, `packages/shared` and `packages/client`) and imports the committed App Store screenshots from `apps/app-store/screenshots/`. It needs no mdxserve server to build or run. The reader screenshots it shows (`src/shots/`) and `public/og-image.png` are committed: `yarn site capture` writes them on a developer's machine, never on Vercel.
 
 To work on it locally:
 
@@ -21,7 +21,7 @@ Vercel builds the site from the connected Git repository. The project Root Direc
 - `outputDirectory` is `apps/site/dist`.
 - `ignoreCommand` runs `node scripts/vercel-ignore-build.ts`, which decides whether a commit builds at all (see below).
 - A catch-all rewrite sends every path that is not a built file to `index.html`, and the app routes on the client.
-- Redirects send the old `/srv/docs/*.mdx` addresses to the matching pages.
+- Redirects send the old `/srv/docs/*.mdx` addresses and `/tour` to the matching pages.
 
 A push to the production branch (`main`) starts a production deployment, but its custom production domains remain unassigned until the release workflow promotes it.
 
@@ -30,7 +30,7 @@ A push to the production branch (`main`) starts a production deployment, but its
 Vercel runs the `ignoreCommand` in its shallow clone before installing anything. Exit code 0 skips the build and Vercel marks the deployment `CANCELED`; exit code 1 builds it. The script, `scripts/vercel-ignore-build.ts` (tests in `tests/automation/vercel-ignore-build.test.ts`), works like this:
 
 - Every `main` commit builds. The release workflow promotes the production deployment of the tagged commit, and a release commit changes only the server's version and the changelog.
-- On any other branch, it compares the commit with the branch's last successful deployment (`VERCEL_GIT_PREVIOUS_SHA`). It builds if any of these changed: `apps/site/**`, `vercel.json`, `.vercelignore`, the root `package.json`, `yarn.lock`, `.yarnrc.yml`, `.yarn/**`, or a workspace's `package.json`. The site imports nothing from the other workspaces, but the root install reads all of these. A commit that changes nothing else skips.
+- On any other branch, it compares the commit with the branch's last successful deployment (`VERCEL_GIT_PREVIOUS_SHA`). It builds if any of these changed: `apps/site/**`, `apps/web/**`, `packages/ui/**`, `packages/shared/**`, `packages/client/**`, `apps/app-store/screenshots/**` (the folders the site builds from), `vercel.json`, `.vercelignore`, the root `package.json`, `yarn.lock`, `.yarnrc.yml`, `.yarn/**`, or a workspace's `package.json` (the root install reads all of these). A commit that changes nothing else skips.
 - It builds when that previous commit is unknown: on a branch's first deployment, after a force push removed it, or when it is older than the clone. It also builds a redeploy of the same commit, and it builds if the script itself fails.
 
 A skipped deployment stops before the install and the build, but Vercel still counts it toward the daily deployment limit and its concurrent builds. Only Vercel's automatic skipping of unaffected monorepo projects avoids that, and it needs the project's Root Directory to be the site's workspace, not `.`.

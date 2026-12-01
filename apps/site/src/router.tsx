@@ -10,7 +10,7 @@ import {
 } from "react";
 
 /**
- * A small history-API router. The site has three pages, so a routing library
+ * A small history-API router. The site has four pages, so a routing library
  * would be more code than the routes themselves.
  */
 const PathContext = createContext<{ path: string; navigate: (to: string) => void }>({
@@ -18,9 +18,16 @@ const PathContext = createContext<{ path: string; navigate: (to: string) => void
 	navigate: () => {},
 });
 
+/** Addresses that moved: the tour became part of the get started guide. vercel.json redirects them too. */
+const MOVED: Record<string, string> = { "/tour": "/get-started" };
+
 function currentPath(): string {
 	const path = window.location.pathname.replace(/\/+$/, "");
-	return path === "" ? "/" : path;
+	const current = path === "" ? "/" : path;
+	const moved = MOVED[current];
+	if (moved === undefined) return current;
+	window.history.replaceState(null, "", moved + window.location.hash);
+	return moved;
 }
 
 function scrollToHash(): void {

@@ -18,7 +18,12 @@
 		},
 		{
 			"source": "/srv/docs/tour.mdx",
-			"destination": "/tour",
+			"destination": "/get-started",
+			"permanent": true
+		},
+		{
+			"source": "/tour",
+			"destination": "/get-started",
 			"permanent": true
 		},
 		{

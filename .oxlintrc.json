@@ -8,6 +8,19 @@
 	"ignorePatterns": ["dist", "node_modules", ".yarn", "example", "skills"],
 	"rules": {
 		"react/react-in-jsx-scope": "off",
+		// Only the site imports the web client (it renders the reader's own diagram viewer, table and
+		// chart); the overrides below turn this off for it and replace it for the other workspaces.
+		"no-restricted-imports": [
+			"error",
+			{
+				"patterns": [
+					{
+						"group": ["@mdxserve/web", "@mdxserve/web/**", "**/apps/web/**"],
+						"message": "Only the website (apps/site) imports the web client."
+					}
+				]
+			}
+		],
 		// Stylesheets are imported for their side effect; Vite bundles them.
 		"import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }],
 		// The `__mdxserve*` window slots keep one instance per tab across HMR
@@ -46,6 +59,10 @@
 	// React value; the server never imports a client. Tests are outside these globs: a web
 	// client test may run server code.
 	"overrides": [
+		{
+			"files": ["apps/site/**"],
+			"rules": { "no-restricted-imports": "off" }
+		},
 		{
 			"files": ["apps/web/src/**", "apps/web/scripts/**"],
 			"rules": {
