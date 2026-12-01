@@ -40,7 +40,7 @@ const listing = parseListing(listingSource);
 
 /**
  * The story of `shot`, with its headline and subtitle from listing.md: its own row, or its iPhone
- * counterpart's for a Duo version.
+ * counterpart's for a Duo or iPad version.
  */
 function story(shot: ShotId): Story {
 	const { headline, subtitle } = screenshotCopy(listing, shotById(shot).copy);
@@ -56,3 +56,7 @@ export const DuoComments = story("duo-comments");
 export const DuoOuter = story("duo-outer");
 export const DuoData = story("duo-data");
 export const DuoInner = story("duo-inner");
+export const IpadReader = story("ipad-reader");
+export const IpadComments = story("ipad-comments");
+export const IpadDiagram = story("ipad-diagram");
+export const IpadData = story("ipad-data");

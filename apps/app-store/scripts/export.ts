@@ -3,8 +3,8 @@
 //
 // - a shot with a capture goes to `screenshots/<shot>.png`, which is committed: it is what
 //   `yarn app-store metadata` and the App Store sync workflow upload.
-//   A Duo shot is framed in Apple's bezel (`bezels/`, gitignored): export refuses to write a
-//   captured Duo shot without it.
+//   A Duo or iPad shot is framed in Apple's bezel (`bezels/`, gitignored): export refuses to
+//   write a captured Duo or iPad shot without it.
 // - a shot without one (its frame is a placeholder) goes to `out/<shot>.png`, gitignored, for a
 //   look only. It never overwrites the committed image, so a clone without the captures cannot
 //   replace the real screenshots with placeholders, and a shot never committed is never uploaded.

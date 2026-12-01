@@ -7,9 +7,11 @@
  * goes to `out/`).
  *
  * App Store Connect files each image in a display set by its size: the iPhone 6.9" set (reader,
- * comments, diagram, data) and the iPhone Duo set, which has a folded version of each of those
+ * comments, diagram, data), the iPhone Duo set, which has a folded version of each of those
  * (duo-reader, duo-comments, duo-outer for the diagram, duo-data) and then the unfolded shot
- * (duo-inner). `SHOTS` lists them in that order, which is the order each set shows.
+ * (duo-inner), and the iPad 13" set (ipad-reader, ipad-comments, ipad-diagram, ipad-data,
+ * 2064×2752, which fastlane deliver files as APP_IPAD_PRO_3GEN_129). `SHOTS` lists them in that
+ * order, which is the order each set shows.
  */
 
 interface Size {
@@ -32,8 +34,8 @@ interface Corners {
 }
 
 /**
- * Apple's bezel for a device (Apple Design Resources, "Bezel-iPhone-Duo", Night Sky): an RGBA PNG
- * whose screen opening is transparent. Its licence forbids redistributing it, so it is never
+ * Apple's bezel for a device (Apple Design Resources, "Bezel-iPhone-Duo" and "Bezel-iPad-Pro-(M5)"):
+ * an RGBA PNG whose screen opening is transparent. Its licence forbids redistributing it, so it is never
  * committed: it sits in the gitignored `apps/app-store/bezels/` (AGENTS.md says where to get it),
  * and a frame without it draws the phone instead.
  *
@@ -91,6 +93,21 @@ const DUO_OUTER: Device = {
 		radii: { topLeft: 16, topRight: 160, bottomRight: 160, bottomLeft: 16 },
 	},
 };
+/**
+ * iPad Pro 13-inch (M5), portrait ("Bezel-iPad-Pro-(M5)", Space Black; Apple's file name has a
+ * double quote in it). Its opening is rounded alike at every corner, about 55 px each way, and a
+ * circle of 64 sits inside it.
+ */
+const IPAD: Device = {
+	name: "iPad Pro 13-inch (M5)",
+	screen: { width: 2064, height: 2752 },
+	bezel: {
+		file: 'iPad Pro (M5) 13" - Space Black - Portrait.png',
+		size: { width: 2300, height: 3000 },
+		opening: { x: 118, y: 124, width: 2064, height: 2752 },
+		radii: { topLeft: 64, topRight: 64, bottomRight: 64, bottomLeft: 64 },
+	},
+};
 
 /**
  * Where the phone sits on the canvas: for a device with a bezel, `width` is the bezel's. Every
@@ -107,7 +124,7 @@ export interface Shot {
 	id: ShotId;
 	/**
 	 * The shot whose row in listing.md's Screenshots table gives this one's headline and subtitle:
-	 * its own id, or for a Duo version of an iPhone shot, the iPhone shot's.
+	 * its own id, or for a Duo or iPad version of an iPhone shot, the iPhone shot's.
 	 */
 	copy: CopyId;
 	/** The image App Store Connect takes, in pixels. */
@@ -125,7 +142,11 @@ export type ShotId =
 	| "duo-comments"
 	| "duo-outer"
 	| "duo-data"
-	| "duo-inner";
+	| "duo-inner"
+	| "ipad-reader"
+	| "ipad-comments"
+	| "ipad-diagram"
+	| "ipad-data";
 
 /** The shots with a row of their own in listing.md's Screenshots table. */
 type CopyId = "reader" | "comments" | "diagram" | "data" | "duo-outer" | "duo-inner";
@@ -161,6 +182,18 @@ const duoOuter = (id: ShotId, copy: CopyId): Shot => ({
 	layout: { scale: 1, phone: { x: 69, y: 600, width: 1260 } },
 });
 
+/**
+ * iPad 13": the capture is the canvas's size, so the iPad is shown smaller than life, across the
+ * canvas below the copy, whose type is the approved canvas's times 1.5.
+ */
+const ipad = (id: ShotId, copy: CopyId): Shot => ({
+	id,
+	copy,
+	canvas: { width: 2064, height: 2752 },
+	device: IPAD,
+	layout: { scale: 1.5, phone: { x: 132, y: 880, width: 1800 } },
+});
+
 export const SHOTS: readonly Shot[] = [
 	iphone("reader"),
 	iphone("comments"),
@@ -177,6 +210,10 @@ export const SHOTS: readonly Shot[] = [
 		device: DUO_INNER,
 		layout: { scale: 1.1, phone: { x: 226, y: 520, width: 2401 } },
 	},
+	ipad("ipad-reader", "reader"),
+	ipad("ipad-comments", "comments"),
+	ipad("ipad-diagram", "diagram"),
+	ipad("ipad-data", "data"),
 ];
 
 export function shotById(id: ShotId): Shot {
