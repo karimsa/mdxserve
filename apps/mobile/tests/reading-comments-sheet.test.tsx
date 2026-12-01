@@ -393,8 +393,15 @@ describe("where the comments go", () => {
 		await screen.findByTestId("comments-panel");
 		expect(styleOf("comments-dock").width).toBe(PANEL_WIDTH);
 		expect(styleOf("comments-dock").height).toBeUndefined();
-		const parent = screen.getByTestId("document-pane").parent!;
-		expect(StyleSheet.flatten(parent.props.style).flexDirection).toBe("row");
+		// The column is drawn over the area, in the room the document's margin leaves, so the
+		// document's width changes in one step and the column's slide moves nothing else.
+		expect(styleOf("comments-dock")).toMatchObject({
+			position: "absolute",
+			top: 0,
+			right: 0,
+			bottom: 0,
+		});
+		expect(styleOf("document-pane").marginRight).toBe(PANEL_WIDTH);
 		expect(screen.getByTestId("comments-status").props.values).toEqual([
 			"Open · 1",
 			"Resolved · 0",

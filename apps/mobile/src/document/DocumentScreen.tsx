@@ -480,7 +480,7 @@ function DocumentReader({
 	const commentActions = useCommentActions(server, path);
 	const window = useWindowDimensions();
 	const placement = panelPlacement(window);
-	const [measuredPane, setMeasuredPane] = useState<number | null>(null);
+	const [measuredArea, setMeasuredArea] = useState<number | null>(null);
 	const reducedMotion = useReducedMotion();
 
 	const threads = comments.data?.threads ?? NO_THREADS;
@@ -753,8 +753,10 @@ function DocumentReader({
 	// a narrow one is still up.
 	const column = panelOpen && placement === "beside" && sheetKey === null;
 	// The text column's width, for an image in a line of text to size itself in numbers: the
-	// document pane's measured width, or the window's less the column until it is measured.
-	const paneWidth = measuredPane ?? window.width - (column ? PANEL_WIDTH : 0);
+	// measured width of the area the document and the comments share (the window's until it is
+	// measured), less the comments column. Reckoned, not measured from the pane, so it is right in
+	// the same render that opens or closes the column.
+	const paneWidth = (measuredArea ?? window.width) - (column ? PANEL_WIDTH : 0);
 	const columnWidth = Math.max(
 		0,
 		paneWidth - sideInsets.paddingLeft - (column ? COLUMN_GUTTER : sideInsets.paddingRight),
@@ -797,11 +799,15 @@ function DocumentReader({
 												/>
 												<KeyboardAvoidingView
 													behavior="padding"
-													style={{ flex: 1, flexDirection: "row" }}
+													style={{ flex: 1 }}
+													onLayout={(event) => setMeasuredArea(event.nativeEvent.layout.width)}
 												>
+													{/* The document takes its final width in one step when the column opens or
+													    closes, so its text wraps once. The column is drawn over this area, in
+													    the room that margin leaves, and slides on its own: neither waits on the
+													    other's animation. */}
 													<View
-														style={{ flex: 1 }}
-														onLayout={(event) => setMeasuredPane(event.nativeEvent.layout.width)}
+														style={{ flex: 1, marginRight: column ? PANEL_WIDTH : 0 }}
 														testID="document-pane"
 													>
 														<ColumnWidthContext value={columnWidth}>
@@ -848,7 +854,13 @@ function DocumentReader({
 														<Animated.View
 															entering={entering}
 															exiting={exiting}
-															style={{ width: PANEL_WIDTH }}
+															style={{
+																position: "absolute",
+																top: 0,
+																right: 0,
+																bottom: 0,
+																width: PANEL_WIDTH,
+															}}
 															testID="comments-dock"
 														>
 															<CommentsColumn
