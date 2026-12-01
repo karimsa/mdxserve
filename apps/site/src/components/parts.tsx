@@ -135,16 +135,16 @@ export type TerminalLine =
 
 /**
  * A terminal session: the commands it shows (and nothing else) are what the copy button copies.
- * Long lines scroll inside the block, never the page.
+ * A long line wraps, around the copy button on the first lines, so no command is ever cut off.
  */
 export function Terminal({ lines }: { lines: readonly TerminalLine[] }) {
 	const commands = lines.flatMap((line) => (line.kind === "command" ? [line.text] : []));
 	return (
-		<div className={`relative px-[18px] py-4 text-[13.5px] leading-[1.7] ${TERMINAL}`}>
-			<div className="absolute top-3 right-3">
+		<div className={`flow-root px-[18px] py-4 text-[13.5px] leading-[1.7] ${TERMINAL}`}>
+			<div className="float-right -mt-1 -mr-1.5 ml-3">
 				<CopyButton text={commands.join("\n")} />
 			</div>
-			<pre className="overflow-x-auto pr-20 whitespace-pre text-n-300">
+			<pre className="break-words whitespace-pre-wrap text-n-300">
 				{lines.map((line, index) => (
 					<div key={index}>
 						{line.kind === "command" ? (
