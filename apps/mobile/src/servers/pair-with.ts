@@ -23,7 +23,7 @@ function refusal(error: unknown, host: string): { message: string; retry: boolea
 		// No answer: the code may or may not have been used. Trying again with it either pairs or
 		// says it was used, and a used code left a paired device the reader can remove.
 		return {
-			message: `No answer from ${host} while pairing, so nothing was added. Try again; if it says the code was used, find this phone with mdxserve devices on the computer, remove it with mdxserve unpair, and run mdxserve pair again.`,
+			message: `No answer from ${host} while pairing, so nothing was added. Try again; if it says the code was used, find this phone with mdxserve devices list on the computer, remove it with mdxserve devices unpair, and run mdxserve pair again.`,
 			retry: true,
 		};
 	}
@@ -33,7 +33,7 @@ function refusal(error: unknown, host: string): { message: string; retry: boolea
 function refusalWords(code: string, error: unknown): string {
 	switch (code) {
 		case "CONFLICT":
-			return "This code was already used. If that was not you, run mdxserve unpair --all on the computer.";
+			return "This code was already used. If that was not you, run mdxserve devices unpair --all on the computer.";
 		case "PRECONDITION_FAILED":
 			return "This code has expired. Run mdxserve pair again on the computer.";
 		case "UNAUTHORIZED":

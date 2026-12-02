@@ -164,7 +164,7 @@ const getPairingStatus = cliProcedure(
 	.query(({ ctx, input }) => authOf(ctx).pairingStatus(input.sessionId));
 
 const listSessions = cliProcedure(
-	"Lists every paired device and waiting pairing: id, label, times and the address it was redeemed from. No token. CLI only (`mdxserve devices`).",
+	"Lists every paired device and waiting pairing: id, label, times and the address it was redeemed from. No token. CLI only (`mdxserve devices list`).",
 )
 	.output(
 		z.object({
@@ -198,7 +198,7 @@ const listSessions = cliProcedure(
 	}));
 
 const revokeSessions = cliProcedure(
-	"Ends the named paired devices, or every one; their next request is refused and their live update connections are dropped. CLI only (`mdxserve unpair`).",
+	"Ends the named paired devices, or every one; their next request is refused and their live update connections are dropped. CLI only (`mdxserve devices unpair`).",
 )
 	.input(
 		z.union([
@@ -210,7 +210,7 @@ const revokeSessions = cliProcedure(
 	.mutation(({ ctx, input }) => authOf(ctx).revoke("all" in input ? "all" : new Set(input.ids)));
 
 const rotateSigningKey = cliProcedure(
-	"Replaces the server's signing key; every device and browser must pair again. CLI only (`mdxserve auth rotate-key`).",
+	"Replaces the server's signing key; every device and browser must pair again. CLI only (`mdxserve devices rotate-key`).",
 )
 	.output(z.object({ keyId: z.string() }))
 	.mutation(async ({ ctx }) => {

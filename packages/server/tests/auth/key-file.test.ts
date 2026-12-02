@@ -57,7 +57,7 @@ describe.runIf(posix)("keyFileStore", () => {
 			message: [
 				`the signing key file ${file} can be read by other users (mode 0644), so it is not used.`,
 				`  If nobody else uses this computer:  chmod 600 ${file}`,
-				"  To replace the key (every device pairs again):  mdxserve auth rotate-key",
+				"  To replace the key (every device pairs again):  mdxserve devices rotate-key",
 			].join("\n"),
 		});
 		expect(fs.statSync(file).mode & 0o777).toBe(0o644);

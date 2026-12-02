@@ -186,7 +186,7 @@ export type OpenAuthResult =
 /**
  * Open auth mode `mode` for server `serverId`: pick the store, load or create the key, and load
  * that key's paired-device list. Called by `startServer` under the server lock and by
- * `mdxserve auth rotate-key` when no server runs. Mode `none` has no `AuthService`.
+ * `mdxserve devices rotate-key` when no server runs. Mode `none` has no `AuthService`.
  */
 export async function openAuth(options: {
 	mode: AuthMode;
@@ -224,7 +224,7 @@ export async function openAuth(options: {
 }
 
 /**
- * `mdxserve auth rotate-key` with no server running: a new key in the store the rule picks,
+ * `mdxserve devices rotate-key` with no server running: a new key in the store the rule picks,
  * the old one deleted from both, every paired-device list deleted.
  */
 export async function rotateOffline(options: {

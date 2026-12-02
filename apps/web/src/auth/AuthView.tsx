@@ -84,7 +84,7 @@ function failure(error: unknown): PairState {
 			title: "This code was already used",
 			detail: (
 				<>
-					If that was not you, run <Command>mdxserve unpair --all</Command> on the computer.
+					If that was not you, run <Command>mdxserve devices unpair --all</Command> on the computer.
 				</>
 			),
 		};

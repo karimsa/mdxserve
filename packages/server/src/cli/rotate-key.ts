@@ -5,7 +5,7 @@ import { fail, ok, type CommandOutcome } from "./outcome.js";
 const DONE = "Every device and browser must pair again: mdxserve pair";
 
 /**
- * `mdxserve auth rotate-key`: replace the signing key. A running server in auth mode jwt does
+ * `mdxserve devices rotate-key`: replace the signing key. A running server in auth mode jwt does
  * it itself (`rotateSigningKey`), so it drops every paired device and connection at once; with no
  * such server the key is replaced in its store directly, holding the server lock, so a server
  * that is starting cannot load the old key in between.

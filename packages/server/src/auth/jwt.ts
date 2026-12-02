@@ -121,7 +121,7 @@ export function decodeSecret(
 
 /**
  * 12 random bytes as 16 base64url characters: a paired-device id or a refresh token id. Never one
- * that starts with "-", which `mdxserve unpair <id>` would read as an option.
+ * that starts with "-", which `mdxserve devices unpair <id>` would read as an option.
  */
 export function randomId(): string {
 	for (;;) {
