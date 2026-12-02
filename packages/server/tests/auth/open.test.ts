@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assert, asyncProperty, constantFrom } from "fast-check";
-import { openAuth, parseAuthMode, rotateOffline } from "../../src/auth/open.js";
+import { keyFileName, openAuth, parseAuthMode, rotateOffline } from "../../src/auth/open.js";
 import { encodeSecret, generateSigningKey } from "../../src/auth/jwt.js";
 import { memoryKeyStore, memoryPairedDeviceStore, pairDevice } from "../helpers/auth.js";
 
@@ -41,7 +41,7 @@ async function open(
 ) {
 	const setup = stores(keychain, file);
 	const result = await openAuth({
-		mode: "jwt",
+		mode: "code",
 		serverId: ID,
 		platform,
 		env,
@@ -115,7 +115,7 @@ describe("which store holds the key", () => {
 			message: "Unable to obtain authorization (exit 152)",
 		});
 		const result = await openAuth({
-			mode: "jwt",
+			mode: "code",
 			serverId: ID,
 			platform: "darwin",
 			env: {},
@@ -133,7 +133,7 @@ describe("which store holds the key", () => {
 		const load = setup.stores.keychain.load;
 		setup.stores.keychain.load = async () => ({ kind: "absent" });
 		await openAuth({
-			mode: "jwt",
+			mode: "code",
 			serverId: ID,
 			platform: "darwin",
 			env: {},
@@ -144,12 +144,11 @@ describe("which store holds the key", () => {
 		expect(setup.stores.keychain.secrets.get(ID)).toBe("hidden");
 	});
 
-	it("row 9: neither store can hold the key: one message with the cause and --auth none (K9)", async () => {
+	it("row 9: neither store can hold the key: one message with the cause (K9)", async () => {
 		const { result } = await open("fails", "fails");
 		expect(result.kind).toBe("error");
 		if (result.kind !== "error") return;
 		expect(result.message).toContain(FILE);
-		expect(result.message).toContain("--auth none");
 		const refused = await open("absent", "fails");
 		expect(refused.result.kind).toBe("error");
 	});
@@ -172,7 +171,7 @@ describe("which store holds the key", () => {
 		const setup = stores("absent", "absent");
 		setup.stores.file.secrets.set(ID, "v1.garbage");
 		const result = await openAuth({
-			mode: "jwt",
+			mode: "code",
 			serverId: ID,
 			platform: "linux",
 			env: {},
@@ -211,25 +210,44 @@ describe("which store holds the key", () => {
 	});
 });
 
-it("mode none opens nothing", async () => {
+it("keeps each mode's key under its own account and file", async () => {
 	const { stores: used } = stores("absent", "absent");
-	expect(
-		await openAuth({
-			mode: "none",
-			serverId: ID,
-			platform: "darwin",
-			env: {},
-			stores: used,
-			pairedDevices: memoryPairedDeviceStore(),
-		}),
-	).toEqual({ kind: "none" });
-	expect(used.keychain.saves + used.file.saves).toBe(0);
+	const pairedDevices = memoryPairedDeviceStore();
+	const code = await openAuth({
+		mode: "code",
+		serverId: ID,
+		platform: "darwin",
+		env: {},
+		stores: used,
+		pairedDevices,
+	});
+	const openResult = await openAuth({
+		mode: "open",
+		serverId: ID,
+		platform: "darwin",
+		env: {},
+		stores: used,
+		pairedDevices,
+	});
+	if (code.kind !== "ok" || openResult.kind !== "ok") throw new Error();
+	expect([...used.keychain.secrets.keys()].sort()).toEqual([ID, `${ID}-open`].sort());
+	expect(code.auth.mode).toBe("code");
+	expect(openResult.auth.mode).toBe("open");
+	expect(code.auth.keyId()).not.toBe(openResult.auth.keyId());
+	expect(keyFileName("code")).toBe("auth-key");
+	expect(keyFileName("open")).toBe("auth-key-open");
 });
 
-it("parses --auth", () => {
-	expect(parseAuthMode(undefined)).toEqual({ kind: "ok", mode: "none" });
-	expect(parseAuthMode("jwt")).toEqual({ kind: "ok", mode: "jwt" });
-	expect(parseAuthMode("JWT").kind).toBe("error");
+it("parses --auth: only code and open, and an absent one is open", () => {
+	expect(parseAuthMode(undefined)).toEqual({ kind: "ok", mode: "open" });
+	expect(parseAuthMode("code")).toEqual({ kind: "ok", mode: "code" });
+	expect(parseAuthMode("open")).toEqual({ kind: "ok", mode: "open" });
+	for (const value of ["none", "jwt", "JWT", "Open", ""]) {
+		expect(parseAuthMode(value)).toEqual({
+			kind: "error",
+			message: `unknown auth mode "${value}": use code or open`,
+		});
+	}
 });
 
 describe("rotation", () => {
@@ -271,7 +289,7 @@ describe("rotation", () => {
 	it("rotates off macOS, where there is no keychain to clean", async () => {
 		const setup = stores("fails", "present");
 		const result = await openAuth({
-			mode: "jwt",
+			mode: "code",
 			serverId: ID,
 			platform: "linux",
 			env: {},
@@ -284,19 +302,22 @@ describe("rotation", () => {
 		if (rotated.kind === "ok") expect(setup.stores.file.secrets.get(ID)).toContain(rotated.keyId);
 	});
 
-	it("rotates with no server: a new key, the old ones and every paired device list gone", async () => {
+	it("rotates with no server: a new key for each mode, the old ones and every paired device list gone", async () => {
 		const setup = stores("present", "present");
+		setup.stores.keychain.secrets.set(`${ID}-open`, encodeSecret(generateSigningKey()));
 		const pairedDevices = memoryPairedDeviceStore();
 		pairedDevices.save("oldkid00", []);
 		const rotated = await rotateOffline({
 			serverId: ID,
 			platform: "darwin",
 			env: {},
-			stores: setup.stores,
+			stores: () => setup.stores,
 			pairedDevices,
 		});
 		if (rotated.kind !== "ok") throw new Error();
-		expect(setup.stores.keychain.secrets.get(ID)).toContain(rotated.keyId);
+		expect(setup.stores.keychain.secrets.get(ID)).toContain(rotated.keyIds.code);
+		expect(setup.stores.keychain.secrets.get(`${ID}-open`)).toContain(rotated.keyIds.open);
+		expect(rotated.keyIds.code).not.toBe(rotated.keyIds.open);
 		expect(setup.stores.file.secrets.size).toBe(0);
 		expect(pairedDevices.lists.size).toBe(0);
 	});

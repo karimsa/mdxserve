@@ -32,16 +32,16 @@ it("names the auth mode, the paired count and where the key is", () => {
 		output.push(line);
 	});
 	printBanner(4040, "127.0.0.1", false, [], "full", {
-		mode: "jwt",
+		mode: "code",
 		paired: 3,
 		keyLocation: "macOS keychain",
 	});
 	const banner = output.join("\n");
-	expect(banner).toContain("- Auth:     jwt (3 paired)");
+	expect(banner).toContain("- Auth:     code (3 paired)");
 	expect(banner).toContain("- Key:      macOS keychain");
-	expect(banner).toContain("Pair this computer's browser: mdxserve pair --open");
+	expect(banner).toContain("Pair this computer's browser: mdxserve devices pair --open");
 	output.length = 0;
 	printBanner(4040, "127.0.0.1", false, [], "full");
-	expect(output.join("\n")).toContain("- Auth:     none");
-	expect(output.join("\n")).not.toContain("mdxserve pair");
+	expect(output.join("\n")).toContain("- Auth:     open (0 paired)");
+	expect(output.join("\n")).not.toContain("mdxserve devices pair");
 });

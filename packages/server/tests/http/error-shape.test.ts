@@ -12,7 +12,7 @@ import { testServerInfo } from "../helpers/server-info.js";
 let dir: string;
 const servers: http.Server[] = [];
 let openBase: string;
-let jwtBase: string;
+let codeBase: string;
 
 beforeAll(async () => {
 	dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-error-shape-")));
@@ -20,12 +20,12 @@ beforeAll(async () => {
 	const locked = await startTestServer(
 		makeRequestContext(dir, registry, {
 			auth: testAuth().auth,
-			serverInfo: testServerInfo({ auth: "jwt" }),
+			serverInfo: testServerInfo({ auth: "code" }),
 		}),
 	);
 	servers.push(open.server, locked.server);
 	openBase = open.base;
-	jwtBase = locked.base;
+	codeBase = locked.base;
 });
 
 afterAll(async () => {
@@ -73,12 +73,14 @@ describe("tRPC error responses", () => {
 		expectNothingLocal(body);
 	});
 
-	it("carry none for the 401 an unpaired caller gets in auth mode jwt", async () => {
+	it("carry none for the 401 an unpaired caller gets in auth mode code", async () => {
 		const { status, body, error } = await errorBody(
-			`${jwtBase}/__mdxserve/trpc/getDocTree${input({})}`,
+			`${codeBase}/__mdxserve/trpc/getDocTree${input({})}`,
 		);
 		expect(status).toBe(401);
-		expect(error.message).toBe("This server requires pairing. On its computer run: mdxserve pair");
+		expect(error.message).toBe(
+			"This server requires pairing. On its computer run: mdxserve devices pair",
+		);
 		expectNothingLocal(body);
 	});
 });

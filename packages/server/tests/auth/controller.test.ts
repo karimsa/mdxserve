@@ -48,7 +48,7 @@ const CLI: Caller = { kind: "cli" };
 const ANON: Caller = { kind: "anonymous", reason: "missing" };
 
 describe("createPairing (P2)", () => {
-	it("answers the CLI and refuses an anonymous caller, a paired device and mode none", async () => {
+	it("answers the CLI and refuses an anonymous caller, a paired device and mode open", async () => {
 		const { auth } = testAuth();
 		const created = await api({ auth, caller: CLI }).createPairing({ label: "Phone" });
 		expect(created.expiresInSeconds).toBe(600);
@@ -61,7 +61,8 @@ describe("createPairing (P2)", () => {
 			pairedDeviceExpiresAt: 0,
 		};
 		expect(await codeOf(api({ auth, caller: pairedDevice }).createPairing({}))).toBe("FORBIDDEN");
-		expect(await codeOf(api({ caller: { kind: "unrestricted" } }).createPairing({}))).toBe(
+		const open = testAuth({ mode: "open" }).auth;
+		expect(await codeOf(api({ auth: open, caller: CLI }).createPairing({}))).toBe(
 			"PRECONDITION_FAILED",
 		);
 	});
@@ -111,7 +112,7 @@ describe("redeemPairing", () => {
 		expect(auth.list()[0].label).toBe("Karim's iPhone");
 	});
 
-	it("maps used to CONFLICT, expired to PRECONDITION_FAILED, invalid to UNAUTHORIZED, and mode none", async () => {
+	it("maps used to CONFLICT, expired to PRECONDITION_FAILED, invalid to UNAUTHORIZED, and a code sent to mode open to BAD_REQUEST", async () => {
 		const { auth, clock } = testAuth();
 		const pairing = await api({ auth, caller: CLI }).createPairing({});
 		const input = { code: pairing.code, respondWith: "body" as const };
@@ -125,9 +126,33 @@ describe("redeemPairing", () => {
 		expect(
 			await codeOf(api({ auth, caller: ANON }).redeemPairing({ ...input, code: "x".repeat(22) })),
 		).toBe("UNAUTHORIZED");
-		expect(await codeOf(api({ caller: { kind: "unrestricted" } }).redeemPairing(input))).toBe(
-			"PRECONDITION_FAILED",
+		const open = testAuth({ mode: "open" }).auth;
+		expect(await codeOf(api({ auth: open, caller: ANON }).redeemPairing(input))).toBe(
+			"BAD_REQUEST",
 		);
+		expect(await codeOf(api({ auth, caller: ANON }).redeemPairing({ respondWith: "body" }))).toBe(
+			"BAD_REQUEST",
+		);
+	});
+
+	it("pairs a device in mode open with no code, and refuses a sixth in a minute", async () => {
+		const { auth } = testAuth({ mode: "open" });
+		const { cookies, record } = recordingCookies();
+		const input = { respondWith: "cookie" as const };
+		const answer = await api({
+			auth,
+			caller: ANON,
+			cookies,
+			remoteAddress: "10.0.0.5",
+		}).redeemPairing(input);
+		expect(answer).toMatchObject({ serverId: TEST_IDENTITY.id, tokens: null });
+		expect(record.set).toHaveLength(1);
+		expect(auth.list()[0]).toMatchObject({ state: "active", redeemedFrom: "10.0.0.5" });
+		for (let index = 0; index < 4; index += 1)
+			await api({ auth, caller: ANON, remoteAddress: "10.0.0.5" }).redeemPairing(input);
+		expect(
+			await codeOf(api({ auth, caller: ANON, remoteAddress: "10.0.0.5" }).redeemPairing(input)),
+		).toBe("TOO_MANY_REQUESTS");
 	});
 
 	it("refuses a cross-origin redeem", async () => {

@@ -31,7 +31,7 @@ export function buildPairUrl(origin: string, code: string): string {
 const ADDRESS_SERVER_ID_KEY = "mdxserve";
 
 /**
- * An address code, for a server that needs no pairing (auth mode `none`): its origin and its
+ * An address code, for a server in auth mode `open`: its origin and its
  * id, and nothing secret. The id sits in the fragment, which a browser never sends; the app
  * asks the origin for `getServerInfo` and adds the server only when the id matches.
  */
@@ -66,13 +66,13 @@ export const refreshSessionResultSchema = pairedDeviceTimesSchema.extend({
 	tokens: tokensSchema.nullable(),
 });
 
-/** A scanned code longer than this is not one `mdxserve pair` printed. */
+/** A scanned code longer than this is not one `mdxserve devices pair` printed. */
 const SCANNED_MAX = 1024;
 
 export type ScannedCode =
 	/** A pairing link: redeem `code` at `origin`. */
 	| { kind: "pair"; origin: string; code: string }
-	/** An address code (`mdxserve pair` with `--auth none`), or a plain address. */
+	/** An address code (`mdxserve devices pair` on an `open` server), or a plain address. */
 	| { kind: "address"; origin: string; serverId: string | undefined }
 	| { kind: "error"; message: string };
 

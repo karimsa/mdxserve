@@ -11,10 +11,17 @@ it("warns about plain HTTP on a non-loopback address and recommends tailscale se
 		expect(plainHttpWarning(host, 4040)).toEqual([]);
 });
 
-it("tells a read-only server that it still requires pairing", () => {
-	expect(pairingNotice("jwt", "restricted")).toEqual([
-		"mdxserve: this read-only server requires pairing: each browser and phone must be paired with mdxserve pair before it can read.",
+it("tells a read-only server in mode code that it still requires pairing", () => {
+	expect(pairingNotice("code", "restricted")).toEqual([
+		"mdxserve: this read-only server requires pairing: each browser and phone must be paired with mdxserve devices pair before it can read.",
 	]);
-	expect(pairingNotice("jwt", "full")).toEqual([]);
-	expect(pairingNotice("none", "restricted")).toEqual([]);
+	expect(pairingNotice("code", "full")).toEqual([]);
+});
+
+it("tells a server in mode open, in any permission mode, that anyone who reaches it can pair", () => {
+	for (const permissions of ["full", "restricted"] as const) {
+		expect(pairingNotice("open", permissions)).toEqual([
+			"mdxserve: auth mode open: anyone who can reach this server can pair a browser or phone with it and read it; see who has with mdxserve devices list.",
+		]);
+	}
 });

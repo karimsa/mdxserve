@@ -81,7 +81,7 @@ async function run(cli: string, context: Partial<ReportContext> = {}) {
 		port: PORT,
 		boundHost: "127.0.0.1",
 		permissions: "full",
-		auth: "none",
+		auth: "open",
 		debug: false,
 		...context,
 	});
@@ -112,7 +112,7 @@ describe("startup output with a fake Tailscale CLI", () => {
 				`It will be at https://${NAME}:4040 (tailnet only).`,
 				"Then restart this server to list the address here and advertise it on the local network.",
 				"Open the https:// address from your other devices. Do not use --host for this.",
-				"Every device on your tailnet will be able to read and edit the documents it serves.",
+				"Every device on your tailnet will be able to pair, then read and edit the documents it serves.",
 			].join("\n"),
 		);
 	});

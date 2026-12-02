@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import path from "node:path";
 import { escapeHtml } from "./html.js";
 import type { FolderListing } from "../listing/folder.js";
@@ -21,7 +22,7 @@ export type Route =
 	| { kind: "notfound"; path: string; rootName?: string; rootDir?: string }
 	/** The pairing page (`/pair`), open in both auth modes. */
 	| { kind: "pair" }
-	/** Auth mode jwt, no valid auth token: the same data-free page for every path. */
+	/** No valid auth token: the same data-free page for every path. */
 	| { kind: "locked" };
 
 /** The two places in the built `index.html` (apps/web/src/index.html) the server fills per request. */
@@ -106,7 +107,7 @@ export interface ShellOptions {
 	permissions?: PermissionMode;
 	metadata?: DocumentMetadata;
 	/** `serve --auth`. */
-	auth?: "jwt" | "none";
+	auth: AuthMode;
 	/** What apps call this server; the pairing and locked pages name it. */
 	serverName?: string;
 	/** Seconds the request's auth token has left, when it had one. */
@@ -122,13 +123,13 @@ export interface ShellOptions {
  * `<!--mdxserve:<name>-->` and `<!--/mdxserve:<name>-->`, which the dev server
  * (apps/web/scripts/dev-shell.ts) reads to move them into the source page.
  */
-export function renderShell(template: string, route: Route, options: ShellOptions = {}): string {
+export function renderShell(template: string, route: Route, options: ShellOptions): string {
 	const {
 		rootCount = 1,
 		sameMachine = false,
 		permissions = "full",
 		metadata,
-		auth = "none",
+		auth,
 		serverName = "mdxserve",
 		authSecondsLeft,
 		sessionSecondsLeft,

@@ -7,6 +7,7 @@ import { io as connect, type Socket } from "socket.io-client";
 import { attachLiveUpdates, type LiveUpdates } from "../../src/live-update/server.js";
 import { liveUpdatePeerCheck } from "../../src/http/host.js";
 import { loopbackHostCheck } from "./http.js";
+import { trustingAuth } from "./auth.js";
 import { DocsService } from "../../src/docs/service.js";
 import { RootsService } from "../../src/roots/service.js";
 import type { PermissionMode } from "../../src/servers/bind-host.js";
@@ -46,10 +47,15 @@ export async function startHarness(
 		res.statusCode = 404;
 		res.end();
 	});
+	const trusting = trustingAuth();
 	const liveUpdates = attachLiveUpdates(server, {
 		docs,
 		permissions,
 		acceptsPeer: liveUpdatePeerCheck(hostCheck),
+		auth: {
+			authenticate: () => trusting.authenticate(undefined, { sameMachine: false }),
+			onPairedDeviceEnded: (listener) => trusting.onPairedDeviceEnded(listener),
+		},
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const { port } = server.address() as AddressInfo;

@@ -129,7 +129,7 @@ it("rejects an unknown permission mode and full network access without opt-in", 
 }, 90_000);
 
 describe("serve's auth mode", () => {
-	it("shows --auth in help, with the config's default and none as the way out", () => {
+	it("shows --auth in help, with the config's default, code unless changed, and open as the other mode", () => {
 		const help = spawnSync(
 			process.execPath,
 			["--import", "tsx", "src/index.ts", "serve", "--help"],
@@ -141,9 +141,11 @@ describe("serve's auth mode", () => {
 		);
 		expect(help.stdout).toContain("--auth <mode>");
 		expect(help.stdout.replace(/\s+/g, " ")).toContain(
-			"(default: defaultAuthMode in the config, jwt unless changed)",
+			"(default: defaultAuthMode in the config, code unless changed)",
 		);
-		expect(help.stdout.replace(/\s+/g, " ")).toMatch(/none: anyone who can reach/);
+		expect(help.stdout.replace(/\s+/g, " ")).toMatch(
+			/open lets any browser or phone that reaches the server pair/,
+		);
 	}, 90_000);
 });
 

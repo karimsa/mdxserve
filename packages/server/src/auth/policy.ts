@@ -1,5 +1,5 @@
 /**
- * The lifetimes and limits of auth mode `jwt`, in one place so a change of policy is a change
+ * The lifetimes and limits of both auth modes, in one place so a change of policy is a change
  * of this file.
  */
 
@@ -21,3 +21,10 @@ export const REFRESH_RETRY_GRACE_SECONDS = 60;
 export const MAX_PAIRED_DEVICES = 32;
 /** The most pairings waiting to be redeemed at once. */
 export const MAX_PENDING_PAIRINGS = 8;
+/** Auth mode `open`: how many codeless redeems one remote address may make within the window. */
+export const OPEN_REDEEMS_PER_WINDOW = 5;
+export const OPEN_REDEEM_WINDOW_SECONDS = 60;
+/** How many remote addresses the rate limit and the refusal log remember at once. */
+export const MAX_TRACKED_ADDRESSES = 1024;
+/** A refused codeless redeem is logged at most once in this long per address. */
+export const REFUSAL_LOG_SECONDS = 60;

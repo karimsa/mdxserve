@@ -7,6 +7,7 @@ import * as fc from "fast-check";
 import { TRPCClientError } from "@trpc/client";
 import { RemoteClient, serverBaseUrl, toOutcome } from "../../src/servers/remote.js";
 import type { ServerRecord } from "../../src/servers/server-registry.js";
+import { testCliCredentials } from "../helpers/auth.js";
 import { makeRequestContext, startTestServer } from "../helpers/http.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 
@@ -123,7 +124,7 @@ describe("RemoteClient (one real server)", () => {
 	}
 
 	it("validateDoc: ok", async () => {
-		const client = new RemoteClient(currentRecord);
+		const client = new RemoteClient(currentRecord, { credentials: testCliCredentials() });
 		const outcome = await client.validateDoc(path.join(fixtureDir, "alpha.md"));
 		expect(outcome.kind).toBe("ok");
 		if (outcome.kind === "ok") {
@@ -132,7 +133,7 @@ describe("RemoteClient (one real server)", () => {
 	});
 
 	it("searchDocs: ok", async () => {
-		const client = new RemoteClient(currentRecord);
+		const client = new RemoteClient(currentRecord, { credentials: testCliCredentials() });
 		const outcome = await client.searchDocs("widgets");
 		expect(outcome.kind).toBe("ok");
 		if (outcome.kind === "ok") {
@@ -141,7 +142,7 @@ describe("RemoteClient (one real server)", () => {
 	});
 
 	it("listDocs without a path: ok, lists the outer root", async () => {
-		const client = new RemoteClient(currentRecord);
+		const client = new RemoteClient(currentRecord, { credentials: testCliCredentials() });
 		const outcome = await client.listDocs(undefined, 8);
 		expect(outcome.kind).toBe("ok");
 		if (outcome.kind === "ok") {
@@ -150,7 +151,7 @@ describe("RemoteClient (one real server)", () => {
 	});
 
 	it("listDocs with a path: ok, lists that subtree", async () => {
-		const client = new RemoteClient(currentRecord);
+		const client = new RemoteClient(currentRecord, { credentials: testCliCredentials() });
 		const outcome = await client.listDocs(path.join(fixtureDir, "sub"), 8);
 		expect(outcome.kind).toBe("ok");
 		if (outcome.kind === "ok") {
@@ -159,7 +160,7 @@ describe("RemoteClient (one real server)", () => {
 	});
 
 	it("listRoots: ok, with the fixture root", async () => {
-		const client = new RemoteClient(currentRecord);
+		const client = new RemoteClient(currentRecord, { credentials: testCliCredentials() });
 		const outcome = await client.listRoots();
 		expect(outcome.kind).toBe("ok");
 		if (outcome.kind === "ok") {
@@ -168,7 +169,7 @@ describe("RemoteClient (one real server)", () => {
 	});
 
 	it("addRoots then removeRoots round trip a second directory", async () => {
-		const client = new RemoteClient(currentRecord);
+		const client = new RemoteClient(currentRecord, { credentials: testCliCredentials() });
 
 		const added = await client.addRoots([secondDir]);
 		expect(added.kind).toBe("ok");
@@ -223,13 +224,16 @@ describe("RemoteClient (one real server)", () => {
 
 	it("a port change between calls reaches the new server", async () => {
 		let servedPort = deadPort;
-		const client = new RemoteClient(() => ({
-			pid: process.pid,
-			host: "127.0.0.1",
-			port: servedPort,
-			roots: [fixtureDir],
-			startedAt: Date.now(),
-		}));
+		const client = new RemoteClient(
+			() => ({
+				pid: process.pid,
+				host: "127.0.0.1",
+				port: servedPort,
+				roots: [fixtureDir],
+				startedAt: Date.now(),
+			}),
+			{ credentials: testCliCredentials() },
+		);
 
 		const beforeSwitch = await client.listRoots();
 		expect(beforeSwitch).toEqual({ kind: "unavailable" });

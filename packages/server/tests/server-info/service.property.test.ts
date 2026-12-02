@@ -30,13 +30,13 @@ const answersWithAValidServerInfo = property(
 				permissions,
 				mermaidVersion: "10.9.8",
 				// Derived, not generated, so the replayed seed below still generates the same run.
-				auth: permissions === "full" ? "jwt" : "none",
+				auth: permissions === "full" ? "code" : "open",
 			},
 			{ current: () => new Set(hosts) },
 		);
 		const { info } = service.info();
 		expect(serverInfoSchema.parse(info)).toEqual(info);
-		expect(info.auth).toBe(permissions === "full" ? "jwt" : "none");
+		expect(info.auth).toBe(permissions === "full" ? "code" : "open");
 		expect(info.tailnetUrls.length).toBe(Math.min(8, new Set(hosts).size));
 		for (const url of info.tailnetUrls) {
 			expect(new URL(url).origin).toBe(url);

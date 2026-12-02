@@ -6,13 +6,8 @@ import {
 	refreshSessionResultSchema,
 	tokenStringSchema,
 } from "@mdxserve/shared/pairing";
-import {
-	cliProcedure,
-	openProcedure,
-	pairedDeviceProcedure,
-	type ApiContext,
-} from "../api/trpc.js";
-import type { AuthService } from "./service.js";
+import { cliProcedure, openProcedure, pairedDeviceProcedure } from "../api/trpc.js";
+import { notPairedMessage } from "./service.js";
 import { browserLabel } from "./label.js";
 
 const pairedDeviceIdSchema = z.string().regex(/^[A-Za-z0-9_-]{16}$/);
@@ -26,30 +21,20 @@ function iso(seconds: number | undefined): string | undefined {
 	return seconds === undefined ? undefined : new Date(seconds * 1000).toISOString();
 }
 
-function authOf(ctx: ApiContext): AuthService {
-	if (!ctx.auth) {
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: "this server runs with --auth none",
-		});
-	}
-	return ctx.auth;
-}
-
 const redeemPairing = openProcedure(
-	"Redeems a pairing link's one-time code, once and within 10 minutes of `createPairing`, for a paired device of the caller's own. A browser asks for cookies; the app asks for the tokens in the body. Used by the web client's /pair page and the app's scanner.",
-	"A caller has no credential before it pairs; this is authenticated by the link's one-time code, which the server accepts once.",
+	"Pairs the caller as a device of its own: in auth mode `code`, redeems a pairing link's one-time code, once and within 10 minutes of `createPairing`; in mode `open`, sends no code and pairs at once, at most 5 times a minute per address. A browser asks for cookies; the app asks for the tokens in the body. Used by the web client's /pair page and the app's pairing.",
+	"A caller has no credential before it pairs; in mode `code` this is authenticated by the link's one-time code, which the server accepts once, and in mode `open` by nothing, which is what the mode means.",
 )
 	.input(
 		z.object({
-			code: pairingCodeSchema,
+			code: pairingCodeSchema.optional(),
 			deviceName: labelSchema.optional(),
 			respondWith: z.enum(["cookie", "body"]),
 		}),
 	)
 	.output(redeemPairingResultSchema)
 	.mutation(async ({ ctx, input }) => {
-		const result = await authOf(ctx).redeem({
+		const result = await ctx.auth.redeem({
 			code: input.code,
 			deviceName:
 				input.deviceName ??
@@ -64,6 +49,11 @@ const redeemPairing = openProcedure(
 				throw new TRPCError({ code: "CONFLICT", message: result.message });
 			case "expired":
 				throw new TRPCError({ code: "PRECONDITION_FAILED", message: result.message });
+			case "wrong-mode":
+				throw new TRPCError({ code: "BAD_REQUEST", message: result.message });
+			case "rate-limited":
+			case "too-many":
+				throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: result.message });
 			case "ok": {
 				const info = ctx.serverInfo.info().info;
 				if (input.respondWith === "cookie") ctx.cookies.set(result);
@@ -94,7 +84,7 @@ const refreshSession = openProcedure(
 	.input(z.object({ refreshToken: tokenStringSchema.optional() }))
 	.output(refreshSessionResultSchema)
 	.mutation(async ({ ctx, input }) => {
-		const auth = authOf(ctx);
+		const { auth } = ctx;
 		const fromBody = input.refreshToken;
 		const token = fromBody ?? ctx.cookies.refreshToken();
 		const result = token === undefined ? undefined : await auth.refresh(token);
@@ -102,9 +92,7 @@ const refreshSession = openProcedure(
 			if (fromBody === undefined) ctx.cookies.clear();
 			throw new TRPCError({
 				code: "UNAUTHORIZED",
-				message:
-					result?.message ??
-					"This browser is not paired. Pair again at your computer: mdxserve pair",
+				message: result?.message ?? notPairedMessage(auth.mode),
 			});
 		}
 		if (fromBody === undefined) ctx.cookies.set(result);
@@ -124,12 +112,12 @@ const endSession = pairedDeviceProcedure(
 	.output(z.object({ ended: z.boolean() }))
 	.mutation(({ ctx }) => {
 		ctx.cookies.clear();
-		if (ctx.caller.kind !== "paired-device" || !ctx.auth) return { ended: false };
+		if (ctx.caller.kind !== "paired-device") return { ended: false };
 		return ctx.auth.end(ctx.caller.pairedDeviceId);
 	});
 
 const createPairing = cliProcedure(
-	"Starts a pairing: a pending pairing and the one-time code of its link, valid once for 10 minutes. CLI only (`mdxserve pair`), with the CLI credential on this machine; no request from another machine can start one.",
+	"Starts a pairing in auth mode `code`: a pending pairing and the one-time code of its link, valid once for 10 minutes. Refused in mode `open`. CLI only (`mdxserve devices pair`), with the CLI credential on this machine; no request from another machine can start one.",
 )
 	.input(z.object({ label: labelSchema.optional() }))
 	.output(
@@ -140,7 +128,9 @@ const createPairing = cliProcedure(
 		}),
 	)
 	.mutation(({ ctx, input }) => {
-		const result = authOf(ctx).createPairing(input.label);
+		const result = ctx.auth.createPairing(input.label);
+		if (result.kind === "wrong-mode")
+			throw new TRPCError({ code: "PRECONDITION_FAILED", message: result.message });
 		if (result.kind === "too-many")
 			throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: result.message });
 		return {
@@ -151,7 +141,7 @@ const createPairing = cliProcedure(
 	});
 
 const getPairingStatus = cliProcedure(
-	"Says whether a pairing is still waiting, was redeemed (and by which device, from which address), expired or ended. CLI only: `mdxserve pair` asks every second.",
+	"Says whether a pairing is still waiting, was redeemed (and by which device, from which address), expired or ended. CLI only: `mdxserve devices pair` asks every second.",
 )
 	.input(z.object({ sessionId: pairedDeviceIdSchema }))
 	.output(
@@ -161,7 +151,12 @@ const getPairingStatus = cliProcedure(
 			redeemedFrom: z.string().optional(),
 		}),
 	)
-	.query(({ ctx, input }) => authOf(ctx).pairingStatus(input.sessionId));
+	.query(({ ctx, input }) => {
+		const status = ctx.auth.pairingStatus(input.sessionId);
+		if (status.state === "wrong-mode")
+			throw new TRPCError({ code: "PRECONDITION_FAILED", message: status.message });
+		return status;
+	});
 
 const listSessions = cliProcedure(
 	"Lists every paired device and waiting pairing: id, label, times and the address it was redeemed from. No token. CLI only (`mdxserve devices list`).",
@@ -183,18 +178,16 @@ const listSessions = cliProcedure(
 		}),
 	)
 	.query(({ ctx }) => ({
-		sessions: authOf(ctx)
-			.list()
-			.map((pairedDevice) => ({
-				id: pairedDevice.id,
-				label: pairedDevice.label,
-				state: pairedDevice.state,
-				createdAt: iso(pairedDevice.createdAt),
-				redeemedAt: iso(pairedDevice.redeemedAt),
-				redeemedFrom: pairedDevice.redeemedFrom,
-				lastRefreshAt: iso(pairedDevice.lastRefreshAt),
-				refreshExpiresAt: iso(pairedDevice.refreshExpiresAt),
-			})),
+		sessions: ctx.auth.list().map((pairedDevice) => ({
+			id: pairedDevice.id,
+			label: pairedDevice.label,
+			state: pairedDevice.state,
+			createdAt: iso(pairedDevice.createdAt),
+			redeemedAt: iso(pairedDevice.redeemedAt),
+			redeemedFrom: pairedDevice.redeemedFrom,
+			lastRefreshAt: iso(pairedDevice.lastRefreshAt),
+			refreshExpiresAt: iso(pairedDevice.refreshExpiresAt),
+		})),
 	}));
 
 const revokeSessions = cliProcedure(
@@ -207,14 +200,14 @@ const revokeSessions = cliProcedure(
 		]),
 	)
 	.output(z.object({ ended: z.array(z.string()) }))
-	.mutation(({ ctx, input }) => authOf(ctx).revoke("all" in input ? "all" : new Set(input.ids)));
+	.mutation(({ ctx, input }) => ctx.auth.revoke("all" in input ? "all" : new Set(input.ids)));
 
 const rotateSigningKey = cliProcedure(
 	"Replaces the server's signing key; every device and browser must pair again. CLI only (`mdxserve devices rotate-key`).",
 )
 	.output(z.object({ keyId: z.string() }))
 	.mutation(async ({ ctx }) => {
-		const result = await authOf(ctx).rotateKey();
+		const result = await ctx.auth.rotateKey();
 		if (result.kind !== "ok") {
 			throw new TRPCError({
 				code: "INTERNAL_SERVER_ERROR",

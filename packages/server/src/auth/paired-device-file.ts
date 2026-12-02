@@ -9,7 +9,9 @@ export interface PairedDeviceStore {
 	/** The paired devices saved for key `kid`; none when there is no list or it belongs to another key. */
 	load(kid: string): PairedDevice[];
 	save(kid: string, pairedDevices: readonly PairedDevice[]): void;
-	/** Delete every key's list (key rotation). */
+	/** Delete key `kid`'s list (key rotation), and no other key's. */
+	remove(kid: string): void;
+	/** Delete every key's list (offline rotation, which rotates both modes' keys). */
 	removeAll(): void;
 }
 
@@ -128,6 +130,9 @@ export function pairedDeviceFileStore(
 			} finally {
 				fs.rmSync(temporary, { force: true });
 			}
+		},
+		remove(kid) {
+			fs.rmSync(fileFor(kid), { force: true });
 		},
 		removeAll() {
 			let names: string[];

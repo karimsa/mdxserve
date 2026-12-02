@@ -11,6 +11,7 @@ import { SearchService } from "../../src/search/service.js";
 import { DocsService } from "../../src/docs/service.js";
 import { RootsService } from "../../src/roots/service.js";
 import { testServerInfo } from "./server-info.js";
+import { trustingAuth } from "./auth.js";
 import { HostCheckService, type HostCheckSources } from "../../src/host-check/service.js";
 
 /**
@@ -68,6 +69,7 @@ export function makeRequestContext(
 		docs: new DocsService(roots, registry),
 		serverInfo: testServerInfo(),
 		hostCheck: loopbackHostCheck(),
+		auth: trustingAuth(),
 		...overrides,
 	};
 }

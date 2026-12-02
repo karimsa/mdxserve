@@ -37,7 +37,7 @@ const QR_LINE = /^[ ▀▄█]+$/;
 const CODE = "Abcdefghijklmnopqrstuv";
 const INFO = {
 	...TEST_IDENTITY,
-	auth: "jwt",
+	auth: "code",
 	treeSchemaVersion: 1,
 	tailnetUrls: [] as string[],
 };
@@ -170,7 +170,7 @@ describe("mdxserve pair", () => {
 		expect(outcome).toEqual({
 			exitCode: 1,
 			stdout: [],
-			stderr: ["mdxserve: Nobody used the code. Run `mdxserve pair` again."],
+			stderr: ["mdxserve: Nobody used the code. Run `mdxserve devices pair` again."],
 		});
 		expect(polls()).toBeGreaterThanOrEqual(590);
 	});
@@ -191,15 +191,23 @@ describe("mdxserve pair", () => {
 		expect(polls()).toBe(0);
 	});
 
-	it("says there is nothing to pair in mode none, and that no server runs", async () => {
-		const none = setup({
-			serverInfo: async () => ({ kind: "ok", value: { ...INFO, auth: "none" } }),
+	it("prints the address as JSON in mode open, never starts a pairing, and says when no server runs", async () => {
+		const open = setup({
+			serverInfo: async () => ({ kind: "ok", value: { ...INFO, auth: "open" } }),
+			createPairing: async () => {
+				throw new Error("an open server has no pairing to create");
+			},
 		});
-		expect(await run({ json: true }, none.deps)).toEqual({
+		expect(await run({ json: true }, open.deps)).toEqual({
 			exitCode: 0,
-			stdout: ["This server needs no pairing.", "Open http://127.0.0.1:4040"],
+			stdout: [JSON.stringify({ url: "http://127.0.0.1:4040" })],
 			stderr: [],
 		});
+		const opened = setup({
+			serverInfo: async () => ({ kind: "ok", value: { ...INFO, auth: "open" } }),
+		});
+		await run({ open: true }, opened.deps);
+		expect(opened.opened).toEqual(["http://127.0.0.1:4040"]);
 		const stopped = setup();
 		stopped.deps.server = fakeLiveServer({ running: false });
 		expect((await run({}, stopped.deps)).stderr[0]).toContain("No mdxserve server is running");
@@ -334,10 +342,10 @@ describe("the QR code (P6)", () => {
 		expect(needed).toBeGreaterThanOrEqual(height);
 	});
 
-	it("refuses a terminal too small for the address code in mode none too, unless --force", async () => {
+	it("refuses a terminal too small for the address code in mode open too, unless --force", async () => {
 		const none = async () => ({
 			kind: "ok" as const,
-			value: { ...INFO, auth: "none", tailnetUrls: ["https://box.tail1234.ts.net"] },
+			value: { ...INFO, auth: "open", tailnetUrls: ["https://box.tail1234.ts.net"] },
 		});
 		const small = setup({ serverInfo: none }, ["paired"], { terminal: { columns: 30, rows: 20 } });
 		const outcome = await run({}, small.deps);
@@ -349,25 +357,27 @@ describe("the QR code (P6)", () => {
 		expect((await run({}, roomy.deps)).exitCode).toBe(0);
 	});
 
-	it("refuses --lan on a loopback server in mode none too, instead of printing a loopback code", async () => {
+	it("refuses --lan on a loopback server in mode open too, instead of printing a loopback code", async () => {
 		const none = async () => ({
 			kind: "ok" as const,
-			value: { ...INFO, auth: "none", tailnetUrls: ["https://box.tail1234.ts.net"] },
+			value: { ...INFO, auth: "open", tailnetUrls: ["https://box.tail1234.ts.net"] },
 		});
 		const outcome = await run({ lan: true }, setup({ serverInfo: none }).deps);
 		expect(outcome.exitCode).toBe(1);
 		expect(outcome.stderr[0]).toContain("has no LAN address");
 	});
 
-	it("prints an address code with the server id, and no secret, in mode none", async () => {
+	it("prints an address code with the server id, and no secret, in mode open", async () => {
 		const { deps } = setup({
 			serverInfo: async () => ({
 				kind: "ok",
-				value: { ...INFO, auth: "none", tailnetUrls: ["https://box.tail1234.ts.net"] },
+				value: { ...INFO, auth: "open", tailnetUrls: ["https://box.tail1234.ts.net"] },
 			}),
 		});
 		const outcome = await run({}, deps);
-		expect(outcome.stdout[0]).toBe("This server needs no pairing.");
+		expect(outcome.stdout[0]).toBe(
+			`Any browser or phone that opens this address pairs with ${TEST_IDENTITY.name}`,
+		);
 		const code = outcome.stdout.filter((line) => QR_LINE.test(line));
 		const matrix = encode(`https://box.tail1234.ts.net/#mdxserve=${TEST_IDENTITY.id}`, {
 			ecc: "M",

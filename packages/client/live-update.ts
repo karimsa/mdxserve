@@ -66,7 +66,7 @@ function isRefusedHandshake(error: unknown): boolean {
 }
 
 /**
- * Whether a connection error is auth mode jwt refusing the handshake's token (the server's
+ * Whether a connection error is auth mode `code` or `open` refusing the handshake's token (the server's
  * socket middleware answers `{ code: "unauthorized" }`).
  */
 function isUnauthorized(error: unknown): boolean {
@@ -79,7 +79,7 @@ function isUnauthorized(error: unknown): boolean {
 	);
 }
 
-/** What the live update connection needs from a session in auth mode jwt. */
+/** What the live update connection needs from a session in auth mode `code` or `open`. */
 export interface LiveUpdateOptions {
 	/**
 	 * The auth token the app sends in each handshake (a browser sends its cookie instead);

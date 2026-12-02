@@ -40,13 +40,13 @@ import { mdnsPublisher } from "../discovery/adapters/mdns-publisher.js";
 import { discoveryReport } from "../discovery/startup.js";
 import { listenerHost } from "../discovery/advert.js";
 import type { TailnetAddress } from "../tailscale/serve-config.js";
-import { openAuth, parseAuthMode, type AuthMode, type KeyStores } from "../auth/open.js";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
+import { openAuth, parseAuthMode, keyFileName, type KeyStores } from "../auth/open.js";
 import { keychainStore } from "../auth/adapters/keychain.js";
 import { keyFileStore } from "../auth/adapters/key-file.js";
 import { pairedDeviceFileStore } from "../auth/paired-device-file.js";
 import { cliCredentialFile } from "../auth/adapters/cli-credential.js";
 import { hashSecret, newCliCredential } from "../auth/secrets.js";
-import type { AuthService } from "../auth/service.js";
 import { cookieNames, readSocketCredential } from "./credentials.js";
 import { pairingNotice, plainHttpWarning } from "./warnings.js";
 
@@ -65,7 +65,7 @@ export interface StartServerOptions {
 	/** `--allow-host`: names this server answers besides the ones it finds itself. */
 	allowHosts?: string[];
 	/**
-	 * `--auth`: `jwt` or `none`. Left out it is `none`, for tests and embedders that build their
+	 * `--auth`: `code` or `open`. Left out it is `open`, for tests and embedders that build their
 	 * own server; the CLI's `serve` passes `--auth`, else `defaultAuthMode` from the config.
 	 */
 	auth?: string;
@@ -76,7 +76,7 @@ export interface StartServerOptions {
 /** How often expired pairings and paired devices are dropped from the list. */
 const AUTH_PRUNE_MS = 60_000;
 
-/** What the banner says about auth mode `jwt`. */
+/** What the banner says about the auth mode. */
 interface BannerAuth {
 	mode: AuthMode;
 	paired?: number;
@@ -95,7 +95,7 @@ export function printBanner(
 	fallbackUsed: boolean,
 	rootInfos: RootInfo[],
 	permissions: PermissionMode = "full",
-	auth: BannerAuth = { mode: "none" },
+	auth: BannerAuth = { mode: "open" },
 ): void {
 	const localUrl = serverBaseUrl({ host, port });
 	const ip = lanAddress(host, os.networkInterfaces());
@@ -104,9 +104,7 @@ export function printBanner(
 	const lines = ["mdxserve", "", `- Local:    ${localUrl}`];
 	if (networkUrl) lines.push(`- Network:  ${networkUrl}`);
 	lines.push(`- Permissions: ${permissions}`);
-	lines.push(
-		auth.mode === "jwt" ? `- Auth:     jwt (${auth.paired ?? 0} paired)` : "- Auth:     none",
-	);
+	lines.push(`- Auth:     ${auth.mode} (${auth.paired ?? 0} paired)`);
 	if (auth.keyLocation) lines.push(`- Key:      ${auth.keyLocation}`);
 	lines.push(`- API:      ${localUrl}/__mdxserve/trpc`);
 	lines.push("");
@@ -118,7 +116,8 @@ export function printBanner(
 		}
 	}
 	if (fallbackUsed) lines.push("", "(port was in use; fell back to a free port)");
-	if (auth.mode === "jwt") lines.push("", "Pair this computer's browser: mdxserve pair --open");
+	if (auth.mode === "code")
+		lines.push("", "Pair this computer's browser: mdxserve devices pair --open");
 
 	const width = Math.max(...lines.map((line) => line.length)) + 2;
 	const border = "─".repeat(width);
@@ -223,21 +222,18 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		return serverId;
 	}
 
-	// Per-process state, under the lock: auth mode jwt's key and paired devices. A key that no
+	// Per-process state, under the lock: the auth mode's key and paired devices. A key that no
 	// store can hold stops the start (K9).
-	// Auth mode jwt: the credential CLI verbs present (Q6 as decided), new at every start and
+	// The credential CLI verbs present (Q6 as decided), in both modes, new at every start and
 	// deleted on a clean exit. The server keeps only its hash.
-	const cliCredential = authMode.mode === "jwt" ? cliCredentialFile(mdxserveHome()) : undefined;
-	let cliCredentialHash: string | undefined;
-	if (cliCredential) {
-		const secret = newCliCredential();
-		const written = cliCredential.write(secret);
-		if (written.kind !== "ok") {
-			lock.release();
-			return { kind: "error", message: written.message };
-		}
-		cliCredentialHash = hashSecret(secret);
+	const cliCredential = cliCredentialFile(mdxserveHome());
+	const secret = newCliCredential();
+	const written = cliCredential.write(secret);
+	if (written.kind !== "ok") {
+		lock.release();
+		return { kind: "error", message: written.message };
 	}
+	const cliCredentialHash = hashSecret(secret);
 	const opened = await openAuth({
 		mode: authMode.mode,
 		serverId: serverId.id,
@@ -245,20 +241,21 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		env: process.env,
 		stores: options.keyStores ?? {
 			keychain: keychainStore(),
-			file: keyFileStore(mdxserveHome()),
+			file: keyFileStore(mdxserveHome(), keyFileName(authMode.mode)),
 		},
 		pairedDevices: pairedDeviceFileStore(mdxserveHome(), (line) => console.error(line)),
 		cliCredentialHash,
+		log: (line) => console.error(line),
 	});
 	if (opened.kind === "error") {
-		cliCredential?.remove();
+		cliCredential.remove();
 		lock.release();
 		return opened;
 	}
-	const auth: AuthService | undefined = opened.kind === "ok" ? opened.auth : undefined;
-	if (opened.kind === "ok") for (const warning of opened.warnings) console.error(warning);
-	const authPrune = auth ? setInterval(() => auth.prune(), AUTH_PRUNE_MS) : undefined;
-	authPrune?.unref();
+	const { auth } = opened;
+	for (const warning of opened.warnings) console.error(warning);
+	const authPrune = setInterval(() => auth.prune(), AUTH_PRUNE_MS);
+	authPrune.unref();
 
 	// Per-process state: the one mutable set of directories this server
 	// serves. Restore the configured roots and persist explicit startup additions;
@@ -271,8 +268,8 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	);
 	const initialized = await rootsService.initialize(roots);
 	if (initialized.kind !== "ok") {
-		if (authPrune) clearInterval(authPrune);
-		cliCredential?.remove();
+		clearInterval(authPrune);
+		cliCredential.remove();
 		lock.release();
 		return { kind: "error", message: initialized.message };
 	}
@@ -380,7 +377,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		docs,
 		permissions,
 		acceptsPeer: liveUpdatePeerCheck(hostCheck),
-		auth: auth && {
+		auth: {
 			// The app sends its token in the handshake; a browser sends its cookie. A CLI credential
 			// never opens a socket.
 			authenticate: (req, handshakeToken) =>
@@ -430,8 +427,8 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	}
 	printBanner(actualPort, host, actualPort !== options.port, rootsService.list(), permissions, {
 		mode: authMode.mode,
-		paired: auth?.activeCount(),
-		keyLocation: opened.kind === "ok" ? opened.location : undefined,
+		paired: auth.activeCount(),
+		keyLocation: opened.location,
 	});
 	const networkWarning = [
 		...plainHttpWarning(host, actualPort),
@@ -495,7 +492,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	// Both are idempotent and synchronous, so they are safe to repeat from the
 	// `exit` handler — the only hook that still runs after an uncaught throw.
 	function releaseInstance(): void {
-		cliCredential?.remove();
+		cliCredential.remove();
 		stopConfigWatch();
 		stopRootsFollow();
 		serverRegistry.unregister(process.pid);
@@ -507,7 +504,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	async function shutdown(): Promise<void> {
 		if (shuttingDown) return;
 		shuttingDown = true;
-		if (authPrune) clearInterval(authPrune);
+		clearInterval(authPrune);
 		if (diagramWatch) clearInterval(diagramWatch);
 		diagrams?.dispose();
 		console.log("\n  Shutting down…");

@@ -60,3 +60,13 @@ it("removeAll deletes every key's list and nothing else", async () => {
 	store.removeAll();
 	expect(fs.readdirSync(home)).toEqual(["config.json"]);
 });
+
+it("remove deletes only that key's list, and removeAll every key's", () => {
+	const store = pairedDeviceFileStore(home, (line) => warnings.push(line));
+	store.save("keyidaaa", []);
+	store.save("keyidbbb", []);
+	store.remove("keyidaaa");
+	expect(fs.readdirSync(home)).toEqual(["auth-sessions-keyidbbb.json"]);
+	store.removeAll();
+	expect(fs.readdirSync(home)).toEqual([]);
+});

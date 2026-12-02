@@ -246,7 +246,7 @@ describe("root count affects / and doc routing", () => {
 
 describe("data-same-machine on the shell", () => {
 	it('renderShell(route) defaults to data-same-machine="0"', () => {
-		const html = renderShell(shellTemplate(), { kind: "notfound", path: "/x" });
+		const html = renderShell(shellTemplate(), { kind: "notfound", path: "/x" }, { auth: "open" });
 		expect(html).toContain('data-same-machine="0"');
 	});
 

@@ -9,6 +9,7 @@ import type { DocsService } from "../docs/service.js";
 import type { PermissionMode } from "../servers/bind-host.js";
 import { isSameOrigin } from "../http/host.js";
 import type { ServerInfoService } from "../server-info/service.js";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import type { AuthService, Caller, IssuedTokens } from "../auth/service.js";
 
 /**
@@ -53,10 +54,10 @@ export interface ApiContext {
 	host?: string;
 	/** Per-process state, created once in startServer: what this server is (`getServerInfo`). */
 	serverInfo: ServerInfoService;
-	/** Who the caller is, decided once per request; `unrestricted` in auth mode `none`. */
+	/** Who the caller is, decided once per request. */
 	caller: Caller;
-	/** Per-process state, created once in startServer; absent in auth mode `none`. */
-	auth?: AuthService;
+	/** Per-process state, created once in startServer. */
+	auth: AuthService;
 	cookies: SessionCookies;
 	/** The connection's remote address, recorded when a pairing is redeemed. */
 	remoteAddress?: string;
@@ -65,7 +66,7 @@ export interface ApiContext {
 }
 
 /**
- * Who may call a procedure in auth mode `jwt`: `paired-device` needs a paired device or the CLI,
+ * Who may call a procedure: `paired-device` needs a paired device or the CLI,
  * `open` needs nothing (it is authenticated by its input, or says nothing private), `cli`
  * needs a CLI credential on a same-machine connection.
  * @internal Exported for its tests.
@@ -81,8 +82,11 @@ interface ProcedureMeta {
 }
 
 /** The 401 an unpaired caller gets, which an older app or a script shows as is (A6). */
-export const PAIRING_REQUIRED_MESSAGE =
-	"This server requires pairing. On its computer run: mdxserve pair";
+export function pairingRequiredMessage(mode: AuthMode): string {
+	return mode === "open"
+		? "This server needs this device to pair. Open it in a browser, or add it in the app"
+		: "This server requires pairing. On its computer run: mdxserve devices pair";
+}
 
 // An error answer keeps its message and code and never carries a stack trace: tRPC adds one
 // outside production, and its frames name this machine's files to whoever asked, paired or not.
@@ -128,11 +132,11 @@ const rejectRestrictedMutations = trpc.middleware(({ ctx, type, next }) => {
 	return next();
 });
 
-// Auth mode jwt: a paired device, or a CLI verb on this machine.
+// A paired device, or a CLI verb on this machine.
 const requirePairedDevice = trpc.middleware(({ ctx, next }) => {
 	const { kind } = ctx.caller;
-	if (kind !== "unrestricted" && kind !== "paired-device" && kind !== "cli") {
-		throw new TRPCError({ code: "UNAUTHORIZED", message: PAIRING_REQUIRED_MESSAGE });
+	if (kind !== "paired-device" && kind !== "cli") {
+		throw new TRPCError({ code: "UNAUTHORIZED", message: pairingRequiredMessage(ctx.auth.mode) });
 	}
 	return next();
 });
@@ -141,14 +145,8 @@ const requirePairedDevice = trpc.middleware(({ ctx, next }) => {
 // needs the signing key and a same-machine connection (P2).
 const requireCli = trpc.middleware(({ ctx, next }) => {
 	const { kind } = ctx.caller;
-	if (kind === "unrestricted") {
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: "this server runs with --auth none",
-		});
-	}
 	if (kind === "anonymous") {
-		throw new TRPCError({ code: "UNAUTHORIZED", message: PAIRING_REQUIRED_MESSAGE });
+		throw new TRPCError({ code: "UNAUTHORIZED", message: pairingRequiredMessage(ctx.auth.mode) });
 	}
 	if (kind !== "cli") {
 		throw new TRPCError({
@@ -175,7 +173,7 @@ export const requireLoopback = trpc.middleware(({ ctx, next }) => {
 
 // The only ways to start a procedure: a description is a required argument.
 // `t.procedure` itself is deliberately not exported, so a description-less
-// procedure doesn't compile. Each one states who may call it in auth mode jwt.
+// procedure doesn't compile. Each one states who may call it.
 
 /** A procedure for a paired device (or the CLI). Every procedure that reads or changes documents. */
 export function procedure(description: string) {

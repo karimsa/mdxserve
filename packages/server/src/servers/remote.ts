@@ -6,6 +6,7 @@ import type { AddRootsOutput, ListRootsOutput, RemoveRootsOutput } from "../root
 import type { ServerRecord } from "./server-registry.js";
 import type { ValidationResult } from "../validation/validate.js";
 import type { SearchResult } from "../search/service.js";
+import { pairingKindOf } from "@mdxserve/shared/auth-mode";
 import { localCliCredentials, type CliCredentials } from "./cli-credentials.js";
 
 export type RemoteOutcome<Value> =
@@ -72,7 +73,7 @@ export function toOutcome<Value>(error: unknown): RemoteOutcome<Value> {
 	return { kind: "unavailable" };
 }
 
-/** What `RemoteClient` needs to reach a server in auth mode jwt. */
+/** What `RemoteClient` needs to reach a server. */
 export interface RemoteOptions {
 	credentials?: CliCredentials;
 	/** Where the one "could not read the signing key" line goes. */
@@ -85,7 +86,9 @@ export interface RemoteOptions {
  * state instead of re-walking the filesystem locally. `getServer` is
  * injected by the caller — `liveServerFrom` passes `() => serverRegistry.current()`;
  * tests pass a fake. The first call to a server asks `getServerInfo` for its auth mode; in
- * mode jwt every call carries the CLI credential the server wrote (`CliCredentials`).
+ * modes `code` and `open` every call carries the CLI credential the server wrote
+ * (`CliCredentials`). A server that reports `jwt` is a `code` server from before this change, and
+ * one that reports `none` has no credential to present.
  */
 export class RemoteClient implements Remote {
 	private readonly clients = new Map<string, Client>();
@@ -153,8 +156,8 @@ export class RemoteClient implements Remote {
 		if (!server) return { kind: "unavailable" };
 		const mode = await this.modeOf(server);
 		if (mode === undefined) return { kind: "unavailable" };
-		const jwt = mode === "jwt";
-		if (jwt && (await this.credentials.header()) === undefined) {
+		const credentialed = pairingKindOf(mode) !== "none";
+		if (credentialed && (await this.credentials.header()) === undefined) {
 			if (!this.warned) {
 				this.warn(
 					"mdxserve: could not read the CLI credential, so the running server was not asked",
@@ -164,7 +167,7 @@ export class RemoteClient implements Remote {
 			return { kind: "unavailable" };
 		}
 		try {
-			return { kind: "ok", value: await run(this.clientFor(server, jwt)) };
+			return { kind: "ok", value: await run(this.clientFor(server, credentialed)) };
 		} catch (error) {
 			return toOutcome(error);
 		}

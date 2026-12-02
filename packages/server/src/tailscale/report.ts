@@ -1,4 +1,4 @@
-import type { AuthMode } from "../auth/open.js";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import { loopbackBindHost, type PermissionMode } from "../servers/bind-host.js";
 import type { TailscaleDetection } from "./service.js";
 
@@ -7,7 +7,7 @@ export interface ReportContext {
 	/** The address the server listens on, after `localhost` was resolved. */
 	boundHost: string;
 	permissions: PermissionMode;
-	/** Mode jwt: only paired devices can read, so a public address is protected by pairing. */
+	/** Mode `code`: only paired devices can read, so a public address is protected by pairing. */
 	auth: AuthMode;
 	/** `MDXSERVE_DEBUG` is set: a failed detection says why. */
 	debug: boolean;
@@ -49,10 +49,10 @@ export function tailscaleReport(detection: TailscaleDetection, context: ReportCo
 		const label = address.funnel ? "public through Tailscale Funnel" : "tailnet, HTTPS";
 		lines.push(`  - Tailnet:  ${url} (${label})`);
 	}
-	if (context.auth === "jwt") {
+	if (context.auth === "code") {
 		for (const address of detection.addresses.filter((candidate) => candidate.funnel)) {
 			lines.push(
-				`mdxserve: ${address.url.replace(/\/$/, "")} is public through Tailscale Funnel: anyone on the internet can open it, and pairing is what protects it. Only devices paired with mdxserve pair can read the documents.`,
+				`mdxserve: ${address.url.replace(/\/$/, "")} is public through Tailscale Funnel: anyone on the internet can open it, and pairing is what protects it. Only devices paired with mdxserve devices pair can read the documents.`,
 			);
 		}
 	} else if (context.permissions === "full") {
@@ -61,7 +61,7 @@ export function tailscaleReport(detection: TailscaleDetection, context: ReportCo
 			const httpsPort = colon === -1 ? "443" : address.host.slice(colon + 1);
 			lines.push(
 				`mdxserve: warning: ${address.url.replace(/\/$/, "")} is public through Tailscale Funnel and this server has full permissions.`,
-				"  Anyone on the internet can read and edit the documents it serves. Either:",
+				"  Anyone on the internet can pair with it, then read and edit the documents it serves. Either:",
 				`    turn Funnel off:  ${cli} funnel --https=${httpsPort} off`,
 				"    or restart the server with --permissions restricted",
 			);
@@ -88,9 +88,9 @@ export function tailscaleReport(detection: TailscaleDetection, context: ReportCo
 		);
 		if (context.permissions === "full") {
 			lines.push(
-				context.auth === "jwt"
-					? "Every device you pair with mdxserve pair will be able to read and edit the documents it serves."
-					: "Every device on your tailnet will be able to read and edit the documents it serves.",
+				context.auth === "code"
+					? "Every device you pair with mdxserve devices pair will be able to read and edit the documents it serves."
+					: "Every device on your tailnet will be able to pair, then read and edit the documents it serves.",
 			);
 			if (loopbackBindHost(context.boundHost) === undefined) {
 				lines.push(

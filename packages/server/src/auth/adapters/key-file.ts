@@ -10,11 +10,16 @@ function refusedMessage(file: string, mode: number): string {
 }
 
 /**
- * The signing key in `MDXSERVE_HOME/auth-key`, with the rules of `private-file.ts`: 0600 in a
+ * The signing key in `MDXSERVE_HOME/<name>` (`auth-key` for auth mode `code`, `auth-key-open`
+ * for `open`), with the rules of `private-file.ts`: 0600 in a
  * 0700 directory (K4); open, linked or foreign files refused, never repaired (K5).
  */
-export function keyFileStore(home: string, options: PrivateFileOptions = {}): SigningKeyStore {
-	const file = privateFile(home, "auth-key", "the signing key file", options);
+export function keyFileStore(
+	home: string,
+	name: string,
+	options: PrivateFileOptions = {},
+): SigningKeyStore {
+	const file = privateFile(home, name, "the signing key file", options);
 	return {
 		location: file.path,
 		async load() {

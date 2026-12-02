@@ -42,21 +42,13 @@ describe("mdxserve devices list", () => {
 		});
 	});
 
-	it("says when nothing is paired, when the server needs no pairing and when none runs", async () => {
+	it("says when nothing is paired, and when none runs", async () => {
 		const empty = fakeLiveServer({
 			remote: { listSessions: async () => ({ kind: "ok", value: { sessions: [] } }) },
 		});
 		expect((await runDevices({}, { server: empty })).stdout).toEqual([
-			"No paired devices. Pair one with: mdxserve pair",
+			"No paired devices. Pair one with: mdxserve devices pair",
 		]);
-		const none = fakeLiveServer({
-			remote: {
-				listSessions: async () => ({ kind: "error", message: "this server runs with --auth none" }),
-			},
-		});
-		expect((await runDevices({}, { server: none })).stderr[0]).toContain(
-			"--auth none, so nothing is paired",
-		);
 		expect((await runDevices({}, { server: fakeLiveServer({ running: false }) })).exitCode).toBe(1);
 	});
 });
@@ -92,31 +84,35 @@ describe("mdxserve devices unpair", () => {
 	});
 });
 
+const OFFLINE = { kind: "ok" as const, keyIds: { code: "offline1", open: "offline2" } };
+
 describe("mdxserve devices rotate-key", () => {
 	const info = { ...TEST_IDENTITY, treeSchemaVersion: 1, tailnetUrls: [] };
 
-	it("asks a running jwt server to rotate, so it drops every paired device itself", async () => {
-		let offline = 0;
-		const server = fakeLiveServer({
-			remote: {
-				serverInfo: async () => ({ kind: "ok", value: { ...info, auth: "jwt" } }),
-				rotateSigningKey: async () => ({ kind: "ok", value: { keyId: "newkey12" } }),
-			},
-		});
-		const outcome = await runRotateKey({
-			server,
-			lock: freeLock(),
-			offline: async () => ((offline += 1), { kind: "ok", keyId: "x" }),
-		});
-		expect(outcome.stdout).toEqual([
-			"New signing key newkey12. Every device and browser must pair again: mdxserve pair",
-		]);
-		expect(offline).toBe(0);
+	it("asks a running server, in either mode, to rotate, so it drops every paired device itself", async () => {
+		for (const auth of ["code", "open"] as const) {
+			let offline = 0;
+			const server = fakeLiveServer({
+				remote: {
+					serverInfo: async () => ({ kind: "ok", value: { ...info, auth } }),
+					rotateSigningKey: async () => ({ kind: "ok", value: { keyId: "newkey12" } }),
+				},
+			});
+			const outcome = await runRotateKey({
+				server,
+				lock: freeLock(),
+				offline: async () => ((offline += 1), OFFLINE),
+			});
+			expect(outcome.stdout).toEqual([
+				"New signing key newkey12. Every device and browser must pair again: mdxserve devices pair",
+			]);
+			expect(offline).toBe(0);
+		}
 	});
 
 	it("rotates offline only while holding the server lock, so a starting server cannot load the old key", async () => {
 		let rotated = 0;
-		const offline = async () => ((rotated += 1), { kind: "ok" as const, keyId: "offline1" });
+		const offline = async () => ((rotated += 1), OFFLINE);
 		const starting = { acquire: () => ({ kind: "held" as const, pid: 4242 }), release: () => {} };
 		const outcome = await runRotateKey({
 			server: fakeLiveServer({ running: false }),
@@ -131,14 +127,14 @@ describe("mdxserve devices rotate-key", () => {
 		await runRotateKey({
 			server: fakeLiveServer({ running: false }),
 			lock,
-			offline: async () => ((heldDuring = lock.held), { kind: "ok", keyId: "k" }),
+			offline: async () => ((heldDuring = lock.held), OFFLINE),
 		});
 		expect(heldDuring).toBe(true);
 		expect(lock.held).toBe(false);
 	});
 
-	it("rotates offline with no server or a server in mode none, and not when a server does not answer", async () => {
-		const offline = async () => ({ kind: "ok" as const, keyId: "offline1" });
+	it("rotates offline with no server, and not when a server does not answer", async () => {
+		const offline = async () => OFFLINE;
 		expect(
 			(
 				await runRotateKey({
@@ -148,12 +144,6 @@ describe("mdxserve devices rotate-key", () => {
 				})
 			).stdout[0],
 		).toContain("offline1");
-		const none = fakeLiveServer({
-			remote: { serverInfo: async () => ({ kind: "ok", value: { ...info, auth: "none" } }) },
-		});
-		expect((await runRotateKey({ server: none, lock: freeLock(), offline })).stdout[0]).toContain(
-			"offline1",
-		);
 		const silent = fakeLiveServer();
 		expect((await runRotateKey({ server: silent, lock: freeLock(), offline })).exitCode).toBe(1);
 	});

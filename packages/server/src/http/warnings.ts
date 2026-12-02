@@ -1,4 +1,4 @@
-import type { AuthMode } from "../auth/open.js";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import { loopbackBindHost, type PermissionMode } from "../servers/bind-host.js";
 
 /**
@@ -15,12 +15,17 @@ export function plainHttpWarning(host: string, port: number): string[] {
 }
 
 /**
- * A read-only server in mode jwt (the default) still requires pairing. Said at startup so
- * nobody expects it to be open to whoever can reach it.
+ * A read-only server in mode `code` (the default) still requires pairing, and one in mode `open`
+ * lets anyone who can reach it pair. Said at startup so nobody expects the wrong one.
  */
 export function pairingNotice(auth: AuthMode, permissions: PermissionMode): string[] {
-	if (auth !== "jwt" || permissions !== "restricted") return [];
+	if (auth === "open") {
+		return [
+			"mdxserve: auth mode open: anyone who can reach this server can pair a browser or phone with it and read it; see who has with mdxserve devices list.",
+		];
+	}
+	if (permissions !== "restricted") return [];
 	return [
-		"mdxserve: this read-only server requires pairing: each browser and phone must be paired with mdxserve pair before it can read.",
+		"mdxserve: this read-only server requires pairing: each browser and phone must be paired with mdxserve devices pair before it can read.",
 	];
 }

@@ -24,7 +24,7 @@ afterEach(() => {
 describe.runIf(posix)("keyFileStore", () => {
 	it("saves a 0600 file in a 0700 folder it creates (K4), and loads it", async () => {
 		const secret = encodeSecret(generateSigningKey());
-		const store = keyFileStore(home, { warn });
+		const store = keyFileStore(home, "auth-key", { warn });
 		expect(store.location).toBe(path.join(home, "auth-key"));
 		expect(await store.save("id", secret)).toEqual({ kind: "ok" });
 		expect(fs.statSync(home).mode & 0o777).toBe(0o700);
@@ -35,7 +35,7 @@ describe.runIf(posix)("keyFileStore", () => {
 	});
 
 	it("is absent when there is no file, and never overwrites one unless replacing", async () => {
-		const store = keyFileStore(home, { warn });
+		const store = keyFileStore(home, "auth-key", { warn });
 		expect(await store.load("id")).toEqual({ kind: "absent" });
 		const first = encodeSecret(generateSigningKey());
 		await store.save("id", first);
@@ -47,7 +47,7 @@ describe.runIf(posix)("keyFileStore", () => {
 	});
 
 	it("refuses a file other users can read, with both ways out, and does not repair it (K5)", async () => {
-		const store = keyFileStore(home, { warn });
+		const store = keyFileStore(home, "auth-key", { warn });
 		await store.save("id", encodeSecret(generateSigningKey()));
 		const file = path.join(home, "auth-key");
 		fs.chmodSync(file, 0o644);
@@ -70,19 +70,20 @@ describe.runIf(posix)("keyFileStore", () => {
 		fs.writeFileSync(target, encodeSecret(generateSigningKey()), { mode: 0o600 });
 		fs.mkdirSync(home, { mode: 0o700 });
 		fs.symlinkSync(target, path.join(home, "auth-key"));
-		const loaded = await keyFileStore(home, { warn }).load("id");
+		const loaded = await keyFileStore(home, "auth-key", { warn }).load("id");
 		expect(loaded.kind).toBe("unavailable");
 		if (loaded.kind === "unavailable") expect(loaded.message).toContain("symbolic link");
 		fs.rmSync(path.join(home, "auth-key"));
 		fs.mkdirSync(path.join(home, "auth-key"));
-		expect((await keyFileStore(home, { warn }).load("id")).kind).toBe("unavailable");
+		expect((await keyFileStore(home, "auth-key", { warn }).load("id")).kind).toBe("unavailable");
 	});
 
 	it("refuses a file that belongs to another user", async () => {
-		await keyFileStore(home, { warn }).save("id", encodeSecret(generateSigningKey()));
-		const loaded = await keyFileStore(home, { warn, uid: (process.getuid?.() ?? 0) + 1 }).load(
-			"id",
-		);
+		await keyFileStore(home, "auth-key", { warn }).save("id", encodeSecret(generateSigningKey()));
+		const loaded = await keyFileStore(home, "auth-key", {
+			warn,
+			uid: (process.getuid?.() ?? 0) + 1,
+		}).load("id");
 		expect(loaded.kind).toBe("unavailable");
 		if (loaded.kind === "unavailable") expect(loaded.message).toContain("belongs to another user");
 	});
@@ -90,7 +91,7 @@ describe.runIf(posix)("keyFileStore", () => {
 	it("closes an open MDXSERVE_HOME to 0700 and says so once", async () => {
 		fs.mkdirSync(home, { mode: 0o755 });
 		fs.chmodSync(home, 0o755);
-		await keyFileStore(home, { warn }).save("id", encodeSecret(generateSigningKey()));
+		await keyFileStore(home, "auth-key", { warn }).save("id", encodeSecret(generateSigningKey()));
 		expect(fs.statSync(home).mode & 0o777).toBe(0o700);
 		expect(warnings).toEqual([
 			`mdxserve: ${home} could be entered by other users; set it to mode 0700`,
@@ -102,7 +103,7 @@ describe.runIf(posix)("keyFileStore", () => {
 		fs.writeFileSync(target, "keep me");
 		fs.mkdirSync(home, { mode: 0o700 });
 		fs.symlinkSync(target, path.join(home, "auth-key"));
-		await keyFileStore(home, { warn }).save("id", encodeSecret(generateSigningKey()), {
+		await keyFileStore(home, "auth-key", { warn }).save("id", encodeSecret(generateSigningKey()), {
 			replace: true,
 		});
 		expect(fs.readFileSync(target, "utf8")).toBe("keep me");
@@ -115,7 +116,9 @@ it("skips the mode and owner checks on Windows", async () => {
 	const secret = encodeSecret(generateSigningKey());
 	fs.writeFileSync(path.join(home, "auth-key"), secret, { mode: 0o644 });
 	if (posix) fs.chmodSync(path.join(home, "auth-key"), 0o644);
-	expect(await keyFileStore(home, { platform: "win32", warn, uid: 12_345 }).load("id")).toEqual({
+	expect(
+		await keyFileStore(home, "auth-key", { platform: "win32", warn, uid: 12_345 }).load("id"),
+	).toEqual({
 		kind: "ok",
 		secret,
 	});

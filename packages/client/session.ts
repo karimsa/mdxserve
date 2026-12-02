@@ -1,5 +1,5 @@
 /**
- * A client's session with one server in auth mode jwt, DOM-free so both clients run it. Its
+ * A client's session with one server in auth mode `code` or `open`, DOM-free so both clients run it. Its
  * `fetch` sends every request with the session's credential; when the server answers 401 it
  * refreshes once (one refresh shared by every request waiting on it) and retries once. When
  * the refresh is refused the session needs pairing again, and its subscribers hear about it.

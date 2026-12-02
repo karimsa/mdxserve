@@ -1,10 +1,8 @@
+import { AUTH_MODES, type AuthMode } from "@mdxserve/shared/auth-mode";
 import { decodeSecret, encodeSecret, generateSigningKey, type SigningKey } from "./jwt.js";
 import type { SigningKeyStore } from "./key-store.js";
 import { AuthService } from "./service.js";
 import type { PairedDeviceStore } from "./paired-device-file.js";
-
-/** `serve --auth`. */
-export type AuthMode = "jwt" | "none";
 
 /** The two places a key can be kept. Tests pass memory stores; `startServer` the real ones. */
 export interface KeyStores {
@@ -16,9 +14,20 @@ export interface KeyStores {
 export function parseAuthMode(
 	value: string | undefined,
 ): { kind: "ok"; mode: AuthMode } | { kind: "error"; message: string } {
-	if (value === undefined || value === "none") return { kind: "ok", mode: "none" };
-	if (value === "jwt") return { kind: "ok", mode: "jwt" };
-	return { kind: "error", message: `invalid auth mode ${JSON.stringify(value)}; use jwt or none` };
+	if (value === undefined) return { kind: "ok", mode: "open" };
+	const mode = AUTH_MODES.find((candidate) => candidate === value);
+	if (mode) return { kind: "ok", mode };
+	return { kind: "error", message: `unknown auth mode "${value}": use code or open` };
+}
+
+/** The keychain account of the signing key of `mode`: `code` keeps the one `jwt` had. */
+function accountOf(mode: AuthMode, serverId: string): string {
+	return mode === "open" ? `${serverId}-open` : serverId;
+}
+
+/** The file name of the signing key of `mode` in `MDXSERVE_HOME`. */
+export function keyFileName(mode: AuthMode): string {
+	return mode === "open" ? "auth-key-open" : "auth-key";
 }
 
 type Forced = "keychain" | "file" | undefined;
@@ -50,7 +59,7 @@ function leftoverFileWarning(file: string): string {
 }
 
 function k9Message(cause: string): string {
-	return `${cause}\n  Neither the macOS keychain nor the key file can hold the signing key. To run without pairing, start with --auth none`;
+	return `${cause}\n  Neither the macOS keychain nor the key file can hold the signing key`;
 }
 
 type Picked =
@@ -180,13 +189,13 @@ function keyPersister(
 
 export type OpenAuthResult =
 	| { kind: "ok"; auth: AuthService; location: string; warnings: string[] }
-	| { kind: "none" }
 	| { kind: "error"; message: string };
 
 /**
  * Open auth mode `mode` for server `serverId`: pick the store, load or create the key, and load
  * that key's paired-device list. Called by `startServer` under the server lock and by
- * `mdxserve devices rotate-key` when no server runs. Mode `none` has no `AuthService`.
+ * `mdxserve devices rotate-key` when no server runs. Each mode has its own key, under its own
+ * keychain account and key file.
  */
 export async function openAuth(options: {
 	mode: AuthMode;
@@ -197,21 +206,25 @@ export async function openAuth(options: {
 	pairedDevices: PairedDeviceStore;
 	/** The SHA-256 of the CLI credential this start wrote (`secrets.ts`). */
 	cliCredentialHash?: string;
+	/** Hears the service's log lines (refused pairings). */
+	log?: (line: string) => void;
 }): Promise<OpenAuthResult> {
-	if (options.mode === "none") return { kind: "none" };
 	const forced = forcedStore(options.env);
 	if (forced.kind !== "ok") return forced;
-	const { stores, serverId } = options;
+	const { stores } = options;
+	const account = accountOf(options.mode, options.serverId);
 	const picked =
 		forced.forced === undefined
-			? await pickAutomatic(stores, serverId, options.platform)
-			: await pickForced(stores[forced.forced], serverId);
+			? await pickAutomatic(stores, account, options.platform)
+			: await pickForced(stores[forced.forced], account);
 	if (picked.kind !== "ok") return picked;
 	try {
 		const auth = new AuthService({
+			mode: options.mode,
+			log: options.log,
 			key: picked.key,
 			pairedDevices: options.pairedDevices,
-			persistKey: keyPersister(stores, serverId, forced.forced, options.platform),
+			persistKey: keyPersister(stores, account, forced.forced, options.platform),
 			cliCredentialHash: options.cliCredentialHash,
 		});
 		return { kind: "ok", auth, location: picked.location, warnings: picked.warnings };
@@ -224,26 +237,32 @@ export async function openAuth(options: {
 }
 
 /**
- * `mdxserve devices rotate-key` with no server running: a new key in the store the rule picks,
- * the old one deleted from both, every paired-device list deleted.
+ * `mdxserve devices rotate-key` with no server running: no running mode to choose, so a new key
+ * for each mode, in the store the rule picks, the old one deleted from both, every paired-device
+ * list deleted.
  */
 export async function rotateOffline(options: {
 	serverId: string;
 	platform: NodeJS.Platform;
 	env: NodeJS.ProcessEnv;
-	stores: KeyStores;
+	/** The stores of each mode: its own key file. */
+	stores: (mode: AuthMode) => KeyStores;
 	pairedDevices: PairedDeviceStore;
-}): Promise<{ kind: "ok"; keyId: string } | { kind: "error"; message: string }> {
+}): Promise<{ kind: "ok"; keyIds: Record<AuthMode, string> } | { kind: "error"; message: string }> {
 	const forced = forcedStore(options.env);
 	if (forced.kind !== "ok") return forced;
-	const key = generateSigningKey();
-	const persisted = await keyPersister(
-		options.stores,
-		options.serverId,
-		forced.forced,
-		options.platform,
-	)(key);
-	if (persisted.kind !== "ok") return { kind: "error", message: persisted.message };
+	const keyIds = { code: "", open: "" };
+	for (const mode of AUTH_MODES) {
+		const key = generateSigningKey();
+		const persisted = await keyPersister(
+			options.stores(mode),
+			accountOf(mode, options.serverId),
+			forced.forced,
+			options.platform,
+		)(key);
+		if (persisted.kind !== "ok") return { kind: "error", message: persisted.message };
+		keyIds[mode] = key.kid;
+	}
 	options.pairedDevices.removeAll();
-	return { kind: "ok", keyId: key.kid };
+	return { kind: "ok", keyIds };
 }

@@ -6,11 +6,17 @@ import * as transitions from "./paired-devices.js";
 import type { PairedDevice } from "./paired-devices.js";
 import type { PairedDeviceStore } from "./paired-device-file.js";
 import { cleanLabel } from "./label.js";
+import { RateLimit } from "./rate-limit.js";
+import {
+	OPEN_REDEEMS_PER_WINDOW,
+	OPEN_REDEEM_WINDOW_SECONDS,
+	REFUSAL_LOG_SECONDS,
+	MAX_TRACKED_ADDRESSES,
+} from "./policy.js";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
 
 /** Who a request is, decided once per request by `AuthService.authenticate`. */
 export type Caller =
-	/** Auth mode `none`: there is nothing to prove. */
-	| { kind: "unrestricted" }
 	| { kind: "anonymous"; reason: "missing" | "invalid" | "expired" | "ended" }
 	| {
 			kind: "paired-device";
@@ -49,19 +55,27 @@ export type CreatePairingResult =
 			code: string;
 			expiresInSeconds: number;
 	  }
-	| { kind: "too-many"; message: string };
+	| { kind: "too-many"; message: string }
+	| { kind: "wrong-mode"; message: string };
 
 export type PairingStatus =
 	| { state: "pending"; label: string }
 	| { state: "paired"; label: string; redeemedFrom?: string }
 	| { state: "expired" }
-	| { state: "ended" };
+	| { state: "ended" }
+	| { state: "wrong-mode"; message: string };
 
 export type RedeemResult =
 	| ({ kind: "ok"; pairedDeviceId: string } & IssuedTokens)
 	| { kind: "invalid"; message: string }
 	| { kind: "used"; message: string }
-	| { kind: "expired"; message: string };
+	| { kind: "expired"; message: string }
+	/** A code sent to an `open` server, or none sent to a `code` server. */
+	| { kind: "wrong-mode"; message: string }
+	/** Auth mode `open`: too many codeless redeems from one address. */
+	| { kind: "rate-limited"; message: string }
+	/** The 32 devices a key may have are paired. */
+	| { kind: "too-many"; message: string };
 
 export type RefreshResult =
 	({ kind: "ok" } & IssuedTokens) | { kind: "unauthorized"; message: string };
@@ -81,6 +95,8 @@ export interface PairedDeviceSummary {
 }
 
 export interface AuthServiceOptions {
+	/** `code`: pairing needs a pairing code. `open`: any device may pair. */
+	mode: AuthMode;
 	key: SigningKey;
 	pairedDevices: PairedDeviceStore;
 	/**
@@ -95,6 +111,8 @@ export interface AuthServiceOptions {
 	 * caller is ever `cli`.
 	 */
 	cliCredentialHash?: string;
+	/** Hears one line per refused codeless redeem, at most once a minute per address. */
+	log?: (line: string) => void;
 	/** Seconds since the epoch. */
 	now?: () => number;
 	randomId?: () => string;
@@ -103,12 +121,30 @@ export interface AuthServiceOptions {
 
 const USED_MESSAGE =
 	"This code was already used. If that was not you, run `mdxserve devices unpair --all` on the computer.";
-const EXPIRED_MESSAGE = "This code has expired. Run `mdxserve pair` again.";
+const EXPIRED_MESSAGE = "This code has expired. Run `mdxserve devices pair` again.";
 const INVALID_MESSAGE =
-	"This pairing code is not valid for this server. Run `mdxserve pair` on its computer.";
-const UNAUTHORIZED_MESSAGE = "This pairing has ended. Pair again at your computer: mdxserve pair";
+	"This pairing code is not valid for this server. Run `mdxserve devices pair` on its computer.";
 const TOO_MANY_MESSAGE =
 	"Too many pairings are waiting or active; end some with `mdxserve devices unpair` first";
+const TOO_MANY_OPEN_MESSAGE =
+	"This server has 32 paired devices. At its computer, unpair some: mdxserve devices unpair";
+const RATE_LIMITED_MESSAGE = "Too many pairings from this address; try again in a minute";
+const NEEDS_CODE_MESSAGE = "This server pairs with a pairing code";
+const NEEDS_NO_CODE_MESSAGE = "This server pairs without a pairing code";
+
+/** What a refused refresh says. Both start with "This pairing has ended", which the web client matches. */
+function unauthorizedMessage(mode: AuthMode): string {
+	return mode === "open"
+		? "This pairing has ended. Pair again from this device"
+		: "This pairing has ended. Pair again at your computer: mdxserve devices pair";
+}
+
+/** What a refresh with no refresh token says. */
+export function notPairedMessage(mode: AuthMode): string {
+	return mode === "open"
+		? "This browser is not paired. Pair again from this device"
+		: "This browser is not paired. Pair again at your computer: mdxserve devices pair";
+}
 /** How many pairings that left the list `pairingStatus` still remembers. */
 const RECENT_PAIRINGS_KEPT = 64;
 
@@ -117,11 +153,13 @@ function systemNow(): number {
 }
 
 /**
- * The rules of auth mode `jwt`: who a token says a caller is, pairing, refresh and the list of
+ * The rules of both auth modes, `code` and `open`: who a token says a caller is, pairing, refresh and the list of
  * paired devices. Per-process state, created once by `openAuth` in `startServer`: the key, the
  * paired-device list (saved through `PairedDeviceStore` at every change) and the listeners.
  */
 export class AuthService {
+	readonly mode: AuthMode;
+	private readonly log: (line: string) => void;
 	private key: SigningKey;
 	private pairedDevices: PairedDevice[];
 	private readonly store: PairedDeviceStore;
@@ -130,11 +168,15 @@ export class AuthService {
 	private readonly newId: () => string;
 	private readonly newCode: () => string;
 	private readonly cliCredentialHash: string | undefined;
+	private readonly rateLimit = new RateLimit(OPEN_REDEEMS_PER_WINDOW, OPEN_REDEEM_WINDOW_SECONDS);
+	private readonly refusalLogged = new Map<string, number>();
 	private readonly listeners = new Set<(pairedDeviceId: string) => void>();
 	/** Pairings that left the list, so `pairingStatus` can say how. */
 	private readonly departed = new Map<string, "expired" | "ended">();
 
 	constructor(options: AuthServiceOptions) {
+		this.mode = options.mode;
+		this.log = options.log ?? (() => {});
 		this.key = options.key;
 		this.store = options.pairedDevices;
 		this.persistKey = options.persistKey;
@@ -191,6 +233,7 @@ export class AuthService {
 
 	/** Start a pairing: a pending record (a pairing not yet redeemed) and the one-time code of its link (P10, P11). */
 	createPairing(label?: string): CreatePairingResult {
+		if (this.mode === "open") return { kind: "wrong-mode", message: NEEDS_NO_CODE_MESSAGE };
 		const now = this.now();
 		const pairedDeviceId = this.newId();
 		const code = this.newCode();
@@ -206,8 +249,9 @@ export class AuthService {
 		return { kind: "ok", pairedDeviceId, code, expiresInSeconds: PAIRING_WINDOW_SECONDS };
 	}
 
-	/** Where the pairing `pairedDeviceId` stands, for the `mdxserve pair` that started it. */
+	/** Where the pairing `pairedDeviceId` stands, for the `mdxserve devices pair` that started it. */
 	pairingStatus(pairedDeviceId: string): PairingStatus {
+		if (this.mode === "open") return { state: "wrong-mode", message: NEEDS_NO_CODE_MESSAGE };
 		this.prune();
 		const pairedDevice = this.pairedDevices.find((candidate) => candidate.id === pairedDeviceId);
 		if (pairedDevice?.state === "pending") return { state: "pending", label: pairedDevice.label };
@@ -221,16 +265,19 @@ export class AuthService {
 	}
 
 	/**
-	 * Redeem a pairing code, once, within its window (P10, P11). On success the paired device is
-	 * active and gets tokens of its own; the code is never accepted again.
+	 * Mode `code`: redeem a pairing code, once, within its window (P10, P11). Mode `open`: pair
+	 * a device that sends no code, within the per-address rate limit. On success the paired device
+	 * is active and gets tokens of its own; a code is never accepted again.
 	 */
 	async redeem(input: {
-		code: string;
+		code?: string;
 		/** The device's own name (the app), or one made from the browser's `User-Agent`. */
 		deviceName?: string;
 		from?: string;
 		transport: "cookie" | "body";
 	}): Promise<RedeemResult> {
+		if (this.mode === "open") return this.redeemOpen(input);
+		if (input.code === undefined) return { kind: "wrong-mode", message: NEEDS_CODE_MESSAGE };
 		const now = this.now();
 		const presented = hashSecret(input.code);
 		// Every code hash is compared, in constant time, so the time taken says nothing about
@@ -259,6 +306,51 @@ export class AuthService {
 		};
 	}
 
+	private async redeemOpen(input: {
+		code?: string;
+		deviceName?: string;
+		from?: string;
+		transport: "cookie" | "body";
+	}): Promise<RedeemResult> {
+		if (input.code !== undefined) return { kind: "wrong-mode", message: NEEDS_NO_CODE_MESSAGE };
+		const now = this.now();
+		const address = input.from ?? "unknown";
+		if (!this.rateLimit.take(address, now)) {
+			this.logRefusal(address, "rate-limited", now);
+			return { kind: "rate-limited", message: RATE_LIMITED_MESSAGE };
+		}
+		const added = transitions.addOpen(this.prunedList(now), {
+			id: this.newId(),
+			label: cleanLabel(input.deviceName) ?? "New device",
+			from: input.from?.slice(0, 64),
+			transport: input.transport,
+			newJti: this.newId(),
+			now,
+		});
+		if (added.kind === "too-many") {
+			this.logRefusal(address, "too-many", now);
+			return { kind: "too-many", message: TOO_MANY_OPEN_MESSAGE };
+		}
+		this.commit(added.list);
+		return {
+			kind: "ok",
+			pairedDeviceId: added.pairedDevice.id,
+			...(await this.issue(added.pairedDevice, now)),
+		};
+	}
+
+	private logRefusal(address: string, why: "rate-limited" | "too-many", now: number): void {
+		const last = this.refusalLogged.get(address);
+		if (last !== undefined && now - last < REFUSAL_LOG_SECONDS) return;
+		this.refusalLogged.delete(address);
+		this.refusalLogged.set(address, now);
+		if (this.refusalLogged.size > MAX_TRACKED_ADDRESSES) {
+			const oldest = this.refusalLogged.keys().next().value;
+			if (oldest !== undefined) this.refusalLogged.delete(oldest);
+		}
+		this.log(`mdxserve: refused a pairing from ${address} (${why})`);
+	}
+
 	/**
 	 * New tokens for the holder of a paired device's refresh token (R1): a new auth token and a new
 	 * 30 day refresh token, which replaces the one presented (R5).
@@ -267,7 +359,7 @@ export class AuthService {
 		const now = this.now();
 		const verified = await verify(this.key, refreshToken, now);
 		if (verified.kind !== "ok" || verified.claims.use !== "r") {
-			return { kind: "unauthorized", message: UNAUTHORIZED_MESSAGE };
+			return { kind: "unauthorized", message: unauthorizedMessage(this.mode) };
 		}
 		const { sid, jti } = verified.claims;
 		const transition = transitions.refresh(this.prunedList(now), {
@@ -279,10 +371,10 @@ export class AuthService {
 		if (transition.kind === "reused") {
 			this.commit(transition.list);
 			this.notifyEnded([sid]);
-			return { kind: "unauthorized", message: UNAUTHORIZED_MESSAGE };
+			return { kind: "unauthorized", message: unauthorizedMessage(this.mode) };
 		}
 		if (transition.kind === "unauthorized") {
-			return { kind: "unauthorized", message: UNAUTHORIZED_MESSAGE };
+			return { kind: "unauthorized", message: unauthorizedMessage(this.mode) };
 		}
 		this.commit(transition.list);
 		return { kind: "ok", ...(await this.issue(transition.pairedDevice, now)) };
@@ -326,8 +418,8 @@ export class AuthService {
 		const persisted = await this.persistKey(next);
 		if (persisted.kind !== "ok") return persisted;
 		const ended = this.pairedDevices.map((pairedDevice) => pairedDevice.id);
+		this.store.remove(this.key.kid);
 		this.key = next;
-		this.store.removeAll();
 		this.pairedDevices = [];
 		this.notifyEnded(ended);
 		return { kind: "ok", keyId: next.kid };

@@ -13,6 +13,7 @@ describe("initial metadata HTML", () => {
 			shellTemplate(),
 			{ kind: "doc", path: "/docs/a.md", rootName: "docs", rootDir: "/docs" },
 			{
+				auth: "open",
 				permissions: "restricted",
 				metadata: {
 					title: "A <title>",
