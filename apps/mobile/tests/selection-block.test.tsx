@@ -284,6 +284,28 @@ describe("selectable text's events", () => {
 		});
 	});
 
+	it("ignores the native text's height from before the block's width changed", async () => {
+		await draw(document());
+		const block = screen.getAllByTestId("selectable-block")[1];
+		const twin = screen.getByText("bold words", { includeHiddenElements: true }).parent;
+		await act(async () => {
+			twin?.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 84 } } });
+		});
+		await act(async () =>
+			viewWith("The reader").props.onTextSize({ nativeEvent: { width: 300, height: 84 } }),
+		);
+		// The block gets wider, so its text takes fewer lines: the height reported at the old
+		// width must not hold the block at its old height.
+		await act(async () => {
+			twin?.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 600, height: 28 } } });
+		});
+		expect(StyleSheet.flatten(block.props.style).minHeight).toBeUndefined();
+		await act(async () =>
+			viewWith("The reader").props.onTextSize({ nativeEvent: { width: 600, height: 56 } }),
+		);
+		expect(StyleSheet.flatten(block.props.style)).toMatchObject({ minHeight: 56 });
+	});
+
 	it("draws every block with Text where the module is absent, as in Expo Go", async () => {
 		await draw(document(), { selectable: null });
 		expect(views()).toHaveLength(0);
