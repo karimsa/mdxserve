@@ -38,7 +38,7 @@ const removeRootsResultSchema = z.object({
 });
 
 const listRoots = procedure(
-	"Returns every currently mounted root, in mount order, with its display name and the git branch its folder is on, if any. Used by `mdxserve roots list` and the clients' root lists.",
+	"Returns every root, in the order they were added, with its display name and the git branch its folder is on, if any. Used by `mdxserve roots list` and the clients' root lists.",
 )
 	.output(listRootsResultSchema)
 	.query(async ({ ctx }) => {
@@ -46,7 +46,7 @@ const listRoots = procedure(
 	});
 
 const addRoots = procedure(
-	"Mounts one or more absolute directories onto the live server, applying the change immediately (the file watcher and the live update socket). Same-machine callers only. Used by the CLI's `roots add` command.",
+	"Adds one or more absolute folders as roots of the live server, applying the change immediately (the file watcher and the live update socket). Same-machine callers only. Used by the CLI's `roots add` command.",
 )
 	.use(requireLoopback)
 	.input(addRootsInput)
@@ -74,7 +74,7 @@ const addRoots = procedure(
 	});
 
 const removeRoots = procedure(
-	"Unmounts one or more currently-served directories from the live server, applying the change immediately. Same-machine callers only. Used by the CLI's `roots remove` command.",
+	"Removes one or more roots from the live server, applying the change immediately. Same-machine callers only. Used by the CLI's `roots remove` command.",
 )
 	.use(requireLoopback)
 	.input(removeRootsInput)

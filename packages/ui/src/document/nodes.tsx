@@ -448,7 +448,7 @@ function ComponentView({ node }: { node: ComponentNode }) {
 	if (!Component) {
 		// `Tabs` in inline position has no tabs to show; keep what it wraps.
 		if (node.name === "Tabs" || node.name === "Tab") return <NodeList nodes={node.children} />;
-		return <PlaceholderView what={`component <${node.name}>`} />;
+		return <PlaceholderView what={`builtin <${node.name}>`} />;
 	}
 	const props: Record<string, unknown> = { ...node.props };
 	if (STATEFUL.has(node.name) && node.id !== null) props.id = node.id;

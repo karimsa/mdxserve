@@ -44,7 +44,7 @@ export function formatValidationResult(result: ValidationResult): string {
 
 export function formatSearchResults(query: string, results: SearchResult[]): string {
 	return results.length === 0
-		? `No docs match "${query}".`
+		? `No documents match "${query}".`
 		: results.map((result) => `${result.path} — ${result.title}\n    ${result.excerpt}`).join("\n");
 }
 
@@ -52,7 +52,9 @@ export function formatListing(roots: ListingRoot[], dirAbs: string | null): stri
 	return roots
 		.map((rootEntry) => {
 			const body =
-				rootEntry.nodes.length === 0 ? "  (no docs)" : indentNodes(rootEntry.nodes, 1).join("\n");
+				rootEntry.nodes.length === 0
+					? "  (no documents)"
+					: indentNodes(rootEntry.nodes, 1).join("\n");
 			return `${rootEntry.name} (${dirAbs ?? rootEntry.dir})\n${body}`;
 		})
 		.join("\n\n");

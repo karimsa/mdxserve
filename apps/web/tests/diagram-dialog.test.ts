@@ -331,5 +331,7 @@ it("never invokes an agent for rough text while disabled", async () => {
 	await enter("add more orders");
 	await settle();
 	expect(rpc.convert).not.toHaveBeenCalled();
-	expect(document.querySelector('[role="alert"]')?.textContent).toContain("enable an agent");
+	expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+		"enable the diagram agent",
+	);
 });

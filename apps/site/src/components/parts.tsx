@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "../router";
 
 export const GITHUB_URL = "https://github.com/karimsa/mdxserve";
+export const APP_STORE_URL = "https://apps.apple.com/ca/app/mdxserve/id6840524669";
 export const NPM_URL = "https://www.npmjs.com/package/@karimsa/mdxserve";
 export const INSTALL_COMMAND = "npm install -g @karimsa/mdxserve";
 

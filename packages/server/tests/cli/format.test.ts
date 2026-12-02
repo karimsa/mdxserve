@@ -63,7 +63,7 @@ describe("formatters", () => {
 	});
 
 	it("formatSearchResults handles zero and some hits", () => {
-		expect(formatSearchResults("x", [])).toBe('No docs match "x".');
+		expect(formatSearchResults("x", [])).toBe('No documents match "x".');
 		const text = formatSearchResults("x", [
 			{
 				path: "/a.md",
@@ -93,7 +93,7 @@ describe("formatters", () => {
 			] as never,
 			null,
 		);
-		expect(text).toBe("docs (/docs)\n  sub/\n  a.md\n\nempty (/empty)\n  (no docs)");
+		expect(text).toBe("docs (/docs)\n  sub/\n  a.md\n\nempty (/empty)\n  (no documents)");
 		expect(formatListing([{ name: "docs", dir: "/docs", nodes: [] }], "/x")).toContain("docs (/x)");
 	});
 });

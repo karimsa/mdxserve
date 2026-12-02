@@ -61,7 +61,7 @@ function throwFailure(failure: ThreadFailure): never {
 		case "thread-full":
 			throw new TRPCError({
 				code: "PAYLOAD_TOO_LARGE",
-				message: "This thread has reached its 100-message limit",
+				message: "This thread has reached its 100-comment limit",
 			});
 		case "message-not-found":
 			throw new TRPCError({ code: "NOT_FOUND", message: "Comment not found" });
@@ -70,12 +70,12 @@ function throwFailure(failure: ThreadFailure): never {
 		case "invalid-frontmatter":
 			throw new TRPCError({
 				code: "UNPROCESSABLE_CONTENT",
-				message: `The doc's frontmatter is not valid: ${failure.message}`,
+				message: `The document's frontmatter is not valid: ${failure.message}`,
 			});
 		case "too-large":
 			throw new TRPCError({
 				code: "PAYLOAD_TOO_LARGE",
-				message: "The doc's frontmatter would exceed 64 KiB",
+				message: "The document's frontmatter would exceed 64 KiB",
 			});
 		case "invalid-input":
 			throw new TRPCError({ code: "BAD_REQUEST", message: failure.message });
@@ -89,7 +89,7 @@ function throwFailure(failure: ThreadFailure): never {
 }
 
 const getDocComments = procedure(
-	"Returns the comment threads stored in a doc's frontmatter, plus warnings for malformed entries that were skipped. Readable on restricted servers. Used by the comments panel and highlights.",
+	"Returns the comment threads stored in a document's frontmatter, plus warnings for malformed entries that were skipped. Readable on restricted servers. Used by the comments panel and highlights.",
 )
 	.input(getDocCommentsInput)
 	.output(getDocCommentsResultSchema)
@@ -103,7 +103,7 @@ const getDocComments = procedure(
 	});
 
 const addCommentThread = procedure(
-	"Starts a comment thread on a piece of rendered text, or with `anchor.cell` on a table cell or column header, by writing it, with its first human message, into the doc's frontmatter. Returns the doc's full thread list. Used by the comment composer.",
+	"Starts a comment thread on a piece of rendered text, or with `anchor.cell` on a table cell or column header, by writing it, with its first human comment, into the document's frontmatter. Returns the document's full thread list. Used by the comment composer.",
 )
 	.input(addCommentThreadInput)
 	.output(addCommentThreadResultSchema)
@@ -114,7 +114,7 @@ const addCommentThread = procedure(
 	});
 
 const addCommentReply = procedure(
-	"Appends a human reply to an existing comment thread in the doc's frontmatter. Returns the doc's full thread list. With `upgrade`, a thread anchored by text gets the table cell anchor its client found it on, in the same write; a thread that has a cell anchor keeps it. Used by a thread's reply box.",
+	"Appends a human reply to an existing comment thread in the document's frontmatter. Returns the document's full thread list. With `upgrade`, a thread anchored by text gets the table cell anchor its client found it on, in the same write; a thread that has a cell anchor keeps it. Used by a thread's reply box.",
 )
 	.input(addCommentReplyInput)
 	.output(commentThreadsResultSchema)
@@ -125,7 +125,7 @@ const addCommentReply = procedure(
 	});
 
 const editComment = procedure(
-	"Changes the text of a human-written comment message (agent messages are refused with FORBIDDEN). Returns the doc's full thread list. With `upgrade`, a thread anchored by text gets the table cell anchor its client found it on, in the same write; a thread that has a cell anchor keeps it. Used by a message's Edit action.",
+	"Changes the text of a human-written comment (agent comments are refused with FORBIDDEN). Returns the document's full thread list. With `upgrade`, a thread anchored by text gets the table cell anchor its client found it on, in the same write; a thread that has a cell anchor keeps it. Used by a comment's Edit action.",
 )
 	.input(editCommentInput)
 	.output(commentThreadsResultSchema)
@@ -136,7 +136,7 @@ const editComment = procedure(
 	});
 
 const setCommentThreadResolved = procedure(
-	"Marks a whole comment thread resolved or reopens it. Returns the doc's full thread list. With `upgrade`, a thread anchored by text gets the table cell anchor its client found it on, in the same write; a thread that has a cell anchor keeps it. Used by a thread's Resolve and Reopen buttons.",
+	"Marks a whole comment thread resolved or reopens it. Returns the document's full thread list. With `upgrade`, a thread anchored by text gets the table cell anchor its client found it on, in the same write; a thread that has a cell anchor keeps it. Used by a thread's Resolve and Reopen buttons.",
 )
 	.input(setCommentThreadResolvedInput)
 	.output(commentThreadsResultSchema)

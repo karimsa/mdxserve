@@ -138,7 +138,7 @@ it("does not promote a network bind to full permissions with the dangerous flag 
 	});
 });
 
-it("rejects an invalid permissions mode before taking the lock", async () => {
+it("rejects an invalid permission mode before taking the lock", async () => {
 	const outcome = await startServer({
 		roots: [],
 		port: 0,
@@ -147,7 +147,7 @@ it("rejects an invalid permissions mode before taking the lock", async () => {
 	});
 	expect(outcome).toEqual({
 		kind: "error",
-		message: expect.stringContaining("invalid permissions mode"),
+		message: expect.stringContaining("invalid permission mode"),
 	});
 	const lock = new ServerLock(defaultLockPath());
 	try {

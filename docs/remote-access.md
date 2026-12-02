@@ -131,7 +131,7 @@ What anyone on the tailnet gets:
   `tailscale serve` connects from.
 - Reading and editing, with full permissions, for each device you pair; with `--auth none`,
   every device on the tailnet can edit.
-- Not the same-machine privileges: a request with a tailnet `Host` cannot mount or unmount
+- Not the same-machine privileges: a request with a tailnet `Host` cannot add or remove
   roots.
 
 ### Found on the local network
@@ -161,7 +161,7 @@ What anyone on the network can read from the advert:
 | The `tailscale serve` address, which names the machine and the tailnet                                                              | `https://my-laptop.tail1234.ts.net:4040`  |
 | With `--host`, the LAN address                                                                                                      | `http://mdxserve-7f0c2c1e.local:4040`     |
 
-It carries no root name or path, no version and no permissions mode. The server id is not a
+It carries no root name or path, no version and no permission mode. The server id is not a
 secret and authorises nothing: the app uses it to check that an address reaches the server it
 was told about. Anyone who can reach a full server can still read and edit it, advertised or
 not.
@@ -187,7 +187,7 @@ address reaches a server with full permissions. Turn it off with
 ### On a trusted network
 
 Listening on a network address serves plain HTTP: anyone on that network path can read
-everything sent and change it on the way, a man-in-the-middle attack. LAN mode is not
+everything sent and change it on the way, a man-in-the-middle attack. serving on the network this way is not
 recommended; use [`tailscale serve`](#through-tailscale-serve), which serves over HTTPS, and
 open the `https://` address it gives. Startup prints a warning whenever the server listens on a
 network address.
@@ -206,7 +206,7 @@ Full network access exposes **all configured roots**, including roots saved duri
 earlier local sessions and roots added through later config edits. The following
 caller restrictions still apply in full mode.
 
-Network clients can read and search the served roots. Two things are held back for callers that are not on the same machine:
+Network clients can read and search the roots. Two things are held back for callers that are not on the same machine:
 
 | Capability                                                 | Loopback caller | Remote caller                                                          |
 | ---------------------------------------------------------- | --------------- | ---------------------------------------------------------------------- |
@@ -217,7 +217,7 @@ The `Origin` check means a page on another site cannot drive the write endpoints
 the server is bound to `0.0.0.0`. The section editor and the Trash action are mutations too,
 so they follow the same rule.
 
-A remote caller of a full server can read any file in a mounted root through `getAsset`
+A remote caller of a full server can read any file in a root through `getAsset`
 (`/__mdxserve/getAsset?path=<absolute path>`), the endpoint images load from, except
 documents, anything under `.git`, `.env` files and `.pem`/`.crt` keys. A restricted server
 also refuses hidden and `node_modules` paths. Use full permissions on a network interface

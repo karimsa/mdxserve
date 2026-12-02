@@ -106,7 +106,7 @@ export function useMoveToTrash(server: SavedServer, dir: string): MoveToTrash {
 			// The sample has no system Trash: a deleted document comes back with Reset.
 			const sample = isSampleServer(server);
 			Alert.alert(
-				`Delete “${label}”?`,
+				sample ? `Delete “${label}”?` : `Move “${label}” to the Trash?`,
 				sample
 					? "It is removed from the sample server. Reset the sample server to bring it back."
 					: `It’ll be moved to the system Trash on ${displayName(server)} — this can be undone from there.`,

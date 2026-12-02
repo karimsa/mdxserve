@@ -81,7 +81,7 @@ export const builtinCatalog: readonly BuiltinDescription[] = [
 		name: "FileTree",
 		description: "A collapsible file/folder tree, for showing a project layout.",
 		whenToUse:
-			"Use to show the shape of a directory a reader needs to navigate, e.g. 'here's what the generated project looks like'. Pass `nodes` as a plain JSON array of `{ name, path?, children?, open? }`; set `activePath` to highlight one row. Requires an `id` that is unique in the document; reader state for the block is kept under it.",
+			"Use to show the shape of a directory the person reading needs to navigate, e.g. 'here's what the generated project looks like'. Pass `nodes` as a plain JSON array of `{ name, path?, children?, open? }`; set `activePath` to highlight one row. Requires an `id` that is unique in the document; reader state for the block is kept under it.",
 	},
 	{
 		name: "Chart",

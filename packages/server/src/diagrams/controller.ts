@@ -83,7 +83,7 @@ export const diagramsController = {
 			};
 		}),
 	setDiagramPreferences: procedure(
-		"Set the default agent or disable diagram conversion, cancelling in-flight work.",
+		"Set the default diagram agent or disable diagram conversion, cancelling in-flight work.",
 	)
 		.use(requireLoopback)
 		.input(z.object({ agent: diagramAgentSettingSchema, models: diagramModelsSchema.optional() }))
@@ -99,7 +99,7 @@ export const diagramsController = {
 			};
 		}),
 	probeDiagramAgents: procedure(
-		"Explicitly recheck installed local agents and authentication without model calls.",
+		"Explicitly recheck installed diagram agents and authentication without model calls.",
 	)
 		.use(requireLoopback)
 		.input(z.object({}))
@@ -118,7 +118,7 @@ export const diagramsController = {
 			})),
 		),
 	convertDiagram: procedure(
-		"Convert diagram text or a dialog-owned uploaded image with a non-interactive local agent.",
+		"Convert diagram text or a dialog-owned uploaded image with a non-interactive local diagram agent.",
 	)
 		.use(requireLoopback)
 		.input(convertDiagramInput)

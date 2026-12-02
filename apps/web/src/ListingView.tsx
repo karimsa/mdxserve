@@ -269,7 +269,7 @@ function SelectMenu({
 							}
 							className={menuItemClass(fileEntries.length > 0)}
 						>
-							<span>All files</span>
+							<span>All docs</span>
 							<span className="font-mono text-[length:var(--size-xs)] text-text-subtle tabular-nums">
 								{fileEntries.length}
 							</span>
@@ -456,7 +456,7 @@ export function ListingView({
 				pushToast({
 					tone: "ok",
 					icon: "trash-2",
-					text: `Moved ${data.deleted.length} ${data.deleted.length === 1 ? "file" : "files"} to Trash`,
+					text: `Moved ${data.deleted.length} ${data.deleted.length === 1 ? "document" : "documents"} to Trash`,
 				});
 			} else {
 				// Keep only the failures selected so the user can see and retry them.
@@ -470,7 +470,7 @@ export function ListingView({
 				console.error(data.failed);
 				pushToast({
 					tone: "danger",
-					text: `Couldn't delete ${data.failed.length} of ${byPath.size} files`,
+					text: `Couldn't move ${data.failed.length} of ${byPath.size} documents to Trash`,
 				});
 			}
 		} catch {
@@ -535,7 +535,7 @@ export function ListingView({
 									icon="trash-2"
 									onClick={() => setConfirmOpen(true)}
 								>
-									Delete…
+									Move to Trash…
 								</Button>
 							</>
 						) : null}

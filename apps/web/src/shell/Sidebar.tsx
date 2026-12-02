@@ -70,7 +70,7 @@ function SidebarBody({
 			) : null}
 			<div className="mt-4 flex items-center gap-2 border-t border-border-subtle px-2 pt-3 text-[13px] leading-normal font-medium text-text-subtle">
 				<span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal-400" />
-				Watching {docCount} {docCount === 1 ? "file" : "files"}
+				Watching {docCount} {docCount === 1 ? "doc" : "docs"}
 			</div>
 		</>
 	);
@@ -102,7 +102,7 @@ export function Sidebar({
 			<BottomSheet
 				open={mobileOpen}
 				onClose={onCloseMobile}
-				label="Files"
+				label="Docs"
 				scrim
 				// Rows are plain links handled by the router, and tapping the already
 				// active doc never changes the route, so close on any link tap here.

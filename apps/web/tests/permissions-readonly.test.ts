@@ -87,7 +87,7 @@ it("keeps restricted listing navigation and sort while removing selection and de
 		expect(mounted.host.textContent).toContain("Sort by");
 		expect(mounted.host.querySelector('input[type="checkbox"]')).toBeNull();
 		expect(mounted.host.textContent).not.toContain("Select");
-		expect(mounted.host.textContent).not.toContain("Delete");
+		expect(mounted.host.textContent).not.toContain("Move to Trash");
 	} finally {
 		await mounted.cleanup();
 	}

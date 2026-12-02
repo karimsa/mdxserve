@@ -4,7 +4,7 @@ The [README](../README.md) gets you serving a folder. This page is what sits und
 the single server is found and shared, what the rules for roots and URLs are, and the full
 story on the agent CLI and the cache. Two topics have pages of their own:
 
-- [The mdxserve document format](./document-spec.md): the document rules, ids and anchors,
+- [The mdxserve document format](./document-spec.md): the document rules, node ids,
   document metadata, comments and what `mdxserve validate` checks
 - [Using mdxserve remotely](./remote-access.md): pairing, the names the server answers,
   `tailscale serve`, discovery on the local network and plain HTTP on a trusted network
@@ -12,7 +12,7 @@ story on the agent CLI and the cache. Two topics have pages of their own:
 ## One server per user
 
 Only one `mdxserve serve` runs per user at a time. On start it takes a pid lockfile at
-`~/.mdxserve/server.lock` and writes its record — pid, port, host, and the roots it serves —
+`~/.mdxserve/server.lock` and writes its record — pid, port, host, and its roots —
 to `~/.mdxserve/servers.db`, a SQLite database opened through `better-sqlite3`. Its locks
 are OS file locks, so a process that is killed while using the database never leaves it
 locked. Every other command finds the server through that record:
@@ -25,21 +25,21 @@ locked. Every other command finds the server through that record:
 | `mdxserve search \| docs`              | Yes; exit 1 when nothing is running   |
 | `mdxserve components …`                | No — reads the built registry         |
 
-A second `serve` exits with an error naming the running instance's URL and pointing you at
+A second `serve` exits with an error naming the running server's URL and pointing you at
 `roots add` or `status`. A stale lock left by a crashed process is detected by pid and taken
 over automatically; a stale row in `servers.db` is pruned the same way.
 
 Roots persist in `~/.mdxserve/config.json` (or `$MDXSERVE_HOME/config.json`).
-The `roots` array contains directory paths; `~` expands to your home and relative paths
+The `roots` array contains folder paths; `~` expands to your home and relative paths
 resolve against the config directory. `serve` restores this list and adds any `-w` paths.
 Root commands update the file. You can edit it yourself while the server is running or
 stopped; a running server reloads valid changes automatically. Set `roots` to `[]` to
-unmount everything. Invalid edits or a deleted config keep the last working roots active
+remove every root. Invalid edits or a deleted config keep the last working roots active
 and log an error; correcting the file resumes reloading. Invalid startup configuration
 prevents startup.
 
 Set `MDXSERVE_HOME` to move the lock and database somewhere else — useful for running a
-throwaway instance side by side with your real one, since each home has its own server.
+throwaway server side by side with your real one, since each home has its own server.
 
 ### Server identity
 
@@ -47,7 +47,7 @@ The first time a server starts it writes a random `serverId` (a UUID) to `config
 keeps it from then on, so a client can tell one server from another however it reaches it:
 through `localhost`, a LAN address or a tailnet name. Its name is the computer's hostname
 without `.local`, or what you pass with `serve --name <name>` (at most 63 bytes). The id, the
-name, the version, the permissions mode and the `tailscale serve` addresses are what
+name, the version, the permission mode and the `tailscale serve` addresses are what
 `getServerInfo` answers; it never names a root. Removing `serverId` makes the server
 a new one to every client that knew it. Each `MDXSERVE_HOME` has its own id.
 
@@ -56,12 +56,12 @@ a new one to every client that knew it. Each `MDXSERVE_HOME` has its own id.
 A path given to `-w` or `roots add` is resolved against the current directory (`~` expands),
 then checked by the server. It refuses a path that:
 
-- does not exist, or is not a directory
+- does not exist, or is not a folder
 - is `/`
-- is already served, or is nested inside (or contains) a served root
+- is already a root, or is nested inside (or contains) a root
 
 URLs mirror the absolute filesystem path: `~/notes/foo.md` is served at
-`/Users/you/notes/foo.md`. Anything outside a served root is a 404. The CLI verbs and the
+`/Users/you/notes/foo.md`. Anything outside every root is a 404. The CLI verbs and the
 HTTP API use the same absolute-path form.
 
 What `/` shows depends on how many roots there are:
@@ -70,7 +70,7 @@ What `/` shows depends on how many roots there are:
 | ----- | -------------------------------------------------------------------------------- |
 | 0     | An empty state pointing at `mdxserve roots add`; updates live as roots are added |
 | 1     | Redirects straight to that folder's listing                                      |
-| 2+    | A list of the served roots                                                       |
+| 2+    | A list of the roots                                                              |
 
 Folders always show a listing. `.md` / `.mdx` files render as documents. Everything else in a
 folder is listed too, muted and unclickable, so you can see what is there.
@@ -78,26 +78,26 @@ folder is listed too, muted and unclickable, so you can see what is there.
 ## The agent CLI
 
 Every verb below is a thin client of the running server's HTTP API (except where noted), and
-each takes `--json` for scripting. Paths are absolute, in the same form as the site's URLs.
+each takes `--json` for scripting. Paths are absolute, in the same form as the reader's URLs.
 
 ### Verbs
 
-| Verb                                   | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mdxserve validate <paths...>`         | Parses each `.md`/`.mdx` file with the same parser that builds the document tree a reader gets, and reports syntax errors (per `#`/`##` section), every break of the [document rules](./document-spec.md#document-rules), unknown props, prop values of the wrong type, the [`id` rules](./document-spec.md#ids-and-anchors), mermaid chart fences (`pie`/`xychart-beta`/`quadrantChart`/`sankey-beta` — use `<Chart>` instead), and comment threads in the frontmatter (malformed entries and anchors that no longer match, as warnings). Exits 1 on any error |
-| `mdxserve document <file>`             | Parses one file into the JSON document tree a client receives from `getDocument`, with no server. `--json` prints the tree; without it, the table of contents with each entry's anchor                                                                                                                                                                                                                                                                                                                                                                          |
-| `mdxserve search <query>`              | The `⌘K` search: one `<path> — <title>` line per match, with an excerpt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `mdxserve docs [dir] [--depth n]`      | The doc tree of every served root, or of one directory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `mdxserve roots list \| add \| remove` | Every served root; serves or stops serving absolute directories on the running server                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `mdxserve components search [q]`       | Lists the builtin components, filtered by name, description, or prop name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `mdxserve components show <name>`      | Props table (types, defaults) and when to use a builtin                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Verb                                   | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mdxserve validate <paths...>`         | Parses each `.md`/`.mdx` file with the same parser that builds the document tree a reader gets, and reports syntax errors (per `#`/`##` section), every break of the [document rules](./document-spec.md#document-rules), unknown props, prop values of the wrong type, the [`id` rules](./document-spec.md#node-ids), mermaid chart fences (`pie`/`xychart-beta`/`quadrantChart`/`sankey-beta` — use `<Chart>` instead), and comment threads in the frontmatter (malformed entries and anchors that no longer match, as warnings). Exits 1 on any error |
+| `mdxserve document <file>`             | Parses one file into the JSON document tree a client receives from `getDocument`, with no server. `--json` prints the tree; without it, the table of contents with each entry's node id                                                                                                                                                                                                                                                                                                                                                                  |
+| `mdxserve search <query>`              | The `⌘K` search: one `<path> — <title>` line per match, with an excerpt                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `mdxserve docs [dir] [--depth n]`      | The listing of every root, or of one folder                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `mdxserve roots list \| add \| remove` | Every root; adds or removes roots (absolute folders) on the running server                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `mdxserve components search [q]`       | Lists the builtin components, filtered by name, description, or prop name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `mdxserve components show <name>`      | Props table (types, defaults) and when to use a builtin                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### What happens with no server, or no roots
 
-| State                    | `search`, `docs`                                                                                            | `validate`                                           |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| No server running        | "No mdxserve server is running; start one with `mdxserve serve -w <dir>`", exit 1                           | Validates the file directly; the checks are the same |
-| Server running, no roots | "The mdxserve server is running but serves no folders yet; add one with `mdxserve roots add <dir>`", exit 1 | Absolute path works fully                            |
+| State                    | `search`, `docs`                                                                                          | `validate`                                           |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| No server running        | "No mdxserve server is running; start one with `mdxserve serve -w <dir>`", exit 1                         | Validates the file directly; the checks are the same |
+| Server running, no roots | "The mdxserve server is running but serves no roots yet; add one with `mdxserve roots add <dir>`", exit 1 | Absolute path works fully                            |
 
 ## The agent skill
 

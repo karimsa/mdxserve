@@ -264,7 +264,7 @@ export default function MdSectionEditor({
 		} catch (error) {
 			const code = isTRPCClientError(error) ? error.data?.code : undefined;
 			if (code === "CONFLICT") {
-				pushToast({ tone: "warn", text: "File changed on disk — reopen the section" });
+				pushToast({ tone: "warn", text: "Document changed on disk — reopen the section" });
 			} else if (code === "UNPROCESSABLE_CONTENT") {
 				console.error(error);
 				pushToast({ tone: "danger", text: "Couldn't save — the markdown doesn't compile" });

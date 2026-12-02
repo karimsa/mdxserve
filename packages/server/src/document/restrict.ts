@@ -403,7 +403,7 @@ export function restrictTree(tree: Root, options: RestrictOptions): void {
 	): void {
 		report({
 			code: "invalid-href",
-			message: `The link target \`${snippet(href)}\` uses an unsupported scheme, so ${outcome}. Use http, https, mailto, a relative path or an anchor.`,
+			message: `The link target \`${snippet(href)}\` uses an unsupported scheme, so ${outcome}. Use http, https, mailto, a relative path or a "#" link to a node id.`,
 			...at(position),
 		});
 	}

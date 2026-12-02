@@ -13,7 +13,7 @@ export const moveDocsToTrashResultSchema = z.object({
 });
 
 const moveDocsToTrash = procedure(
-	"Moves the given doc files (never directories) to the OS Trash, so they are recoverable. Used by the folder view's multi-select Trash action; returns which paths were trashed and which failed, with a reason each.",
+	"Moves the given documents (never folders) to the OS Trash, so they are recoverable. Used by the folder view's multi-select Trash action; returns which paths were trashed and which failed, with a reason each.",
 )
 	.input(moveDocsToTrashInput)
 	.output(moveDocsToTrashResultSchema)

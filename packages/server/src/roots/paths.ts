@@ -87,12 +87,11 @@ export async function resolveDocPath(
 				// not in this root
 			}
 		}
-		if (candidates.length === 0)
-			return { ok: false, error: `${input} not found in any served directory` };
+		if (candidates.length === 0) return { ok: false, error: `${input} not found in any root` };
 		if (candidates.length > 1) {
 			return {
 				ok: false,
-				error: `${input} exists in more than one served directory; use an absolute path: ${candidates.map((candidate) => candidate.abs).join(", ")}`,
+				error: `${input} exists in more than one root; use an absolute path: ${candidates.map((candidate) => candidate.abs).join(", ")}`,
 			};
 		}
 		hit = candidates[0];

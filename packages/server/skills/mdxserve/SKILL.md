@@ -6,7 +6,7 @@ allowed-tools: Bash, Read, Grep, Glob
 
 # Writing Markdown for mdxserve
 
-mdxserve serves a folder of `.md` / `.mdx` files as a browsable site: a file listing,
+mdxserve serves a folder of `.md` / `.mdx` files as documents in a reader: a listing,
 rendered documents with syntax highlighting, mermaid diagrams, and a small library of builtin
 components. `.md` and `.mdx` are treated identically, so the builtin
 components work in either.
@@ -58,7 +58,7 @@ A document is content, not code. mdxserve does not run anything a document write
   `em`, `strong`, `small`, `br`, `span`, `details`, `summary`, `table` (with `thead`, `tbody`,
   `tr`, `th` and `td` inside it), `a`, `img` and `p`. A `<p>` is read as a Markdown paragraph,
   and its attributes (`align="center"`) are ignored. Prefer Markdown syntax over any of them.
-- Links use http, https, mailto, a relative path or an `#anchor`.
+- Links use http, https, mailto, a relative path or a `#node-id` link.
 
 `mdxserve validate` reports each break as an error, and the document renders without it.
 
@@ -159,9 +159,9 @@ parsed as Markdown.
 `Tabs`, `DataTable`, `Diff`, `FileTree`, `Chart`, `Screenshot` and `<details>` keep the person's
 state, so each needs an `id`: short, descriptive, unique in the document, starting with a
 letter and using only letters, digits, `-` and `_` (`id="install-tabs"`). It must not equal a
-heading's anchor (the heading's slug, so not `id="install"` next to `## Install`). Keep the
-`id` when you edit the block. Give sibling headings distinct text: two `## Steps` under the
-same parent are an error. Ids are also URL anchors: link to a heading as `#install` and to a
+heading's node id (the heading's slug, so not `id="install"` next to `## Install`). Keep the
+`id` when you edit the component. Give sibling headings distinct text: two `## Steps` under the
+same parent are an error. Ids are also what a link addresses: link to a heading as `#install` and to a
 tab as `#install-tabs>macos`, which opens that tab. `mdxserve document <file>` prints the table
 of contents with the id of every entry.
 
@@ -246,13 +246,13 @@ flow, never a chart). Skip components in plans unless the user views plans only 
 
 ## Comments
 
-Comments belong to the person. They open the doc in mdxserve, highlight text, and leave
+Comments belong to the person. They open the document in mdxserve, highlight text, and leave
 a threaded comment on it; then they ask you to deal with the comments. Threads are stored in
-the doc's own leading YAML frontmatter under `comments`, not in the body.
+the document's own leading YAML frontmatter under `comments`, not in the body.
 
 ### When the user asks you to look at the comments
 
-"Look at my comments", "address the feedback on the doc", "I left notes in mdxserve" all mean
+"Look at my comments", "address the feedback on the document", "I left notes in mdxserve" all mean
 this:
 
 1. **Read the whole file, frontmatter included.** The threads are in the `comments` list at
@@ -262,21 +262,21 @@ this:
    resolved ones.
 3. **Find what each one is about.** `anchor.heading` is the section, `anchor.block` is the
    paragraph or list item, `anchor.quote` is the exact words the person highlighted. The last
-   `human` message in `messages` is what to act on.
+   `human` comment in `messages` is what to act on.
 4. **Do what it asks.** Edit the body for a change request. For a question, answer it in the
-   thread and leave the body alone unless the answer belongs in the doc.
-5. **Reply in the thread** with one short message saying what you changed or the answer.
+   thread and leave the body alone unless the answer belongs in the document.
+5. **Reply in the thread** with one short comment saying what you changed or the answer.
    Append it to that thread's `messages` with `author: agent`.
-6. **Repair the anchor** if your edit changed or moved the commented text (see below).
+6. **Repair the comment anchor** if your edit changed or moved the commented text (see below).
 7. **Leave `resolved` alone.** The person resolves a thread when they are satisfied. Set
    `resolved: true` only when told to.
 8. Run `mdxserve validate <absolute path>` and fix every comment warning it reports.
 
 ### Do not start threads on your own
 
-When you write or edit a doc, put content in the body and raise questions in the chat. Start a
-thread only when the user explicitly asks you to review a doc by leaving comments on it. Never
-remove or rewrite a `human` message.
+When you write or edit a document, put content in the body and raise questions in the chat. Start a
+thread only when the user explicitly asks you to review a document by leaving comments on it. Never
+remove or rewrite a `human` comment.
 
 ### Format
 
@@ -304,17 +304,17 @@ comments:
 
 - **A reply** is a new entry at the end of `messages`: `author: agent`, a `body` of 1 to 4000
   characters, and an `id` unique in that thread (`m2`, `m3`, …; letters, digits, `_` and `-`,
-  up to 64). `createdAt` is optional ISO 8601 UTC. A thread holds up to 100 messages.
+  up to 64). `createdAt` is optional ISO 8601 UTC. A thread holds up to 100 comments.
 - **A new thread** (review requests only) is a new entry at the end of `comments` with a
-  unique `id`, an `anchor`, and one message.
-- **Anchor values are rendered text, not Markdown source**: no `**`, backticks, link syntax or
+  unique `id`, an `anchor`, and one comment.
+- **Comment anchor values are rendered text, not Markdown source**: no `**`, backticks, link syntax or
   list markers, and whitespace runs collapsed to one space. `heading` is the plain text of the
   nearest heading above the block (the block itself when it is a heading), or `null` before the
   first heading. `block` is the plain text of the paragraph, list item, table cell or other
   block, and only its last 500 characters when longer. `quote` is the exact visible words
   inside that block, at most 500 characters.
-- **Repairing an anchor**: set `heading`, `block` and `quote` to the text as it reads now. If
-  the commented words are gone, anchor to the sentence that replaced them. A thread whose
+- **Repairing a comment anchor**: set `heading`, `block` and `quote` to the text as it reads now. If
+  the commented words are gone, anchor the thread to the sentence that replaced them. A thread whose
   block no longer matches shows on its section heading; one whose heading is gone shows as
   detached.
 - **A thread on a table cell** has `anchor.cell` beside the three text keys, and `block` and
@@ -338,8 +338,8 @@ comments:
   A row's id is the value of a `DataTable`'s `rowKey` field (its first column without one), or
   the text of a Markdown table row's leftmost cell. Prefer `cell` for
   a comment on a table cell: it follows the row when rows move. When you repair a cell thread,
-  update `row.id`, `context` and the value in `block` and `quote`; when you repair a text
-  anchor that sits in a table cell, you may convert it to this form. Never change a `cell`
+  update `row.id`, `context` and the value in `block` and `quote`; when you repair a comment
+  anchor on text in a table cell, you may convert it to this form. Never change a `cell`
   with a `version` other than 1.
 - **Keep the frontmatter valid YAML.** One YAML error hides the document metadata and every
   thread, and the server refuses to add comments until it is fixed. Leave other keys alone.
@@ -348,12 +348,12 @@ comments:
 
 `validate` checks comments on every run, with or without a server. Both codes are warnings:
 
-- `frontmatter-comments`: a thread or message does not match the format (bad `id`, unknown
+- `frontmatter-comments`: a thread or comment does not match the format (bad `id`, unknown
   `author`, empty `body`, missing `anchor`, duplicate ids). The entry is skipped in the
   browser, so the person cannot see it. Fix the entry on the line named.
-- `comment-anchor`: an open thread's `heading` or `block` text is not in the doc, usually
+- `comment-anchor`: an open thread's `heading` or `block` text is not in the document, usually
   because the text was edited, or a thread's table cell or table is not found. Repair the
-  anchor. A `cell` the server cannot read is a `frontmatter-comments` warning; the thread is
+  comment anchor. A `cell` the server cannot read is a `frontmatter-comments` warning; the thread is
   then shown by its text.
 
 ## After writing
@@ -371,13 +371,13 @@ exit code is 1 when any error was reported. A syntax error shows its whole `#`/`
 source instead of content, and the other errors silently drop what they name — invisible until
 a human opens the document — so this is not optional.
 
-`validate` parses the doc with the same parser that builds the document tree the reader draws, so a clean
+`validate` parses the document with the same parser that builds the document tree the reader draws, so a clean
 `OK` means the document shows everything you wrote. It never runs the document. `hint:` lines are advisory and never affect the result. When scripting, use
 `--json` and check the `ok` field.
 
 If `validate` says the file is outside every root, or `mdxserve search` /
-`mdxserve docs` report that no roots are served, run `mdxserve roots list`, then
-`mdxserve roots add <absolute dir>` with the doc's folder.
+`mdxserve docs` report that no roots are added, run `mdxserve roots list`, then
+`mdxserve roots add <absolute dir>` with the document's folder.
 
 If `mdxserve` is not installed, tell the user the file was not validated; don't skip this
 silently.

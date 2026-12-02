@@ -73,7 +73,7 @@ export class SetupService {
 				statuses.find((status) => status.state === "ready")?.diagramAgent ?? "disabled";
 			return preferences.set(detected, latest.models);
 		} catch {
-			return { kind: "error", message: "Could not check local agents" };
+			return { kind: "error", message: "Could not check the local diagram agents" };
 		}
 	}
 

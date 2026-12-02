@@ -86,11 +86,15 @@ export function useTaskToggles({
 				const client = await clientOf(server);
 				const source = await client.getNodeSource.query({ path, id: place.ownerId });
 				if (source.version !== version) {
-					throw new Error("The file changed on the server. The new version is shown; try again.");
+					throw new Error(
+						"The document changed on the server. The new version is shown; try again.",
+					);
 				}
 				const edit = setTaskInSource(source.markdown, place, checked);
 				if (edit.kind !== "ok") {
-					throw new Error("This checkbox could not be found in the file, so it was left as it is.");
+					throw new Error(
+						"This checkbox could not be found in the document, so it was left as it is.",
+					);
 				}
 				await client.saveDocNode.mutate({
 					path,

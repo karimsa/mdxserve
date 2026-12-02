@@ -201,7 +201,7 @@ describe.each(["light", "dark"] as const)("moving a document to the Trash (%s)",
 			fireEvent(screen.getByTestId("link-menu-action"), "selected");
 		});
 		expect(alerts).toHaveLength(1);
-		expect(alerts[0].title).toBe("Delete “Fourth”?");
+		expect(alerts[0].title).toBe("Move “Fourth” to the Trash?");
 		expect(alerts[0].message).toBe(
 			"It’ll be moved to the system Trash on Studio — this can be undone from there.",
 		);

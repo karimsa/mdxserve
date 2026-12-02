@@ -25,7 +25,7 @@ export function componentFields(source: string): { name: string; fields: Compone
 		const first =
 			root?.type === "paragraph" && root.children.length === 1 ? root.children[0] : root;
 		if (first?.type !== "mdxJsxFlowElement" && first?.type !== "mdxJsxTextElement")
-			return { name: "Custom block", fields };
+			return { name: "Builtin", fields };
 		function visit(node: RootContent, path: string, label: string) {
 			if (node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement") {
 				for (const attribute of node.attributes) {
@@ -110,7 +110,7 @@ export function componentFields(source: string): { name: string; fields: Compone
 		visit(first, "root", first.name ?? "Component");
 		return { name: first.name ?? "Component", fields };
 	} catch {
-		return { name: "Custom block", fields };
+		return { name: "Builtin", fields };
 	}
 }
 

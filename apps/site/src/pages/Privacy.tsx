@@ -40,13 +40,13 @@ export function Privacy() {
 
 			<Section title="This website">
 				<p>
-					The site sets no cookies and loads no analytics scripts, third-party fonts or embeds. It
-					stores two things in your browser, which never leave it: your choice of light or dark
+					The website sets no cookies and loads no analytics scripts, third-party fonts or embeds.
+					It stores two things in your browser, which never leave it: your choice of light or dark
 					theme, and how you last arranged the example tables, such as the column you sorted by.
 				</p>
 				<p>
-					The site is hosted by Vercel. Like any host, Vercel processes each request, including your
-					IP address and browser type, to serve the page, and keeps its own logs under its own
+					The website is hosted by Vercel. Like any host, Vercel processes each request, including
+					your IP address and browser type, to serve the page, and keeps its own logs under its own
 					privacy policy.
 				</p>
 			</Section>
@@ -70,8 +70,8 @@ export function Privacy() {
 
 			<Section title="The iPhone app">
 				<p>
-					The app keeps your list of servers on the device and your pairing sessions in the iOS
-					keychain. Removing a server ends its session.
+					The app keeps your list of servers on the device and its pairing with each server in the
+					iOS keychain. Removing a server ends that pairing.
 				</p>
 				<p>
 					It asks for Local Network access to find servers on your Wi-Fi, and for the camera to scan

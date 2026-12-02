@@ -61,7 +61,7 @@ const nestedListingSchema = z.object({
 });
 
 const getFolderListing = procedure(
-	"Lists the entries (subfolders and .md/.mdx docs, with titles, sizes, and mtimes) of one folder under a served root. Used by the folder view and the sidebar when a folder is opened or changes on disk.",
+	"Lists the entries (subfolders and .md/.mdx documents, with titles, sizes, and mtimes) of one folder under a root. Used by the folder view and the sidebar when a folder is opened or changes on disk.",
 )
 	.input(getFolderListingInput)
 	.output(folderListingSchema)
@@ -79,7 +79,7 @@ const getFolderListing = procedure(
 	});
 
 const getDocTree = procedure(
-	"Returns the full listing of every served root, or of one directory, up to maxDepth levels. Used by the sidebar, ⌘K search, prev/next navigation, and `mdxserve docs`.",
+	"Returns the full listing of every root, or of one folder, up to maxDepth levels. Used by the sidebar, ⌘K search, prev/next navigation, and `mdxserve docs`.",
 )
 	.input(getDocTreeInput)
 	.output(nestedListingSchema)

@@ -111,7 +111,7 @@ export function printBanner(
 	lines.push(`- API:      ${localUrl}/__mdxserve/trpc`);
 	lines.push("");
 	if (rootInfos.length === 0) {
-		lines.push("- (no roots served; run `mdxserve roots add <dir>`)");
+		lines.push("- (no roots yet; run `mdxserve roots add <dir>`)");
 	} else {
 		for (const rootInfo of rootInfos) {
 			lines.push(`- ${rootInfo.name}: ${localUrl}${rootInfo.dir}/`);

@@ -60,7 +60,7 @@ WHAT'S IN THE APP
 - See numbers as charts and designs as diagrams you can zoom and pan by touch
 - Comment on lines to have your agent make changes or explain decisions
 - Search across folders and machines for the doc you need
-- Read comfortably day or night in light and dark modes
+- Read comfortably day or night in light and dark themes
 - Read on either screen, optimized for iPhone Duo, folded or unfolded
 
 GETTING STARTED
@@ -104,7 +104,7 @@ mdxserve is a free, open-source reader for Markdown folders that the user keeps 
 HOW TO REVIEW WITHOUT A SERVER
 On the first screen, tap "Don't have a server yet? Try the sample server", then Add. The sample server comes with the app and runs on the device, so every feature works with no network. It is a normal feature any user can add or remove.
 - Library > Examples: open "Plan: Resize photos before upload", then "Markdown tour", "Builtin components", "Charts and data visualization" and "Data tables".
-- In a document: the Contents button opens the table of contents. Touch and hold a table cell for its menu. Tap a diagram, then its full-screen button.
+- In a document: the Table of contents button opens the table of contents. Touch and hold a table cell for its menu. Tap a diagram, then its full-screen button.
 - Select text in a paragraph and choose Comment to start a thread. The Comments button lists threads. Sample comments are kept on the device.
 - Search tab: search the sample documents.
 - Servers > Sample server: Reset sample server, or Remove server.
@@ -118,7 +118,7 @@ APP TRANSPORT SECURITY
 Servers run on the user's own computer, usually on a home network with no HTTPS certificate. NSAllowsLocalNetworking allows plain HTTP to .local names and local IP addresses only. Plain HTTP is also allowed to the Tailscale ranges 100.64.0.0/10 and fd7a:115c:a1e0::/48 and to *.ts.net, whose traffic Tailscale already encrypts (WireGuard). There is no NSAllowsArbitraryLoads. The app shows a "Not encrypted" badge for plain-HTTP servers on another machine.
 
 PRIVACY
-The developer collects no data. Documents and comments travel only between the app and the user's own server. Pairing sessions are kept in the keychain and end with Remove server.
+The developer collects no data. Documents and comments travel only between the app and the user's own server. The pairing with each server is kept in the keychain and ends with Remove server.
 
 ENCRYPTION
 Only HTTPS through the operating system and the system keychain (ITSAppUsesNonExemptEncryption = NO).

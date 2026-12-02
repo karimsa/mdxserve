@@ -240,7 +240,7 @@ describe("DocumentView renders each node type", () => {
 		);
 		expect(placeholders).toEqual([
 			'Unsupported node type "hologram"',
-			"Unsupported component <FutureWidget>",
+			"Unsupported builtin <FutureWidget>",
 			"Unsupported element <marquee>",
 		]);
 	});
