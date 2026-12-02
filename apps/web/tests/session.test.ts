@@ -45,7 +45,7 @@ it("refreshes when the tab comes back into view with under 5 minutes left", asyn
 	expect(refreshSession).toHaveBeenCalled();
 });
 
-it("does nothing in auth mode none", async () => {
+it("does nothing when the shell carries no auth token", async () => {
 	const { startBrowserSession } = await import("../src/auth/session");
 	startBrowserSession({ authSecondsLeft: null, sessionSecondsLeft: null });
 	await vi.advanceTimersByTimeAsync(10 * 3600 * 1000);
@@ -64,7 +64,7 @@ it("reloads into the Pair again page when a refresh is refused", async () => {
 	startBrowserSession({ authSecondsLeft: 100, sessionSecondsLeft: 100 });
 	expect(await browserSession.refresh()).toBe("unauthorized");
 	expect(reload).toHaveBeenCalledTimes(1);
-	expect(sessionStorage.getItem("mdxserve:session-ended")).toBe("1");
+	expect(sessionStorage.getItem("mdxserve:session-ended")).toBeNull();
 });
 
 it("keeps the session when the server does not answer", async () => {

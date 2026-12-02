@@ -6,12 +6,23 @@ import { TRPCClientError } from "@trpc/client";
 
 const redeemPairing = vi.fn();
 const refreshSession = vi.fn();
+const getServerInfo = vi.fn();
 const api = {
 	redeemPairing: { mutate: redeemPairing },
 	refreshSession: { mutate: refreshSession },
+	getServerInfo: { query: getServerInfo },
 } as never;
+const SERVER_ID = "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e";
+const RECORD = `mdxserve:paired:${SERVER_ID}`;
 
 const CODE = "Abcdefghijklmnopqrst_-";
+const PAIRED = {
+	serverName: "Karim's Mac",
+	serverId: "x",
+	authTokenExpiresIn: 3600,
+	refreshTokenExpiresIn: 86_400,
+	tokens: null,
+};
 
 let host: HTMLDivElement;
 let root: Root;
@@ -20,7 +31,7 @@ function trpcError(code: string, message = "refused") {
 	return TRPCClientError.from({ error: { message, code: -32001, data: { code } } } as never);
 }
 
-async function render(kind: "pair" | "locked", auth: "jwt" | "none" = "jwt") {
+async function render(kind: "pair" | "locked", auth: "code" | "open" = "code") {
 	vi.resetModules();
 	const { default: AuthView } = await import("../src/auth/AuthView");
 	await act(async () =>
@@ -39,7 +50,10 @@ beforeEach(() => {
 	root = createRoot(host);
 	redeemPairing.mockReset();
 	refreshSession.mockReset();
+	getServerInfo.mockReset();
+	getServerInfo.mockResolvedValue({ id: SERVER_ID });
 	sessionStorage.clear();
+	localStorage.clear();
 });
 
 afterEach(() => {
@@ -47,6 +61,17 @@ afterEach(() => {
 	host.remove();
 	vi.unstubAllGlobals();
 });
+
+function press(name: string) {
+	const target = [...host.querySelectorAll("a, button")].find(
+		(element) => element.textContent === name,
+	);
+	if (!(target instanceof HTMLElement)) throw new Error(`no ${name}`);
+	return act(async () => {
+		target.click();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	});
+}
 
 describe("the pairing page", () => {
 	it("removes the code from the URL before it redeems it, then says it paired (P5, P8)", async () => {
@@ -72,8 +97,8 @@ describe("the pairing page", () => {
 
 	it.each([
 		["CONFLICT", "This code was already used", "mdxserve devices unpair --all"],
-		["PRECONDITION_FAILED", "This code has expired", "mdxserve pair"],
-		["UNAUTHORIZED", "not valid for this server", "mdxserve pair"],
+		["PRECONDITION_FAILED", "This code has expired", "mdxserve devices pair"],
+		["UNAUTHORIZED", "not valid for this server", "mdxserve devices pair"],
 	])("says what a %s answer means", async (code, title, command) => {
 		history.replaceState(null, "", `/pair?code=${CODE}`);
 		redeemPairing.mockRejectedValue(trpcError(code));
@@ -88,10 +113,90 @@ describe("the pairing page", () => {
 		expect(redeemPairing).not.toHaveBeenCalled();
 	});
 
-	it("says no pairing is needed in mode none", async () => {
+	it("writes the pairing record on a successful redeem", async () => {
 		history.replaceState(null, "", `/pair?code=${CODE}`);
-		expect(await render("pair", "none")).toContain("This server needs no pairing");
-		expect(redeemPairing).not.toHaveBeenCalled();
+		redeemPairing.mockResolvedValue({ ...PAIRED, serverId: SERVER_ID });
+		await render("pair");
+		expect(localStorage.getItem(RECORD)).not.toBeNull();
+	});
+});
+
+describe("the pairing page on an open server", () => {
+	it("redeems with no code, ignores a code in the address, and writes the record", async () => {
+		history.replaceState(null, "", `/pair?code=${CODE}`);
+		redeemPairing.mockResolvedValue({ ...PAIRED, serverId: SERVER_ID });
+		const text = await render("pair", "open");
+		expect(redeemPairing).toHaveBeenCalledWith({ respondWith: "cookie" });
+		expect(text).toContain("Paired with Karim's Mac");
+		expect(localStorage.getItem(RECORD)).not.toBeNull();
+		expect(location.search).toBe("");
+	});
+
+	it("names the server while it pairs", async () => {
+		history.replaceState(null, "", "/pair");
+		redeemPairing.mockReturnValue(new Promise(() => {}));
+		expect(await render("pair", "open")).toContain("Pairing with Karim's Mac…");
+	});
+
+	it("pairs at once on an iPhone, with no Open in app choice", async () => {
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+			"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+		);
+		history.replaceState(null, "", "/pair");
+		redeemPairing.mockResolvedValue(PAIRED);
+		const text = await render("pair", "open");
+		expect(redeemPairing).toHaveBeenCalledTimes(1);
+		expect(text).not.toContain("Open in app");
+		vi.restoreAllMocks();
+	});
+
+	it.each([
+		["/docs/plan?x=1", "/docs/plan?x=1"],
+		["//evil.example", "/"],
+		["https://evil.example/x", "/"],
+		["/\\evil.example", "/"],
+		[undefined, "/"],
+	])("continues from next=%s to %s, only to a path on this origin", async (next, expected) => {
+		redeemPairing.mockResolvedValue(PAIRED);
+		const assign = vi.fn();
+		history.replaceState(
+			null,
+			"",
+			next === undefined ? "/pair" : `/pair?next=${encodeURIComponent(next)}`,
+		);
+		vi.stubGlobal("location", { ...location, assign });
+		await render("pair", "open");
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 1600));
+		});
+		expect(assign).toHaveBeenCalledWith(expected);
+	});
+
+	it("says why a refusal happened, with Try again", async () => {
+		history.replaceState(null, "", "/pair");
+		redeemPairing.mockRejectedValueOnce(
+			trpcError(
+				"TOO_MANY_REQUESTS",
+				"This server has 32 paired devices. At its computer, unpair some",
+			),
+		);
+		const full = await render("pair", "open");
+		expect(full).toContain("This server has too many paired devices");
+		expect(full).toContain("mdxserve devices unpair");
+		redeemPairing.mockResolvedValue(PAIRED);
+		await press("Try again");
+		expect(host.textContent).toContain("Paired with Karim's Mac");
+
+		await act(async () => root.render(<></>));
+		history.replaceState(null, "", "/pair");
+		redeemPairing.mockRejectedValueOnce(
+			trpcError("TOO_MANY_REQUESTS", "Too many pairings from this address; try again in a minute"),
+		);
+		const limited = await render("pair", "open");
+		expect(limited).toContain("Too many pairings from here");
+		expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toContain(
+			"Try again",
+		);
 	});
 });
 
@@ -101,27 +206,9 @@ const MAC_SAFARI =
 	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 const ANDROID =
 	"Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
-const PAIRED = {
-	serverName: "Karim's Mac",
-	serverId: "x",
-	authTokenExpiresIn: 3600,
-	refreshTokenExpiresIn: 86_400,
-	tokens: null,
-};
 
 function userAgent(value: string) {
 	vi.spyOn(navigator, "userAgent", "get").mockReturnValue(value);
-}
-
-function press(name: string) {
-	const target = [...host.querySelectorAll("a, button")].find(
-		(element) => element.textContent === name,
-	);
-	if (!(target instanceof HTMLElement)) throw new Error(`no ${name}`);
-	return act(async () => {
-		target.click();
-		await new Promise((resolve) => setTimeout(resolve, 0));
-	});
 }
 
 function setHidden(hidden: boolean) {
@@ -236,15 +323,15 @@ describe("the locked page", () => {
 		refreshSession.mockRejectedValue(trpcError("UNAUTHORIZED", "This browser is not paired."));
 		const text = await render("locked");
 		expect(text).toContain("This browser is not paired with Karim's Mac");
-		expect(text).toContain("mdxserve pair --open");
+		expect(text).toContain("mdxserve devices pair --open");
 	});
 
-	it("says to pair again when this tab's session found its pairing ended, once", async () => {
-		sessionStorage.setItem("mdxserve:session-ended", "1");
+	it("says to pair again when this browser has a pairing record (code)", async () => {
+		localStorage.setItem(RECORD, "2026-12-01T00:00:00.000Z");
 		refreshSession.mockRejectedValue(trpcError("UNAUTHORIZED", "This browser is not paired."));
-		expect(await render("locked")).toContain("Pair again at your computer");
-		expect(sessionStorage.getItem("mdxserve:session-ended")).toBeNull();
-		expect(await render("locked")).toContain("This browser is not paired with");
+		const text = await render("locked");
+		expect(text).toContain("Pair again at your computer");
+		expect(text).toContain("mdxserve devices pair");
 	});
 
 	it("says to pair again when the pairing ended (R3), and warns on plain HTTP off this computer", async () => {
@@ -252,11 +339,36 @@ describe("the locked page", () => {
 		refreshSession.mockRejectedValue(
 			trpcError(
 				"UNAUTHORIZED",
-				"This pairing has ended. Pair again at your computer: mdxserve pair",
+				"This pairing has ended. Pair again at your computer: mdxserve devices pair",
 			),
 		);
 		const text = await render("locked");
 		expect(text).toContain("Pair again at your computer");
 		expect(text).toContain("Not encrypted");
+	});
+
+	it("sends a first visit to an open server to /pair with the page it asked for", async () => {
+		const replace = vi.fn();
+		vi.stubGlobal("location", { ...location, replace, pathname: "/docs/plan", search: "?a=1" });
+		refreshSession.mockRejectedValue(trpcError("UNAUTHORIZED", "This browser is not paired."));
+		await render("locked", "open");
+		expect(replace).toHaveBeenCalledWith("/pair?next=%2Fdocs%2Fplan%3Fa%3D1");
+	});
+
+	it("shows the unpaired page, with Pair again, to a browser that has paired before", async () => {
+		localStorage.setItem(RECORD, "2026-12-01T00:00:00.000Z");
+		const replace = vi.fn();
+		const assign = vi.fn();
+		vi.stubGlobal("location", { ...location, replace, assign, pathname: "/docs/plan", search: "" });
+		refreshSession.mockRejectedValue(
+			trpcError("UNAUTHORIZED", "This pairing has ended. Pair again from this device"),
+		);
+		const text = await render("locked", "open");
+		expect(text).toContain("This browser was unpaired from Karim's Mac");
+		expect(text).toContain("Its pairing ended. Pair again to keep reading.");
+		expect(replace).not.toHaveBeenCalled();
+		expect(redeemPairing).not.toHaveBeenCalled();
+		await press("Pair again");
+		expect(assign).toHaveBeenCalledWith("/pair?next=%2Fdocs%2Fplan");
 	});
 });

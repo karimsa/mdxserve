@@ -6,6 +6,7 @@ import { queryClient, trpc } from "./api";
 import { liveUpdates } from "./live-update";
 // Type-only: see the comment in apps/web/src/api.ts — no server code enters the client bundle.
 import type { AppRouter } from "@karimsa/mdxserve/src/api/router";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import type { DocumentMetadata } from "@karimsa/mdxserve/src/document/schema";
 
 type RouterOutputs = inferRouterOutputs<AppRouter>;
@@ -57,8 +58,8 @@ export const shellInfo: {
 	rootCount: number | null;
 	sameMachine: boolean;
 	permissions: "full" | "restricted";
-	/** `serve --auth`: `jwt` when this browser had to pair. */
-	auth: "jwt" | "none";
+	/** `serve --auth`: who may pair. Anything the shell says that is not `open` reads as `code`. */
+	auth: AuthMode;
 	/** What apps call this server. */
 	serverName: string;
 	/** Seconds this page's auth token had left when the shell was served. */
@@ -69,7 +70,7 @@ export const shellInfo: {
 	rootCount: null,
 	sameMachine: false,
 	permissions: "full",
-	auth: "none",
+	auth: "code",
 	serverName: "mdxserve",
 	authSecondsLeft: null,
 	sessionSecondsLeft: null,

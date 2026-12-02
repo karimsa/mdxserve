@@ -22,7 +22,7 @@ function parseInitialRoute(): Route | AuthRoute {
 	if (Number.isFinite(rootCount)) shellInfo.rootCount = rootCount;
 	shellInfo.sameMachine = el.dataset.sameMachine === "1";
 	shellInfo.permissions = el.dataset.permissions === "restricted" ? "restricted" : "full";
-	shellInfo.auth = el.dataset.auth === "jwt" ? "jwt" : "none";
+	shellInfo.auth = el.dataset.auth === "open" ? "open" : "code";
 	if (el.dataset.serverName) shellInfo.serverName = el.dataset.serverName;
 	const secondsLeft = Number.parseInt(el.dataset.authSecondsLeft ?? "", 10);
 	shellInfo.authSecondsLeft = Number.isFinite(secondsLeft) ? secondsLeft : null;
