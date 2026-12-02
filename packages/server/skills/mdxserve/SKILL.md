@@ -162,8 +162,9 @@ letter and using only letters, digits, `-` and `_` (`id="install-tabs"`). It mus
 heading's node id (the heading's slug, so not `id="install"` next to `## Install`). Keep the
 `id` when you edit the component. Give sibling headings distinct text: two `## Steps` under the
 same parent are an error. Ids are also what a link addresses: link to a heading as `#install` and to a
-tab as `#install-tabs>macos`, which opens that tab. `mdxserve document <file>` prints the table
-of contents with the id of every entry.
+tab as `#install-tabs>macos`, which opens that tab. A heading's id is its slug (`## Install it` is
+`install-it`); when the same text heads sections under different parents, each id is the path of
+slugs from the top heading, joined with `>` (`guide>install>examples`).
 
 ## Tables: data versus facts
 
@@ -327,7 +328,7 @@ comments:
     quote: "1234.5"
     cell:
       version: 1
-      table: service-performance # the table's id; a Markdown table's is in `mdxserve document --json`
+      table: service-performance # a DataTable's id; a Markdown table's is a hash the server computes (markdown-table-v2-…), so keep the stored one
       column: { key: cost, label: Monthly cost, index: 4 } # key: DataTable only
       row: { id: Search, index: 0 } # absent on a column header; add occurrence: 2 for the second row with that id
       context: # up to 3 other cells of the row, label and value cut to 80 characters
