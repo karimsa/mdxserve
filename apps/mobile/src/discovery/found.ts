@@ -1,4 +1,5 @@
 import { advertHostname, advertTxtSchema, type AdvertTxt } from "@mdxserve/shared/discovery";
+import { pairingKindOf } from "@mdxserve/shared/auth-mode";
 import { isPlainHttp } from "../servers/plain-http";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { Candidate, CandidateCheck, ConfirmedCandidate } from "../servers/candidate";
@@ -173,7 +174,7 @@ export interface FoundRow {
 	host: string;
 	permissions: ServerInfo["permissions"] | undefined;
 	status: FoundStatus;
-	/** The server is in auth mode jwt: it is paired, not added (Pair instead of Add). */
+	/** The server pairs with a code (auth mode `code`): it is paired at its computer, not added (Pair instead of Add). */
 	needsPairing: boolean;
 	/** The address it answered at is plain HTTP to another machine (A5). */
 	insecure: boolean;
@@ -207,7 +208,7 @@ function rowFor(
 			host: hostOf(check.answered[0]?.url),
 			permissions: check.info.permissions,
 			status: savedIds.has(check.info.id) ? { kind: "added" } : { kind: "addable", check },
-			needsPairing: check.info.auth === "jwt",
+			needsPairing: pairingKindOf(check.info.auth) === "code",
 			insecure: isPlainHttp(check.answered[0]?.url),
 		};
 	}

@@ -1,7 +1,9 @@
+import { pairingKindOf } from "@mdxserve/shared/auth-mode";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { Connection } from "./connection";
 import { liveUpdatesFor } from "./live-update";
+import { holdsSession, unpairedWords } from "./pairing-kind";
 import { useServers } from "./ServersProvider";
 import type { SavedServer } from "./store";
 import { connectionOptions } from "./use-connection";
@@ -23,17 +25,23 @@ function clientFor(origin: string): ApiClient {
 	return client;
 }
 
+function needsPairingWords(server: SavedServer): string {
+	const name = server.label ?? server.name;
+	if (pairingKindOf(server.auth) === "open") {
+		return server.pairedAt === undefined ? `Pairing with ${name}…` : unpairedWords(name);
+	}
+	return server.pairedAt === undefined
+		? `Pair at your computer: on ${name}, run mdxserve pair and scan the code it shows.`
+		: `Pair again at your computer: on ${name}, run mdxserve pair and scan the code it shows.`;
+}
+
 /**
- * A server in auth mode jwt this phone holds no session with, as a query error: it was never
- * paired, or its pairing ended.
+ * A server that pairs (auth mode `code` or `open`) this phone holds no session with, as a query
+ * error: it was never paired, or its pairing ended. `NeedsPairing` shows it.
  */
-class NeedsPairingError extends Error {
+export class NeedsPairingError extends Error {
 	constructor(readonly server: SavedServer) {
-		super(
-			server.pairedAt === undefined
-				? `Pair at your computer: on ${server.label ?? server.name}, run mdxserve pair and scan the code it shows.`
-				: `Pair again at your computer: on ${server.label ?? server.name}, run mdxserve pair and scan the code it shows.`,
-		);
+		super(needsPairingWords(server));
 		this.name = "NeedsPairingError";
 	}
 }
@@ -65,11 +73,15 @@ export function useServerClient() {
 				connectionOptions(server, probe, recordReached),
 			);
 			if (connection.kind !== "reachable") throw new UnreachableServerError(connection);
-			if (connection.info.auth !== "jwt") {
+			if (!holdsSession(connection.info)) {
 				liveUpdatesFor(server, connection.origin, queryClient);
 				return clientFor(connection.origin);
 			}
-			if (!(await serverSessions.has(server.id))) throw new NeedsPairingError(server);
+			if (!(await serverSessions.has(server.id))) {
+				// The mode the server just reported, not the saved one: a server saved as `none`
+				// that now says `open` pairs on its own.
+				throw new NeedsPairingError({ ...server, auth: connection.info.auth });
+			}
 			liveUpdatesFor(server, connection.origin, queryClient);
 			// Every request carries the session's auth token, refreshed when it runs out.
 			return apiClientFor(connection.origin, {

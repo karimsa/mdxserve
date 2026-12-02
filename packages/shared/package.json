@@ -3,6 +3,7 @@
 	"private": true,
 	"type": "module",
 	"exports": {
+		"./auth-mode": "./auth-mode.ts",
 		"./builtins": "./builtins/index.ts",
 		"./builtins/*": "./builtins/*.ts",
 		"./cell-anchor": "./cell-anchor.ts",

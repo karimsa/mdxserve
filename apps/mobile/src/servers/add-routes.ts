@@ -1,4 +1,6 @@
 import { useSegments } from "expo-router";
+import type { ConfirmedCandidate } from "./candidate";
+import { displayName, type SavedServer } from "./store";
 
 /**
  * Where the screens that add a server live. They are in two stacks: the Servers tab's, and the
@@ -12,6 +14,7 @@ const IN_SERVERS = {
 	add: "/servers/add",
 	addAddress: "/servers/add-address",
 	pair: "/servers/pair",
+	pairOpen: "/servers/pair-open",
 } as const;
 
 const IN_LIBRARY = {
@@ -20,6 +23,7 @@ const IN_LIBRARY = {
 	add: "/add",
 	addAddress: "/add-address",
 	pair: "/pair",
+	pairOpen: "/pair-open",
 } as const;
 
 export type AddRoutes = typeof IN_SERVERS | typeof IN_LIBRARY;
@@ -28,4 +32,26 @@ export type AddRoutes = typeof IN_SERVERS | typeof IN_LIBRARY;
 export function useAddRoutes(): AddRoutes {
 	const segments: readonly string[] = useSegments();
 	return segments.includes("(library)") ? IN_LIBRARY : IN_SERVERS;
+}
+
+/**
+ * The route that pairs with an `open` server a check confirmed (`pair-open`): its id and name,
+ * and the address that answered, with where that came from, since it is not saved yet.
+ */
+export function pairOpenFor(routes: AddRoutes, check: ConfirmedCandidate) {
+	const [answered] = check.answered;
+	return {
+		pathname: routes.pairOpen,
+		params: {
+			serverId: check.info.id,
+			name: check.info.name,
+			origin: answered?.url ?? "",
+			source: answered?.source ?? "manual",
+		},
+	};
+}
+
+/** The route that pairs this phone again with a saved `open` server: its addresses are known. */
+export function pairOpenForSaved(routes: AddRoutes, server: SavedServer) {
+	return { pathname: routes.pairOpen, params: { serverId: server.id, name: displayName(server) } };
 }

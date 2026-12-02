@@ -1,6 +1,7 @@
 import { createLiveUpdates, type LiveUpdateClient } from "@mdxserve/client/live-update";
 import type { QueryClient } from "@tanstack/react-query";
 import { serverSessions } from "./sessions";
+import { holdsSession } from "./pairing-kind";
 import type { SavedServer } from "./store";
 import { liveUpdateAllowed } from "./transport";
 
@@ -14,7 +15,7 @@ interface LiveServer {
 const live = new Map<string, LiveServer>();
 
 /**
- * The live update socket of `server`, reached at `origin`, with its session in auth mode jwt. It opens the first time
+ * The live update socket of `server`, reached at `origin`, with its session when the server pairs. It opens the first time
  * the server is used, and again when the server is reached at another address (the old socket
  * closes, and the server's documents, their comments and listings refetch). Its listing and roots signals refresh that server's folder listings and roots; the
  * document screen listens for its own document's signal. The sample server has no socket: null.
@@ -25,7 +26,7 @@ export function liveUpdatesFor(
 	queryClient: QueryClient,
 ): LiveUpdateClient | null {
 	if (!liveUpdateAllowed(origin)) return null;
-	const paired = server.auth === "jwt";
+	const paired = holdsSession(server);
 	const serverId = server.id;
 	const current = live.get(serverId);
 	if (current?.origin === origin) return current.client;
@@ -39,7 +40,7 @@ export function liveUpdatesFor(
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getFolderListing"] });
 		void queryClient.invalidateQueries({ queryKey: [serverId, "listRoots"] });
 	}
-	// In auth mode jwt the handshake carries the session's auth token; a refused one refreshes.
+	// For a server that pairs the handshake carries the session's auth token; a refused one refreshes.
 	const client = createLiveUpdates(
 		origin,
 		paired

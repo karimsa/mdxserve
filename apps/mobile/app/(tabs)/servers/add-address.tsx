@@ -6,7 +6,7 @@ import { Text } from "@mdxserve/ui/primitives/Text";
 import { PAIR_PATH, parseScannedCode } from "@mdxserve/shared/pairing";
 import { CodeStageView, useCodeFlow } from "../../../src/servers/code-flow";
 import { useServers } from "../../../src/servers/ServersProvider";
-import { useAddRoutes } from "../../../src/servers/add-routes";
+import { pairOpenFor, useAddRoutes } from "../../../src/servers/add-routes";
 import { PillButton, TextField } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 import { refuseSampleAddress } from "../../../src/sample-server/identity";
@@ -50,6 +50,10 @@ export default function AddByAddress() {
 		setAdding(false);
 		if (result.kind === "error") {
 			setError(result.message);
+			return;
+		}
+		if (result.kind === "pair-open") {
+			router.push(pairOpenFor(routes, result.check));
 			return;
 		}
 		// Back to the list, also when Add was opened by a link with nothing under it.

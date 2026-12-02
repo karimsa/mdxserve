@@ -27,9 +27,10 @@ export const serverInfoSchema = z.object({
 	/** The `https://` origins `tailscale serve` publishes this server under. */
 	tailnetUrls: z.array(z.url()).max(TAILNET_ADDRESSES_MAX),
 	/**
-	 * `"jwt"`: every other procedure needs pairing. `"none"`: none does. Absent from older
-	 * servers, which is `"none"`. A string, not an enum, so a later mode does not make an older
-	 * client reject the whole answer.
+	 * The auth mode: `"code"` or `"open"`. Older servers report
+	 * `"jwt"` (now `"code"`) or `"none"` (no pairing), or nothing, which is `"none"`; read it with
+	 * `pairingKindOf`. A string, not an enum, so a later mode does not make an older client
+	 * reject the whole answer.
 	 */
 	auth: z.string().max(16).optional(),
 	/**

@@ -46,13 +46,13 @@ const savedServerSchema = z.object({
 	version: z.string(),
 	permissions: serverInfoSchema.shape.permissions,
 	treeSchemaVersion: serverInfoSchema.shape.treeSchemaVersion,
-	/** The server's auth mode (`getServerInfo().auth`): `"jwt"` needs pairing. Absent is `"none"`. */
+	/** The server's auth mode (`getServerInfo().auth`): `code` (`jwt` before it) and `open` need pairing, `none` or absent does not. */
 	auth: serverInfoSchema.shape.auth,
 	/** The highest table cell anchor version the server stores (`getServerInfo().cellAnchors`); absent is none. */
 	cellAnchors: serverInfoSchema.shape.cellAnchors,
 	/**
 	 * When this phone last paired with it. A time only: the tokens are in the keychain (A1). Set
-	 * and no session in the keychain means the pairing ended ("Pair again at your computer").
+	 * and no session in the keychain means the pairing ended ("Pair again at your computer" for `code`, "Unpaired" for `open`).
 	 */
 	pairedAt: z.iso.datetime().optional(),
 	addedAt: z.iso.datetime(),

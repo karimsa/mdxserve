@@ -2,6 +2,7 @@ import type { Connection } from "./connection";
 import { TREE_SCHEMA_VERSION } from "./tree-schema";
 import type { SavedServer } from "./store";
 import { isPlainHttp } from "./plain-http";
+import { pairingKindOf } from "@mdxserve/shared/auth-mode";
 import { isSampleOrigin } from "../sample-server/identity";
 
 export interface ServerStatus {
@@ -19,13 +20,20 @@ export function describeServer(
 	if (server.treeSchemaVersion > TREE_SCHEMA_VERSION) {
 		return { tone: "warn", text: "Update the app to read this server" };
 	}
-	if (server.auth !== undefined && server.auth !== "none" && server.auth !== "jwt") {
+	const kind = pairingKindOf(server.auth);
+	if (kind === "unknown") {
 		return {
 			tone: "warn",
 			text: "This server signs in a way this app does not know. Update the app.",
 		};
 	}
-	if (server.auth === "jwt" && hasSession === false) {
+	if (kind === "open" && hasSession === false) {
+		return {
+			tone: "warn",
+			text: server.pairedAt === undefined ? "Needs pairing" : "Unpaired",
+		};
+	}
+	if (kind === "code" && hasSession === false) {
 		return {
 			tone: "warn",
 			text: server.pairedAt === undefined ? "Needs pairing" : "Pair again at your computer",
