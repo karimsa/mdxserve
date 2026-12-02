@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
-import { listAgentModels } from "../../src/diagrams/adapters/models.js";
+import { listDiagramAgentModels } from "../../src/diagrams/adapters/models.js";
 import type { ProcessOptions } from "../../src/infra/process-runner.js";
 const processMock = vi.hoisted(() => vi.fn());
 vi.mock("../../src/infra/process-runner.js", () => ({ runProcess: processMock }));
@@ -40,7 +40,7 @@ it("initializes Codex before listing all model pages without starting a thread",
 		).toEqual({ done: true });
 		return { code: 0, stdout: "" };
 	});
-	expect(await listAgentModels("codex")).toEqual([
+	expect(await listDiagramAgentModels("codex")).toEqual([
 		{ id: "first", label: "First" },
 		{ id: "second", label: "Second" },
 	]);
@@ -68,9 +68,9 @@ it("reads Claude initialization metadata without sending a user prompt", async (
 		);
 		return { code: 0, stdout: "" };
 	});
-	expect(await listAgentModels("claude")).toEqual([{ id: "haiku", label: "Haiku" }]);
+	expect(await listDiagramAgentModels("claude")).toEqual([{ id: "haiku", label: "Haiku" }]);
 });
 it("rejects an incomplete catalog rather than inventing available models", async () => {
 	processMock.mockResolvedValue({ code: 0, stdout: "" });
-	await expect(listAgentModels("codex")).rejects.toThrow("Could not load");
+	await expect(listDiagramAgentModels("codex")).rejects.toThrow("Could not load");
 });

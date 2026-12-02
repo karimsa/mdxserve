@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { beforeEach, expect, it, vi } from "vitest";
-import { localAgentPort } from "../../src/diagrams/adapters/agents.js";
+import { localDiagramAgentPort } from "../../src/diagrams/adapters/agents.js";
 import { draft } from "./fixture.js";
 const processMock = vi.hoisted(() => vi.fn());
 vi.mock("../../src/infra/process-runner.js", () => ({ runProcess: processMock }));
@@ -14,7 +14,7 @@ it("uses Claude's noninteractive streaming image protocol and cleans temporary d
 			JSON.stringify({ type: "result", is_error: false, structured_output: draft }),
 	});
 	expect(
-		await localAgentPort().convert(
+		await localDiagramAgentPort().convert(
 			"claude",
 			{ model: "custom-model", text: "literal `user input`", image: Buffer.from("png") },
 			new AbortController().signal,
@@ -52,7 +52,7 @@ it("reports a rejected Claude token without exposing the raw response or switchi
 		}),
 	});
 	await expect(
-		localAgentPort().convert(
+		localDiagramAgentPort().convert(
 			"claude",
 			{ model: "custom-model", text: "orders" },
 			new AbortController().signal,
@@ -70,7 +70,7 @@ it("uses Codex structured output, no approvals, and stdin data", async () => {
 		}),
 	});
 	expect(
-		await localAgentPort().convert(
+		await localDiagramAgentPort().convert(
 			"codex",
 			{ model: "custom-model", text: "customers" },
 			new AbortController().signal,
