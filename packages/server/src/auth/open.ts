@@ -192,17 +192,56 @@ export type OpenAuthResult =
 	| { kind: "error"; message: string };
 
 /**
- * Open auth mode `mode` for server `serverId`: pick the store, load or create the key, and load
- * that key's paired-device list. Called by `startServer` under the server lock and by
- * `mdxserve devices rotate-key` when no server runs. Each mode has its own key, under its own
- * keychain account and key file.
+ * Delete the key of `mode` from both stores, and the paired-device list of each key found: only
+ * the current mode's key may exist, so a start in the other mode cannot bring old pairings back
+ * by a later start in this one. A store that cannot answer holds nothing this can see; a key
+ * that is there and cannot be deleted is an error, so the start never goes on with it on disk.
+ */
+async function discardKeyOf(
+	mode: AuthMode,
+	serverId: string,
+	stores: KeyStores,
+	pairedDevices: PairedDeviceStore,
+): Promise<{ kind: "ok" } | { kind: "error"; message: string }> {
+	const account = accountOf(mode, serverId);
+	for (const store of [stores.keychain, stores.file]) {
+		const loaded = await store.load(account);
+		if (loaded.kind !== "ok") continue;
+		const removed = await store.remove(account);
+		if (removed.kind !== "ok") {
+			return {
+				kind: "error",
+				message: `the signing key of auth mode ${mode} in ${store.location} could not be deleted (${removed.message}), so the server did not start: its old pairings would work again after a later start in that mode`,
+			};
+		}
+		const decoded = decodeSecret(loaded.secret);
+		if (decoded.kind === "ok") {
+			try {
+				pairedDevices.remove(decoded.key.kid);
+			} catch (error) {
+				return {
+					kind: "error",
+					message: `could not delete the paired devices of auth mode ${mode}: ${error instanceof Error ? error.message : String(error)}`,
+				};
+			}
+		}
+	}
+	return { kind: "ok" };
+}
+
+/**
+ * Open auth mode `mode` for server `serverId`: delete the other mode's key and its paired
+ * devices, pick the store, load or create the key, and load that key's paired-device list.
+ * Called by `startServer` under the server lock. Each mode has its own key, under its own
+ * keychain account and key file, and only the current mode's key is kept.
  */
 export async function openAuth(options: {
 	mode: AuthMode;
 	serverId: string;
 	platform: NodeJS.Platform;
 	env: NodeJS.ProcessEnv;
-	stores: KeyStores;
+	/** The stores of each mode: its own key file. */
+	stores: (mode: AuthMode) => KeyStores;
 	pairedDevices: PairedDeviceStore;
 	/** The SHA-256 of the CLI credential this start wrote (`secrets.ts`). */
 	cliCredentialHash?: string;
@@ -211,7 +250,17 @@ export async function openAuth(options: {
 }): Promise<OpenAuthResult> {
 	const forced = forcedStore(options.env);
 	if (forced.kind !== "ok") return forced;
-	const { stores } = options;
+	const other = AUTH_MODES.find((candidate) => candidate !== options.mode);
+	if (other !== undefined) {
+		const discarded = await discardKeyOf(
+			other,
+			options.serverId,
+			options.stores(other),
+			options.pairedDevices,
+		);
+		if (discarded.kind !== "ok") return discarded;
+	}
+	const stores = options.stores(options.mode);
 	const account = accountOf(options.mode, options.serverId);
 	const picked =
 		forced.forced === undefined
@@ -237,9 +286,10 @@ export async function openAuth(options: {
 }
 
 /**
- * `mdxserve devices rotate-key` with no server running: no running mode to choose, so a new key
- * for each mode, in the store the rule picks, the old one deleted from both, every paired-device
- * list deleted.
+ * `mdxserve devices rotate-key` with no server running: no running mode to choose, so the key
+ * that exists (only the last mode's is kept) gets a new one, in the store the rule picks, the
+ * old one deleted from both, and the paired-device list of the old key deleted. With no key,
+ * nothing is done. A leftover pair of keys from before only one was kept is rotated too.
  */
 export async function rotateOffline(options: {
 	serverId: string;
@@ -248,21 +298,30 @@ export async function rotateOffline(options: {
 	/** The stores of each mode: its own key file. */
 	stores: (mode: AuthMode) => KeyStores;
 	pairedDevices: PairedDeviceStore;
-}): Promise<{ kind: "ok"; keyIds: Record<AuthMode, string> } | { kind: "error"; message: string }> {
+}): Promise<
+	{ kind: "ok"; rotated: { mode: AuthMode; keyId: string }[] } | { kind: "error"; message: string }
+> {
 	const forced = forcedStore(options.env);
 	if (forced.kind !== "ok") return forced;
-	const keyIds = { code: "", open: "" };
+	const rotated: { mode: AuthMode; keyId: string }[] = [];
 	for (const mode of AUTH_MODES) {
+		const stores = options.stores(mode);
+		const account = accountOf(mode, options.serverId);
+		const oldKeyIds: string[] = [];
+		for (const [name, store] of [
+			["keychain", stores.keychain],
+			["file", stores.file],
+		] as const) {
+			if (forced.forced !== undefined && forced.forced !== name) continue;
+			const loaded = await loadFrom(store, account);
+			if (loaded.kind === "ok") oldKeyIds.push(loaded.key.kid);
+		}
+		if (oldKeyIds.length === 0) continue;
 		const key = generateSigningKey();
-		const persisted = await keyPersister(
-			options.stores(mode),
-			accountOf(mode, options.serverId),
-			forced.forced,
-			options.platform,
-		)(key);
+		const persisted = await keyPersister(stores, account, forced.forced, options.platform)(key);
 		if (persisted.kind !== "ok") return { kind: "error", message: persisted.message };
-		keyIds[mode] = key.kid;
+		for (const oldKeyId of oldKeyIds) options.pairedDevices.remove(oldKeyId);
+		rotated.push({ mode, keyId: key.kid });
 	}
-	options.pairedDevices.removeAll();
-	return { kind: "ok", keyIds };
+	return { kind: "ok", rotated };
 }

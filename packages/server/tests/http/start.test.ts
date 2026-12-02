@@ -227,13 +227,13 @@ describe("auth mode", () => {
 			port: 0,
 			host: "127.0.0.1",
 			auth: "code",
-			keyStores: {
+			keyStores: () => ({
 				keychain: memoryKeyStore({ failure: "User interaction is not allowed. (exit 36)" }),
 				file: memoryKeyStore({
 					location: "/x/auth-key",
 					failure: "could not write the signing key file /x/auth-key (EACCES)",
 				}),
-			},
+			}),
 		});
 		expect(Date.now() - started).toBeLessThan(10_000);
 		expect(outcome.kind).toBe("error");

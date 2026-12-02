@@ -15,7 +15,7 @@ starts one with codes. A running server keeps the mode it started with. In `--au
 pair` proves you are at the computer. In `--auth open`, any browser or phone that reaches the
 server pairs itself with no code, and you can still list the paired devices and unpair any of
 them (a device that was unpaired can pair again with a click, so `open` is for a server only
-people you trust can reach). A mode change ends every pairing: each mode has its own signing key.
+people you trust can reach). A mode change ends every pairing: each mode has its own signing key, and a start in one mode deletes the other's, so going back never revives an old pairing.
 
 | Command                            | What it does                                                                                                                                        |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |

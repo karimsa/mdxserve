@@ -45,7 +45,7 @@ async function open(
 		serverId: ID,
 		platform,
 		env,
-		stores: setup.stores,
+		stores: () => setup.stores,
 		pairedDevices: memoryPairedDeviceStore(),
 	});
 	return { ...setup, result };
@@ -119,7 +119,7 @@ describe("which store holds the key", () => {
 			serverId: ID,
 			platform: "darwin",
 			env: {},
-			stores: setup.stores,
+			stores: () => setup.stores,
 			pairedDevices: memoryPairedDeviceStore(),
 		});
 		if (result.kind !== "ok") throw new Error();
@@ -137,7 +137,7 @@ describe("which store holds the key", () => {
 			serverId: ID,
 			platform: "darwin",
 			env: {},
-			stores: setup.stores,
+			stores: () => setup.stores,
 			pairedDevices: memoryPairedDeviceStore(),
 		});
 		setup.stores.keychain.load = load;
@@ -175,7 +175,7 @@ describe("which store holds the key", () => {
 			serverId: ID,
 			platform: "linux",
 			env: {},
-			stores: setup.stores,
+			stores: () => setup.stores,
 			pairedDevices: memoryPairedDeviceStore(),
 		});
 		expect(result.kind).toBe("error");
@@ -210,32 +210,94 @@ describe("which store holds the key", () => {
 	});
 });
 
-it("keeps each mode's key under its own account and file", async () => {
+it("keeps each mode's key under its own account and file, and only the current mode's", async () => {
 	const { stores: used } = stores("absent", "absent");
 	const pairedDevices = memoryPairedDeviceStore();
-	const code = await openAuth({
-		mode: "code",
+	const options = {
 		serverId: ID,
-		platform: "darwin",
+		platform: "darwin" as const,
 		env: {},
-		stores: used,
+		stores: () => used,
 		pairedDevices,
-	});
-	const openResult = await openAuth({
-		mode: "open",
-		serverId: ID,
-		platform: "darwin",
-		env: {},
-		stores: used,
-		pairedDevices,
-	});
-	if (code.kind !== "ok" || openResult.kind !== "ok") throw new Error();
-	expect([...used.keychain.secrets.keys()].sort()).toEqual([ID, `${ID}-open`].sort());
+	};
+	const code = await openAuth({ ...options, mode: "code" });
+	if (code.kind !== "ok") throw new Error();
+	expect([...used.keychain.secrets.keys()]).toEqual([ID]);
+	const openResult = await openAuth({ ...options, mode: "open" });
+	if (openResult.kind !== "ok") throw new Error();
+	expect([...used.keychain.secrets.keys()]).toEqual([`${ID}-open`]);
 	expect(code.auth.mode).toBe("code");
 	expect(openResult.auth.mode).toBe("open");
 	expect(code.auth.keyId()).not.toBe(openResult.auth.keyId());
 	expect(keyFileName("code")).toBe("auth-key");
 	expect(keyFileName("open")).toBe("auth-key-open");
+});
+
+describe("only the current mode's key", () => {
+	function startIn(
+		mode: "code" | "open",
+		used: ReturnType<typeof stores>["stores"],
+		pairedDevices: ReturnType<typeof memoryPairedDeviceStore>,
+	) {
+		return openAuth({
+			mode,
+			serverId: ID,
+			platform: "darwin",
+			env: {},
+			stores: () => used,
+			pairedDevices,
+		});
+	}
+
+	it("code, open, code: the first run's token is refused in the last, and its list is gone", async () => {
+		const { stores: used } = stores("absent", "absent");
+		const pairedDevices = memoryPairedDeviceStore();
+		const first = await startIn("code", used, pairedDevices);
+		if (first.kind !== "ok") throw new Error();
+		const { redeemed } = await pairDevice(first.auth);
+		const token = redeemed.authToken;
+		const firstKeyId = first.auth.keyId();
+		expect(pairedDevices.lists.has(firstKeyId)).toBe(true);
+		const second = await startIn("open", used, pairedDevices);
+		if (second.kind !== "ok") throw new Error();
+		expect(pairedDevices.lists.has(firstKeyId)).toBe(false);
+		const third = await startIn("code", used, pairedDevices);
+		if (third.kind !== "ok") throw new Error();
+		expect(third.auth.keyId()).not.toBe(firstKeyId);
+		expect(third.auth.list()).toEqual([]);
+		const caller = await third.auth.authenticate({ token, via: "header" }, { sameMachine: false });
+		expect(caller.kind).toBe("anonymous");
+	});
+
+	it("also deletes the other mode's key file", async () => {
+		const { stores: used } = stores("absent", "absent");
+		used.file.secrets.set(`${ID}-open`, encodeSecret(generateSigningKey()));
+		const result = await startIn("code", used, memoryPairedDeviceStore());
+		if (result.kind !== "ok") throw new Error();
+		expect(used.file.secrets.has(`${ID}-open`)).toBe(false);
+	});
+
+	it("a restart in the same mode keeps the key and its pairings", async () => {
+		const { stores: used } = stores("absent", "absent");
+		const pairedDevices = memoryPairedDeviceStore();
+		const first = await startIn("code", used, pairedDevices);
+		if (first.kind !== "ok") throw new Error();
+		await pairDevice(first.auth);
+		const again = await startIn("code", used, pairedDevices);
+		if (again.kind !== "ok") throw new Error();
+		expect(again.auth.keyId()).toBe(first.auth.keyId());
+		expect(again.auth.list()).toHaveLength(1);
+	});
+
+	it("fails to start when the other mode's key cannot be deleted", async () => {
+		const { stores: used } = stores("absent", "absent");
+		used.keychain.secrets.set(`${ID}-open`, encodeSecret(generateSigningKey()));
+		used.keychain.remove = async () => ({ kind: "unavailable", message: "denied" });
+		const result = await startIn("code", used, memoryPairedDeviceStore());
+		expect(result.kind).toBe("error");
+		if (result.kind === "error") expect(result.message).toContain("could not be deleted (denied)");
+		expect(used.keychain.secrets.has(`${ID}-open`)).toBe(true);
+	});
 });
 
 it("parses --auth: only code and open, and an absent one is open", () => {
@@ -293,7 +355,7 @@ describe("rotation", () => {
 			serverId: ID,
 			platform: "linux",
 			env: {},
-			stores: setup.stores,
+			stores: () => setup.stores,
 			pairedDevices: memoryPairedDeviceStore(),
 		});
 		if (result.kind !== "ok") throw new Error();
@@ -302,11 +364,11 @@ describe("rotation", () => {
 		if (rotated.kind === "ok") expect(setup.stores.file.secrets.get(ID)).toContain(rotated.keyId);
 	});
 
-	it("rotates with no server: a new key for each mode, the old ones and every paired device list gone", async () => {
-		const setup = stores("present", "present");
-		setup.stores.keychain.secrets.set(`${ID}-open`, encodeSecret(generateSigningKey()));
+	it("rotates with no server: the one key that exists, and its paired device list gone", async () => {
+		const setup = stores("present", "absent");
 		const pairedDevices = memoryPairedDeviceStore();
-		pairedDevices.save("oldkid00", []);
+		pairedDevices.save(setup.keychainKey.kid, []);
+		pairedDevices.save("otherkid", []);
 		const rotated = await rotateOffline({
 			serverId: ID,
 			platform: "darwin",
@@ -315,10 +377,40 @@ describe("rotation", () => {
 			pairedDevices,
 		});
 		if (rotated.kind !== "ok") throw new Error();
-		expect(setup.stores.keychain.secrets.get(ID)).toContain(rotated.keyIds.code);
-		expect(setup.stores.keychain.secrets.get(`${ID}-open`)).toContain(rotated.keyIds.open);
-		expect(rotated.keyIds.code).not.toBe(rotated.keyIds.open);
-		expect(setup.stores.file.secrets.size).toBe(0);
-		expect(pairedDevices.lists.size).toBe(0);
+		expect(rotated.rotated).toHaveLength(1);
+		expect(rotated.rotated[0]?.mode).toBe("code");
+		expect(setup.stores.keychain.secrets.get(ID)).toContain(rotated.rotated[0]?.keyId);
+		expect([...setup.stores.keychain.secrets.keys()]).toEqual([ID]);
+		expect([...pairedDevices.lists.keys()]).toEqual(["otherkid"]);
+	});
+
+	it("rotates the open key under its own account", async () => {
+		const setup = stores("absent", "absent");
+		const old = generateSigningKey();
+		setup.stores.keychain.secrets.set(`${ID}-open`, encodeSecret(old));
+		const rotated = await rotateOffline({
+			serverId: ID,
+			platform: "darwin",
+			env: {},
+			stores: () => setup.stores,
+			pairedDevices: memoryPairedDeviceStore(),
+		});
+		if (rotated.kind !== "ok") throw new Error();
+		expect(rotated.rotated.map((entry) => entry.mode)).toEqual(["open"]);
+		expect(setup.stores.keychain.secrets.get(`${ID}-open`)).not.toContain(old.kid);
+		expect(setup.stores.keychain.secrets.has(ID)).toBe(false);
+	});
+
+	it("rotates nothing when no key exists", async () => {
+		const setup = stores("absent", "absent");
+		const rotated = await rotateOffline({
+			serverId: ID,
+			platform: "darwin",
+			env: {},
+			stores: () => setup.stores,
+			pairedDevices: memoryPairedDeviceStore(),
+		});
+		expect(rotated).toEqual({ kind: "ok", rotated: [] });
+		expect(setup.stores.keychain.secrets.size + setup.stores.file.secrets.size).toBe(0);
 	});
 });

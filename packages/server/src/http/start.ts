@@ -70,7 +70,7 @@ export interface StartServerOptions {
 	 */
 	auth?: string;
 	/** Where the signing key is kept; tests pass memory stores. */
-	keyStores?: KeyStores;
+	keyStores?: (mode: AuthMode) => KeyStores;
 }
 
 /** How often expired pairings and paired devices are dropped from the list. */
@@ -239,10 +239,12 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		serverId: serverId.id,
 		platform: process.platform,
 		env: process.env,
-		stores: options.keyStores ?? {
-			keychain: keychainStore(),
-			file: keyFileStore(mdxserveHome(), keyFileName(authMode.mode)),
-		},
+		stores:
+			options.keyStores ??
+			((mode) => ({
+				keychain: keychainStore(),
+				file: keyFileStore(mdxserveHome(), keyFileName(mode)),
+			})),
 		pairedDevices: pairedDeviceFileStore(mdxserveHome(), (line) => console.error(line)),
 		cliCredentialHash,
 		log: (line) => console.error(line),

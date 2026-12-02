@@ -84,7 +84,7 @@ describe("mdxserve devices unpair", () => {
 	});
 });
 
-const OFFLINE = { kind: "ok" as const, keyIds: { code: "offline1", open: "offline2" } };
+const OFFLINE = { kind: "ok" as const, rotated: [{ mode: "code", keyId: "offline1" }] };
 
 describe("mdxserve devices rotate-key", () => {
 	const info = { ...TEST_IDENTITY, treeSchemaVersion: 1, tailnetUrls: [] };
@@ -144,6 +144,13 @@ describe("mdxserve devices rotate-key", () => {
 				})
 			).stdout[0],
 		).toContain("offline1");
+		const none = await runRotateKey({
+			server: fakeLiveServer({ running: false }),
+			lock: freeLock(),
+			offline: async () => ({ kind: "ok" as const, rotated: [] }),
+		});
+		expect(none.exitCode).toBe(0);
+		expect(none.stdout).toEqual(["There is no signing key to rotate"]);
 		const silent = fakeLiveServer();
 		expect((await runRotateKey({ server: silent, lock: freeLock(), offline })).exitCode).toBe(1);
 	});

@@ -54,7 +54,6 @@ export function memoryPairedDeviceStore(): PairedDeviceStore & {
 		remove: (kid) => {
 			lists.delete(kid);
 		},
-		removeAll: () => lists.clear(),
 	};
 }
 

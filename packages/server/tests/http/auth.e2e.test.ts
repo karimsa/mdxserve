@@ -64,10 +64,10 @@ beforeAll(async () => {
 		serverId: TEST_IDENTITY.id,
 		platform: "linux",
 		env: {},
-		stores: {
+		stores: () => ({
 			keychain: memoryKeyStore({ failure: "none" }),
 			file: memoryKeyStore({ location: "/memory/auth-key" }),
-		},
+		}),
 		pairedDevices: memoryPairedDeviceStore(),
 		cliCredentialHash: hashSecret(TEST_CLI_CREDENTIAL),
 	});
@@ -510,7 +510,7 @@ describe("auth mode open", () => {
 			serverId: TEST_IDENTITY.id,
 			platform: "linux",
 			env: {},
-			stores,
+			stores: () => stores,
 			pairedDevices,
 			cliCredentialHash: hashSecret(TEST_CLI_CREDENTIAL),
 		});
@@ -607,7 +607,7 @@ describe("auth mode open", () => {
 		expect(last).toBe(429);
 	});
 
-	it("refuses a code-mode token after a restart in open (U11)", async () => {
+	it("refuses a code-mode token after a restart in open, and after open and code again (U11)", async () => {
 		const code = await start("code");
 		let token: string;
 		try {
@@ -631,6 +631,15 @@ describe("auth mode open", () => {
 			).toBe(401);
 		} finally {
 			await new Promise<void>((resolve) => reopened.server.close(() => resolve()));
+		}
+		// Only the current mode's key is kept, so code again is a new key: the old pairing stays dead.
+		const again = await start("code");
+		try {
+			expect(
+				(await send(again.base, query("getDocTree", {}), { headers: bearer(token) })).status,
+			).toBe(401);
+		} finally {
+			await new Promise<void>((resolve) => again.server.close(() => resolve()));
 		}
 	});
 });

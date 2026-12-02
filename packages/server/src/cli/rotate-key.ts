@@ -13,7 +13,7 @@ const DONE = "Every device and browser must pair again: mdxserve devices pair";
 export async function runRotateKey(deps: {
 	server: LiveServer;
 	offline: () => Promise<
-		{ kind: "ok"; keyIds: { code: string; open: string } } | { kind: "error"; message: string }
+		{ kind: "ok"; rotated: { mode: string; keyId: string }[] } | { kind: "error"; message: string }
 	>;
 	lock: { acquire(): AcquireOutcome; release(): void };
 }): Promise<CommandOutcome> {
@@ -42,7 +42,7 @@ export async function runRotateKey(deps: {
 		deps.lock.release();
 	}
 	if (rotated.kind === "error") return fail(rotated.message);
-	return ok([
-		`New signing keys ${rotated.keyIds.code} (code) and ${rotated.keyIds.open} (open). ${DONE}`,
-	]);
+	if (rotated.rotated.length === 0) return ok(["There is no signing key to rotate"]);
+	const keys = rotated.rotated.map((entry) => `${entry.keyId} (${entry.mode})`).join(" and ");
+	return ok([`New signing key ${keys}. ${DONE}`]);
 }

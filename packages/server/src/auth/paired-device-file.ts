@@ -11,8 +11,6 @@ export interface PairedDeviceStore {
 	save(kid: string, pairedDevices: readonly PairedDevice[]): void;
 	/** Delete key `kid`'s list (key rotation), and no other key's. */
 	remove(kid: string): void;
-	/** Delete every key's list (offline rotation, which rotates both modes' keys). */
-	removeAll(): void;
 }
 
 const time = z.iso.datetime();
@@ -41,7 +39,6 @@ const pairedDeviceFileSchema = z.strictObject({
 	sessions: z.array(pairedDeviceSchema).max(64),
 });
 
-const FILE_PATTERN = /^auth-sessions-[A-Za-z0-9_-]{8}\.json$/;
 const TIME_FIELDS = [
 	"createdAt",
 	"pairingExpiresAt",
@@ -133,17 +130,6 @@ export function pairedDeviceFileStore(
 		},
 		remove(kid) {
 			fs.rmSync(fileFor(kid), { force: true });
-		},
-		removeAll() {
-			let names: string[];
-			try {
-				names = fs.readdirSync(home);
-			} catch {
-				return;
-			}
-			for (const name of names) {
-				if (FILE_PATTERN.test(name)) fs.rmSync(path.join(home, name), { force: true });
-			}
 		},
 	};
 }
