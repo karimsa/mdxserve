@@ -11,12 +11,12 @@ import { getPackageRoot, readMermaidVersion, readPackageVersion } from "../infra
 import { isWatchIgnored, signalFileChanges } from "./watch-signals.js";
 import { handleWatchErrors } from "./watch-errors.js";
 import { loadShellTemplate } from "./shell.js";
-import { realtimePeerCheck } from "./host.js";
+import { liveUpdatePeerCheck } from "./host.js";
 import { HostCheckService } from "../host-check/service.js";
 import { parseAllowHost } from "../host-check/allowlist.js";
 import type { ParsedHost } from "../host-check/host-header.js";
 import { announceTailscale, serverTailnetHosts } from "../tailscale/startup.js";
-import { attachRealtime } from "../realtime/server.js";
+import { attachLiveUpdates } from "../live-update/server.js";
 import { loadRegistry } from "../components/registry.js";
 import type { RootInfo } from "../roots/root-info.js";
 import { RootsService } from "../roots/service.js";
@@ -373,10 +373,10 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	// After the request listener: engine.io takes over the listeners already
 	// registered and forwards every request outside its own path to them.
 	const names = cookieNames(serverId.id);
-	const realtime = attachRealtime(httpServer, {
+	const liveUpdates = attachLiveUpdates(httpServer, {
 		docs,
 		permissions,
-		acceptsPeer: realtimePeerCheck(hostCheck),
+		acceptsPeer: liveUpdatePeerCheck(hostCheck),
 		auth: auth && {
 			// The app sends its token in the handshake; a browser sends its cookie. A CLI credential
 			// never opens a socket.
@@ -387,7 +387,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	});
 
 	// Auto-refresh open listings and docs.
-	const stopFileSignals = signalFileChanges(watcher, () => rootsService.list(), realtime);
+	const stopFileSignals = signalFileChanges(watcher, () => rootsService.list(), liveUpdates);
 
 	// Move the watcher with the mounted set. By the time this runs the set has
 	// already changed, so nothing in here may reject: a failure would surface
@@ -407,7 +407,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		}
 		serverRegistry.updateRoots(process.pid, dirs);
 		try {
-			realtime.rootsChanged();
+			liveUpdates.rootsChanged();
 		} catch (error) {
 			console.error(error);
 		}
@@ -510,7 +510,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			}
 			stopConfigWatch();
 			stopFileSignals();
-			realtime.close();
+			liveUpdates.close();
 			await watcher.close();
 		} finally {
 			// The lock and registry row stay ours until the listener has actually

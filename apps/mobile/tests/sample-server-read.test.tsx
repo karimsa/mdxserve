@@ -17,8 +17,8 @@ jest.mock("expo-constants", () => ({
 
 // Every live update socket the app asks for (S9): the sample must ask for none.
 const mockSockets: string[] = [];
-jest.mock("@mdxserve/client/realtime", () => ({
-	createRealtime: (origin: string) => {
+jest.mock("@mdxserve/client/live-update", () => ({
+	createLiveUpdates: (origin: string) => {
 		mockSockets.push(origin);
 		return {
 			joinDocument() {},

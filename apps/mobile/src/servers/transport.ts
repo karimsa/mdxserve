@@ -23,7 +23,7 @@ export function apiClientFor(
 }
 
 /** Whether a live update socket may open to `origin`: never to the sample, which has none. */
-export function realtimeAllowed(origin: string): boolean {
+export function liveUpdateAllowed(origin: string): boolean {
 	return !isSampleOrigin(origin);
 }
 

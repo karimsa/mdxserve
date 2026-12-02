@@ -2,19 +2,19 @@ import type http from "node:http";
 import { Server, type Socket } from "socket.io";
 import {
 	CLIENT_EVENTS,
-	REALTIME_PATH,
+	LIVE_UPDATE_PATH,
 	SERVER_EVENTS,
 	roomRequestSchema,
 	type ClientToServerEvents,
 	type RoomAck,
 	type ServerToClientEvents,
-} from "@mdxserve/shared/realtime";
+} from "@mdxserve/shared/live-update";
 import type { DocsService } from "../docs/service.js";
 import type { PermissionMode } from "../servers/bind-host.js";
 import type { Caller } from "../auth/service.js";
 import { AUTH_TOKEN_SECONDS } from "../auth/policy.js";
 
-export interface RealtimeDeps {
+export interface LiveUpdateDeps {
 	/** Resolves a joined path with the rules `getDocument` applies. */
 	docs: Pick<DocsService, "locateDocument">;
 	/** Restricted mode applies its path rules to a join, as it does to `getDocument`. */
@@ -36,7 +36,7 @@ export interface RealtimeDeps {
 const UNAUTHORIZED = { code: "unauthorized" } as const;
 
 /** What `start.ts` calls when the watcher or the roots service reports a change. */
-export interface Realtime {
+export interface LiveUpdates {
 	/** Signal the connections that joined the document at this absolute path. */
 	docChanged(absPath: string): void;
 	/** Signal every connection that a listing may have changed. */
@@ -56,7 +56,7 @@ interface SocketData {
 	expiresAt?: number;
 }
 
-type RealtimeSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
+type LiveUpdateSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
 
 /**
  * The most paths one connection may hold joined at once. A tab holds one
@@ -85,14 +85,14 @@ function ackOf(value: unknown): (result: RoomAck) => void {
  * Attach the live update socket to the server's one http server. Call it
  * after the http server's own `request` listener is registered: engine.io
  * takes over the existing `request` listeners and forwards every request
- * outside `REALTIME_PATH` to them.
+ * outside `LIVE_UPDATE_PATH` to them.
  *
  * Nothing else upgrades on this http server, so engine.io keeps its default of
- * closing any upgrade outside `REALTIME_PATH`.
+ * closing any upgrade outside `LIVE_UPDATE_PATH`.
  */
-export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Realtime {
+export function attachLiveUpdates(httpServer: http.Server, deps: LiveUpdateDeps): LiveUpdates {
 	const io = new Server<ClientToServerEvents, ServerToClientEvents, never, SocketData>(httpServer, {
-		path: REALTIME_PATH,
+		path: LIVE_UPDATE_PATH,
 		serveClient: false,
 		allowRequest: (req, callback) => {
 			deps.acceptsPeer(req).then(
@@ -121,7 +121,7 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 		});
 	}
 
-	io.on("connection", (socket: RealtimeSocket) => {
+	io.on("connection", (socket: LiveUpdateSocket) => {
 		socket.data.joined = new Map();
 		const { pairedDeviceId, expiresAt } = socket.data;
 		if (pairedDeviceId !== undefined && expiresAt !== undefined) {

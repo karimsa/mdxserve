@@ -1,12 +1,12 @@
 import { io } from "socket.io-client";
 import {
 	CLIENT_EVENTS,
-	REALTIME_PATH,
+	LIVE_UPDATE_PATH,
 	SERVER_EVENTS,
 	roomAckSchema,
 	roomRequestSchema,
 	serverEventArgsSchema,
-} from "@mdxserve/shared/realtime";
+} from "@mdxserve/shared/live-update";
 import type { RefreshOutcome } from "./session";
 
 /**
@@ -24,7 +24,7 @@ type Listener = () => void;
  * The part of a socket.io client socket this module uses, so tests can pass a fake.
  * @internal Exported for its tests.
  */
-export interface RealtimeSocket {
+export interface LiveUpdateSocket {
 	readonly connected: boolean;
 	/** The socket's manager, which owns the reconnection backoff. */
 	readonly io: {
@@ -54,7 +54,7 @@ export const REFUSED_RETRY_DELAY_MS = 60_000;
 
 /**
  * Whether a connection error is the server refusing the handshake (the
- * engine.io handshake answered 403, see `acceptsRealtimePeer`), as opposed
+ * engine.io handshake answered 403, see `acceptsLiveUpdatePeer`), as opposed
  * to a server that is down or restarting, which answers nothing.
  */
 function isRefusedHandshake(error: unknown): boolean {
@@ -80,7 +80,7 @@ function isUnauthorized(error: unknown): boolean {
 }
 
 /** What the live update connection needs from a session in auth mode jwt. */
-export interface RealtimeOptions {
+export interface LiveUpdateOptions {
 	/**
 	 * The auth token the app sends in each handshake (a browser sends its cookie instead);
 	 * undefined sends none.
@@ -90,7 +90,7 @@ export interface RealtimeOptions {
 	onUnauthorized?: () => Promise<RefreshOutcome>;
 }
 
-export interface RealtimeClient {
+export interface LiveUpdateClient {
 	/** Receive the open document's change signal. Opening another document leaves this one. */
 	joinDocument(path: string): void;
 	leaveDocument(path: string): void;
@@ -119,10 +119,10 @@ function subscribe<Fn>(set: Set<Fn>, listener: Fn): () => void {
  * had left.
  * @internal Exported for its tests.
  */
-export function createRealtimeClient(
-	socket: RealtimeSocket,
-	options: RealtimeOptions = {},
-): RealtimeClient {
+export function createLiveUpdateClient(
+	socket: LiveUpdateSocket,
+	options: LiveUpdateOptions = {},
+): LiveUpdateClient {
 	const docListeners = new Set<DocListener>();
 	const listingListeners = new Set<Listener>();
 	const rootsListeners = new Set<Listener>();
@@ -235,11 +235,11 @@ export function createRealtimeClient(
  * Open the live update connection to the server at `baseUrl` (an origin, or `""` for the
  * origin the page came from).
  */
-export function createRealtime(
+export function createLiveUpdates(
 	baseUrl: string,
-	realtimeOptions: RealtimeOptions = {},
-): RealtimeClient {
-	const { auth } = realtimeOptions;
+	liveUpdateOptions: LiveUpdateOptions = {},
+): LiveUpdateClient {
+	const { auth } = liveUpdateOptions;
 	const options = {
 		// socket.io calls it before every handshake, so a reconnect sends the current token.
 		...(auth
@@ -252,10 +252,10 @@ export function createRealtime(
 					},
 				}
 			: {}),
-		path: REALTIME_PATH,
+		path: LIVE_UPDATE_PATH,
 		reconnectionDelay: RETRY_DELAY_MS,
 		reconnectionDelayMax: RETRY_DELAY_MAX_MS,
 	};
 	const socket = baseUrl === "" ? io(options) : io(baseUrl, options);
-	return createRealtimeClient(socket as unknown as RealtimeSocket, realtimeOptions);
+	return createLiveUpdateClient(socket as unknown as LiveUpdateSocket, liveUpdateOptions);
 }

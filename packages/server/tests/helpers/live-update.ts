@@ -4,21 +4,21 @@ import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { io as connect, type Socket } from "socket.io-client";
-import { attachRealtime, type Realtime } from "../../src/realtime/server.js";
-import { realtimePeerCheck } from "../../src/http/host.js";
+import { attachLiveUpdates, type LiveUpdates } from "../../src/live-update/server.js";
+import { liveUpdatePeerCheck } from "../../src/http/host.js";
 import { loopbackHostCheck } from "./http.js";
 import { DocsService } from "../../src/docs/service.js";
 import { RootsService } from "../../src/roots/service.js";
 import type { PermissionMode } from "../../src/servers/bind-host.js";
-import { REALTIME_PATH } from "@mdxserve/shared/realtime";
+import { LIVE_UPDATE_PATH } from "@mdxserve/shared/live-update";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 
-/** A real http server on an ephemeral loopback port with the realtime adapter attached. */
+/** A real http server on an ephemeral loopback port with the live update adapter attached. */
 export interface Harness {
 	root: string;
 	outside: string;
 	docs: DocsService;
-	realtime: Realtime;
+	liveUpdates: LiveUpdates;
 	port: number;
 	/** Opens a websocket client; `headers` are sent with the handshake. */
 	client(headers?: Record<string, string>): Socket;
@@ -28,11 +28,11 @@ export interface Harness {
 /** A root with two docs, a hidden doc, a visible alias of the hidden doc, and a doc outside it. */
 export async function startHarness(
 	permissions: PermissionMode = "full",
-	hostCheck: Parameters<typeof realtimePeerCheck>[0] = loopbackHostCheck(),
+	hostCheck: Parameters<typeof liveUpdatePeerCheck>[0] = loopbackHostCheck(),
 ): Promise<Harness> {
-	const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-realtime-")));
+	const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-live-update-")));
 	const outside = await fs.realpath(
-		await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-realtime-outside-")),
+		await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-live-update-outside-")),
 	);
 	await fs.writeFile(path.join(root, "doc.md"), "# Doc\n", "utf8");
 	await fs.writeFile(path.join(root, "other.md"), "# Other\n", "utf8");
@@ -46,10 +46,10 @@ export async function startHarness(
 		res.statusCode = 404;
 		res.end();
 	});
-	const realtime = attachRealtime(server, {
+	const liveUpdates = attachLiveUpdates(server, {
 		docs,
 		permissions,
-		acceptsPeer: realtimePeerCheck(hostCheck),
+		acceptsPeer: liveUpdatePeerCheck(hostCheck),
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const { port } = server.address() as AddressInfo;
@@ -59,11 +59,11 @@ export async function startHarness(
 		root,
 		outside,
 		docs,
-		realtime,
+		liveUpdates,
 		port,
 		client(headers = {}) {
 			const socket = connect(`http://127.0.0.1:${port}`, {
-				path: REALTIME_PATH,
+				path: LIVE_UPDATE_PATH,
 				transports: ["websocket"],
 				reconnection: false,
 				forceNew: true,
@@ -74,7 +74,7 @@ export async function startHarness(
 		},
 		async close() {
 			for (const socket of clients) socket.disconnect();
-			realtime.close();
+			liveUpdates.close();
 			await new Promise<void>((resolve) => server.close(() => resolve()));
 			await fs.rm(root, { recursive: true, force: true });
 			await fs.rm(outside, { recursive: true, force: true });

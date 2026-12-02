@@ -3,11 +3,11 @@ import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, it } from "vitest";
 import type { Socket } from "socket.io-client";
 import type { PermissionMode } from "../../src/servers/bind-host.js";
-import { connected, join, startHarness, type Harness } from "../helpers/realtime.js";
+import { connected, join, startHarness, type Harness } from "../helpers/live-update.js";
 
 const MODES: PermissionMode[] = ["full", "restricted"];
 
-describe.each(MODES)("attachRealtime join in %s mode", (mode) => {
+describe.each(MODES)("attachLiveUpdates join in %s mode", (mode) => {
 	let harness: Harness;
 	let socket: Socket;
 

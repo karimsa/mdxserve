@@ -11,9 +11,9 @@ import { useRouter, type Route } from "../src/router";
 import { DocumentService } from "@karimsa/mdxserve/src/document/service";
 import { builtinRegistry } from "@karimsa/mdxserve/tests/helpers/components";
 
-// No socket: every realtime call does nothing, and each listener returns its unsubscribe.
-vi.mock("../src/realtime", () => ({
-	realtime: new Proxy({}, { get: () => () => () => {} }),
+// No socket: every live update call does nothing, and each listener returns its unsubscribe.
+vi.mock("../src/live-update", () => ({
+	liveUpdates: new Proxy({}, { get: () => () => () => {} }),
 }));
 vi.mock("../src/Mermaid", () => ({ MermaidDiagram: () => null }));
 

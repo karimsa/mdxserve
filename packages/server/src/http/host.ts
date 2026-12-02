@@ -67,7 +67,7 @@ export function isSameOrigin(origin: string | undefined, hostHeader: string | un
  * page that rebinds its DNS name to this machine cannot either. That holds in both permission
  * modes.
  */
-export function realtimePeerCheck(
+export function liveUpdatePeerCheck(
 	hosts: Pick<HostCheckService, "check">,
 ): (req: http.IncomingMessage) => Promise<boolean> {
 	return async (req) => {

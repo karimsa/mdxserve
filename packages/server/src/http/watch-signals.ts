@@ -2,7 +2,7 @@ import path from "node:path";
 import { resolveRoot } from "../roots/paths.js";
 import { isServable } from "../roots/servable.js";
 import type { RootInfo } from "../roots/root-info.js";
-import type { Realtime } from "../realtime/server.js";
+import type { LiveUpdates } from "../live-update/server.js";
 import { describeDocChange } from "./doc-change.js";
 import { isIgnoredDir } from "../listing/tree.js";
 
@@ -55,7 +55,7 @@ export const SIGNAL_DEBOUNCE_MS = 100;
 export function signalFileChanges(
 	watcher: FileWatcher,
 	roots: () => RootInfo[],
-	realtime: Pick<Realtime, "docChanged" | "listingChanged">,
+	liveUpdates: Pick<LiveUpdates, "docChanged" | "listingChanged">,
 ): () => void {
 	let listingTimer: NodeJS.Timeout | null = null;
 
@@ -66,7 +66,7 @@ export function signalFileChanges(
 		if (listingTimer) return;
 		listingTimer = setTimeout(() => {
 			listingTimer = null;
-			realtime.listingChanged();
+			liveUpdates.listingChanged();
 		}, SIGNAL_DEBOUNCE_MS);
 	}
 
@@ -82,7 +82,7 @@ export function signalFileChanges(
 			docTimer = null;
 			const files = [...changedDocs];
 			changedDocs.clear();
-			for (const file of files) realtime.docChanged(file);
+			for (const file of files) liveUpdates.docChanged(file);
 		}, SIGNAL_DEBOUNCE_MS);
 	}
 

@@ -10,7 +10,7 @@ import { ConfirmServer } from "./ConfirmServer";
 import type { ConfirmedCandidate } from "./candidate";
 import { endSessionAt } from "./end-session";
 import { redeemCode } from "./pair-with";
-import { closeRealtime } from "./realtime";
+import { closeLiveUpdates } from "./live-update";
 import { checkScan, completePairing, type ServerCode } from "./scan-flow";
 import { useServers } from "./ServersProvider";
 import { useAddRoutes } from "./add-routes";
@@ -92,7 +92,7 @@ export function useCodeFlow() {
 				// The tokens go to the keychain before the server is saved with their address.
 				const undo = await serverSessions.save(serverId, answer, origin);
 				// A socket from an earlier pairing was closed for good by the server: start a new one.
-				closeRealtime(serverId);
+				closeLiveUpdates(serverId);
 				return undo;
 			},
 			addServer: addPaired,

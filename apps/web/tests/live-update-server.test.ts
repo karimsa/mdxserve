@@ -2,17 +2,17 @@ import fsp from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { REALTIME_PATH, SERVER_EVENTS } from "@mdxserve/shared/realtime";
+import { LIVE_UPDATE_PATH, SERVER_EVENTS } from "@mdxserve/shared/live-update";
 import { watch } from "chokidar";
 import { isWatchIgnored, signalFileChanges } from "@karimsa/mdxserve/src/http/watch-signals";
-import { MAX_JOINED_PATHS } from "@karimsa/mdxserve/src/realtime/server";
+import { MAX_JOINED_PATHS } from "@karimsa/mdxserve/src/live-update/server";
 import { TailnetHosts } from "@karimsa/mdxserve/src/tailscale/tailnet-hosts";
 import { io as connect } from "socket.io-client";
 import {
-	createRealtimeClient,
+	createLiveUpdateClient,
 	REFUSED_RETRY_DELAY_MS,
-	type RealtimeSocket,
-} from "@mdxserve/client/realtime";
+	type LiveUpdateSocket,
+} from "@mdxserve/client/live-update";
 import {
 	connected,
 	delay,
@@ -20,7 +20,7 @@ import {
 	record,
 	startHarness,
 	type Harness,
-} from "@karimsa/mdxserve/tests/helpers/realtime";
+} from "@karimsa/mdxserve/tests/helpers/live-update";
 import { loopbackHostCheck } from "@karimsa/mdxserve/tests/helpers/http";
 
 let harness: Harness | undefined;
@@ -37,7 +37,7 @@ function handshakeStatus(port: number, headers: Record<string, string>): Promise
 			{
 				host: "127.0.0.1",
 				port,
-				path: `${REALTIME_PATH}/?EIO=4&transport=polling`,
+				path: `${LIVE_UPDATE_PATH}/?EIO=4&transport=polling`,
 				headers,
 			},
 			(res) => {
@@ -49,7 +49,7 @@ function handshakeStatus(port: number, headers: Record<string, string>): Promise
 	});
 }
 
-describe("attachRealtime handshake", () => {
+describe("attachLiveUpdates handshake", () => {
 	it("accepts a handshake whose Host names this machine", async () => {
 		harness = await startHarness();
 		expect(await handshakeStatus(harness.port, { host: `127.0.0.1:${harness.port}` })).toBe(200);
@@ -120,14 +120,14 @@ describe("attachRealtime handshake", () => {
 		harness = await startHarness();
 		// The browser client's default transport (polling first), as a page would connect.
 		const refused = connect(`http://127.0.0.1:${harness.port}`, {
-			path: REALTIME_PATH,
+			path: LIVE_UPDATE_PATH,
 			forceNew: true,
 			extraHeaders: { origin: "http://attacker.example" },
 		});
-		const down = connect("http://127.0.0.1:1", { path: REALTIME_PATH, forceNew: true });
+		const down = connect("http://127.0.0.1:1", { path: LIVE_UPDATE_PATH, forceNew: true });
 		try {
-			createRealtimeClient(refused as unknown as RealtimeSocket);
-			createRealtimeClient(down as unknown as RealtimeSocket);
+			createLiveUpdateClient(refused as unknown as LiveUpdateSocket);
+			createLiveUpdateClient(down as unknown as LiveUpdateSocket);
 			await Promise.all(
 				[refused, down].map(
 					(socket) => new Promise((resolve) => socket.once("connect_error", resolve)),
@@ -160,7 +160,7 @@ describe("attachRealtime handshake", () => {
 	});
 });
 
-describe("attachRealtime handshake through tailscale serve", () => {
+describe("attachLiveUpdates handshake through tailscale serve", () => {
 	const name = "box.tail1234.ts.net";
 
 	/** A TailnetHosts whose detection reports `hosts()` and counts its calls, on a clock `state.now`. */
@@ -232,7 +232,7 @@ describe("attachRealtime handshake through tailscale serve", () => {
 	});
 });
 
-describe("attachRealtime join", () => {
+describe("attachLiveUpdates join", () => {
 	it("acknowledges a join for a document getDocument would serve", async () => {
 		harness = await startHarness();
 		const socket = harness.client();
@@ -309,7 +309,7 @@ describe("attachRealtime join", () => {
 	});
 });
 
-describe("attachRealtime signals", () => {
+describe("attachLiveUpdates signals", () => {
 	it("sends doc-changed only to the room of the document that changed", async () => {
 		harness = await startHarness();
 		const [viewer, otherViewer, idle] = [harness.client(), harness.client(), harness.client()];
@@ -321,7 +321,7 @@ describe("attachRealtime signals", () => {
 		await join(viewer, { path: "doc.md" });
 		await join(otherViewer, { path: path.join(harness.root, "other.md") });
 
-		harness.realtime.docChanged(path.join(harness.root, "doc.md"));
+		harness.liveUpdates.docChanged(path.join(harness.root, "doc.md"));
 		await delay(200);
 		expect(seen.map((tally) => tally.count)).toEqual([1, 0, 0]);
 	});
@@ -335,7 +335,7 @@ describe("attachRealtime signals", () => {
 		expect(await socket.timeout(2000).emitWithAck("leave", { path: "doc.md" })).toEqual({
 			ok: true,
 		});
-		harness.realtime.docChanged(path.join(harness.root, "doc.md"));
+		harness.liveUpdates.docChanged(path.join(harness.root, "doc.md"));
 		await delay(200);
 		expect(seen.count).toBe(0);
 	});
@@ -348,8 +348,8 @@ describe("attachRealtime signals", () => {
 		const listings = sockets.map((socket) => record(socket, SERVER_EVENTS.listingChanged));
 		const roots = sockets.map((socket) => record(socket, SERVER_EVENTS.rootsChanged));
 
-		harness.realtime.listingChanged();
-		harness.realtime.rootsChanged();
+		harness.liveUpdates.listingChanged();
+		harness.liveUpdates.rootsChanged();
 		await delay(200);
 		expect(listings.map((tally) => tally.count)).toEqual([1, 1]);
 		expect(roots.map((tally) => tally.count)).toEqual([1, 1]);
@@ -362,7 +362,7 @@ describe("attachRealtime signals", () => {
 		const reason = new Promise<string>((resolve) =>
 			socket.once("disconnect", (why: string) => resolve(why)),
 		);
-		harness.realtime.close();
+		harness.liveUpdates.close();
 		// "io server disconnect" is the reason a socket.io client never retries after.
 		expect(await reason).toBe("transport close");
 	});
@@ -374,7 +374,7 @@ describe("attachRealtime signals", () => {
 		const received = new Promise<unknown[]>((resolve) =>
 			socket.once(SERVER_EVENTS.listingChanged, (...args: unknown[]) => resolve(args)),
 		);
-		harness.realtime.listingChanged();
+		harness.liveUpdates.listingChanged();
 		expect(await received).toEqual([]);
 	});
 
@@ -389,7 +389,7 @@ describe("attachRealtime signals", () => {
 			ignored: (changedPath) => isWatchIgnored(roots, changedPath),
 		});
 		await new Promise<void>((resolve) => watcher.once("ready", () => resolve()));
-		const stop = signalFileChanges(watcher, () => roots, harness.realtime);
+		const stop = signalFileChanges(watcher, () => roots, harness.liveUpdates);
 		try {
 			const socket = harness.client();
 			await connected(socket);

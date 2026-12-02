@@ -3,9 +3,9 @@ import os from "node:os";
 import type { AddressInfo } from "node:net";
 import { afterEach, expect, it } from "vitest";
 import { io as connect, type Socket } from "socket.io-client";
-import { REALTIME_PATH } from "@mdxserve/shared/realtime";
-import { attachRealtime, type Realtime } from "../../src/realtime/server.js";
-import { realtimePeerCheck } from "../../src/http/host.js";
+import { LIVE_UPDATE_PATH } from "@mdxserve/shared/live-update";
+import { attachLiveUpdates, type LiveUpdates } from "../../src/live-update/server.js";
+import { liveUpdatePeerCheck } from "../../src/http/host.js";
 import { cookieNames, readSocketCredential } from "../../src/http/credentials.js";
 import { DocsService } from "../../src/docs/service.js";
 import { RootsService } from "../../src/roots/service.js";
@@ -22,10 +22,10 @@ afterEach(async () => {
 
 async function start(auth: ReturnType<typeof testAuth>["auth"]) {
 	const server = http.createServer((_, res) => res.end());
-	const realtime: Realtime = attachRealtime(server, {
+	const liveUpdates: LiveUpdates = attachLiveUpdates(server, {
 		docs: new DocsService(new RootsService(os.tmpdir(), os.homedir(), []), registry),
 		permissions: "full",
-		acceptsPeer: realtimePeerCheck(loopbackHostCheck()),
+		acceptsPeer: liveUpdatePeerCheck(loopbackHostCheck()),
 		auth: {
 			authenticate: (req, token) =>
 				auth.authenticate(readSocketCredential(req, token, names), { sameMachine: false }),
@@ -37,12 +37,12 @@ async function start(auth: ReturnType<typeof testAuth>["auth"]) {
 	const sockets: Socket[] = [];
 	cleanups.push(async () => {
 		for (const socket of sockets) socket.disconnect();
-		realtime.close();
+		liveUpdates.close();
 		await new Promise<void>((resolve) => server.close(() => resolve()));
 	});
 	return (options: { token?: string; cookie?: string }) => {
 		const socket = connect(`http://127.0.0.1:${port}`, {
-			path: REALTIME_PATH,
+			path: LIVE_UPDATE_PATH,
 			transports: ["websocket"],
 			reconnection: false,
 			forceNew: true,

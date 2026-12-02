@@ -191,9 +191,9 @@ type MockDocListeners = Set<(path: string, cause: string) => void>;
 /** The live update sockets the screen opened, by origin, with a way to send their signals. */
 const mockSockets = new Map<string, { joined: string[]; docListeners: MockDocListeners }>();
 
-jest.mock("@mdxserve/client/realtime", () => ({
+jest.mock("@mdxserve/client/live-update", () => ({
 	// Like the real client: joining a document this socket joined before signals "stale" at once.
-	createRealtime: (origin: string) => {
+	createLiveUpdates: (origin: string) => {
 		const socket = {
 			joined: [] as string[],
 			joinedBefore: new Set() as Set<string>,

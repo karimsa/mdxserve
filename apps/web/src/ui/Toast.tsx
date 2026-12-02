@@ -12,7 +12,7 @@ import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { nextCount } from "./toast-count";
 import { hasDocument } from "../document/query";
 import { isSelfWrite } from "../comments/self-writes";
-import { realtime } from "../realtime";
+import { liveUpdates } from "../live-update";
 import { rootFor } from "../router";
 
 type ToastTone = "info" | "ok" | "warn" | "danger";
@@ -140,7 +140,7 @@ export function ToastStack() {
 			// or a rejoin refetches quietly. Keyed by path so a burst of saves to
 			// one doc refreshes a single card (counter + bounce, timer restarted)
 			// instead of stacking copies.
-			realtime.onDocChanged((path, cause) => {
+			liveUpdates.onDocChanged((path, cause) => {
 				// A comment this tab just wrote is not an outside change to announce.
 				if (cause !== "changed" || !hasDocument(path) || isSelfWrite(path)) return;
 				const root = rootFor(path);

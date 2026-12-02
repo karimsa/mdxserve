@@ -309,15 +309,15 @@ argument, not a constructor argument.
 
 Adapters contain no business logic:
 
-| Folder          | Role                                                                                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/api/`      | tRPC init, `ApiContext`, the `procedure()` factory, and the aggregate router (`router({ ...listingController, … })`)                                                                       |
-| `src/cli/`      | the commander verbs, one file per verb; they call the same services the tRPC procedures do, so a verb and a procedure cannot drift                                                         |
-| `src/http/`     | the node `http` request handler, `startServer` (which creates the chokidar file watcher), the shell filled into the built `index.html`, the prebuilt client's static files, and `getAsset` |
-| `src/realtime/` | the socket.io live update adapter (`attachRealtime`): handshake check, `join`/`leave` rooms resolved through `DocsService`, and the three no-payload signals                               |
-| `src/servers/`  | the pid lockfile that keeps one server per user, the sqlite record of that server (pid, port, roots), and the tRPC client the CLI and stdio bridge use to reach it                         |
-| `src/infra/`    | package root and cache-dir helpers                                                                                                                                                         |
-| `src/index.ts`  | the commander CLI                                                                                                                                                                          |
+| Folder             | Role                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/api/`         | tRPC init, `ApiContext`, the `procedure()` factory, and the aggregate router (`router({ ...listingController, … })`)                                                                       |
+| `src/cli/`         | the commander verbs, one file per verb; they call the same services the tRPC procedures do, so a verb and a procedure cannot drift                                                         |
+| `src/http/`        | the node `http` request handler, `startServer` (which creates the chokidar file watcher), the shell filled into the built `index.html`, the prebuilt client's static files, and `getAsset` |
+| `src/live-update/` | the socket.io live update adapter (`attachLiveUpdates`): handshake check, `join`/`leave` rooms resolved through `DocsService`, and the three no-payload signals                            |
+| `src/servers/`     | the pid lockfile that keeps one server per user, the sqlite record of that server (pid, port, roots), and the tRPC client the CLI and stdio bridge use to reach it                         |
+| `src/infra/`       | package root and cache-dir helpers                                                                                                                                                         |
+| `src/index.ts`     | the commander CLI                                                                                                                                                                          |
 
 ### Dependency direction
 
@@ -330,13 +330,13 @@ Adapters contain no business logic:
   `apps/web/src/document/tree-types.ts`). Its tests may run server code.
 - `@mdxserve/shared` holds code both sides run: each builtin's zod prop schema
   (`builtins/<name>.ts`), the live update socket's event names and payload schemas
-  (`realtime.ts`), mermaid header detection (`mermaid-chart.ts`) and the table cell comment
+  (`live-update.ts`), mermaid header detection (`mermaid-chart.ts`) and the table cell comment
   anchor: its resolver (`cell-anchor.ts`, no zod, so a client can run it without the schema)
   and its zod schema (`cell-anchor-schema.ts`). The server and the web
   client import values from it through the subpaths in its `exports`. It imports no React value
   (type-only imports are fine) and nothing from the server or the web client.
 - `@mdxserve/client` holds the DOM-free client code both clients run: the tRPC client factory
-  (`createApiClient(baseUrl)`), the live update client (`createRealtime(baseUrl)`), comment anchor
+  (`createApiClient(baseUrl)`), the live update client (`createLiveUpdates(baseUrl)`), comment anchor
   logic, the document index, plain text and date formatting. It has no DOM global (its tsconfig
   has no DOM lib), no `react-dom`, `react-native` or Expo import and no import of either app; it
   may only `import type` from `@karimsa/mdxserve` and may import values from `@mdxserve/shared`.
@@ -385,7 +385,7 @@ Adapters contain no business logic:
 ## Writing tests
 
 - Each workspace keeps its tests in its own `tests/` and its own `vitest.config.ts`; `yarn test` at the root runs them all
-- Server tests mirror the modules: `packages/server/tests/<module>/service.test.ts`, `service.property.test.ts`, `controller.test.ts`, `controller.property.test.ts`; adapters get `tests/api/`, `tests/cli/`, `tests/http/`, `tests/servers/`, `tests/realtime/`
+- Server tests mirror the modules: `packages/server/tests/<module>/service.test.ts`, `service.property.test.ts`, `controller.test.ts`, `controller.property.test.ts`; adapters get `tests/api/`, `tests/cli/`, `tests/http/`, `tests/servers/`, `tests/live-update/`
 - App component tests live in `apps/mobile/tests/` and run under jest-expo, not vitest
 - Web client tests live in `apps/web/tests/`, shared code tests in `packages/shared/tests/`, client package tests in `packages/client/tests/`, and tests of the root scripts and GitHub Actions gates in `tests/automation/`
 - Every service should have a set of property tests that validate the guarantees provided by the interface
