@@ -19,12 +19,12 @@ export interface TocListProps extends Omit<HTMLAttributes<HTMLElement>, "title" 
 	title?: ReactNode;
 }
 
-/** "On this page" rail, kept in sync with scroll position by the caller via `activeId`. */
+/** "Table of contents" rail, kept in sync with scroll position by the caller via `activeId`. */
 export function TocList({
 	items = [],
 	activeId,
 	onSelect,
-	title = "On this page",
+	title = "Table of contents",
 	className,
 	...rest
 }: TocListProps) {

@@ -138,5 +138,5 @@ proxy). Its rooms only cover public documents and its signals carry nothing, so 
 the origin, which keeps another site's page from listening.
 
 One connection may hold at most 16 joined paths. A further join is refused until it leaves one.
-The browser client retries at socket.io's usual pace while the server is unreachable, and once
+The web client retries at socket.io's usual pace while the server is unreachable, and once
 a minute after the server refuses its handshake.

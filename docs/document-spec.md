@@ -1,15 +1,15 @@
 # The mdxserve document format
 
 What a document served by mdxserve can contain, and how the parts the server reads are
-written: the elements and components a page may use, the ids and URL anchors each node gets,
-the page metadata and comment threads kept in the frontmatter, and what `mdxserve validate`
+written: the elements and components a document may use, the ids and URL anchors each node gets,
+the document metadata and comment threads kept in the frontmatter, and what `mdxserve validate`
 reports. `.md` and `.mdx` follow the same rules throughout.
 
 ## Document rules
 
 A document can use only the builtin components, a fixed set of lowercase elements, and literal
 values. `.md` and `.mdx` follow the same rules. Each break is an `error` diagnostic whose message
-names the fix, and the page still renders without the offending part:
+names the fix, and the document still renders without the offending part:
 
 | Code                     | Raised for                                                                                           | What renders                                                    |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -53,7 +53,7 @@ nothing.
 
 Every section, tab and stateful component has an ID in the JSON document tree that stays the
 same across edits elsewhere in the document. A stateful component's authored `id` is what the
-reader's state for it (the selected tab, a table's sort and filters, an open `details`) is
+the person's state for it (the selected tab, a table's sort and filters, an open `details`) is
 kept under.
 
 | Node                                                                      | ID                                                                                                                                                 |
@@ -67,7 +67,7 @@ kept under.
 
 A heading inside a tab is pathed from its tab (`os>macos>install`), so the same heading in
 two tabs is not a repeat. These ids are what the JSON document tree (`getDocument`,
-`mdxserve document`) carries, and they are the page's URL anchors: a heading, and a tab
+`mdxserve document`) carries, and they are the document's URL anchors: a heading, and a tab
 (`#os>macos` selects that tab and scrolls to it). A fragment that matches no id goes to the
 first heading whose id ends with `>` and the fragment, so `#examples` still
 reaches an "Examples" heading after a second one turned both ids into paths. Repeated headings
@@ -92,7 +92,7 @@ Each break of these rules is an `error` that names the fix, and the document sti
 A `DataTable` names the data field that identifies each row with `rowKey`
 (`rowKey="service"`), so a comment on one of its cells stays on its row when rows are added,
 removed or reordered. These are errors, so `mdxserve validate` exits 1 on them, but they never
-reach the reader: the table renders, sorts, filters and takes cell comments as before, and an
+reach the person: the table renders, sorts, filters and takes cell comments as before, and an
 edit in the browser is never refused for one. Each message names the table and the fix,
 suggesting a column whose values are all different when there is one:
 
@@ -111,7 +111,7 @@ containing "screenshot", which are probably screenshots: renaming the file or wr
 `Screenshot` gets no hint. The text output prints each as a `hint:` line after the
 diagnostics.
 
-## Page metadata
+## Document metadata
 
 Leading YAML frontmatter can declare `title`, `description`, `canonical`, and `openGraph`. The server reads these fields as data and places them in the initial HTML head. Metadata extraction does not execute document JavaScript, including on restricted servers. The same metadata is available in the browser.
 
@@ -148,15 +148,15 @@ openGraph:
 
 Each list entry has a `property` beginning with `og:` and a string or finite numeric `content`. Entries retain their order, including repeated properties. Put an image's width, height, and alt text immediately after that image. Other frontmatter fields remain available for your own metadata and stay hidden from the visible body.
 
-Canonical links and Open Graph URL values must use absolute HTTP or HTTPS URLs. Use public URLs for shared pages. mdxserve does not infer a production hostname or rewrite local filesystem paths into public URLs.
+Canonical links and Open Graph URL values must use absolute HTTP or HTTPS URLs. Use public URLs for shared documents. mdxserve does not infer a production hostname or rewrite local filesystem paths into public URLs.
 
 Malformed metadata produces `frontmatter-metadata` warnings from `mdxserve validate`. Invalid metadata falls back to the filename title and omits the declared head metadata, while the document body can still render. YAML aliases, duplicate keys, oversized metadata, and unsupported tags are rejected for metadata extraction. Edit metadata in the source file; saving a body section preserves the leading YAML block.
 
-The frontmatter block must be at the beginning of the document. A YAML example in a code fence or a later thematic break does not declare page metadata. Frontmatter is the only way to set page metadata: a document cannot import components or evaluate expressions, and head tags such as `<title>` and `<meta>` are not supported elements.
+The frontmatter block must be at the beginning of the document. A YAML example in a code fence or a later thematic break does not declare document metadata. Frontmatter is the only way to set document metadata: a document cannot import components or evaluate expressions, and head tags such as `<title>` and `<meta>` are not supported elements.
 
 ## Comments
 
-On a full-permission server, select text inside one block of a page and a comment button
+On a full-permission server, select text inside one block of a document and a comment button
 appears next to the selection. Press it, type, and submit; the text stays highlighted. Threads
 are listed in a sidebar on the right on screens 768 px and wider, and in a sheet that rises from
 the bottom on narrower ones. Each thread shows a quote of its text and its messages, labelled as
@@ -166,7 +166,7 @@ block where it starts. While a section editor is open, the controls that write a
 `.md` and `.mdx` behave the same.
 
 Threads are stored in the doc's leading frontmatter under `comments`, so they travel with the
-file and an agent answers by editing it. Page metadata ignores the key.
+file and an agent answers by editing it. Document metadata ignores the key.
 
 ```yaml
 ---
@@ -216,7 +216,7 @@ detaches the threads under it.
 
 A thread on a table cell or a column header also has `anchor.cell`, which finds the cell by its
 table, column and row instead of by text, so it stays on its cell when rows are added, removed
-or reordered, and whatever unit, rounding, sort or filter the reader has. `block` and `quote`
+or reordered, and whatever unit, rounding, sort or filter the person has. `block` and `quote`
 then hold the cell's value as written in the document (`1234.5`, not `$1,234.50`), so a server
 or client that does not know `cell` still lists the thread and shows it by its text.
 
@@ -268,7 +268,7 @@ A thread made on a cell before cell anchors existed keeps its text anchor until 
 replied to, edited or resolved; a client that found it on a cell then adds `cell` in that same
 write.
 
-Frontmatter is limited to 64 KiB, shared with page metadata. A comment write that would exceed it
+Frontmatter is limited to 64 KiB, shared with document metadata. A comment write that would exceed it
 is refused; that holds roughly 50 to 80 threads, resolved ones included, so remove old resolved
 threads from the file by hand. A write is also refused when the existing frontmatter is not valid
 YAML. The first server write re-serializes the frontmatter: keys, values and YAML comments are
@@ -290,7 +290,7 @@ about when its cell or its table is not found. Both are warnings and never fail 
 checks it statically: syntax (per `#`/`##` section), the document rules, component and prop
 names, prop values against each builtin's schema, ids, mermaid chart fences and comments. It
 does not run or render the document; a document is data, so a builtin that throws for props it
-accepted is a bug in mdxserve, shown on the page as an error box in place of that builtin.
+accepted is a bug in mdxserve, shown in the document as an error box in place of that builtin.
 
 A `pie`, `xychart-beta`, `quadrantChart`, or `sankey-beta` mermaid fence is always an `error`
 diagnostic with code `mermaid-chart` — mdxserve doesn't render these, so the doc should use the

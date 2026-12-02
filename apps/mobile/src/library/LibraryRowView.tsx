@@ -56,7 +56,7 @@ export function LibraryRowView({
 			<View className="flex-1">
 				<Text weight="semibold">{server}</Text>
 				<Text size="sm" tone="muted">
-					{row.kind === "loading" ? "Loading folders…" : row.message}
+					{row.kind === "loading" ? "Loading roots…" : row.message}
 				</Text>
 			</View>
 		</View>

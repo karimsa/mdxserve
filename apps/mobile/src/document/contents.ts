@@ -13,7 +13,7 @@ export interface TocLine {
 }
 
 /**
- * The tree's table of contents in reading order, depth first, as the web's "On this page"
+ * The tree's table of contents in reading order, depth first, as the web's "Table of contents"
  * lists it. `levels` is the heading level of every section, by id (`DocumentIndex.sectionLevels`).
  */
 export function tocLines(

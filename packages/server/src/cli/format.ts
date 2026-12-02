@@ -7,7 +7,7 @@ export const NO_SERVER_MESSAGE =
 	"No mdxserve server is running; start one with `mdxserve serve -w <dir>`";
 
 export const NO_ROOTS_MESSAGE =
-	"The mdxserve server is running but serves no folders yet; add one with `mdxserve roots add <dir>`";
+	"The mdxserve server is running but serves no roots yet; add one with `mdxserve roots add <dir>`";
 
 /** @internal Exported for its tests. */
 export function formatDiagnostic(reportedPath: string, diagnostic: Diagnostic): string {

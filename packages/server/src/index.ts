@@ -236,7 +236,7 @@ program
 
 program
 	.command("search <query>")
-	.description("Full-text search the docs under the served folders")
+	.description("Full-text search the docs under the roots")
 	.option("--json", "print the results as JSON")
 	.action(async (query: string, opts: { json?: boolean }) => {
 		printOutcome(await runSearch(query, opts, { server: liveServerFrom(new ServerRegistry()) }));
@@ -244,7 +244,7 @@ program
 
 program
 	.command("docs [dir]")
-	.description("List the tree of docs under the served folders, or under one directory")
+	.description("List the tree of docs under the roots, or under one directory")
 	.option("--depth <n>", "how many levels deep to list (1 to 8)", "8")
 	.option("--json", "print the tree as JSON")
 	.action(async (dir: string | undefined, opts: { depth: string; json?: boolean }) => {
@@ -259,7 +259,7 @@ program
 
 program
 	.command("status")
-	.description("Show the running server's pid, port, and served folders")
+	.description("Show the running server's pid, port, and roots")
 	.option("--json", "print the server record as JSON")
 	.action((opts: { json?: boolean }) => {
 		const serverRegistry = new ServerRegistry();

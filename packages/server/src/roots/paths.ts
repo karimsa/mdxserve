@@ -73,7 +73,7 @@ export async function resolveDocPath(
 			hit = { root: path.dirname(abs), abs };
 		} else {
 			hit = await resolveRootFollowingLinks(roots, input);
-			if (!hit) return { ok: false, error: `${input} is outside every served directory` };
+			if (!hit) return { ok: false, error: `${input} is outside every root` };
 		}
 	} else {
 		const candidates: { root: string; abs: string }[] = [];
@@ -129,7 +129,7 @@ export async function resolveDocPath(
 			path.isAbsolute(relReal) ||
 			(publicOnly && !relReal.split(path.sep).filter(Boolean).every(isServable))
 		) {
-			return { ok: false, error: `${abs} is outside every served directory` };
+			return { ok: false, error: `${abs} is outside every root` };
 		}
 	}
 
@@ -161,7 +161,7 @@ export async function resolveDirPath(
 	publicOnly = false,
 ): Promise<ResolvedDir> {
 	const hit = await resolveRootFollowingLinks(roots, input);
-	if (!hit) return { ok: false, error: `${input} is outside every served directory` };
+	if (!hit) return { ok: false, error: `${input} is outside every root` };
 
 	const rel = path.relative(hit.root, hit.abs);
 	if (!rel.split(path.sep).filter(Boolean).every(isServable)) {
@@ -182,7 +182,7 @@ export async function resolveDirPath(
 		path.isAbsolute(relReal) ||
 		(publicOnly && !relReal.split(path.sep).filter(Boolean).every(isServable))
 	) {
-		return { ok: false, error: `${hit.abs} is outside every served directory` };
+		return { ok: false, error: `${hit.abs} is outside every root` };
 	}
 
 	let st;

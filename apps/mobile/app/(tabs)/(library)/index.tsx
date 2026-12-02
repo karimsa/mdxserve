@@ -18,7 +18,7 @@ import { useSideInsets } from "../../../src/side-insets";
 import { isSampleServer } from "../../../src/sample-server/identity";
 
 /**
- * Every server's mounted folders in one list, each labelled with its server (R1). Each server
+ * Every server's roots in one list, each labelled with its server (R1). Each server
  * is asked with `listRoots` at the same time; one that cannot be reached is one row saying so,
  * and the rest still load (R5).
  */

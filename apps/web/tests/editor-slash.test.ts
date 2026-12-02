@@ -175,7 +175,7 @@ describe("slash menu", () => {
 	it("matches labels, aliases and descriptions", () => {
 		expect(matchingBlocks("h6").map((block) => block.id)).toContain("heading6");
 		expect(matchingBlocks("to-do").map((block) => block.id)).toContain("taskList");
-		expect(matchingBlocks("mdx").map((block) => block.label)).toContain("Custom component");
+		expect(matchingBlocks("mdx").map((block) => block.label)).toContain("Builtin");
 	});
 
 	it("keeps a multiword query active", async () => {
