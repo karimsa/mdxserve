@@ -32,10 +32,10 @@ function isDeniedName(name: string): boolean {
 }
 
 /** Whether every segment of `relative` may be served, with full permissions or restricted ones. */
-function segmentsAllowed(relative: string, publicOnly: boolean): boolean {
+function segmentsAllowed(relative: string, restrictedPaths: boolean): boolean {
 	const segments = relative.split(path.sep).filter(Boolean);
 	return segments.every(
-		(segment) => !isDeniedName(segment) && (!publicOnly || isServable(segment)),
+		(segment) => !isDeniedName(segment) && (!restrictedPaths || isServable(segment)),
 	);
 }
 
@@ -56,11 +56,11 @@ export class AssetsService {
 	 * Locate the file at absolute path `input`. Refused: a path outside every mounted root,
 	 * lexically (`..` is collapsed first) or through a symlink; a `.md` or `.mdx` file under
 	 * either name, since clients read documents as JSON; a file under `.git`, an environment
-	 * file or a key; anything that is not a regular file. A restricted server (`publicOnly`) also
+	 * file or a key; anything that is not a regular file. A restricted server (`restrictedPaths`) also
 	 * refuses any hidden or `node_modules` segment, in the path as asked and in the
 	 * path it really resolves to.
 	 */
-	async locate(input: string, publicOnly: boolean): Promise<AssetLookup> {
+	async locate(input: string, restrictedPaths: boolean): Promise<AssetLookup> {
 		const notFound: AssetLookup = { kind: "not-found", message: `${input} not found` };
 		if (!path.isAbsolute(input) || input.includes("\0")) return notFound;
 		const dirs = this.roots.map((info) => info.dir);
@@ -87,8 +87,8 @@ export class AssetsService {
 		}
 		if (isDocFile(hit.abs) || isDocFile(realFile)) return notFound;
 		if (
-			!segmentsAllowed(path.relative(hit.root, hit.abs), publicOnly) ||
-			!segmentsAllowed(path.relative(realRoot, realFile), publicOnly)
+			!segmentsAllowed(path.relative(hit.root, hit.abs), restrictedPaths) ||
+			!segmentsAllowed(path.relative(realRoot, realFile), restrictedPaths)
 		) {
 			return notFound;
 		}

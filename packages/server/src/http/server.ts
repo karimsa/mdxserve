@@ -8,7 +8,7 @@ import { ListingService } from "../listing/service.js";
 import { renderShell, type Route } from "./shell.js";
 import type { RootsService } from "../roots/service.js";
 import { resolveRoot } from "../roots/paths.js";
-import { isDocFile, isPublicPath } from "../roots/servable.js";
+import { isDocFile, isServableWithin } from "../roots/servable.js";
 import type { Registry } from "../components/registry.js";
 import { rootInfoFor } from "../roots/root-info.js";
 import type { DocCache } from "../docs/doc-cache.js";
@@ -252,7 +252,7 @@ export async function handleRequest(
 	if (pathname === GET_ASSET_PATH) {
 		await handleGetAsset(req, res, new URLSearchParams(search), {
 			roots: rootInfos,
-			publicOnly: restricted,
+			restrictedPaths: restricted,
 		});
 		return;
 	}
@@ -294,7 +294,7 @@ export async function handleRequest(
 	}
 
 	const { root, abs } = hit;
-	if (restricted && !isPublicPath(root, abs)) {
+	if (restricted && !isServableWithin(root, abs)) {
 		res.statusCode = 404;
 		res.end("Not found");
 		return;
@@ -381,7 +381,7 @@ export async function handleRequest(
 	} else if (stat.isFile()) {
 		// Any other file in a root (an image, a PDF a document links to) is served
 		// with the rules getAsset applies.
-		await serveRootFile(req, res, abs, { roots: rootInfos, publicOnly: restricted });
+		await serveRootFile(req, res, abs, { roots: rootInfos, restrictedPaths: restricted });
 		return;
 	}
 

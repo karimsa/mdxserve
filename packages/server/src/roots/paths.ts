@@ -64,7 +64,7 @@ export type ResolvedDoc = { ok: true; abs: string; root: string } | { ok: false;
 export async function resolveDocPath(
 	roots: string[],
 	input: string,
-	publicOnly = false,
+	restrictedPaths = false,
 ): Promise<ResolvedDoc> {
 	let hit: { root: string; abs: string } | null;
 	if (path.isAbsolute(input)) {
@@ -127,7 +127,7 @@ export async function resolveDocPath(
 		if (
 			relReal.startsWith("..") ||
 			path.isAbsolute(relReal) ||
-			(publicOnly && !relReal.split(path.sep).filter(Boolean).every(isServable))
+			(restrictedPaths && !relReal.split(path.sep).filter(Boolean).every(isServable))
 		) {
 			return { ok: false, error: `${abs} is outside every served directory` };
 		}
@@ -158,7 +158,7 @@ export type ResolvedDir = { ok: true; abs: string; root: string } | { ok: false;
 export async function resolveDirPath(
 	roots: string[],
 	input: string,
-	publicOnly = false,
+	restrictedPaths = false,
 ): Promise<ResolvedDir> {
 	const hit = await resolveRootFollowingLinks(roots, input);
 	if (!hit) return { ok: false, error: `${input} is outside every served directory` };
@@ -180,7 +180,7 @@ export async function resolveDirPath(
 	if (
 		relReal.startsWith("..") ||
 		path.isAbsolute(relReal) ||
-		(publicOnly && !relReal.split(path.sep).filter(Boolean).every(isServable))
+		(restrictedPaths && !relReal.split(path.sep).filter(Boolean).every(isServable))
 	) {
 		return { ok: false, error: `${hit.abs} is outside every served directory` };
 	}

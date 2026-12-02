@@ -231,7 +231,7 @@ describe("DocsService.readMetadata", () => {
 		expect(result.diagnostics[0]?.message).toContain("64 KiB");
 	});
 
-	it("applies root containment and public path rules", async () => {
+	it("applies root containment and restricted path rules", async () => {
 		const outsideFile = path.join(outside, "secret.md");
 		const hiddenFile = path.join(root, ".hidden.md");
 		await fs.writeFile(outsideFile, "---\ntitle: Secret\n---\n");
@@ -301,7 +301,7 @@ describe("DocsService.readNodeSource", () => {
 		expect((await service.readNodeSource(secret, "secret")).kind).toBe("not-found");
 	});
 
-	it("applies public path rules and the size cap", async () => {
+	it("applies restricted path rules and the size cap", async () => {
 		const hidden = path.join(root, ".hidden.md");
 		await fs.writeFile(hidden, "# Hidden\n");
 		expect((await service.readNodeSource(hidden, "hidden", true)).kind).toBe("not-found");

@@ -124,18 +124,13 @@ restricted-mode path rules. Both sides validate what they receive against the zo
 Signals are best-effort. A client that reconnects rejoins its document and refetches the
 document, the listings and the roots, which repairs any signal it missed while disconnected.
 
-The handshake check depends on the permission mode:
+The handshake check is the same in both permission modes: `Origin`, when present, must match
+`Host`, and `Host` must be one of the server's own addresses (the host check every HTTP request
+passes).
 
-| Mode         | Handshake accepted when                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------ |
-| `full`       | `Host` names this machine (loopback, or the address the connection arrived on) and `Origin` matches it |
-| `restricted` | `Origin`, when present, matches `Host`. Any `Host` is accepted                                         |
-
-A refused handshake gets `403`. In full mode the `Host` rule is the check that guards
-same-machine privileges over HTTP, and it keeps a DNS-rebinding page from listening. A
-restricted server is meant to be reached by name (`mybox.local`, or a domain behind a reverse
-proxy). Its rooms only cover public documents and its signals carry nothing, so it checks only
-the origin, which keeps another site's page from listening.
+A refused handshake gets `403`. The `Host` rule keeps a DNS-rebinding page from listening, and
+the `Origin` rule keeps another site's page from listening. The modes differ afterwards: in
+restricted mode a join is refused for a document the restricted-mode path rules refuse.
 
 One connection may hold at most 16 joined paths. A further join is refused until it leaves one.
 The browser client retries at socket.io's usual pace while the server is unreachable, and once

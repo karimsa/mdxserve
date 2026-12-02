@@ -25,7 +25,7 @@ export interface Harness {
 	close(): Promise<void>;
 }
 
-/** A root with two docs, a hidden doc, a public alias of the hidden doc, and a doc outside it. */
+/** A root with two docs, a hidden doc, a visible alias of the hidden doc, and a doc outside it. */
 export async function startHarness(
 	permissions: PermissionMode = "full",
 	hostCheck: Parameters<typeof realtimePeerCheck>[0] = loopbackHostCheck(),

@@ -381,12 +381,12 @@ describe("restricted permissions", () => {
 	});
 
 	it("blocks hidden files and links out of the root through both file routes", async () => {
-		const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-hosting-outside-"));
-		const visible = path.join(fixtureDir, "hosting-visible.txt");
-		const hidden = path.join(fixtureDir, ".hosting-hidden.txt");
+		const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-restricted-outside-"));
+		const visible = path.join(fixtureDir, "restricted-visible.txt");
+		const hidden = path.join(fixtureDir, ".restricted-hidden.txt");
 		const outside = path.join(outsideDir, "outside.txt");
-		const linked = path.join(fixtureDir, "hosting-linked.txt");
-		const hiddenLink = path.join(fixtureDir, "hosting-hidden-link.txt");
+		const linked = path.join(fixtureDir, "restricted-linked.txt");
+		const hiddenLink = path.join(fixtureDir, "restricted-hidden-link.txt");
 		try {
 			await fs.writeFile(visible, "visible");
 			await fs.writeFile(hidden, "hidden");
@@ -418,12 +418,12 @@ describe("restricted permissions", () => {
 	});
 
 	it("omits private symlink targets from source, listings, tree, and search", async () => {
-		const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-hosting-doc-outside-"));
-		const hidden = path.join(fixtureDir, ".hosting-private.mdx");
+		const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-restricted-doc-outside-"));
+		const hidden = path.join(fixtureDir, ".restricted-private.mdx");
 		const outside = path.join(outsideDir, "outside.mdx");
-		const hiddenLink = path.join(fixtureDir, "hosting-private-link.mdx");
-		const outsideLink = path.join(fixtureDir, "hosting-outside-link.mdx");
-		const visibleLink = path.join(fixtureDir, "hosting-visible-link.mdx");
+		const hiddenLink = path.join(fixtureDir, "restricted-private-link.mdx");
+		const outsideLink = path.join(fixtureDir, "restricted-outside-link.mdx");
+		const visibleLink = path.join(fixtureDir, "restricted-visible-link.mdx");
 		try {
 			await fs.writeFile(hidden, "# Hidden\n\nPrivate phrase\n");
 			await fs.writeFile(outside, "# Outside\n\nOutside phrase\n");
@@ -466,11 +466,11 @@ describe("restricted permissions", () => {
 	});
 
 	it("keeps visible doc and directory aliases to hidden targets in full mode only", async () => {
-		const hiddenDir = path.join(fixtureDir, ".hosting-drafts");
-		const dirAlias = path.join(fixtureDir, "hosting-drafts");
+		const hiddenDir = path.join(fixtureDir, ".restricted-drafts");
+		const dirAlias = path.join(fixtureDir, "restricted-drafts");
 		const aliases = ["md", "mdx"].map((extension) => ({
 			target: path.join(hiddenDir, `guide.${extension}`),
-			alias: path.join(fixtureDir, `hosting-guide.${extension}`),
+			alias: path.join(fixtureDir, `restricted-guide.${extension}`),
 		}));
 		try {
 			await fs.mkdir(hiddenDir);
