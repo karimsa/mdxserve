@@ -259,11 +259,10 @@ function PairView({ api, auth, serverName }: { api: AuthApi; auth: AuthMode; ser
 		);
 	}
 	if (state.kind === "paired") {
+		const { next } = state;
 		return (
 			<Frame title={`Paired with ${state.serverName}`}>
-				<a className="text-text-accent underline" href={state.next}>
-					Continue
-				</a>
+				<ActionButton onClick={() => location.assign(next)}>Continue</ActionButton>
 			</Frame>
 		);
 	}

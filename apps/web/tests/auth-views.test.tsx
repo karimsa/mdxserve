@@ -186,6 +186,8 @@ describe("the pairing page on an open server", () => {
 		redeemPairing.mockResolvedValue(PAIRED);
 		await press("Try again");
 		expect(host.textContent).toContain("Paired with Karim's Mac");
+		const buttons = [...host.querySelectorAll("button")].map((button) => button.textContent);
+		expect(buttons).toContain("Continue");
 
 		await act(async () => root.render(<></>));
 		history.replaceState(null, "", "/pair");
