@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { QueryClient } from "@tanstack/react-query";
 import { closeLiveUpdates, liveUpdatesFor } from "../src/servers/live-update";
-import type { KnownServer } from "../src/servers/store";
+import type { SavedServer } from "../src/servers/store";
 
 /** The roots signal of every socket opened, so a test can send it. */
 const mockRootsListeners: Array<() => void> = [];
@@ -21,7 +21,7 @@ jest.mock("@mdxserve/client/live-update", () => ({
 }));
 
 /** A server in auth mode none, as `liveUpdatesFor` reads it. */
-function server(id: string): KnownServer {
+function server(id: string): SavedServer {
 	return {
 		id,
 		name: id,

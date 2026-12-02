@@ -13,10 +13,10 @@ import { checkCandidate } from "../src/servers/candidate";
 import { normaliseOrigin } from "../src/servers/origin";
 import { createProbe } from "../src/servers/probe";
 import { liveUpdatesFor } from "../src/servers/live-update";
-import type { KnownServer } from "../src/servers/store";
+import type { SavedServer } from "../src/servers/store";
 import { apiClientFor } from "../src/servers/transport";
 
-const SAMPLE: KnownServer = {
+const SAMPLE: SavedServer = {
 	id: SAMPLE_SERVER_ID,
 	name: "Sample server",
 	version: "0.6.0",

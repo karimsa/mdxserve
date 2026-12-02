@@ -8,7 +8,7 @@ import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme, unusable } from "./stylesheet/analyze.js";
 import { classesInAppSource } from "./stylesheet/source-classes.js";
 import type { ProbeResult } from "../src/servers/connection";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 
 jest.mock("expo-constants", () => ({
 	__esModule: true,
@@ -37,7 +37,7 @@ jest.mock("expo-camera", () => {
 
 const sheet = loadCompiledStylesheet();
 
-const SERVER: KnownServer = {
+const SERVER: SavedServer = {
 	id: "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e",
 	name: "Studio",
 	version: "0.7.0",

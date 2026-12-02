@@ -7,7 +7,7 @@ import type { EdgeInsets } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme } from "./stylesheet/analyze.js";
 
@@ -44,7 +44,7 @@ const SERVER_INFO: ServerInfo = {
 	tailnetUrls: [],
 };
 
-const KNOWN: KnownServer = {
+const KNOWN: SavedServer = {
 	id: STUDIO,
 	name: "Studio",
 	version: "0.7.0",

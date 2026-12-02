@@ -7,7 +7,7 @@ import { Alert, type AlertButton } from "react-native";
 import { Uniwind } from "uniwind";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 
 jest.mock("expo-constants", () => ({
@@ -34,7 +34,7 @@ function info(permissions: Permissions): ServerInfo {
 	};
 }
 
-function known(permissions: Permissions): KnownServer {
+function known(permissions: Permissions): SavedServer {
 	return {
 		id: STUDIO,
 		name: "Studio",

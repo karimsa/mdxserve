@@ -7,7 +7,7 @@ import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
 import { baseName, childPath, pathFromSegments, pathSegments } from "../src/library/paths";
 import { firstAnswersIn, libraryRows, type RootsState } from "../src/library/rows";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme, unusable } from "./stylesheet/analyze.js";
 import { classesInAppSource, classesInSource } from "./stylesheet/source-classes.js";
@@ -34,7 +34,7 @@ function info(id: string, name: string): ServerInfo {
 	};
 }
 
-function known(id: string, name: string, url: string): KnownServer {
+function known(id: string, name: string, url: string): SavedServer {
 	return {
 		id,
 		name,
@@ -109,7 +109,7 @@ jest.mock("@mdxserve/client/api", () => ({
 	}),
 }));
 
-async function seed(servers: KnownServer[]) {
+async function seed(servers: SavedServer[]) {
 	await AsyncStorage.setItem(SERVERS_KEY, JSON.stringify({ servers }));
 }
 

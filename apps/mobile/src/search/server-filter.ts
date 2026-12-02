@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { z } from "zod";
-import type { KnownServer } from "../servers/store";
+import type { SavedServer } from "../servers/store";
 import type { KeyValueStorage } from "../servers/storage";
 import { useStoredChoice, type StoredChoice } from "../preferences/stored-choice";
 
@@ -25,7 +25,7 @@ const formatExcluded = (ids: string[]) => JSON.stringify(ids);
  * so a server added later is searched. Only ids of servers still in the list count, and only
  * they are written back, so a removed server's id is dropped on the next change.
  */
-export function useSearchServerFilter(storage: KeyValueStorage, servers: readonly KnownServer[]) {
+export function useSearchServerFilter(storage: KeyValueStorage, servers: readonly SavedServer[]) {
 	const choice: StoredChoice<string[]> = useStoredChoice({
 		storage,
 		key: SEARCH_EXCLUDED_KEY,

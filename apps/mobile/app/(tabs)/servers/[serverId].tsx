@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { useServers } from "../../../src/servers/ServersProvider";
-import { displayName, type AddressSource, type KnownServer } from "../../../src/servers/store";
+import { displayName, type AddressSource, type SavedServer } from "../../../src/servers/store";
 import { PillButton, TextField } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 import { NotEncryptedBadge } from "../../../src/servers/NotEncryptedBadge";
@@ -42,7 +42,7 @@ export default function ServerDetails() {
 	return <ServerForm key={`${server.id}:${revertCount}`} server={server} />;
 }
 
-function ServerForm({ server }: { server: KnownServer }) {
+function ServerForm({ server }: { server: SavedServer }) {
 	const router = useRouter();
 	const { problem, saving, rename, remove } = useServers();
 	const [label, setLabel] = useState(server.label ?? "");
@@ -202,7 +202,7 @@ const SOURCE_WORDS: Record<AddressSource, string> = {
 };
 
 /** Where each address of a server came from, as a field the reader can copy. */
-function Addresses({ server }: { server: KnownServer }) {
+function Addresses({ server }: { server: SavedServer }) {
 	return (
 		<>
 			<Text weight="semibold" className="mt-4">

@@ -10,7 +10,7 @@ import { LibraryRowView } from "../../../src/library/LibraryRowView";
 import { pathSegments } from "../../../src/library/paths";
 import { AnimatedList, AnimatedRow } from "../../../src/library/ListMotion";
 import { firstAnswersIn, libraryRows, type Root, type RootsState } from "../../../src/library/rows";
-import type { KnownServer } from "../../../src/servers/store";
+import type { SavedServer } from "../../../src/servers/store";
 import { useServerQueryOptions } from "../../../src/servers/server-query";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { usePullToRefresh } from "../../../src/pull-to-refresh";
@@ -45,7 +45,7 @@ export default function Library() {
 	const everSettled = useRef(false);
 	if (firstAnswersIn(loaded, states)) everSettled.current = true;
 	const settled = everSettled.current;
-	const openRoot = (server: KnownServer, root: Root) =>
+	const openRoot = (server: SavedServer, root: Root) =>
 		router.push({
 			pathname: "/s/[serverId]/browse/[...path]",
 			params: { serverId: server.id, path: pathSegments(root.dir) },

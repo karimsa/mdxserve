@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 
 // The reader keeps its place (R4): ticking a box far down a long document, and a change on disk,
@@ -32,7 +32,7 @@ const info: ServerInfo = {
 	tailnetUrls: [],
 };
 
-const known: KnownServer = {
+const known: SavedServer = {
 	id: STUDIO,
 	name: "Studio",
 	version: "0.7.0",

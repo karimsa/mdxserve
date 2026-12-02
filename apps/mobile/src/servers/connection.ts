@@ -1,5 +1,5 @@
 import type { ServerInfo } from "@mdxserve/shared/server-info";
-import { orderedAddresses, type KnownServer } from "./store";
+import { orderedAddresses, type SavedServer } from "./store";
 
 /** What asking one address for `getServerInfo` gave. */
 export type ProbeResult =
@@ -13,7 +13,7 @@ export type ProbeResult =
 /** Ask `origin` what server it is; never rejects. */
 export type Probe = (origin: string) => Promise<ProbeResult>;
 
-/** How the app can reach a known server right now. */
+/** How the app can reach a saved server right now. */
 export type Connection =
 	/** `origin` answered with the server's id. */
 	| { kind: "reachable"; origin: string; info: ServerInfo }
@@ -29,7 +29,7 @@ export type Connection =
  * wait for (C6), and an answer is taken as soon as every address ahead of it has settled: the
  * result is the one asking them one after another would give.
  */
-export async function connect(server: KnownServer, probe: Probe): Promise<Connection> {
+export async function connect(server: SavedServer, probe: Probe): Promise<Connection> {
 	const asked = orderedAddresses(server).map((address) => ({
 		origin: address.url,
 		answer: probe(address.url),

@@ -4,7 +4,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { Image } from "react-native";
 import { fireEvent, renderRouter, screen, within } from "expo-router/testing-library";
 import { SAMPLE_ORIGIN, SAMPLE_SERVER_ID } from "../src/sample-server/identity";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { TREE_SCHEMA_VERSION } from "../src/servers/tree-schema";
 import { assetUrlOn } from "../src/servers/transport";
 import { APP_ROUTES } from "./app-routes";
@@ -31,7 +31,7 @@ jest.mock("@mdxserve/client/live-update", () => ({
 	},
 }));
 
-const SAMPLE: KnownServer = {
+const SAMPLE: SavedServer = {
 	id: SAMPLE_SERVER_ID,
 	name: "Sample server",
 	version: "0.6.0",

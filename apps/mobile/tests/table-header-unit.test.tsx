@@ -5,7 +5,7 @@ import { ActionSheetIOS, Platform } from "react-native";
 import { Uniwind } from "uniwind";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 
 /*
@@ -49,7 +49,7 @@ const info: ServerInfo = {
 	treeSchemaVersion: 1,
 	tailnetUrls: [],
 };
-const known: KnownServer = {
+const known: SavedServer = {
 	id: STUDIO,
 	name: "Studio",
 	version: "0.7.0",
