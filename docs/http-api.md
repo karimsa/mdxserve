@@ -124,12 +124,9 @@ restricted-mode path rules. Both sides validate what they receive against the zo
 Signals are best-effort. A client that reconnects rejoins its document and refetches the
 document, the listings and the roots, which repairs any signal it missed while disconnected.
 
-The handshake check is the same in both permission modes:
-
-| Mode         | Handshake accepted when                                                                                                            |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `full`       | `Origin`, when present, matches `Host`, and `Host` is one of the server's own addresses (the host check every HTTP request passes) |
-| `restricted` | The same                                                                                                                           |
+The handshake check is the same in both permission modes: `Origin`, when present, must match
+`Host`, and `Host` must be one of the server's own addresses (the host check every HTTP request
+passes).
 
 A refused handshake gets `403`. The `Host` rule keeps a DNS-rebinding page from listening, and
 the `Origin` rule keeps another site's page from listening. The modes differ afterwards: in
