@@ -15,16 +15,16 @@ to approve and hard to read in a terminal or a diff. Point mdxserve at the folde
 laid out for reading, with diagrams drawn, tables you can sort, and comments your agent can
 answer.
 
-![A rendered Markdown page in the light theme: sidebar file tree, prose column, table of contents](docs/screenshots/reader-light.jpg)
+![A rendered Markdown document in the light theme: sidebar file tree, prose column, table of contents](docs/screenshots/reader-light.jpg)
 
 ## Features
 
 - **Works with the Markdown you already have.** Notes, a `docs/` directory or an agent's plan
   files render as they are. `.md` and `.mdx` behave the same.
 - **Laid out for reading.** A sidebar for the folder, a table of contents that follows you,
-  highlighted code, light and dark themes, and search across every served folder with `⌘K` or
+  highlighted code, light and dark themes, and search across every root with `⌘K` or
   `Ctrl K`.
-- **Live.** Save a file in your editor and the open page updates in place.
+- **Live.** Save a file in your editor and the open document updates in place.
 - **Diagrams, charts and tables.** Mermaid diagrams open full screen with pan and zoom. Built-in
   components such as `Callout`, `Tabs`, `Diff`, `Chart` and `DataTable` need no import.
 - **A document can explain something and let you try it.** Switch a tab, sort a table or open a
@@ -53,7 +53,7 @@ mdxserve is a good fit if you:
 
 It is free and open source under the MIT license.
 
-It is not a static site generator. There are no themes, plugins or custom components, and a
+It is not a static site generator. There are no custom themes, plugins or custom components, and a
 document cannot run code of its own.
 
 ## Install
@@ -110,7 +110,7 @@ other devices is [Tailscale](https://tailscale.com): when Tailscale is running, 
 prints the `tailscale serve` command to run at startup. See
 [Through `tailscale serve`](docs/remote-access.md#through-tailscale-serve).
 
-## Mobile app
+## App
 
 Apps are coming for iOS, iPadOS and Android. They let you review your agent's design docs like a
 pull request, wherever you are: read the plan, comment on a line, and resolve the thread once
@@ -122,7 +122,7 @@ stay there.
 - [mdxserve.karim.build](https://mdxserve.karim.build): the project site
 - [`example/`](./example): a tour of the Markdown, components, charts and diagrams a document
   can use
-- [`docs/document-spec.md`](./docs/document-spec.md): the document rules, ids and anchors, page
+- [`docs/document-spec.md`](./docs/document-spec.md): the document rules, ids and anchors, document
   metadata and comments
 - [`docs/remote-access.md`](./docs/remote-access.md): pairing, `tailscale serve` and serving on
   a network

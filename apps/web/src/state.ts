@@ -62,7 +62,7 @@ export const TOC_MIN_WIDTH = 160;
 export const TOC_MAX_WIDTH = 420;
 const TOC_DEFAULT_WIDTH = 220;
 
-/** "On this page" rail width in px; dragged via the resize handle. */
+/** "Table of contents" rail width in px; dragged via the resize handle. */
 export const tocWidthAtom = atomWithStorage<number>(
 	"mdxserve.toc.width",
 	TOC_DEFAULT_WIDTH,
@@ -109,7 +109,7 @@ export const contentLayoutAtom = atomWithStorage<ContentLayout>(
 );
 
 /**
- * Where the "On this page" navigation lives:
+ * Where the "Table of contents" navigation lives:
  * - `auto`: on the right on laptop-sized screens and up, `hidden` below that.
  * - `hidden`: off the page, behind a top-bar button that brings it out.
  * - `right`: the rail beside the doc, wherever there is room for one.

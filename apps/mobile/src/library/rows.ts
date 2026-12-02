@@ -1,7 +1,7 @@
 import type { GitBranch } from "@karimsa/mdxserve/src/roots/git-branch";
 import { displayName, type SavedServer } from "../servers/store";
 
-/** A mounted folder, as `listRoots` returns it. */
+/** A root, as `listRoots` returns it. */
 export interface Root {
 	name: string;
 	dir: string;

@@ -1,13 +1,13 @@
 ---
 name: mdxserve:run
-description: Use when starting, stopping or reaching the mdxserve server, adding or removing the folders it serves, running it under oxmgr, or opening it from another device with tailscale serve. For writing the documents it serves, use the mdxserve skill.
+description: Use when starting, stopping or reaching the mdxserve server, adding or removing its roots, running it under oxmgr, or opening it from another device with tailscale serve. For writing the documents it serves, use the mdxserve skill.
 allowed-tools: Bash, Read
 ---
 
 # Running mdxserve
 
 There is one mdxserve server per user. It listens on `127.0.0.1:4040` by default and serves
-every folder mounted on it. Reuse the running server: add a folder to it instead of starting
+every root added to it. Reuse the running server: add a root to it instead of starting
 a second one.
 
 ## 1. Check for a running server
@@ -16,7 +16,7 @@ a second one.
 mdxserve status
 ```
 
-It prints the pid, the port and the served folders, or says no server is running. Add
+It prints the pid, the port and the roots, or says no server is running. Add
 `--json` to parse it. If one is running, skip to step 3.
 
 ## 2. Start it
@@ -28,15 +28,15 @@ Otherwise:
 mdxserve serve -w <dir>
 ```
 
-- `-w <dir>` mounts a folder; repeat it for more. You can also start with none and add them
+- `-w <dir>` serves a root; repeat it for more. You can also start with none and add them
   later (step 3).
 - `-p <n>` picks the port. When the port is taken, the server falls back to a free one and
   says so; read the port it printed, or `mdxserve status`.
 - Pairing is on by default (`--auth jwt`): a browser or phone reads only after it is paired
   (section 6). The `mdxserve` verbs on this computer need nothing. `--auth none` turns pairing
   off; use it only when the user asks for an open server.
-- `--permissions full` (the default on loopback) lets the reader edit, comment and mount
-  folders. `--permissions restricted` is read-only, serves exactly one `-w` folder, and needs
+- `--permissions full` (the default on loopback) lets a paired browser or phone edit, comment and add
+  roots. `--permissions restricted` is read-only, serves exactly one `-w` folder, and needs
   its own `MDXSERVE_HOME` when another server is running. It still requires pairing, and
   startup says so.
 - `--host <addr>` binds another interface. A non-loopback host defaults to restricted.
@@ -56,7 +56,7 @@ shell exits with its session. Without `oxmgr`, ask the user to run it in their o
 To stop a server: `oxmgr stop mdxserve` when `oxmgr` runs it, otherwise `kill <pid>` with
 the pid from `mdxserve status`. There is no stop verb.
 
-## 3. Add, list and remove folders
+## 3. Add, list and remove roots
 
 These act on the running server:
 
@@ -66,7 +66,7 @@ mdxserve roots list
 mdxserve roots remove <dir> [<dir>...]
 ```
 
-A folder may not be `/`, and may not sit inside or contain another mounted folder.
+A root may not be `/`, and may not sit inside or contain another root.
 
 ## 4. Run it under oxmgr
 
@@ -105,7 +105,7 @@ tailscale serve --bg --https=4040 http://127.0.0.1:4040
 ```
 
 The tailnet address works from its first request. Restart the server to have it list the
-address as `https://<machine>.<tailnet>.ts.net:4040` and announce it on the local network.
+address as `https://<machine>.<tailnet>.ts.net:4040` and advertise it on the local network.
 
 - Check what is published: `tailscale serve status`.
 - Turn it off: `tailscale serve --https=4040 off`.
@@ -120,10 +120,10 @@ address as `https://<machine>.<tailnet>.ts.net:4040` and announce it on the loca
 Set `MDXSERVE_TAILSCALE_CLI=<path>` to use a specific CLI, or pass `--no-tailscale` to
 `mdxserve serve` to skip all of this.
 
-A server with a `tailscale serve` address, or one listening on the network, also announces
+A server with a `tailscale serve` address, or one listening on the network, also advertises
 itself on the local network with Bonjour (`_mdxserve._tcp`) so the mdxserve app finds it, and
-says so in one stderr line. It announces the server's name, id, port and tailnet address,
-never a folder. Pass `--no-advertise` to turn it off. Changing the Tailscale configuration is the user's
+says so in one stderr line. It advertises the server's name, id, port and tailnet address,
+never a root. Pass `--no-advertise` to turn it off. Changing the Tailscale configuration is the user's
 call: show them the command rather than running it unasked.
 
 ## 6. Pairing

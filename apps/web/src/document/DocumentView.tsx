@@ -203,7 +203,7 @@ export const DocumentView = memo(function DocumentView({
 						side="left"
 						container={container}
 						onResize={setWidth}
-						label="Resize page"
+						label="Resize document"
 						minWidth={DOC_MIN_WIDTH}
 						maxWidth={DOC_MAX_WIDTH}
 					/>
@@ -211,7 +211,7 @@ export const DocumentView = memo(function DocumentView({
 						side="right"
 						container={container}
 						onResize={setWidth}
-						label="Resize page"
+						label="Resize document"
 						minWidth={DOC_MIN_WIDTH}
 						maxWidth={DOC_MAX_WIDTH}
 					/>

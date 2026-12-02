@@ -188,7 +188,7 @@ function Header({
 				{onContents ? (
 					<Stack.Toolbar.Button
 						icon="list.bullet"
-						accessibilityLabel="Contents"
+						accessibilityLabel="Table of contents"
 						onPress={onContents}
 					/>
 				) : null}

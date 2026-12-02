@@ -22,7 +22,7 @@ describe("discoveryReport", () => {
 			"none",
 		);
 		expect(lines[1]).toBe(
-			"Anyone on this network can find this server and edit the mounted documents.",
+			"Anyone on this network can find this server and edit the documents it serves.",
 		);
 	});
 

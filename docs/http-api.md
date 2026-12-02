@@ -133,5 +133,5 @@ the `Origin` rule keeps another site's page from listening. The modes differ aft
 restricted mode a join is refused for a document the restricted-mode path rules refuse.
 
 One connection may hold at most 16 joined paths. A further join is refused until it leaves one.
-The browser client retries at socket.io's usual pace while the server is unreachable, and once
+The web client retries at socket.io's usual pace while the server is unreachable, and once
 a minute after the server refuses its handshake.

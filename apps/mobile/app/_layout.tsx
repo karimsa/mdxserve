@@ -112,7 +112,7 @@ export default function RootLayout() {
 															contentsInitialDetent(viewParam(route.params)),
 															"usable",
 														),
-														title: "Contents",
+														title: "Table of contents",
 														headerTransparent: false,
 													})}
 												/>

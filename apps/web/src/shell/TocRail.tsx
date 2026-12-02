@@ -9,7 +9,7 @@ function clampWidth(px: number): number {
 	return Math.min(TOC_MAX_WIDTH, Math.max(TOC_MIN_WIDTH, Math.round(px)));
 }
 
-/** "On this page" rail beside the doc. Renders nothing when the mode or the doc has no rail. */
+/** "Table of contents" rail beside the doc. Renders nothing when the mode or the doc has no rail. */
 export function TocRail({ toc }: { toc: DocToc }) {
 	const [width, setWidth] = useAtom(tocWidthAtom);
 	const railRef = useRef<HTMLDivElement>(null);
