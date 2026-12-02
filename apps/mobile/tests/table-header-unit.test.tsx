@@ -106,8 +106,8 @@ jest.mock("@mdxserve/client/api", () => ({
 		saveDocNode: { mutate: mockSaveDocNode },
 	}),
 }));
-jest.mock("@mdxserve/client/realtime", () => ({
-	createRealtime: () => ({
+jest.mock("@mdxserve/client/live-update", () => ({
+	createLiveUpdates: () => ({
 		joinDocument() {},
 		leaveDocument() {},
 		onDocChanged: () => () => {},

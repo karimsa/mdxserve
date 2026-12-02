@@ -195,8 +195,8 @@ jest.mock("@shopify/flash-list", () => {
 type MockDocListeners = Set<(path: string, cause: string) => void>;
 const mockSockets = new Map<string, { docListeners: MockDocListeners }>();
 
-jest.mock("@mdxserve/client/realtime", () => ({
-	createRealtime: (origin: string) => {
+jest.mock("@mdxserve/client/live-update", () => ({
+	createLiveUpdates: (origin: string) => {
 		const socket = { docListeners: new Set() as MockDocListeners };
 		mockSockets.set(origin, socket);
 		return {

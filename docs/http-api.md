@@ -103,7 +103,7 @@ would pass 64 KiB), or `CONFLICT` (the file kept changing during the write).
 ## Live updates
 
 A browser tab learns that something changed on disk over one [socket.io](https://socket.io)
-connection at the path `/__mdxserve/socket.io` (`REALTIME_PATH` in `packages/shared/realtime.ts`). It
+connection at the path `/__mdxserve/socket.io` (`LIVE_UPDATE_PATH` in `packages/shared/live-update.ts`). It
 shares the server's port with the API.
 
 The server sends three signals, none with a payload. Each one means "what you hold may be
@@ -119,7 +119,7 @@ A client sends `join` and `leave` with `{ path }`, in the form `getDocument` tak
 an acknowledgement of `{ ok: boolean }`. A join is refused (`ok: false`) when the payload is
 malformed or when `getDocument` would refuse the same path for the same caller, including the
 restricted-mode path rules. Both sides validate what they receive against the zod schemas in
-`packages/shared/realtime.ts`.
+`packages/shared/live-update.ts`.
 
 Signals are best-effort. A client that reconnects rejoins its document and refetches the
 document, the listings and the roots, which repairs any signal it missed while disconnected.

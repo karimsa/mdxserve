@@ -125,8 +125,8 @@ jest.mock("@mdxserve/client/api", () => ({
 /** The live update room calls, in order. */
 const mockRoom: string[] = [];
 
-jest.mock("@mdxserve/client/realtime", () => ({
-	createRealtime: () => ({
+jest.mock("@mdxserve/client/live-update", () => ({
+	createLiveUpdates: () => ({
 		joinDocument: (path: string) => mockRoom.push(`join ${path}`),
 		leaveDocument: (path: string) => mockRoom.push(`leave ${path}`),
 		onDocChanged: (listener: (path: string, cause: string) => void) => {

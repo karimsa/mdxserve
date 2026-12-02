@@ -1,12 +1,12 @@
-import { createRealtime, type RealtimeClient } from "@mdxserve/client/realtime";
+import { createLiveUpdates, type LiveUpdateClient } from "@mdxserve/client/live-update";
 import type { QueryClient } from "@tanstack/react-query";
 import { serverSessions } from "./sessions";
 import type { KnownServer } from "./store";
-import { realtimeAllowed } from "./transport";
+import { liveUpdateAllowed } from "./transport";
 
 interface LiveServer {
 	origin: string;
-	client: RealtimeClient;
+	client: LiveUpdateClient;
 	unsubscribe(): void;
 }
 
@@ -19,12 +19,12 @@ const live = new Map<string, LiveServer>();
  * closes, and the server's documents, their comments and listings refetch). Its listing and roots signals refresh that server's folder listings and roots; the
  * document screen listens for its own document's signal. The sample server has no socket: null.
  */
-export function realtimeFor(
+export function liveUpdatesFor(
 	server: KnownServer,
 	origin: string,
 	queryClient: QueryClient,
-): RealtimeClient | null {
-	if (!realtimeAllowed(origin)) return null;
+): LiveUpdateClient | null {
+	if (!liveUpdateAllowed(origin)) return null;
 	const paired = server.auth === "jwt";
 	const serverId = server.id;
 	const current = live.get(serverId);
@@ -40,7 +40,7 @@ export function realtimeFor(
 		void queryClient.invalidateQueries({ queryKey: [serverId, "listRoots"] });
 	}
 	// In auth mode jwt the handshake carries the session's auth token; a refused one refreshes.
-	const client = createRealtime(
+	const client = createLiveUpdates(
 		origin,
 		paired
 			? {
@@ -75,7 +75,7 @@ export function realtimeFor(
  * the session it has then: after its session ended, and after pairing again (the server ends a
  * revoked session's sockets for good).
  */
-export function closeRealtime(serverId: string): void {
+export function closeLiveUpdates(serverId: string): void {
 	const current = live.get(serverId);
 	if (!current) return;
 	current.unsubscribe();
@@ -83,4 +83,4 @@ export function closeRealtime(serverId: string): void {
 	live.delete(serverId);
 }
 
-serverSessions.onEnded(closeRealtime);
+serverSessions.onEnded(closeLiveUpdates);

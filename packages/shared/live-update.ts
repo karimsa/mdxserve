@@ -6,12 +6,12 @@ import { z } from "zod";
  * client that receives one refetches what it holds. The client's events ask
  * to receive, or stop receiving, one document's signal.
  *
- * Both packages/server/src/realtime/ and apps/web/src/realtime.ts import these values, and each
+ * Both packages/server/src/live-update/ and apps/web/src/live-update.ts import these values, and each
  * side validates what it receives against them.
  */
 
 /** The socket.io path, under the server's own prefix so one proxy rule covers the API and the socket. */
-export const REALTIME_PATH = "/__mdxserve/socket.io";
+export const LIVE_UPDATE_PATH = "/__mdxserve/socket.io";
 
 /** Server to client. None carries a payload. */
 export const SERVER_EVENTS = {

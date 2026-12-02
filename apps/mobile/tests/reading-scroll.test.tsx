@@ -111,8 +111,8 @@ jest.mock("@mdxserve/client/api", () => ({
 type MockDocListeners = Set<(path: string, cause: string) => void>;
 const mockDocListeners: MockDocListeners = new Set();
 
-jest.mock("@mdxserve/client/realtime", () => ({
-	createRealtime: () => ({
+jest.mock("@mdxserve/client/live-update", () => ({
+	createLiveUpdates: () => ({
 		joinDocument() {},
 		leaveDocument() {},
 		onDocChanged: (listener: (path: string, cause: string) => void) => {

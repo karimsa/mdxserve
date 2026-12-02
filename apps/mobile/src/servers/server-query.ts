@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { Connection } from "./connection";
-import { realtimeFor } from "./realtime";
+import { liveUpdatesFor } from "./live-update";
 import { useServers } from "./ServersProvider";
 import type { KnownServer } from "./store";
 import { connectionOptions } from "./use-connection";
@@ -66,11 +66,11 @@ export function useServerClient() {
 			);
 			if (connection.kind !== "reachable") throw new UnreachableServerError(connection);
 			if (connection.info.auth !== "jwt") {
-				realtimeFor(server, connection.origin, queryClient);
+				liveUpdatesFor(server, connection.origin, queryClient);
 				return clientFor(connection.origin);
 			}
 			if (!(await serverSessions.has(server.id))) throw new NeedsPairingError(server);
-			realtimeFor(server, connection.origin, queryClient);
+			liveUpdatesFor(server, connection.origin, queryClient);
 			// Every request carries the session's auth token, refreshed when it runs out.
 			return apiClientFor(connection.origin, {
 				fetch: serverSessions.fetchFor(server, connection.origin),

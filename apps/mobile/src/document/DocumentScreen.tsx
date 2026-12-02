@@ -73,7 +73,7 @@ import { useCommentsViews, type CommentsView } from "../comments/sheet";
 import { appDocumentEnvironment } from "../document-environment";
 import { baseName, pathFromSegments, pathSegments } from "../library/paths";
 import { deviceStorage } from "../servers/device-storage";
-import { realtimeFor } from "../servers/realtime";
+import { liveUpdatesFor } from "../servers/live-update";
 import { assetUrlOn } from "../servers/transport";
 import { isSampleServer } from "../sample-server/identity";
 import { serverBlockStorage } from "./table-storage";
@@ -395,9 +395,9 @@ function DocumentReader({
 	// Live updates (R4): the server's socket, joined to this document while the screen is in
 	// front. A refetch keeps every unchanged subtree's object, so only what changed redraws and
 	// the list keeps its place.
-	const realtime = useMemo(
-		() => (origin === undefined ? null : realtimeFor(server, origin, queryClient)),
-		// realtimeFor keeps one socket per server and address, so a new server object reuses it.
+	const liveUpdates = useMemo(
+		() => (origin === undefined ? null : liveUpdatesFor(server, origin, queryClient)),
+		// liveUpdatesFor keeps one socket per server and address, so a new server object reuses it.
 		[origin, server, queryClient],
 	);
 	// The listener comes first: joining a document this socket joined before signals "stale" at
@@ -409,19 +409,19 @@ function DocumentReader({
 	const [sheetKey, setSheetKey] = useState<string | null>(null);
 	const live = focused || sheetKey !== null;
 	useEffect(() => {
-		if (!realtime || !live) return;
-		const unsubscribe = realtime.onDocChanged((changed) => {
+		if (!liveUpdates || !live) return;
+		const unsubscribe = liveUpdates.onDocChanged((changed) => {
 			if (changed !== path) return;
 			void queryClient.invalidateQueries({ queryKey: [server.id, "getDocument", { path }] });
 			// A comment written anywhere is a change to the file (KA12).
 			void queryClient.invalidateQueries({ queryKey: commentsKey(server.id, path) });
 		});
-		realtime.joinDocument(path);
+		liveUpdates.joinDocument(path);
 		return () => {
-			realtime.leaveDocument(path);
+			liveUpdates.leaveDocument(path);
 			unsubscribe();
 		};
-	}, [realtime, live, path, server.id, queryClient]);
+	}, [liveUpdates, live, path, server.id, queryClient]);
 
 	const index = useMemo(() => (tree ? indexDocument(tree) : null), [tree]);
 	const rows = useMemo(() => (tree ? documentRows(tree) : null), [tree]);

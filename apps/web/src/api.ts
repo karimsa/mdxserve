@@ -6,7 +6,7 @@ import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import type { AppRouter } from "@karimsa/mdxserve/src/api/router";
 import type { inferRouterOutputs } from "@trpc/server";
 import { createApiClient } from "@mdxserve/client/api";
-import { realtime } from "./realtime";
+import { liveUpdates } from "./live-update";
 import { browserSession } from "./auth/session";
 
 /**
@@ -19,7 +19,7 @@ import { browserSession } from "./auth/session";
 interface MdxserveApiWindow extends Window {
 	__mdxserveQueryClient?: QueryClient;
 	__mdxserveTrpcClient?: TRPCClient<AppRouter>;
-	__mdxserveRealtimeBound?: boolean;
+	__mdxserveLiveUpdatesBound?: boolean;
 }
 
 // Tests can evaluate this module without a `window`; plain per-evaluation
@@ -165,16 +165,16 @@ function requestRootsRefresh(): void {
 // Bound once per tab behind a window flag: this module can be re-executed by
 // HMR in `yarn dev` (entry.tsx self-accepts), and without the flag every edit
 // to it would stack another set of listeners.
-if (windowWithApi && !windowWithApi.__mdxserveRealtimeBound) {
-	windowWithApi.__mdxserveRealtimeBound = true;
+if (windowWithApi && !windowWithApi.__mdxserveLiveUpdatesBound) {
+	windowWithApi.__mdxserveLiveUpdatesBound = true;
 
 	// The signal names no folder, so refetch the tree and every listing on
 	// screen. A listing off screen refetches when it mounts (listingQueryOptions).
-	realtime.onListingChanged(() => {
+	liveUpdates.onListingChanged(() => {
 		void queryClient.invalidateQueries({ ...trpc.getDocTree.queryFilter(), refetchType: "all" });
 		void queryClient.invalidateQueries({ ...trpc.getFolderListing.queryFilter() });
 	});
 
 	recordInitialRoots();
-	realtime.onRootsChanged(requestRootsRefresh);
+	liveUpdates.onRootsChanged(requestRootsRefresh);
 }

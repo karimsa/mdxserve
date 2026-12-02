@@ -19,7 +19,7 @@
 		"./format": "./format.ts",
 		"./listing-sort": "./listing-sort.ts",
 		"./local-api": "./local-api.ts",
-		"./realtime": "./realtime.ts",
+		"./live-update": "./live-update.ts",
 		"./search-highlight": "./search-highlight.ts",
 		"./session": "./session.ts"
 	},

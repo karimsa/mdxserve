@@ -5,10 +5,10 @@ import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { io as connect, type Socket } from "socket.io-client";
-import { REALTIME_PATH } from "@mdxserve/shared/realtime";
+import { LIVE_UPDATE_PATH } from "@mdxserve/shared/live-update";
 import { handleRequest, type RequestContext } from "../../src/http/server.js";
-import { attachRealtime, type Realtime } from "../../src/realtime/server.js";
-import { realtimePeerCheck } from "../../src/http/host.js";
+import { attachLiveUpdates, type LiveUpdates } from "../../src/live-update/server.js";
+import { liveUpdatePeerCheck } from "../../src/http/host.js";
 import { cookieNames, readSocketCredential } from "../../src/http/credentials.js";
 import { sign } from "../../src/auth/jwt.js";
 import { hashSecret } from "../../src/auth/secrets.js";
@@ -34,7 +34,7 @@ const FIXTURE_NAMES = [
 let root: string;
 let base: string;
 let server: http.Server;
-let realtime: Realtime;
+let liveUpdates: LiveUpdates;
 let auth: AuthService;
 let key: SigningKey;
 const sockets: Socket[] = [];
@@ -90,10 +90,10 @@ beforeAll(async () => {
 			res.end(String(error));
 		});
 	});
-	realtime = attachRealtime(server, {
+	liveUpdates = attachLiveUpdates(server, {
 		docs: ctx.docs,
 		permissions: "full",
-		acceptsPeer: realtimePeerCheck(hostCheck),
+		acceptsPeer: liveUpdatePeerCheck(hostCheck),
 		auth: {
 			authenticate: (req, token) =>
 				auth.authenticate(readSocketCredential(req, token, names), { sameMachine: false }),
@@ -106,7 +106,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	for (const socket of sockets) socket.disconnect();
-	realtime.close();
+	liveUpdates.close();
 	await new Promise<void>((resolve) => server.close(() => resolve()));
 	await fs.rm(path.dirname(root), { recursive: true, force: true });
 	vi.restoreAllMocks();
@@ -446,7 +446,7 @@ describe("pairing over HTTP", () => {
 describe("the live update socket", () => {
 	function open(options: { cookie?: string; token?: string } = {}): Socket {
 		const socket = connect(base, {
-			path: REALTIME_PATH,
+			path: LIVE_UPDATE_PATH,
 			transports: ["websocket"],
 			reconnection: false,
 			forceNew: true,

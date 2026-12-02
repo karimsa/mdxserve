@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-	createRealtimeClient,
+	createLiveUpdateClient,
 	REFUSED_RETRY_DELAY_MS,
 	RETRY_DELAY_MAX_MS,
 	RETRY_DELAY_MS,
 	type DocChangeCause,
-	type RealtimeSocket,
-} from "../realtime.js";
+	type LiveUpdateSocket,
+} from "../live-update.js";
 
 /** A socket.io client socket stand-in: records emits and lets a test fire events. */
-class FakeSocket implements RealtimeSocket {
+class FakeSocket implements LiveUpdateSocket {
 	connected = false;
 	readonly emitted: Array<{ event: string; payload: unknown }> = [];
 	ackWith: unknown = { ok: true };
@@ -63,7 +63,7 @@ class FakeSocket implements RealtimeSocket {
 
 function setup() {
 	const socket = new FakeSocket();
-	const client = createRealtimeClient(socket);
+	const client = createLiveUpdateClient(socket);
 	const docs: Array<[string, DocChangeCause]> = [];
 	let listings = 0;
 	let roots = 0;
@@ -82,7 +82,7 @@ function setup() {
 	};
 }
 
-describe("createRealtimeClient", () => {
+describe("createLiveUpdateClient", () => {
 	it("joins the open document once the socket connects, without a stale signal", () => {
 		const { socket, client, docs, counts } = setup();
 		client.joinDocument("/r/a.md");
@@ -207,7 +207,7 @@ describe("createRealtimeClient", () => {
 
 	it("stops calling a listener after it unsubscribes", () => {
 		const socket = new FakeSocket();
-		const client = createRealtimeClient(socket);
+		const client = createLiveUpdateClient(socket);
 		const listener = vi.fn();
 		const unsubscribe = client.onListingChanged(listener);
 		socket.connect();
@@ -224,7 +224,7 @@ describe("a handshake refused for its token", () => {
 	it("refreshes the session and connects again at once", async () => {
 		const socket = new FakeSocket();
 		const onUnauthorized = vi.fn(async () => "ok" as const);
-		createRealtimeClient(socket, { onUnauthorized });
+		createLiveUpdateClient(socket, { onUnauthorized });
 		socket.fire("connect_error", unauthorized);
 		await vi.waitFor(() => expect(socket.connected).toBe(true));
 		expect(onUnauthorized).toHaveBeenCalledTimes(1);
@@ -236,13 +236,13 @@ describe("a handshake refused for its token", () => {
 		vi.useFakeTimers();
 		try {
 			const refused = new FakeSocket();
-			createRealtimeClient(refused, { onUnauthorized: async () => "unauthorized" });
+			createLiveUpdateClient(refused, { onUnauthorized: async () => "unauthorized" });
 			refused.fire("connect_error", unauthorized);
 			await vi.advanceTimersByTimeAsync(RETRY_DELAY_MAX_MS * 2);
 			expect(refused.connected).toBe(false);
 
 			const offline = new FakeSocket();
-			createRealtimeClient(offline, { onUnauthorized: async () => "unreachable" });
+			createLiveUpdateClient(offline, { onUnauthorized: async () => "unreachable" });
 			offline.fire("connect_error", unauthorized);
 			await vi.advanceTimersByTimeAsync(RETRY_DELAY_MAX_MS - 1);
 			expect(offline.connected).toBe(false);

@@ -12,7 +12,7 @@ import {
 import { checkCandidate } from "../src/servers/candidate";
 import { normaliseOrigin } from "../src/servers/origin";
 import { createProbe } from "../src/servers/probe";
-import { realtimeFor } from "../src/servers/realtime";
+import { liveUpdatesFor } from "../src/servers/live-update";
 import type { KnownServer } from "../src/servers/store";
 import { apiClientFor } from "../src/servers/transport";
 
@@ -102,7 +102,7 @@ describe("the sample server's client", () => {
 
 describe("the sample server's live updates", () => {
 	it("open no socket (S9)", () => {
-		expect(realtimeFor(SAMPLE, SAMPLE_ORIGIN, new QueryClient())).toBeNull();
+		expect(liveUpdatesFor(SAMPLE, SAMPLE_ORIGIN, new QueryClient())).toBeNull();
 	});
 });
 
@@ -116,7 +116,7 @@ describe("the sample server's data", () => {
 			);
 			transport.apiClientFor("https://box.ts.net");
 			transport.apiClientFor(SAMPLE_ORIGIN);
-			expect(transport.realtimeAllowed(SAMPLE_ORIGIN)).toBe(false);
+			expect(transport.liveUpdateAllowed(SAMPLE_ORIGIN)).toBe(false);
 			expect(load).not.toHaveBeenCalled();
 		});
 	});

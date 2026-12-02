@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import type http from "node:http";
-import { hostnameOf, isSameOrigin, isTrustedHost, realtimePeerCheck } from "../../src/http/host.js";
+import {
+	hostnameOf,
+	isSameOrigin,
+	isTrustedHost,
+	liveUpdatePeerCheck,
+} from "../../src/http/host.js";
 import { loopbackHostCheck } from "../helpers/http.js";
 
 describe("hostnameOf", () => {
@@ -82,7 +87,7 @@ describe("isSameOrigin", () => {
 	});
 });
 
-describe("realtimePeerCheck", () => {
+describe("liveUpdatePeerCheck", () => {
 	function request(
 		headers: Record<string, string>,
 		localAddress = "127.0.0.1",
@@ -101,7 +106,7 @@ describe("realtimePeerCheck", () => {
 	}
 
 	const check = (req: http.IncomingMessage, tailnet = source()) =>
-		realtimePeerCheck(loopbackHostCheck({ tailnet }))(req);
+		liveUpdatePeerCheck(loopbackHostCheck({ tailnet }))(req);
 
 	it("needs both an allowed Host and a same-origin Origin", async () => {
 		expect(await check(request({ host: "localhost:4040" }))).toBe(true);
@@ -156,7 +161,7 @@ describe("realtimePeerCheck", () => {
 	});
 
 	it("without a tailnet source (--no-tailscale), refuses a tailnet Host", async () => {
-		expect(await realtimePeerCheck(loopbackHostCheck())(request({ host: tailnetName }))).toBe(
+		expect(await liveUpdatePeerCheck(loopbackHostCheck())(request({ host: tailnetName }))).toBe(
 			false,
 		);
 	});
