@@ -105,7 +105,7 @@ function useNodeEditor(id: string) {
 				setMode((current) => (current === "loading" ? "open" : current));
 			});
 		} catch {
-			pushToast({ tone: "danger", text: "Couldn't open this block for editing" });
+			pushToast({ tone: "danger", text: "Couldn't open this for editing" });
 			setMode((current) => (current === "loading" ? "read" : current));
 			setOpenSection((current) => (current === key ? null : current));
 		}
@@ -193,7 +193,7 @@ export function MdSection({ id, kind, children }: MdSectionProps) {
 			{editor.editable && (
 				<IconButton
 					icon="pencil"
-					label={kind === "section" ? "Edit section" : "Edit block"}
+					label={kind === "section" ? "Edit section" : "Edit builtin"}
 					size="sm"
 					variant="outline"
 					data-print-hide

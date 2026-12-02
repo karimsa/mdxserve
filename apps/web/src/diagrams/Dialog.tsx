@@ -163,15 +163,17 @@ export function MermaidDialog({
 					if (valid) {
 						setDraft({ mermaid: text, assumptions: [], changes: [] });
 						setCurrent(true);
-						setStatus("Valid Mermaid · no agent used");
+						setStatus("Valid Mermaid · no diagram agent used");
 						return;
 					}
 				}
 				if (!agentEnabled) {
-					setError("Enter valid Mermaid, or enable an agent in Settings to fix rough input.");
+					setError(
+						"Enter valid Mermaid, or enable the diagram agent in Settings to fix rough input.",
+					);
 					return;
 				}
-				setStatus("Converting with your local agent…");
+				setStatus("Converting with your local diagram agent…");
 
 				const result = await trpcClient.convertDiagram.mutate({
 					session: dialog,
@@ -228,7 +230,7 @@ export function MermaidDialog({
 			return;
 		}
 		if (!agentEnabled) {
-			setError("Enable an agent in Settings to convert an image.");
+			setError("Enable the diagram agent in Settings to convert an image.");
 			return;
 		}
 		setCurrent(false);

@@ -66,7 +66,7 @@ describe("runSearch", () => {
 		const server = fakeLiveServer({ snapshot: [{ name: "docs", dir: fixtureDir }] });
 		const outcome = await runSearch("zzzqqq", {}, { server });
 		expect(outcome.exitCode).toBe(0);
-		expect(outcome.stdout).toEqual(['No docs match "zzzqqq".']);
+		expect(outcome.stdout).toEqual(['No documents match "zzzqqq".']);
 	});
 
 	it("reports no server", async () => {

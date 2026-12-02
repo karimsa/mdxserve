@@ -130,7 +130,7 @@ export function parseCommentsYaml(yamlText: string, startLine = 1): ParsedCommen
 				return true;
 			}
 			warn(
-				`Duplicate message id "${message.id}" in comment thread "${thread.id}"; the first one is used.`,
+				`Duplicate comment id "${message.id}" in comment thread "${thread.id}"; the first one is used.`,
 				item,
 			);
 			return false;

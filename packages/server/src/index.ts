@@ -45,13 +45,13 @@ const NOT_RUNNING = `mdxserve: ${NO_SERVER_MESSAGE}`;
 program
 	.name("mdxserve")
 	.option("--no-update-notifier", "disable update checks and notifications")
-	.description("Serve a directory of Markdown/MDX files, like `serve` but for docs")
+	.description("Serve a folder of Markdown/MDX files as documents")
 	.version(readPackageVersion());
 
 program
 	.command("serve", { isDefault: true })
 	.description(
-		"Start the server; mount folders with -w (repeatable) or later with `mdxserve roots add <dir>`",
+		"Start the server; add roots with -w (repeatable) or later with `mdxserve roots add <dir>`",
 	)
 	.option("-p, --port <n>", "port to listen on", "4040")
 	.option(
@@ -60,10 +60,10 @@ program
 		"127.0.0.1",
 	)
 	.option("--dangerous-allow-network", "allow --permissions full on a non-loopback interface")
-	.option("--permissions <mode>", "access mode: full or restricted (default depends on host)")
+	.option("--permissions <mode>", "permission mode: full or restricted (default depends on host)")
 	.option(
 		"-w, --watch <dir>",
-		"serve this directory (repeatable)",
+		"add this folder as a root (repeatable)",
 		(value: string, acc: string[]) => acc.concat(value),
 		[] as string[],
 	)
@@ -153,11 +153,11 @@ program
 		},
 	);
 
-const roots = program.command("roots").description("Manage the folders the running server serves");
+const roots = program.command("roots").description("Manage the roots of the running server");
 
 roots
 	.command("add <dirs...>")
-	.description("Mount one or more directories on the running server")
+	.description("Add one or more folders as roots of the running server")
 	.option("--json", "print the result as JSON")
 	.action(async (dirs: string[], opts: { json?: boolean }) => {
 		printOutcome(
@@ -171,7 +171,7 @@ roots
 
 roots
 	.command("remove <dirs...>")
-	.description("Unmount one or more directories from the running server")
+	.description("Remove one or more roots from the running server")
 	.option("--json", "print the result as JSON")
 	.action(async (dirs: string[], opts: { json?: boolean }) => {
 		printOutcome(
@@ -185,7 +185,7 @@ roots
 
 roots
 	.command("list")
-	.description("List the folders the running server serves")
+	.description("List the roots of the running server")
 	.option("--json", "print the result as JSON")
 	.action(async (opts: { json?: boolean }) => {
 		printOutcome(await runRootsList(opts, { server: liveServerFrom(new ServerRegistry()) }));
@@ -219,7 +219,7 @@ program
 program
 	.command("document <file>")
 	.description("Print a .md/.mdx file as the JSON document tree a client renders")
-	.option("--json", "print the whole tree as JSON (without it, the table of contents and anchors)")
+	.option("--json", "print the whole tree as JSON (without it, the table of contents and node ids)")
 	.action(async (file: string, opts: { json?: boolean }) => {
 		let registry;
 		try {
@@ -236,7 +236,7 @@ program
 
 program
 	.command("search <query>")
-	.description("Full-text search the docs under the roots")
+	.description("Full-text search the documents under the roots")
 	.option("--json", "print the results as JSON")
 	.action(async (query: string, opts: { json?: boolean }) => {
 		printOutcome(await runSearch(query, opts, { server: liveServerFrom(new ServerRegistry()) }));
@@ -244,7 +244,7 @@ program
 
 program
 	.command("docs [dir]")
-	.description("List the tree of docs under the roots, or under one directory")
+	.description("List the documents under the roots, or under one folder")
 	.option("--depth <n>", "how many levels deep to list (1 to 8)", "8")
 	.option("--json", "print the tree as JSON")
 	.action(async (dir: string | undefined, opts: { depth: string; json?: boolean }) => {
@@ -459,7 +459,7 @@ cache
 program
 	.command("setup")
 	.description(
-		"Install the mdxserve skills (writing docs, running the server) with `npx skills add`, which asks which skills and agents in a terminal; remove the MCP registration earlier versions created; pick a diagram agent; offer to start the server under oxmgr when none runs; and offer to serve ./docs and Claude Code's and Codex's plans folders. Safe to re-run; re-run after upgrading.",
+		"Install the mdxserve skills (writing documents, running the server) with `npx skills add`, which asks which skills and agents in a terminal; remove the MCP registration earlier versions created; pick a diagram agent; offer to start the server under oxmgr when none runs; and offer to add ./docs and Claude Code's and Codex's plans folders. Safe to re-run; re-run after upgrading.",
 	)
 	.action(async () => {
 		const interactive = process.stdin.isTTY === true && process.stdout.isTTY === true;

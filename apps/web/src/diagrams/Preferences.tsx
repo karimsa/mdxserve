@@ -27,7 +27,7 @@ function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boo
 	const [loadingModels, setLoadingModels] = useState(false);
 	const [modelError, setModelError] = useState("");
 	const [refreshModels, setRefreshModels] = useState(0);
-	const [statuses, setStatuses] = useState("Agents haven’t been checked yet.");
+	const [statuses, setStatuses] = useState("Diagram agents haven’t been checked yet.");
 	const [error, setError] = useState("");
 	const [pending, setPending] = useState(true);
 	const [checking, setChecking] = useState(false);
@@ -126,7 +126,7 @@ function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boo
 						</span>
 					</label>
 					<p className="diagram-setting-note">
-						Auto detect selects an installed, signed-in agent for every conversion.
+						Auto detect selects an installed, signed-in diagram agent for every conversion.
 					</p>
 					{agent !== "disabled" && (
 						<>
@@ -183,7 +183,7 @@ function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boo
 							disabled={checking || pending || !loaded}
 							onClick={async () => {
 								setChecking(true);
-								setStatuses("Checking agents…");
+								setStatuses("Checking diagram agents…");
 								try {
 									const result = await trpcClient.probeDiagramAgents.mutate({});
 									const ready = result.filter((status) => status.state === "ready");
@@ -201,7 +201,7 @@ function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boo
 											.join(" · "),
 									);
 								} catch {
-									setStatuses("Could not check agents");
+									setStatuses("Could not check diagram agents");
 								} finally {
 									setChecking(false);
 								}

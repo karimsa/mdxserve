@@ -47,7 +47,7 @@ export const documentResultSchema = z.object({
 });
 
 const getDocument = procedure(
-	"Returns one .md/.mdx doc parsed into its JSON document tree (schema version, metadata, table of contents, and block and inline nodes with stable ids) together with the version token of the bytes it was parsed from. With highlight: true, each code block that can be highlighted also carries syntax tokens that name colour tokens, never colours (an unknown language, or a block or document over the size limits, stays plain). Nothing in it is executable, so any caller may read it; restricted mode applies the same path rules as every other doc read. Used by clients that render documents from JSON and by `mdxserve document`.",
+	"Returns one .md/.mdx document parsed into its JSON document tree (schema version, metadata, table of contents, and block and inline nodes with stable ids) together with the version token of the bytes it was parsed from. With highlight: true, each code block that can be highlighted also carries syntax tokens that name colour tokens, never colours (an unknown language, or a block or document over the size limits, stays plain). Nothing in it is executable, so any caller may read it; restricted mode applies the same path rules as every other document read. Used by clients that render documents from JSON and by `mdxserve document`.",
 )
 	.input(getDocumentInput)
 	.output(documentResultSchema)
@@ -70,7 +70,7 @@ const getDocument = procedure(
 	});
 
 const getNodeSource = procedure(
-	"Returns the source lines of one node of a doc, found by its ID in the getDocument tree (a section, a tab, a mermaid diagram or a builtin block), with the version token of the bytes they were read from. Restricted mode applies the same path rules as getDocument. Used by the section, diagram and builtin block editors in the document view when an editor is opened.",
+	"Returns the source lines of one node of a document, found by its node id in the getDocument tree (a section, a tab, a mermaid diagram or a builtin block), with the version token of the bytes they were read from. Restricted mode applies the same path rules as getDocument. Used by the section, diagram and builtin block editors in the document view when an editor is opened.",
 )
 	.input(getNodeSourceInput)
 	.output(nodeSourceSchema)
@@ -95,7 +95,7 @@ const getNodeSource = procedure(
 	});
 
 const saveDocNode = procedure(
-	"Replaces the source lines of one node of a doc, found by its ID, with edited markdown: the file must still hash to the version the caller read (otherwise CONFLICT), the node must exist (otherwise NOT_FOUND), the edit must not introduce a validation error the file did not already have (otherwise UNPROCESSABLE_CONTENT), and the write is atomic. Used by the section, diagram and builtin block editors in the document view when they save.",
+	"Replaces the source lines of one node of a document, found by its node id, with edited markdown: the file must still hash to the version the caller read (otherwise CONFLICT), the node must exist (otherwise NOT_FOUND), the edit must not introduce a validation error the file did not already have (otherwise UNPROCESSABLE_CONTENT), and the write is atomic. Used by the section, diagram and builtin block editors in the document view when they save.",
 )
 	.input(saveDocNodeInput)
 	.output(saveDocNodeResultSchema)

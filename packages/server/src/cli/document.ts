@@ -14,7 +14,7 @@ export interface DocumentDeps {
 }
 
 /**
- * Parse one doc into the JSON tree a client receives from `getDocument`,
+ * Parse one document into the JSON tree a client receives from `getDocument`,
  * locally, with no server. `--json` prints the tree; without it the table of
  * contents is printed with the id (the URL anchor) of each entry.
  */

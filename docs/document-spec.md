@@ -1,7 +1,7 @@
 # The mdxserve document format
 
 What a document served by mdxserve can contain, and how the parts the server reads are
-written: the elements and components a document may use, the ids and URL anchors each node gets,
+written: the elements and components a document may use, the node ids each node gets,
 the document metadata and comment threads kept in the frontmatter, and what `mdxserve validate`
 reports. `.md` and `.mdx` follow the same rules throughout.
 
@@ -49,7 +49,7 @@ text, an array or object as its `JSON.stringify` text, and `true`, `false` and `
 nothing. An empty or comment-only expression such as `{/* note */}` is allowed and shows
 nothing.
 
-## IDs and anchors
+## Node ids
 
 Every section, tab and stateful component has an ID in the JSON document tree that stays the
 same across edits elsewhere in the document. A stateful component's authored `id` is what the
@@ -67,11 +67,11 @@ kept under.
 
 A heading inside a tab is pathed from its tab (`os>macos>install`), so the same heading in
 two tabs is not a repeat. These ids are what the JSON document tree (`getDocument`,
-`mdxserve document`) carries, and they are the document's URL anchors: a heading, and a tab
+`mdxserve document`) carries, and they are what a link to the document addresses: a heading, and a tab
 (`#os>macos` selects that tab and scrolls to it). A fragment that matches no id goes to the
 first heading whose id ends with `>` and the fragment, so `#examples` still
 reaches an "Examples" heading after a second one turned both ids into paths. Repeated headings
-no longer get the `-1`, `-2` anchors of earlier releases, but those still resolve: when no id
+no longer get the `-1`, `-2` ids of earlier releases, but those still resolve: when no id
 and no `>` suffix matches, `#examples-1` goes to the second heading whose own slug is
 `examples`, in document order, and `#examples-2` to the third. A heading whose slug really
 ends in a number, such as `## Step 1` (`step-1`), matches exactly first.
@@ -83,7 +83,7 @@ Each break of these rules is an `error` that names the fix, and the document sti
 | `missing-id`                | A stateful component or `details` with no `id`                                                              | The component, with a generated ID                     |
 | `invalid-id`                | An `id` that does not match the pattern                                                                     | The component, with a generated ID                     |
 | `duplicate-id`              | An `id` used earlier in the document                                                                        | The later one, with a generated ID                     |
-| `id-conflicts-with-heading` | An `id` equal to the slug of any heading, repeated or not                                                   | The heading keeps the anchor                           |
+| `id-conflicts-with-heading` | An `id` equal to the slug of any heading, repeated or not                                                   | The heading keeps the node id                          |
 | `duplicate-heading`         | Two headings with the same text under the same parent                                                       | The later one, with a suffixed ID                      |
 | `duplicate-tab-value`       | Two tabs with the same `value` in one `Tabs`                                                                | The later tab, with a generated value                  |
 | `invalid-tab-default`       | A `defaultValue` that matches no tab                                                                        | The first tab selected                                 |
@@ -159,13 +159,13 @@ The frontmatter block must be at the beginning of the document. A YAML example i
 On a full-permission server, select text inside one block of a document and a comment button
 appears next to the selection. Press it, type, and submit; the text stays highlighted. Threads
 are listed in a sidebar on the right on screens 768 px and wider, and in a sheet that rises from
-the bottom on narrower ones. Each thread shows a quote of its text and its messages, labelled as
-written by a human or by an agent. You can reply, edit a message a human wrote, resolve a thread,
+the bottom on narrower ones. Each thread shows a quote of its text and its comments, labelled as
+written by a human or by an agent. You can reply, edit a comment a human wrote, resolve a thread,
 switch the panel to Resolved, and reopen one. A selection that crosses blocks is clipped to the
 block where it starts. While a section editor is open, the controls that write are disabled.
 `.md` and `.mdx` behave the same.
 
-Threads are stored in the doc's leading frontmatter under `comments`, so they travel with the
+Threads are stored in the document's leading frontmatter under `comments`, so they travel with the
 file and an agent answers by editing it. Document metadata ignores the key.
 
 ```yaml
@@ -186,21 +186,21 @@ comments:
 ---
 ```
 
-| Field                   | Rule                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `id` (thread, message)  | 1 to 64 characters of letters, digits, `_` and `-`; unique in the doc / in the thread |
-| `anchor.heading`        | 1 to 300 characters, or `null` before the first heading                               |
-| `anchor.block`          | 1 to 500 characters                                                                   |
-| `anchor.quote`          | 1 to 500 characters                                                                   |
-| `resolved`              | `true` or `false`; `false` when absent                                                |
-| `messages`              | 1 to 100 entries                                                                      |
-| `author`                | `human` or `agent`                                                                    |
-| `body`                  | 1 to 4000 characters                                                                  |
-| `createdAt`, `editedAt` | ISO 8601 date-time, optional                                                          |
+| Field                   | Rule                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `id` (thread, comment)  | 1 to 64 characters of letters, digits, `_` and `-`; unique in the document / in the thread |
+| `anchor.heading`        | 1 to 300 characters, or `null` before the first heading                                    |
+| `anchor.block`          | 1 to 500 characters                                                                        |
+| `anchor.quote`          | 1 to 500 characters                                                                        |
+| `resolved`              | `true` or `false`; `false` when absent                                                     |
+| `messages`              | 1 to 100 entries                                                                           |
+| `author`                | `human` or `agent`                                                                         |
+| `body`                  | 1 to 4000 characters                                                                       |
+| `createdAt`, `editedAt` | ISO 8601 date-time, optional                                                               |
 
-The anchor strings hold rendered text with whitespace collapsed to single spaces. `heading` is
+The comment anchor's strings hold rendered text with whitespace collapsed to single spaces. `heading` is
 the nearest heading, `block` is the last 500 characters of the block's text, and `quote` is the
-highlighted words. When the doc changes, a thread is placed in this order:
+highlighted words. When the document changes, a thread is placed in this order:
 
 | State           | When                                                 | Shown                                 |
 | --------------- | ---------------------------------------------------- | ------------------------------------- |
@@ -264,7 +264,7 @@ one whose table is gone shows on its section. When the cell's value has changed 
 comment, the thread stays on the cell. A `cell` the server cannot read is left in the file, and
 the thread is shown by its text with a `frontmatter-comments` warning.
 
-A thread made on a cell before cell anchors existed keeps its text anchor until it is next
+A thread made on a cell before cell anchors existed keeps its comment anchor on the text until it is next
 replied to, edited or resolved; a client that found it on a cell then adds `cell` in that same
 write.
 
@@ -275,11 +275,11 @@ YAML. The first server write re-serializes the frontmatter: keys, values and YAM
 kept, but quoting and indentation can change. Body lines are never touched.
 
 Restricted servers show threads read-only, with no control that adds, edits, replies to or
-resolves one. Comments are public wherever the doc is served, and they are committed with the
+resolves one. Comments are public wherever the document is served, and they are committed with the
 file.
 
 `mdxserve validate` reports a malformed `comments` entry as a `frontmatter-comments` warning and
-a thread whose heading or block cannot be found as a `comment-anchor` warning. The anchor check
+a thread whose heading or block cannot be found as a `comment-anchor` warning. The comment anchor check
 reads the Markdown tree, so text a component produces from props is invisible to it; a thread
 with `anchor.cell` is looked up in the document's tables the way the clients do, and is warned
 about when its cell or its table is not found. Both are warnings and never fail validation.
@@ -293,7 +293,7 @@ does not run or render the document; a document is data, so a builtin that throw
 accepted is a bug in mdxserve, shown in the document as an error box in place of that builtin.
 
 A `pie`, `xychart-beta`, `quadrantChart`, or `sankey-beta` mermaid fence is always an `error`
-diagnostic with code `mermaid-chart` — mdxserve doesn't render these, so the doc should use the
+diagnostic with code `mermaid-chart` — mdxserve doesn't render these, so the document should use the
 builtin `<Chart>` component (bar, line, area, histogram) or a table instead. Every other mermaid
 diagram (flow, sequence, class, state, ER, gantt, timeline, gitGraph, mindmap, journey, …) is
 unaffected.

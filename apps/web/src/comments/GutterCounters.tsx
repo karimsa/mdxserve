@@ -100,7 +100,7 @@ export function GutterCounters({ model }: { model: CommentsModel }) {
 						transition={TRANSITIONS.snap}
 						type="button"
 						data-comments-keep
-						aria-label={`Open comment thread, ${pin.count} ${pin.count === 1 ? "message" : "messages"}`}
+						aria-label={`Open comment thread, ${pin.count} ${pin.count === 1 ? "comment" : "comments"}`}
 						onClick={() => model.showPopover(pin.id)}
 						style={{ top: pin.top, left: pin.left, height: PIN_HEIGHT }}
 						className={

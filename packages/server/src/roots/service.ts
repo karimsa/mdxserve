@@ -275,7 +275,7 @@ export class RootsService {
 
 				const isMounted = currentDirs.includes(resolvedDir);
 				if (!isMounted) {
-					return { kind: "not-mounted", message: `not mounted: ${resolvedDir}` };
+					return { kind: "not-mounted", message: `not a root: ${resolvedDir}` };
 				}
 				removed.push(resolvedDir);
 			}

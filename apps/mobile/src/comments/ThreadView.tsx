@@ -220,7 +220,7 @@ export function ThreadView({
 	);
 	const replies = count - 1;
 	const on = place ? `${thread.anchor.quote}, ${place}` : thread.anchor.quote;
-	const label = `Thread on: ${on}, ${count} ${count === 1 ? "message" : "messages"}`;
+	const label = `Thread on: ${on}, ${count} ${count === 1 ? "comment" : "comments"}`;
 
 	// In the list a thread is its quote, its first message and how many replies it has; choosing
 	// it shows every message, the resolve control, Edit and the reply field.

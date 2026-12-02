@@ -18,7 +18,7 @@ export function resolveBindPermissions(
 	if (requested !== undefined && requested !== "full" && requested !== "restricted") {
 		return {
 			kind: "error",
-			message: `invalid permissions mode ${JSON.stringify(requested)}; use full or restricted`,
+			message: `invalid permission mode ${JSON.stringify(requested)}; use full or restricted`,
 		};
 	}
 	const loopback = loopbackBindHost(host);

@@ -59,10 +59,10 @@ it.each([
 	});
 });
 
-it("rejects an unknown permissions mode before binding", () => {
+it("rejects an unknown permission mode before binding", () => {
 	expect(resolveBindPermissions("127.0.0.1", "sandbox")).toEqual({
 		kind: "error",
-		message: expect.stringContaining("invalid permissions mode"),
+		message: expect.stringContaining("invalid permission mode"),
 	});
 	expect(resolveBindPermissions("0.0.0.0", "sandbox", true).kind).toBe("error");
 });

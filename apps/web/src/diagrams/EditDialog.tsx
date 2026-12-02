@@ -43,7 +43,7 @@ export function DiagramEditDialog({
 		} catch (failure) {
 			setError(
 				isTRPCClientError(failure) && failure.data?.code === "CONFLICT"
-					? "File changed on disk. Copy your changes, then close and reopen the diagram."
+					? "Document changed on disk. Copy your changes, then close and reopen the diagram."
 					: "Couldn't save the diagram. Your changes are still here; try again.",
 			);
 		} finally {

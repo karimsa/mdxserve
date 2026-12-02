@@ -7,15 +7,15 @@ The prettiest way to review the documents your agents write.
 [![npm version](https://img.shields.io/npm/v/@karimsa/mdxserve)](https://www.npmjs.com/package/@karimsa/mdxserve)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-mdxserve turns a folder of `.md` and `.mdx` files into a site you can browse, search and comment
+mdxserve turns a folder of `.md` and `.mdx` files into a reader you can browse, search and comment
 on. It runs on your own computer: no build step, no config file, no cloud service.
 
-It was made for the documents coding agents write: plans, design docs and reports that are easy
+It was made for the documents coding agents write: plans, design documents and reports that are easy
 to approve and hard to read in a terminal or a diff. Point mdxserve at the folder and they are
 laid out for reading, with diagrams drawn, tables you can sort, and comments your agent can
 answer.
 
-![A rendered Markdown document in the light theme: sidebar file tree, prose column, table of contents](docs/screenshots/reader-light.jpg)
+![A rendered Markdown document in the light theme: sidebar listing, prose column, table of contents](docs/screenshots/reader-light.jpg)
 
 ## Features
 
@@ -43,11 +43,11 @@ answer.
 
 mdxserve is a good fit if you:
 
-- read and review plans, design docs or reports that coding agents write, and want to comment on
+- read and review plans, design documents or reports that coding agents write, and want to comment on
   them the way you would on a pull request
-- keep notes or project docs as Markdown files and want a better way to read them than an editor
+- keep notes or project documents as Markdown files and want a better way to read them than an editor
   preview
-- write docs that explain with diagrams, charts and tabs, without setting up a docs site
+- write documents that explain with diagrams, charts and tabs, without setting up a documentation site
 - want your documents to stay private: the server runs on your machine, only devices you pair
   can read from it, and nothing is sent to a cloud service
 
@@ -97,7 +97,7 @@ Install the skills that teach your coding agent to write documents that render w
 mdxserve setup
 ```
 
-It also offers to keep the server running with oxmgr, and to serve the folders it finds: `./docs`
+It also offers to keep the server running with oxmgr, and to add the folders it finds as roots: `./docs`
 and your Claude Code and Codex plans.
 
 ### Reading on another device
@@ -112,17 +112,18 @@ prints the `tailscale serve` command to run at startup. See
 
 ## App
 
-Apps are coming for iOS, iPadOS and Android. They let you review your agent's design docs like a
-pull request, wherever you are: read the plan, comment on a line, and resolve the thread once
+The iPhone app is on the [App Store](https://apps.apple.com/ca/app/mdxserve/id6840524669). An iPad
+app is coming soon, and so is an Android app. The app lets you review your agent's design
+documents like a pull request, wherever you are: read the plan, comment on a line, and resolve the thread once
 your agent has revised it. The app connects to the server on your computer, so your documents
 stay there.
 
 ## Learn more
 
-- [mdxserve.karim.build](https://mdxserve.karim.build): the project site
+- [mdxserve.karim.build](https://mdxserve.karim.build): the project website
 - [`example/`](./example): a tour of the Markdown, components, charts and diagrams a document
   can use
-- [`docs/document-spec.md`](./docs/document-spec.md): the document rules, ids and anchors, document
+- [`docs/document-spec.md`](./docs/document-spec.md): the document rules, node ids, document
   metadata and comments
 - [`docs/remote-access.md`](./docs/remote-access.md): pairing, `tailscale serve` and serving on
   a network

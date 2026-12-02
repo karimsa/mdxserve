@@ -174,7 +174,7 @@ export function CommentsPanel({
 					<p className="m-0 px-4 py-4 text-[length:var(--size-sm)] text-text-subtle">
 						{readOnly
 							? "No open comments."
-							: "No open comments. Select text in the doc to add one."}
+							: "No open comments. Select text in the document to add one."}
 					</p>
 				) : null}
 				{tab === "resolved" && resolved.length === 0 ? (

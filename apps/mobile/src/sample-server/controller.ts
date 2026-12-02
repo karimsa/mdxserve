@@ -107,7 +107,7 @@ function commentAnswer<Value>(result: CommentWrite<Value>): LocalResult<Value> {
 		case "thread-not-found":
 			return failed("NOT_FOUND", "Comment thread not found");
 		case "thread-full":
-			return failed("PAYLOAD_TOO_LARGE", "This thread has reached its 100-message limit");
+			return failed("PAYLOAD_TOO_LARGE", "This thread has reached its 100-comment limit");
 		case "message-not-found":
 			return failed("NOT_FOUND", "Comment not found");
 		case "not-editable":

@@ -35,7 +35,7 @@ export function ConfirmDeleteDialog({
 						id="confirm-delete-title"
 						className="font-sans font-semibold text-text-heading text-[length:var(--size-md)]"
 					>
-						Delete {files.length} {files.length === 1 ? "file" : "files"}?
+						Move {files.length} {files.length === 1 ? "document" : "documents"} to Trash?
 					</span>
 					<span className="font-sans text-[length:var(--size-sm)] text-text-muted">
 						They&rsquo;ll be moved to the system Trash — this can be undone from there.

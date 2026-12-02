@@ -26,7 +26,7 @@ export const searchResultSchema = z.object({
 const searchDocsResultSchema = z.object({ results: z.array(searchResultSchema) });
 
 const searchDocs = procedure(
-	"Full-text search across the titles, headings, and bodies of every served doc, ranked, capped at 30 results. Used by the ⌘K search dialog and `mdxserve search`; an empty query returns docs in tree order.",
+	"Full-text search across the titles, headings, and bodies of every document, ranked, capped at 30 results. Used by the ⌘K search dialog and `mdxserve search`; an empty query returns documents in listing order.",
 )
 	.input(searchDocsInput)
 	.output(searchDocsResultSchema)

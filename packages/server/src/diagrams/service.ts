@@ -106,7 +106,8 @@ export class DiagramsService {
 		if (!allowed) return { kind: "forbidden", message: "Local access required" };
 		if (diagramAgent !== "codex" && diagramAgent !== "claude")
 			return { kind: "error", message: "Unknown diagram agent" };
-		if (this.discovering) return { kind: "busy", message: "Agent discovery is already running" };
+		if (this.discovering)
+			return { kind: "busy", message: "Diagram agent discovery is already running" };
 		this.discovering = true;
 		this.discoveryAbort = new AbortController();
 		try {
@@ -127,13 +128,14 @@ export class DiagramsService {
 	}
 	async probe(allowed: boolean): Promise<Outcome<DiagramAgentStatus[]>> {
 		if (!allowed) return { kind: "forbidden", message: "Local access required" };
-		if (this.discovering) return { kind: "busy", message: "Agent discovery is already running" };
+		if (this.discovering)
+			return { kind: "busy", message: "Diagram agent discovery is already running" };
 		this.discovering = true;
 		this.discoveryAbort = new AbortController();
 		try {
 			return { kind: "ok", value: await this.agents.probe(this.discoveryAbort.signal) };
 		} catch {
-			return { kind: "error", message: "Could not check local agents" };
+			return { kind: "error", message: "Could not check the local diagram agents" };
 		} finally {
 			this.discovering = false;
 			this.discoveryAbort = undefined;

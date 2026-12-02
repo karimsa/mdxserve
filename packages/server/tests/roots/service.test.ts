@@ -221,7 +221,7 @@ describe("RootsService mounted set", () => {
 		const dir = await mkTmpDir("remove-unknown-");
 		const service = new RootsService(process.cwd());
 		const result = await service.remove([dir]);
-		expect(result).toEqual({ kind: "not-mounted", message: `not mounted: ${dir}` });
+		expect(result).toEqual({ kind: "not-mounted", message: `not a root: ${dir}` });
 	});
 
 	it("remove() accepts a symlinked alias of a mounted root", async () => {

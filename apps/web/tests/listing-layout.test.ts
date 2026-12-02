@@ -60,7 +60,7 @@ it("shows delete confirmation for selected files in full-width mode", async () =
 	);
 	await act(async () =>
 		[...document.querySelectorAll("button")]
-			.find((button) => button.textContent?.trim() === "Delete…")!
+			.find((button) => button.textContent?.trim() === "Move to Trash…")!
 			.click(),
 	);
 	const dialog = document.querySelector<HTMLDialogElement>('[role="alertdialog"]')!;

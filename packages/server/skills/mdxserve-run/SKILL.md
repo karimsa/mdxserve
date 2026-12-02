@@ -28,7 +28,7 @@ Otherwise:
 mdxserve serve -w <dir>
 ```
 
-- `-w <dir>` serves a root; repeat it for more. You can also start with none and add them
+- `-w <dir>` adds a root; repeat it for more. You can also start with none and add them
   later (step 3).
 - `-p <n>` picks the port. When the port is taken, the server falls back to a free one and
   says so; read the port it printed, or `mdxserve status`.
@@ -46,7 +46,7 @@ mdxserve serve -w <dir>
   reverse proxy or a custom DNS name, add `--allow-host <name>` (repeatable).
   `--dangerous-allow-network` allows full permissions there, which lets anyone on that
   network edit the documents. A network address serves plain HTTP: anyone on the network path
-  can read and change what is sent, so LAN mode is not recommended. To reach the server from
+  can read and change what is sent, so serving on the network this way is not recommended. To reach the server from
   your own devices, use Tailscale (step 5), open its `https://` address, and keep the default
   host.
 

@@ -20,7 +20,8 @@ _Avoid_: Directory, when speaking to a person
 
 **Document**:
 One `.md` or `.mdx` file in a root. The two extensions are the same kind of document.
-_Avoid_: Page, file, doc (outside marketing copy and identifiers)
+"Doc" is the same word, for copy people read where space is short; code and its comments say "document".
+_Avoid_: Page, file
 
 **Asset**:
 A file in a root that is not a document and that a document points at, such as an image.

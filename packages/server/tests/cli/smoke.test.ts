@@ -19,7 +19,7 @@ describe("mdxserve --help", () => {
 	}, 90_000);
 });
 
-it("exposes permissions mode and requires a root for default network access", () => {
+it("exposes permission mode and requires a root for default network access", () => {
 	const help = spawnSync(process.execPath, ["--import", "tsx", "src/index.ts", "serve", "--help"], {
 		cwd: repoRoot,
 		encoding: "utf8",
@@ -41,9 +41,9 @@ it("exposes permissions mode and requires a root for default network access", ()
 	);
 }, 90_000);
 
-it("rejects an unknown permissions mode and full network access without opt-in", () => {
+it("rejects an unknown permission mode and full network access without opt-in", () => {
 	for (const [argumentsList, expected] of [
-		[["--permissions", "sandbox"], "invalid permissions mode"],
+		[["--permissions", "sandbox"], "invalid permission mode"],
 		[["--host", "0.0.0.0", "--permissions", "full"], "--dangerous-allow-network"],
 		[["--allow-host", "https://docs.example.com"], "invalid --allow-host"],
 	] as const) {

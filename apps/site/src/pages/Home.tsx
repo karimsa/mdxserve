@@ -4,6 +4,7 @@ import dataShot from "../../../app-store/screenshots/data.png";
 import readerShot from "../../../app-store/screenshots/reader.png";
 import { UploadChart, UploadDiagram, UploadTable } from "../components/Live";
 import {
+	APP_STORE_URL,
 	ButtonLink,
 	CommandLine,
 	Container,
@@ -183,9 +184,12 @@ function Phone() {
 						The iPhone app connects directly to the server on your computer. Read the plan on the
 						train and comment on a line before your agent starts.
 					</p>
-					<p className="mt-1.5 rounded-full border border-[#1f2937] bg-[#111827] px-4 py-1.5 text-sm font-semibold text-[#f9fafb]">
-						Coming to the App Store
-					</p>
+					<a
+						href={APP_STORE_URL}
+						className="mt-1.5 rounded-full border border-[#1f2937] bg-[#111827] px-4 py-1.5 text-sm font-semibold text-[#f9fafb] no-underline"
+					>
+						Available on the App Store
+					</a>
 				</div>
 				<div className="grid max-h-[560px] w-full grid-cols-3 gap-3 overflow-hidden sm:gap-6">
 					{PHONE_SHOTS.map((shot) => (
@@ -211,7 +215,7 @@ const PRIVACY_POINTS = [
 	},
 	{
 		title: "Safe on a shared network",
-		body: "Each device you pair gets its own session, signed with a key that never leaves your computer and renewed automatically. Nobody else on your network can read your docs or write to your machine.",
+		body: "Each paired device gets its own credentials, signed with a key that never leaves your computer and renewed automatically. Nobody else on your network can read your documents or write to your machine.",
 	},
 	{
 		title: "Nothing collected",
@@ -258,7 +262,7 @@ const FIT_CARDS = [
 	},
 	{
 		title: "Your notes are Markdown",
-		body: "You keep notes or project docs as files and want a better way to read them than an editor preview, with no docs site to set up.",
+		body: "You keep notes or project documents as files and want a better way to read them than an editor preview, with no documentation site to set up.",
 		icon: (
 			<>
 				<path d="M6 3h9l4 4v14H6z" />
@@ -315,8 +319,8 @@ function Fit() {
 						Not a static site generator.
 					</span>
 					<span className="text-[15px] text-text-muted">
-						There are no themes, plugins or custom components, and a document cannot run code of its
-						own.
+						There are no custom themes, plugins or custom components, and a document cannot run code
+						of its own.
 					</span>
 				</div>
 			</Container>

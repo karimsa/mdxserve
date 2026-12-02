@@ -50,7 +50,7 @@ CI (`.github/workflows/verify-pr.yml`) runs, in order: `yarn constraints`, `form
 unused files, exports, types, dependencies and devDependencies, and packages imported without
 being listed, for each workspace. The second, `knip --production`, starts from what ships (the
 server's `src/index.ts` and diagram worker, the web client's `src/index.html` and
-`scripts/build-registry.ts`, and the site) and leaves the tests out, so it also reports an
+`scripts/build-registry.ts`, and the website) and leaves the tests out, so it also reports an
 export that only a test uses. Delete what either reports.
 
 A test that needs a helper the product keeps private should go through the public function
@@ -157,7 +157,7 @@ as `verify-pr.yml`, builds, runs `yarn smoke`, and publishes `packages/server`.
 A prerelease version such as `0.6.0-rc.1` (tag `v0.6.0-rc.1`) is a release candidate. The
 workflow publishes it to npm under the `next` dist-tag, so `npm install @karimsa/mdxserve`
 still resolves to the latest stable release and `npm install @karimsa/mdxserve@next` gets the
-candidate. A candidate does not promote the site and gets no `CHANGELOG.md` entry; its changes
+candidate. A candidate does not promote the website and gets no `CHANGELOG.md` entry; its changes
 are listed under the stable release that follows.
 
 ## Tests

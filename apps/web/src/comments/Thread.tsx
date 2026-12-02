@@ -267,7 +267,7 @@ export function Thread({
 				<div className="flex items-center gap-2">
 					<button
 						type="button"
-						title="Show in the doc"
+						title="Show in the document"
 						onClick={() => model.selectThread(thread.id)}
 						className="m-0 min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left"
 					>

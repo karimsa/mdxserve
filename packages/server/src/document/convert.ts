@@ -234,7 +234,7 @@ export function convertDocument(root: Root, options: ConvertOptions): ConvertRes
 				report({
 					severity: "error",
 					code: "duplicate-heading",
-					message: `The heading "${text}" repeats under the same parent heading${seen.line === undefined ? "" : ` (first on line ${seen.line})`}, so its anchor becomes "${id}" and changes whenever the other one moves. Rename one heading.`,
+					message: `The heading "${text}" repeats under the same parent heading${seen.line === undefined ? "" : ` (first on line ${seen.line})`}, so its node id becomes "${id}" and changes whenever the other one moves. Rename one heading.`,
 					...placeOf(heading.position),
 				});
 			} else {
@@ -672,7 +672,7 @@ export function convertDocument(root: Root, options: ConvertOptions): ConvertRes
 		if (headingIds.has(value)) {
 			return fallback(
 				"id-conflicts-with-heading",
-				`The id "${value}" on ${label} is the anchor of the heading "${slugText.get(value) ?? value}", so a generated id is used. Rename the id.`,
+				`The id "${value}" on ${label} is the node id of the heading "${slugText.get(value) ?? value}", so a generated id is used. Rename the id.`,
 			);
 		}
 		if (tableIds.has(value)) {

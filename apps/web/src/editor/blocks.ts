@@ -1,7 +1,7 @@
 import { focusEditor } from "./focus";
 import type { Editor, Range } from "@tiptap/core";
 
-type BlockGroup = "Basic blocks" | "Media and structure" | "Components";
+type BlockGroup = "Basic blocks" | "Media and structure" | "Builtins";
 export interface SlashBlock {
 	id: string;
 	label: string;
@@ -35,7 +35,7 @@ const component = (
 	label,
 	description,
 	aliases,
-	group: "Components",
+	group: "Builtins",
 	kind: "component",
 	template,
 });

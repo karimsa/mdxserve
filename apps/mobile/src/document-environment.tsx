@@ -56,7 +56,7 @@ class BuiltinErrorBoundary extends Component<
 				className="my-2 rounded border border-status-danger-fg/30 bg-status-danger-bg p-4"
 			>
 				<Text className="font-sans font-semibold text-[length:var(--size-sm)] text-status-danger-fg">
-					{`This component could not be shown: ${this.state.error.message}`}
+					{`This builtin could not be shown: ${this.state.error.message}`}
 				</Text>
 			</View>
 		);
