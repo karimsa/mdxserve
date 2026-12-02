@@ -11,6 +11,8 @@ export interface PairedDeviceStore {
 	save(kid: string, pairedDevices: readonly PairedDevice[]): void;
 	/** Delete key `kid`'s list (key rotation), and no other key's. */
 	remove(kid: string): void;
+	/** The key ids that have a list saved, whichever key is current. */
+	kids(): string[];
 }
 
 const time = z.iso.datetime();
@@ -130,6 +132,15 @@ export function pairedDeviceFileStore(
 		},
 		remove(kid) {
 			fs.rmSync(fileFor(kid), { force: true });
+		},
+		kids() {
+			try {
+				return fs
+					.readdirSync(home)
+					.flatMap((name) => /^auth-sessions-(.+)\.json$/.exec(name)?.[1] ?? []);
+			} catch {
+				return [];
+			}
 		},
 	};
 }

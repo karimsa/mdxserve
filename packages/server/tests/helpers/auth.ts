@@ -3,6 +3,7 @@ import { AuthService, type Caller, type Credential } from "../../src/auth/servic
 import { generateSigningKey, type SigningKey } from "../../src/auth/jwt.js";
 import { hashSecret } from "../../src/auth/secrets.js";
 import type { SigningKeyStore } from "../../src/auth/key-store.js";
+import type { AuthModeRecord } from "../../src/auth/auth-mode-file.js";
 import type { PairedDeviceStore } from "../../src/auth/paired-device-file.js";
 import { CliCredentials } from "../../src/servers/cli-credentials.js";
 import type { PairedDevice } from "../../src/auth/paired-devices.js";
@@ -54,7 +55,27 @@ export function memoryPairedDeviceStore(): PairedDeviceStore & {
 		remove: (kid) => {
 			lists.delete(kid);
 		},
+		kids: () => [...lists.keys()],
 	};
+}
+
+/** An auth mode record in memory; `failure` makes saving fail with that message. */
+export function memoryAuthModeRecord(
+	options: { mode?: AuthMode; failure?: string } = {},
+): AuthModeRecord & { mode: AuthMode | undefined; saves: number } {
+	const record = {
+		mode: options.mode,
+		saves: 0,
+		load: () => record.mode,
+		save: (mode: AuthMode) => {
+			if (options.failure !== undefined)
+				return { kind: "unavailable" as const, message: options.failure };
+			record.mode = mode;
+			record.saves += 1;
+			return { kind: "ok" as const };
+		},
+	};
+	return record;
 }
 
 /** A clock in seconds that a test moves by hand. */

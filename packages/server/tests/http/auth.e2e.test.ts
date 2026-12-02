@@ -17,7 +17,12 @@ import type { AuthService } from "../../src/auth/service.js";
 import { parseAllowHost } from "../../src/host-check/allowlist.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { loopbackHostCheck, makeRequestContext } from "../helpers/http.js";
-import { memoryKeyStore, memoryPairedDeviceStore, TEST_CLI_CREDENTIAL } from "../helpers/auth.js";
+import {
+	memoryAuthModeRecord,
+	memoryKeyStore,
+	memoryPairedDeviceStore,
+	TEST_CLI_CREDENTIAL,
+} from "../helpers/auth.js";
 import { TEST_IDENTITY, testServerInfo } from "../helpers/server-info.js";
 import type { SigningKey } from "../../src/auth/jwt.js";
 import { createTRPCClient, httpLink } from "@trpc/client";
@@ -69,6 +74,7 @@ beforeAll(async () => {
 			file: memoryKeyStore({ location: "/memory/auth-key" }),
 		}),
 		pairedDevices: memoryPairedDeviceStore(),
+		authModeRecord: memoryAuthModeRecord(),
 		cliCredentialHash: hashSecret(TEST_CLI_CREDENTIAL),
 	});
 	if (opened.kind !== "ok") throw new Error(opened.kind);
@@ -503,6 +509,7 @@ describe("auth mode open", () => {
 		file: memoryKeyStore({ location: "/memory/auth-key-open" }),
 	};
 	const pairedDevices = memoryPairedDeviceStore();
+	const authModeRecord = memoryAuthModeRecord();
 
 	async function start(mode: "code" | "open") {
 		const opened = await openAuth({
@@ -512,6 +519,7 @@ describe("auth mode open", () => {
 			env: {},
 			stores: () => stores,
 			pairedDevices,
+			authModeRecord,
 			cliCredentialHash: hashSecret(TEST_CLI_CREDENTIAL),
 		});
 		if (opened.kind !== "ok") throw new Error(opened.kind);

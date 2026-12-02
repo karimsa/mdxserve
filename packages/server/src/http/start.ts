@@ -44,6 +44,7 @@ import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import { openAuth, parseAuthMode, keyFileName, type KeyStores } from "../auth/open.js";
 import { keychainStore } from "../auth/adapters/keychain.js";
 import { keyFileStore } from "../auth/adapters/key-file.js";
+import { authModeFile } from "../auth/auth-mode-file.js";
 import { pairedDeviceFileStore } from "../auth/paired-device-file.js";
 import { cliCredentialFile } from "../auth/adapters/cli-credential.js";
 import { hashSecret, newCliCredential } from "../auth/secrets.js";
@@ -246,6 +247,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 				file: keyFileStore(mdxserveHome(), keyFileName(mode)),
 			})),
 		pairedDevices: pairedDeviceFileStore(mdxserveHome(), (line) => console.error(line)),
+		authModeRecord: authModeFile(mdxserveHome()),
 		cliCredentialHash,
 		log: (line) => console.error(line),
 	});

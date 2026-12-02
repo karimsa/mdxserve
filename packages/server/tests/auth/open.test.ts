@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { assert, asyncProperty, constantFrom } from "fast-check";
 import { keyFileName, openAuth, parseAuthMode, rotateOffline } from "../../src/auth/open.js";
 import { encodeSecret, generateSigningKey } from "../../src/auth/jwt.js";
-import { memoryKeyStore, memoryPairedDeviceStore, pairDevice } from "../helpers/auth.js";
+import {
+	memoryAuthModeRecord,
+	memoryKeyStore,
+	memoryPairedDeviceStore,
+	pairDevice,
+} from "../helpers/auth.js";
 
 const ID = "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e";
 const FILE = "/home/me/.mdxserve/auth-key";
@@ -47,6 +52,7 @@ async function open(
 		env,
 		stores: () => setup.stores,
 		pairedDevices: memoryPairedDeviceStore(),
+		authModeRecord: memoryAuthModeRecord(),
 	});
 	return { ...setup, result };
 }
@@ -121,6 +127,7 @@ describe("which store holds the key", () => {
 			env: {},
 			stores: () => setup.stores,
 			pairedDevices: memoryPairedDeviceStore(),
+			authModeRecord: memoryAuthModeRecord(),
 		});
 		if (result.kind !== "ok") throw new Error();
 		expect(result.location).toBe(FILE);
@@ -139,6 +146,7 @@ describe("which store holds the key", () => {
 			env: {},
 			stores: () => setup.stores,
 			pairedDevices: memoryPairedDeviceStore(),
+			authModeRecord: memoryAuthModeRecord(),
 		});
 		setup.stores.keychain.load = load;
 		expect(setup.stores.keychain.secrets.get(ID)).toBe("hidden");
@@ -177,6 +185,7 @@ describe("which store holds the key", () => {
 			env: {},
 			stores: () => setup.stores,
 			pairedDevices: memoryPairedDeviceStore(),
+			authModeRecord: memoryAuthModeRecord(),
 		});
 		expect(result.kind).toBe("error");
 		expect(setup.stores.file.secrets.get(ID)).toBe("v1.garbage");
@@ -213,12 +222,14 @@ describe("which store holds the key", () => {
 it("keeps each mode's key under its own account and file, and only the current mode's", async () => {
 	const { stores: used } = stores("absent", "absent");
 	const pairedDevices = memoryPairedDeviceStore();
+	const authModeRecord = memoryAuthModeRecord();
 	const options = {
 		serverId: ID,
 		platform: "darwin" as const,
 		env: {},
 		stores: () => used,
 		pairedDevices,
+		authModeRecord,
 	};
 	const code = await openAuth({ ...options, mode: "code" });
 	if (code.kind !== "ok") throw new Error();
@@ -238,14 +249,17 @@ describe("only the current mode's key", () => {
 		mode: "code" | "open",
 		used: ReturnType<typeof stores>["stores"],
 		pairedDevices: ReturnType<typeof memoryPairedDeviceStore>,
+		authModeRecord = memoryAuthModeRecord(),
+		platform: NodeJS.Platform = "darwin",
 	) {
 		return openAuth({
 			mode,
 			serverId: ID,
-			platform: "darwin",
+			platform,
 			env: {},
 			stores: () => used,
 			pairedDevices,
+			authModeRecord,
 		});
 	}
 
@@ -287,6 +301,146 @@ describe("only the current mode's key", () => {
 		if (again.kind !== "ok") throw new Error();
 		expect(again.auth.keyId()).toBe(first.auth.keyId());
 		expect(again.auth.list()).toHaveLength(1);
+	});
+
+	describe("the recorded mode", () => {
+		const LOCKED = "User interaction is not allowed. (exit 36)";
+
+		/** A `code` key kept in the keychain with one pairing, then the keychain locks. */
+		async function lockedAfterCode() {
+			const { stores: used } = stores("absent", "absent");
+			const pairedDevices = memoryPairedDeviceStore();
+			const authModeRecord = memoryAuthModeRecord();
+			const first = await startIn("code", used, pairedDevices, authModeRecord);
+			if (first.kind !== "ok") throw new Error();
+			await pairDevice(first.auth);
+			const keychainLoad = used.keychain.load;
+			const unlocked = () => {
+				used.keychain.load = keychainLoad;
+			};
+			used.keychain.load = async () => ({ kind: "unavailable", message: LOCKED });
+			return { used, pairedDevices, authModeRecord, firstKeyId: first.auth.keyId(), unlocked };
+		}
+
+		it("writes the mode after a start", async () => {
+			const { stores: used } = stores("absent", "absent");
+			const authModeRecord = memoryAuthModeRecord();
+			await startIn("code", used, memoryPairedDeviceStore(), authModeRecord);
+			expect(authModeRecord.mode).toBe("code");
+			expect(authModeRecord.saves).toBe(1);
+		});
+
+		it("does not write the mode when the start fails, and a failed write is a warning", async () => {
+			const { stores: used } = stores("fails", "fails");
+			const authModeRecord = memoryAuthModeRecord();
+			expect((await startIn("code", used, memoryPairedDeviceStore(), authModeRecord)).kind).toBe(
+				"error",
+			);
+			expect(authModeRecord.mode).toBeUndefined();
+			const ok = stores("absent", "absent").stores;
+			const result = await startIn(
+				"code",
+				ok,
+				memoryPairedDeviceStore(),
+				memoryAuthModeRecord({ failure: "disk full" }),
+			);
+			if (result.kind !== "ok") throw new Error();
+			expect(result.warnings.join("\n")).toContain("disk full");
+		});
+
+		it("a restart in the same mode never touches the other mode's locked keychain", async () => {
+			const { used, pairedDevices, authModeRecord, firstKeyId, unlocked } = await lockedAfterCode();
+			unlocked();
+			const load = used.keychain.load;
+			used.keychain.load = async (account) =>
+				account === `${ID}-open` ? { kind: "unavailable", message: LOCKED } : load(account);
+			const again = await startIn("code", used, pairedDevices, authModeRecord);
+			if (again.kind !== "ok") throw new Error();
+			expect(again.auth.keyId()).toBe(firstKeyId);
+			expect(again.auth.list()).toHaveLength(1);
+		});
+
+		it("a mode change with the old mode's keychain locked fails on macOS and leaves everything", async () => {
+			const { used, pairedDevices, authModeRecord, firstKeyId, unlocked } = await lockedAfterCode();
+			const result = await startIn("open", used, pairedDevices, authModeRecord);
+			expect(result.kind).toBe("error");
+			if (result.kind === "error") {
+				expect(result.message).toContain("macOS keychain");
+				expect(result.message).toContain(LOCKED);
+				expect(result.message).toContain("auth mode code again");
+			}
+			expect(authModeRecord.mode).toBe("code");
+			expect(pairedDevices.lists.has(firstKeyId)).toBe(true);
+			unlocked();
+			expect(used.keychain.secrets.has(ID)).toBe(true);
+			expect(used.keychain.secrets.has(`${ID}-open`)).toBe(false);
+		});
+
+		it("a mode change with the old mode's keychain locked starts on linux, which has no keychain", async () => {
+			const { used, pairedDevices, authModeRecord } = await lockedAfterCode();
+			const result = await startIn("open", used, pairedDevices, authModeRecord, "linux");
+			if (result.kind !== "ok") throw new Error();
+			expect(authModeRecord.mode).toBe("open");
+		});
+
+		it("a mode change with the stores readable discards the old mode's key and pairings", async () => {
+			const { used, pairedDevices, authModeRecord, firstKeyId, unlocked } = await lockedAfterCode();
+			unlocked();
+			const result = await startIn("open", used, pairedDevices, authModeRecord);
+			if (result.kind !== "ok") throw new Error();
+			expect(used.keychain.secrets.has(ID)).toBe(false);
+			expect(pairedDevices.lists.has(firstKeyId)).toBe(false);
+			expect(authModeRecord.mode).toBe("open");
+		});
+
+		it("a mode change with the old mode's key file unreadable fails on every platform", async () => {
+			const { stores: used } = stores("absent", "absent");
+			const authModeRecord = memoryAuthModeRecord({ mode: "open" });
+			used.file.load = async (account) =>
+				account === `${ID}-open`
+					? { kind: "unavailable", message: "mode 0644" }
+					: { kind: "absent" };
+			const result = await startIn(
+				"code",
+				used,
+				memoryPairedDeviceStore(),
+				authModeRecord,
+				"linux",
+			);
+			expect(result.kind).toBe("error");
+		});
+
+		it("no record, a locked keychain and no other pairings (a fresh home) starts", async () => {
+			const { stores: used } = stores("absent", "absent");
+			used.keychain.load = async () => ({ kind: "unavailable", message: LOCKED });
+			const result = await startIn("code", used, memoryPairedDeviceStore());
+			if (result.kind !== "ok") throw new Error();
+			expect(result.warnings[0]).toContain("is in a file");
+		});
+
+		it("no record, a locked keychain and a list of another key (an old mode ran) fails on macOS only", async () => {
+			const { stores: used } = stores("absent", "absent");
+			used.keychain.load = async () => ({ kind: "unavailable", message: LOCKED });
+			const pairedDevices = memoryPairedDeviceStore();
+			pairedDevices.save("someoldkey", []);
+			const refused = await startIn("code", used, pairedDevices);
+			expect(refused.kind).toBe("error");
+			const linux = await startIn("code", used, pairedDevices, memoryAuthModeRecord(), "linux");
+			expect(linux.kind).toBe("ok");
+		});
+
+		it("no record, a locked keychain and only the current key's list (an upgrade restart) starts", async () => {
+			const { stores: used } = stores("absent", "absent");
+			const current = generateSigningKey();
+			used.file.secrets.set(ID, encodeSecret(current));
+			used.keychain.load = async () => ({ kind: "unavailable", message: LOCKED });
+			const pairedDevices = memoryPairedDeviceStore();
+			pairedDevices.save(current.kid, []);
+			const result = await startIn("code", used, pairedDevices);
+			if (result.kind !== "ok") throw new Error();
+			expect(result.auth.keyId()).toBe(current.kid);
+			expect(pairedDevices.lists.has(current.kid)).toBe(true);
+		});
 	});
 
 	it("fails to start when the other mode's key cannot be deleted", async () => {
@@ -357,6 +511,7 @@ describe("rotation", () => {
 			env: {},
 			stores: () => setup.stores,
 			pairedDevices: memoryPairedDeviceStore(),
+			authModeRecord: memoryAuthModeRecord(),
 		});
 		if (result.kind !== "ok") throw new Error();
 		const rotated = await result.auth.rotateKey();

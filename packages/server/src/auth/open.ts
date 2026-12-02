@@ -3,6 +3,7 @@ import { decodeSecret, encodeSecret, generateSigningKey, type SigningKey } from 
 import type { SigningKeyStore } from "./key-store.js";
 import { AuthService } from "./service.js";
 import type { PairedDeviceStore } from "./paired-device-file.js";
+import type { AuthModeRecord } from "./auth-mode-file.js";
 
 /** The two places a key can be kept. Tests pass memory stores; `startServer` the real ones. */
 export interface KeyStores {
@@ -194,18 +195,27 @@ export type OpenAuthResult =
 /**
  * Delete the key of `mode` from both stores, and the paired-device list of each key found: only
  * the current mode's key may exist, so a start in the other mode cannot bring old pairings back
- * by a later start in this one. A store that cannot answer holds nothing this can see; a key
- * that is there and cannot be deleted is an error, so the start never goes on with it on disk.
+ * by a later start in this one. A key that is there and cannot be deleted is an error, so the
+ * start never goes on with it on disk. A store that cannot answer is skipped when `failClosed`
+ * is false; when true it is an error, because the old key may be in it.
  */
 async function discardKeyOf(
 	mode: AuthMode,
 	serverId: string,
 	stores: KeyStores,
 	pairedDevices: PairedDeviceStore,
+	failClosed: (store: SigningKeyStore) => boolean,
 ): Promise<{ kind: "ok" } | { kind: "error"; message: string }> {
 	const account = accountOf(mode, serverId);
 	for (const store of [stores.keychain, stores.file]) {
 		const loaded = await store.load(account);
+		if (loaded.kind === "unavailable") {
+			if (!failClosed(store)) continue;
+			return {
+				kind: "error",
+				message: `the signing key of auth mode ${mode} may be in ${store.location}, which cannot be read (${loaded.message}), so the server did not start: its old pairings would work again after a later start in that mode. Make ${store.location} readable (for the keychain, start from a logged-in session with the login keychain unlocked), or start in auth mode ${mode} again`,
+			};
+		}
 		if (loaded.kind !== "ok") continue;
 		const removed = await store.remove(account);
 		if (removed.kind !== "ok") {
@@ -229,11 +239,34 @@ async function discardKeyOf(
 	return { kind: "ok" };
 }
 
+/** Whether a paired-device list exists for a key that is not one the current mode's stores hold. */
+async function otherPairingsExist(
+	stores: KeyStores,
+	account: string,
+	pairedDevices: PairedDeviceStore,
+): Promise<boolean> {
+	const current = new Set<string>();
+	for (const store of [stores.keychain, stores.file]) {
+		const loaded = await loadFrom(store, account);
+		if (loaded.kind === "ok") current.add(loaded.key.kid);
+	}
+	return pairedDevices.kids().some((kid) => !current.has(kid));
+}
+
 /**
  * Open auth mode `mode` for server `serverId`: delete the other mode's key and its paired
- * devices, pick the store, load or create the key, and load that key's paired-device list.
- * Called by `startServer` under the server lock. Each mode has its own key, under its own
- * keychain account and key file, and only the current mode's key is kept.
+ * devices, pick the store, load or create the key, load that key's paired-device list, and
+ * record the mode. Called by `startServer` under the server lock. Each mode has its own key,
+ * under its own keychain account and key file, and only the current mode's key is kept.
+ *
+ * The other mode's key is deleted only when the recorded mode of the last successful start is
+ * not `mode`, so a restart in the same mode never touches the other mode's stores (a locked
+ * keychain over SSH behaves as it always did). When the mode changed, a store that cannot
+ * answer fails the start, because the old key may be in it and a later switch back would bring
+ * its pairings back; the exception is the keychain off macOS, which holds no key. With no
+ * record (the first start after an upgrade, or a fresh home) that is refused only on macOS and
+ * only when a paired-device list exists for a key other than the current mode's: proof that
+ * another mode ran. A record that cannot be written is a warning.
  */
 export async function openAuth(options: {
 	mode: AuthMode;
@@ -243,6 +276,8 @@ export async function openAuth(options: {
 	/** The stores of each mode: its own key file. */
 	stores: (mode: AuthMode) => KeyStores;
 	pairedDevices: PairedDeviceStore;
+	/** The mode of the last successful start. */
+	authModeRecord: AuthModeRecord;
 	/** The SHA-256 of the CLI credential this start wrote (`secrets.ts`). */
 	cliCredentialHash?: string;
 	/** Hears the service's log lines (refused pairings). */
@@ -250,18 +285,27 @@ export async function openAuth(options: {
 }): Promise<OpenAuthResult> {
 	const forced = forcedStore(options.env);
 	if (forced.kind !== "ok") return forced;
+	const stores = options.stores(options.mode);
+	const account = accountOf(options.mode, options.serverId);
+	const recorded = options.authModeRecord.load();
 	const other = AUTH_MODES.find((candidate) => candidate !== options.mode);
-	if (other !== undefined) {
+	if (other !== undefined && recorded !== options.mode) {
+		const otherStores = options.stores(other);
+		const mac = options.platform === "darwin";
+		const evidence =
+			recorded === undefined &&
+			mac &&
+			(await otherPairingsExist(stores, account, options.pairedDevices));
 		const discarded = await discardKeyOf(
 			other,
 			options.serverId,
-			options.stores(other),
+			otherStores,
 			options.pairedDevices,
+			(store) =>
+				store === otherStores.keychain && !mac ? false : recorded !== undefined || evidence,
 		);
 		if (discarded.kind !== "ok") return discarded;
 	}
-	const stores = options.stores(options.mode);
-	const account = accountOf(options.mode, options.serverId);
 	const picked =
 		forced.forced === undefined
 			? await pickAutomatic(stores, account, options.platform)
@@ -276,7 +320,14 @@ export async function openAuth(options: {
 			persistKey: keyPersister(stores, account, forced.forced, options.platform),
 			cliCredentialHash: options.cliCredentialHash,
 		});
-		return { kind: "ok", auth, location: picked.location, warnings: picked.warnings };
+		const warnings = [...picked.warnings];
+		const saved = options.authModeRecord.save(options.mode);
+		if (saved.kind !== "ok") {
+			warnings.push(
+				`mdxserve: warning: ${saved.message}; a later start in the other auth mode will check for an old key it cannot delete`,
+			);
+		}
+		return { kind: "ok", auth, location: picked.location, warnings };
 	} catch (error) {
 		return {
 			kind: "error",

@@ -177,7 +177,7 @@ async function recordRoots(tmp: string) {
 		auth: new AuthService({
 			mode: "open",
 			key: generateSigningKey(),
-			pairedDevices: { load: () => [], save: () => {}, remove: () => {} },
+			pairedDevices: { load: () => [], save: () => {}, remove: () => {}, kids: () => [] },
 			persistKey: async () => ({ kind: "ok" }),
 		}),
 		caller: {

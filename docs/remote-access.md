@@ -34,7 +34,8 @@ The signing key is kept in the macOS keychain when the server starts in a logged
 Started over SSH, before login or where there is no keychain (Linux, Windows, containers), it is
 kept in `~/.mdxserve/auth-key` (`auth-key-open` in mode `open`; mode 0600), and on a Mac startup says why. Devices paired under
 one key do not work under the other. Set `MDXSERVE_KEY_STORE=keychain` or `file` to choose. The
-paired devices are listed in `~/.mdxserve/auth-sessions-<key id>.json`. In a container, keep
+paired devices are listed in `~/.mdxserve/auth-sessions-<key id>.json`. `~/.mdxserve/auth-mode` records the mode of the last start: changing mode deletes the
+old mode's key, so on a Mac the keychain must be unlocked to change mode. In a container, keep
 `MDXSERVE_HOME` on a volume: a new home makes a new key and ends every pairing.
 
 The mdxserve CLI on the same computer needs no pairing: a running server writes a random

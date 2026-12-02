@@ -59,25 +59,25 @@ person using a browser or the app).
 
 ### System requirements
 
-| ID  | Requirement                                                                                                                           | Priority |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| S1  | The server shall accept the auth modes `code` and `open`, and refuse to start with any other value.                                   | P0       |
-| S2  | The CLI shall start `serve` in auth mode `code` when neither `--auth` nor `defaultAuthMode` is given.                                 | P0       |
-| S3  | `startServer` shall run in auth mode `open` when it is called without `auth`.                                                         | P0       |
-| S4  | The server shall answer a request from no one but a paired device or the CLI, in both auth modes.                                     | P0       |
-| S5  | In auth mode `open`, `redeemPairing` shall pair a device that sends no pairing code.                                                  | P0       |
-| S6  | In auth mode `code`, `redeemPairing` shall refuse a request that sends no pairing code.                                               | P0       |
-| S7  | In auth mode `open`, the server shall refuse a sixth codeless redeem from one remote address within 60 seconds.                       | P0       |
-| S8  | The server shall refuse a new pairing while 32 devices are paired, in both auth modes.                                                | P0       |
-| S9  | Each auth mode shall sign with its own key, kept under its own keychain account or key file, and only the running mode's key is kept. | P0       |
-| S10 | Rotating one auth mode's key shall leave the other auth mode's key and paired-device list unchanged.                                  | P1       |
-| S11 | The server shall write the CLI credential in both auth modes.                                                                         | P0       |
-| S12 | `getServerInfo().auth` and the shell's `data-auth` shall be `code` or `open`.                                                         | P0       |
-| S13 | The web client shall record, per server id, that the browser has been paired, in storage that outlives the tab.                       | P0       |
-| S14 | The web client shall go to `/pair` on its own only for an `open` server it has no pairing record for.                                 | P0       |
-| S15 | The `/pair` page shall return the reader only to a path on the same origin.                                                           | P0       |
-| S16 | The app shall treat `open` as open pairing, `code` and `jwt` as pairing with a code, and `none` or an absent mode as no pairing.      | P0       |
-| S17 | The app shall pair with an `open` server on its own only when the saved server has never been paired.                                 | P0       |
+| ID  | Requirement                                                                                                                                                                                              | Priority |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| S1  | The server shall accept the auth modes `code` and `open`, and refuse to start with any other value.                                                                                                      | P0       |
+| S2  | The CLI shall start `serve` in auth mode `code` when neither `--auth` nor `defaultAuthMode` is given.                                                                                                    | P0       |
+| S3  | `startServer` shall run in auth mode `open` when it is called without `auth`.                                                                                                                            | P0       |
+| S4  | The server shall answer a request from no one but a paired device or the CLI, in both auth modes.                                                                                                        | P0       |
+| S5  | In auth mode `open`, `redeemPairing` shall pair a device that sends no pairing code.                                                                                                                     | P0       |
+| S6  | In auth mode `code`, `redeemPairing` shall refuse a request that sends no pairing code.                                                                                                                  | P0       |
+| S7  | In auth mode `open`, the server shall refuse a sixth codeless redeem from one remote address within 60 seconds.                                                                                          | P0       |
+| S8  | The server shall refuse a new pairing while 32 devices are paired, in both auth modes.                                                                                                                   | P0       |
+| S9  | Each auth mode shall sign with its own key, kept under its own keychain account or key file, and only the running mode's key is kept, and a mode change that cannot delete the old key refuses to start. | P0       |
+| S10 | Rotating one auth mode's key shall leave the other auth mode's key and paired-device list unchanged.                                                                                                     | P1       |
+| S11 | The server shall write the CLI credential in both auth modes.                                                                                                                                            | P0       |
+| S12 | `getServerInfo().auth` and the shell's `data-auth` shall be `code` or `open`.                                                                                                                            | P0       |
+| S13 | The web client shall record, per server id, that the browser has been paired, in storage that outlives the tab.                                                                                          | P0       |
+| S14 | The web client shall go to `/pair` on its own only for an `open` server it has no pairing record for.                                                                                                    | P0       |
+| S15 | The `/pair` page shall return the reader only to a path on the same origin.                                                                                                                              | P0       |
+| S16 | The app shall treat `open` as open pairing, `code` and `jwt` as pairing with a code, and `none` or an absent mode as no pairing.                                                                         | P0       |
+| S17 | The app shall pair with an `open` server on its own only when the saved server has never been paired.                                                                                                    | P0       |
 
 ### Descoped
 
@@ -200,6 +200,13 @@ no server in this release sends them.
   key that is there and cannot be deleted fails the start. A restart in the same mode keeps its
   key and pairings. So `code`, `open`, `code` makes a new `code` key and the first run's
   pairings stay dead (U11).
+- `MDXSERVE_HOME/auth-mode` (`auth/auth-mode-file.ts`, `{ "v": 1, "mode" }`, mode 0600, zod-read, a
+  missing or bad file is "unknown") records the mode of the last successful start, written after
+  the key is picked. The other mode's key is deleted only when the record is not the current
+  mode, so a same-mode restart never touches the other mode's stores. After a mode change a store
+  that cannot answer refuses the start, with its name and how to go on (unlock the keychain, or
+  start in the previous mode); the keychain off macOS is skipped. Unknown refuses only on macOS
+  and only when an `auth-sessions-*.json` exists for a key that is not the current mode's.
 - `rotateOffline` (`devices rotate-key` with no server running) rotates the one key that exists
   and deletes the paired-device list of the old key; with no key it does nothing and says so.
   Nothing is half-rotated.
@@ -415,6 +422,10 @@ unpaired page; click **Pair again**.
 
 ### Considerations
 
+- **A mode change over SSH needs the keychain.** Switching mode on a Mac with a locked keychain
+  refuses to start, because the old mode's key might be in it and a later switch back would
+  revive its pairings. Unlock the keychain, or start in the previous mode. A restart in the same
+  mode is unaffected.
 - **Unpairing in `open` mode does not keep anyone out.** A device pairs again with a click. This
   is the decision in ADR 0001; the owner reaches for `code` to keep people out.
 - **Clearing storage skips the click.** A browser with no record pairs on its own. Accepted: it is
@@ -495,6 +506,9 @@ mdxserve sends no telemetry, so the checks are local:
 - 2026-12-02: Only the current mode's key is kept: a `code`, `open`, `code` cycle would load the
   old `code` key and revive its pairings (U11). Starting in a mode deletes the other mode's key and
   list; offline rotation rotates the one key that exists.
+- 2026-12-02: A mode change that cannot delete the old key refuses to start (review finding): a
+  locked keychain hid the old key, so the switch went on and the key survived. The last start's mode
+  is recorded in `auth-mode` (S9).
 
 ## Changelog of implementation
 
@@ -507,6 +521,10 @@ mdxserve sends no telemetry, so the checks are local:
   start when it cannot; `rotateOffline` rotates only the key that exists and deletes its list
   (`{ rotated: [{ mode, keyId }] }`, empty when there is none; the CLI says there is no key to
   rotate); `PairedDeviceStore.removeAll` is removed.
+- 2026-12-02: `openAuth` takes an `AuthModeRecord` (`auth/auth-mode-file.ts`) and deletes the other
+  mode's key only when the recorded mode differs or is unknown; an unreadable store then fails the
+  start (not the keychain off macOS; unknown only on macOS with another key's list present).
+  `PairedDeviceStore` gains `kids()`.
 
 - 2026-12-02: App half (release order step 1). `pairingKindOf` replaces every `jwt` check in
   `apps/mobile/`; `code` and `jwt` behave alike, `open` pairs through the new `pair-open` route
