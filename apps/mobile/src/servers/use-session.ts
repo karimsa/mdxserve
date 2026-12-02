@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { serverSessions } from "./sessions";
-import type { KnownServer } from "./store";
+import type { SavedServer } from "./store";
 
 /** The query key of whether this phone holds a session with a server. */
 function sessionKey(serverId: string) {
@@ -12,7 +12,7 @@ function sessionKey(serverId: string) {
  * Whether this phone holds a session with `server` (in auth mode jwt); undefined until known,
  * and always true for a server that needs no pairing. It follows the session ending.
  */
-export function useHasSession(server: KnownServer): boolean | undefined {
+export function useHasSession(server: SavedServer): boolean | undefined {
 	const queryClient = useQueryClient();
 	useEffect(
 		() =>
@@ -39,7 +39,7 @@ const IMAGE_TOKEN_MARGIN_MS = 5 * 60_000;
  * `fetch`), read again every 20 minutes so it never runs out; undefined for a server that needs
  * no pairing.
  */
-export function useImageToken(server: KnownServer, origin: string | undefined): string | undefined {
+export function useImageToken(server: SavedServer, origin: string | undefined): string | undefined {
 	const query = useQuery({
 		queryKey: [server.id, "image-token", origin],
 		// Valid for longer than it is kept, so an image loaded at the end of the interval still

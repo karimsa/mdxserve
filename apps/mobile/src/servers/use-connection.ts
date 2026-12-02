@@ -2,7 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { connect, type Probe } from "./connection";
 import { useServers } from "./ServersProvider";
-import type { KnownServer } from "./store";
+import type { SavedServer } from "./store";
 import { isSampleServer } from "../sample-server/identity";
 
 /**
@@ -17,7 +17,7 @@ export function connectionKey(serverId: string) {
  * The key of one check: the server and the addresses it tried, so adding an address to a
  * server, or an address leaving it, checks again.
  */
-function connectionCheckKey(server: KnownServer) {
+function connectionCheckKey(server: SavedServer) {
 	return [
 		...connectionKey(server.id),
 		server.addresses.map((address) => address.url).sort(),
@@ -30,7 +30,7 @@ function connectionCheckKey(server: KnownServer) {
  * (`recheckOnNetworkError`). A reachable address is recorded as the server's most recent.
  */
 export function connectionOptions(
-	server: KnownServer,
+	server: SavedServer,
 	probe: Probe,
 	onReached: (info: ServerInfo, origin: string) => void,
 ) {
@@ -51,7 +51,7 @@ export function connectionOptions(
 	});
 }
 
-export function useConnection(server: KnownServer) {
+export function useConnection(server: SavedServer) {
 	const { probe, recordReached } = useServers();
 	return useQuery(connectionOptions(server, probe, recordReached));
 }

@@ -9,7 +9,7 @@ import { SearchRowView } from "../../../src/search/SearchRowView";
 import { searchSections, type SearchHit, type SearchState } from "../../../src/search/sections";
 import { useServerQueryOptions } from "../../../src/servers/server-query";
 import { useServers } from "../../../src/servers/ServersProvider";
-import { displayName, type KnownServer } from "../../../src/servers/store";
+import { displayName, type SavedServer } from "../../../src/servers/store";
 import { deviceStorage } from "../../../src/servers/device-storage";
 import { useSearchServerFilter } from "../../../src/search/server-filter";
 import { useSideInsets } from "../../../src/side-insets";
@@ -65,7 +65,7 @@ export default function Search() {
 	});
 	const sections = query === "" ? [] : searchSections(filter.included, states);
 
-	function open(server: KnownServer, hit: SearchHit) {
+	function open(server: SavedServer, hit: SearchHit) {
 		router.push({
 			pathname: "/search/s/[serverId]/doc/[...path]",
 			params: {

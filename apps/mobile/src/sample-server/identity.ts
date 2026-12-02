@@ -1,4 +1,4 @@
-import type { KnownServer } from "../servers/store";
+import type { SavedServer } from "../servers/store";
 
 /**
  * The sample server: example documents that come with the app, answered on the phone
@@ -20,7 +20,7 @@ export function isSampleOrigin(origin: string): boolean {
 	return origin === SAMPLE_ORIGIN;
 }
 
-export function isSampleServer(server: Pick<KnownServer, "id">): boolean {
+export function isSampleServer(server: Pick<SavedServer, "id">): boolean {
 	return server.id === SAMPLE_SERVER_ID;
 }
 

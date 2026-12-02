@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { useServerClient } from "../servers/server-query";
-import { displayName, type KnownServer } from "../servers/store";
+import { displayName, type SavedServer } from "../servers/store";
 import { isNetworkError } from "../servers/lifecycle";
 import { connectionKey } from "../servers/use-connection";
 import { commentsKey } from "../comments/data";
@@ -42,7 +42,7 @@ export interface MoveToTrash {
  * answer, or a `FORBIDDEN` (the server is restricted now), checks the server's connection
  * again, which refreshes the permissions `available` follows.
  */
-export function useMoveToTrash(server: KnownServer, dir: string): MoveToTrash {
+export function useMoveToTrash(server: SavedServer, dir: string): MoveToTrash {
 	const queryClient = useQueryClient();
 	const clientOf = useServerClient();
 	const [pending, setPending] = useState<ReadonlySet<string>>(new Set());

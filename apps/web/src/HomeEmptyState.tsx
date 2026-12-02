@@ -7,7 +7,7 @@ import { TRANSITIONS } from "./motion";
 const COMMAND_PREFIX = "mdxserve roots add ";
 
 /**
- * The home page when nothing is mounted. The server is up and this page
+ * The home page when no root is served. The server is up and this page
  * already re-renders itself on `mdxserve:roots-changed`, so the whole view
  * is framed as a server waiting for a folder rather than as an error: one
  * command to run, a quieter agent alternative, and a live status line that
@@ -40,11 +40,11 @@ export function HomeEmptyState() {
 					id="home-empty-heading"
 					className="font-sans font-bold leading-[1.2] text-[length:var(--size-2xl)] text-text-heading"
 				>
-					No folders are mounted
+					No roots are served
 				</h1>
 				<p className="max-w-[52ch] font-sans leading-relaxed text-[length:var(--size-md)] text-text-muted">
-					The server is up and waiting. Mount a folder of Markdown and it appears here on its own,
-					no reload needed.
+					The server is up and waiting. Add a root, a folder of Markdown, and it appears here on its
+					own, no reload needed.
 				</p>
 			</div>
 

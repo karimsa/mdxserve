@@ -74,7 +74,7 @@ export class AssetsService {
 		// Roots are stored as real paths, so a path through an alias of a root
 		// (`/tmp` for `/private/tmp`) is matched by its real path instead.
 		const hit = resolveRoot(dirs, input) ?? resolveRoot(dirs, realFile);
-		if (!hit) return { kind: "not-found", message: `${input} is outside every served directory` };
+		if (!hit) return { kind: "not-found", message: `${input} is outside every root` };
 
 		let realRoot: string;
 		try {
@@ -83,7 +83,7 @@ export class AssetsService {
 			return notFound;
 		}
 		if (!within(realRoot, realFile)) {
-			return { kind: "not-found", message: `${input} is outside every served directory` };
+			return { kind: "not-found", message: `${input} is outside every root` };
 		}
 		if (isDocFile(hit.abs) || isDocFile(realFile)) return notFound;
 		if (

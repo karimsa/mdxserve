@@ -110,9 +110,9 @@ describe("startup output with a fake Tailscale CLI", () => {
 				"Tailscale is running. To open this server from your other devices over HTTPS:",
 				`  ${cli} serve --bg --https=4040 http://127.0.0.1:4040`,
 				`It will be at https://${NAME}:4040 (tailnet only).`,
-				"Then restart this server to list the address here and announce it on the local network.",
+				"Then restart this server to list the address here and advertise it on the local network.",
 				"Open the https:// address from your other devices. Do not use --host for this.",
-				"Every device on your tailnet will be able to read and edit the mounted documents.",
+				"Every device on your tailnet will be able to read and edit the documents it serves.",
 			].join("\n"),
 		);
 	});

@@ -29,7 +29,7 @@ function flatten(
 }
 
 /**
- * "On this page" data for the current doc, read from the document tree's
+ * "Table of contents" data for the current doc, read from the document tree's
  * `toc` (no DOM scan): headings, each `Tabs`'s tabs one level below the
  * heading that holds them, and headings inside a tab below that tab. The
  * entry in view is tracked by observing the rendered anchors, re-attached

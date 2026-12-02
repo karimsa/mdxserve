@@ -23,22 +23,22 @@ import {
 	removeServer,
 	renameServer,
 	saveServers,
-	type KnownServer,
+	type SavedServer,
 } from "./store";
 import type { KeyValueStorage } from "./storage";
 import { SAMPLE_ORIGIN, isSampleServer } from "../sample-server/identity";
 import { forgetSampleServer, sampleServerInfo } from "../sample-server/lifecycle";
 
 export type AddResult =
-	| { kind: "added"; server: KnownServer }
+	| { kind: "added"; server: SavedServer }
 	/** The address reached a server already in the list; it was added to that server. */
-	| { kind: "merged"; server: KnownServer }
+	| { kind: "merged"; server: SavedServer }
 	| { kind: "error"; message: string };
 
 interface ServersApi {
 	/** False until the stored list has been read. */
 	loaded: boolean;
-	servers: KnownServer[];
+	servers: SavedServer[];
 	/** Why the stored list could not be read, or the last save failed. */
 	problem: string | undefined;
 	/** True while a change is being written to storage. */
@@ -78,7 +78,7 @@ export function useServers(): ServersApi {
  * Forget the server's session, then tell the server this phone is done with it (best effort,
  * not awaited by anyone).
  */
-async function endSessionWith(server: KnownServer): Promise<void> {
+async function endSessionWith(server: SavedServer): Promise<void> {
 	const ordered = { ...server, addresses: orderedAddresses(server) };
 	await serverSessions.end(ordered, endSessionAt);
 }
@@ -98,14 +98,14 @@ export function ServersProvider({
 	probe: Probe;
 	children: ReactNode;
 }) {
-	const [servers, setServers] = useState<KnownServer[]>([]);
+	const [servers, setServers] = useState<SavedServer[]>([]);
 	const [loaded, setLoaded] = useState(false);
 	const [problem, setProblem] = useState<string | undefined>();
 	const [pendingWrites, setPendingWrites] = useState(0);
 	const [revertCount, setRevertCount] = useState(0);
-	const latest = useRef<KnownServer[]>([]);
+	const latest = useRef<SavedServer[]>([]);
 	/** The list as storage last accepted it. */
-	const saved = useRef<KnownServer[]>([]);
+	const saved = useRef<SavedServer[]>([]);
 	const writing = useRef<Promise<void>>(Promise.resolve());
 	/** How many changes were made, and the ones whose write has not settled yet. */
 	const changes = useRef(0);
@@ -142,7 +142,7 @@ export function ServersProvider({
 	 * write with a newer change queued settles nothing yet, since that write carries this change too.
 	 */
 	const change = useCallback(
-		(next: (current: KnownServer[]) => KnownServer[]): Promise<string | undefined> => {
+		(next: (current: SavedServer[]) => SavedServer[]): Promise<string | undefined> => {
 			latest.current = next(latest.current);
 			const generation = ++changes.current;
 			setServers(latest.current);

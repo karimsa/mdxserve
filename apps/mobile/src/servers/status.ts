@@ -1,6 +1,6 @@
 import type { Connection } from "./connection";
 import { TREE_SCHEMA_VERSION } from "./tree-schema";
-import type { KnownServer } from "./store";
+import type { SavedServer } from "./store";
 import { isPlainHttp } from "./plain-http";
 import { isSampleOrigin } from "../sample-server/identity";
 
@@ -11,7 +11,7 @@ export interface ServerStatus {
 
 /** The line under a server's name in the server list. */
 export function describeServer(
-	server: KnownServer,
+	server: SavedServer,
 	connection: Connection | undefined,
 	checking: boolean,
 	hasSession: boolean | undefined = true,

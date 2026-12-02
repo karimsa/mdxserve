@@ -8,7 +8,7 @@ import type { CommentThread } from "@mdxserve/client/comments/threads";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
 import { PANEL_WIDTH, panelPlacement } from "../src/comments/placement";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme } from "./stylesheet/analyze.js";
 
@@ -66,7 +66,7 @@ const info: ServerInfo = {
 	tailnetUrls: [],
 };
 
-const known: KnownServer = {
+const known: SavedServer = {
 	id: STUDIO,
 	name: "Studio",
 	version: "0.7.0",

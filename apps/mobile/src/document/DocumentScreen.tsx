@@ -82,7 +82,7 @@ import { useBranchInBar, useRootBranch } from "../library/root-branch";
 import { UnreachableServerError, useServerQueryOptions } from "../servers/server-query";
 import { useImageToken } from "../servers/use-session";
 import { useServers } from "../servers/ServersProvider";
-import { displayName, type KnownServer } from "../servers/store";
+import { displayName, type SavedServer } from "../servers/store";
 import { TREE_SCHEMA_VERSION } from "../servers/tree-schema";
 import { useConnection } from "../servers/use-connection";
 import { usePullToRefresh } from "../pull-to-refresh";
@@ -165,7 +165,7 @@ function Header({
 	comments,
 }: {
 	title: string;
-	server: KnownServer | undefined;
+	server: SavedServer | undefined;
 	onContents?: () => void;
 	/** The Comments item: how many threads are open, and what pressing it does. */
 	comments?: { open: number; onPress: () => void };
@@ -188,7 +188,7 @@ function Header({
 				{onContents ? (
 					<Stack.Toolbar.Button
 						icon="list.bullet"
-						accessibilityLabel="Contents"
+						accessibilityLabel="Table of contents"
 						onPress={onContents}
 					/>
 				) : null}
@@ -267,7 +267,7 @@ function StateView({
 	children,
 }: {
 	title: string;
-	server: KnownServer | undefined;
+	server: SavedServer | undefined;
 	refreshing?: boolean;
 	onRefresh?: () => void;
 	children: ReactNode;
@@ -367,7 +367,7 @@ function DocumentReader({
 	target,
 	documentRoute,
 }: {
-	server: KnownServer;
+	server: SavedServer;
 	path: string;
 	target: string | undefined;
 	documentRoute: string;

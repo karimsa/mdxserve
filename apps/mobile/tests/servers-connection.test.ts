@@ -10,7 +10,7 @@ import {
 } from "fast-check";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { connect, type ProbeResult } from "../src/servers/connection";
-import { orderedAddresses, type KnownServer } from "../src/servers/store";
+import { orderedAddresses, type SavedServer } from "../src/servers/store";
 
 const ID = "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e";
 const OTHER = "0d6f3b1a-8c2e-4f5d-a7b9-1e3c5a7b9d0f";
@@ -27,7 +27,7 @@ function info(id: string): ServerInfo {
 	};
 }
 
-const server: KnownServer = {
+const server: SavedServer = {
 	id: ID,
 	name: "box",
 	version: "0.7.0",
@@ -109,7 +109,7 @@ describe("connect", () => {
 	it("takes no longer than its slowest address (C6)", async () => {
 		const slow = (result: ProbeResult) =>
 			new Promise<ProbeResult>((resolve) => setTimeout(() => resolve(result), 200));
-		const dead: KnownServer = {
+		const dead: SavedServer = {
 			...server,
 			addresses: [
 				{ url: "https://dead1.tail1.ts.net", source: "manual" },
@@ -132,7 +132,7 @@ describe("connect", () => {
 });
 
 /** What asking the addresses one after another gives: the rule `connect` must keep. */
-async function connectInTurn(target: KnownServer, probe: (origin: string) => Promise<ProbeResult>) {
+async function connectInTurn(target: SavedServer, probe: (origin: string) => Promise<ProbeResult>) {
 	const changed: string[] = [];
 	const causes: Array<{ origin: string; cause: string }> = [];
 	for (const address of orderedAddresses(target)) {
@@ -176,7 +176,7 @@ describe("connect (property)", () => {
 					{ maxLength: 4, selector: (entry) => entry.url },
 				),
 				async (entries) => {
-					const target: KnownServer = {
+					const target: SavedServer = {
 						...server,
 						addresses: entries.map((entry) => ({
 							url: entry.url,

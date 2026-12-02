@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import type { KnownServer } from "../src/servers/store";
+import type { SavedServer } from "../src/servers/store";
 import { useImageToken } from "../src/servers/use-session";
 
 /** What the session answers: no token while its refresh cannot reach the server, then one. */
@@ -16,7 +16,7 @@ jest.mock("../src/servers/sessions", () => ({
 }));
 
 const ORIGIN = "https://box.tail1.ts.net";
-const SERVER: KnownServer = {
+const SERVER: SavedServer = {
 	id: "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e",
 	name: "box",
 	version: "0.7.0",

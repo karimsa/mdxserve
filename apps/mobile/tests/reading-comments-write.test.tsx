@@ -4,7 +4,7 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-rout
 import type { CommentThread } from "@mdxserve/client/comments/threads";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { inUnfoldedLandscape } from "./unfolded-landscape";
 
@@ -30,7 +30,7 @@ function info(permissions: "full" | "restricted" = "full"): ServerInfo {
 	};
 }
 
-function known(permissions: "full" | "restricted" = "full"): KnownServer {
+function known(permissions: "full" | "restricted" = "full"): SavedServer {
 	return {
 		id: STUDIO,
 		name: "Studio",
@@ -210,7 +210,7 @@ jest.mock("@mdxserve/client/realtime", () => ({
 	},
 }));
 
-async function seed(server: KnownServer) {
+async function seed(server: SavedServer) {
 	await AsyncStorage.setItem(SERVERS_KEY, JSON.stringify({ servers: [server] }));
 }
 

@@ -20,7 +20,7 @@ import {
 import { useMoveToTrash } from "../../../../../../src/library/trash";
 import { useServerQueryOptions } from "../../../../../../src/servers/server-query";
 import { useServers } from "../../../../../../src/servers/ServersProvider";
-import { displayName, type KnownServer } from "../../../../../../src/servers/store";
+import { displayName, type SavedServer } from "../../../../../../src/servers/store";
 import { usePullToRefresh } from "../../../../../../src/pull-to-refresh";
 import { useSideInsets } from "../../../../../../src/side-insets";
 
@@ -46,7 +46,7 @@ export default function Folder() {
 	return <FolderListing server={server} dir={dir} />;
 }
 
-function FolderListing({ server, dir }: { server: KnownServer; dir: string }) {
+function FolderListing({ server, dir }: { server: SavedServer; dir: string }) {
 	const { sort, setSort, saving, problem } = useListingSort();
 	const serverQuery = useServerQueryOptions();
 	const sideInsets = useSideInsets();

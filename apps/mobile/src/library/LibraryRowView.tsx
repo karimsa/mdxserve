@@ -4,7 +4,7 @@ import { BranchBadge } from "@mdxserve/ui/primitives/BranchBadge";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
-import { displayName, type KnownServer } from "../servers/store";
+import { displayName, type SavedServer } from "../servers/store";
 import type { LibraryRow, Root } from "./rows";
 
 /** One Library row: a folder with its server's name beside it, or a server's state. */
@@ -13,7 +13,7 @@ export function LibraryRowView({
 	onOpen,
 }: {
 	row: LibraryRow;
-	onOpen: (server: KnownServer, root: Root) => void;
+	onOpen: (server: SavedServer, root: Root) => void;
 }) {
 	const server = displayName(row.server);
 	if (row.kind === "root") {
@@ -56,7 +56,7 @@ export function LibraryRowView({
 			<View className="flex-1">
 				<Text weight="semibold">{server}</Text>
 				<Text size="sm" tone="muted">
-					{row.kind === "loading" ? "Loading folders…" : row.message}
+					{row.kind === "loading" ? "Loading roots…" : row.message}
 				</Text>
 			</View>
 		</View>

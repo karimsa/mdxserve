@@ -48,7 +48,7 @@ keeps it from then on, so a client can tell one server from another however it r
 through `localhost`, a LAN address or a tailnet name. Its name is the computer's hostname
 without `.local`, or what you pass with `serve --name <name>` (at most 63 bytes). The id, the
 name, the version, the permissions mode and the `tailscale serve` addresses are what
-`getServerInfo` answers; it never names a mounted folder. Removing `serverId` makes the server
+`getServerInfo` answers; it never names a root. Removing `serverId` makes the server
 a new one to every client that knew it. Each `MDXSERVE_HOME` has its own id.
 
 ## Roots and URLs
@@ -72,7 +72,7 @@ What `/` shows depends on how many roots there are:
 | 1     | Redirects straight to that folder's listing                                      |
 | 2+    | A list of the served roots                                                       |
 
-Folders always show a listing. `.md` / `.mdx` files render as pages. Everything else in a
+Folders always show a listing. `.md` / `.mdx` files render as documents. Everything else in a
 folder is listed too, muted and unclickable, so you can see what is there.
 
 ## The agent CLI
@@ -115,7 +115,7 @@ editing anything under `packages/server/skills/`) unless you chose to symlink th
 
 ## The cache
 
-The browser client ships prebuilt, so the server keeps no cache of its own. Earlier releases
+The web client ships prebuilt, so the server keeps no cache of its own. Earlier releases
 pre-bundled browser dependencies under `~/.cache/mdxserve/vite/` (or
 `$XDG_CACHE_HOME/mdxserve/vite/`); nothing reads that folder any more.
 

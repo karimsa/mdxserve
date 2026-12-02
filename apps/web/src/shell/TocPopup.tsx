@@ -32,7 +32,7 @@ export function TocPopup({ toc }: { toc: DocToc }) {
 
 	if (asSheet) {
 		return (
-			<BottomSheet open={toc.popupOpen} onClose={toc.closePopup} label="On this page" scrim>
+			<BottomSheet open={toc.popupOpen} onClose={toc.closePopup} label="Table of contents" scrim>
 				{(dragHandlers) => (
 					<>
 						<div
@@ -40,7 +40,7 @@ export function TocPopup({ toc }: { toc: DocToc }) {
 							className="flex h-[42px] shrink-0 touch-none items-center border-b border-border-subtle pr-2 pl-4"
 						>
 							<span className="flex-1 font-sans text-[length:var(--size-sm)] font-semibold text-text-heading">
-								On this page
+								Table of contents
 							</span>
 							<IconButton
 								icon="x"
@@ -64,12 +64,12 @@ export function TocPopup({ toc }: { toc: DocToc }) {
 			open={toc.popupOpen}
 			onClose={toc.closePopup}
 			placement="top"
-			aria-label="On this page"
+			aria-label="Table of contents"
 			className="w-[420px] max-w-[calc(100vw-2rem)] overflow-hidden"
 		>
 			<div className="flex h-12 items-center border-b border-border-subtle pr-2 pl-4">
 				<span className="flex-1 font-sans text-[length:var(--size-sm)] font-semibold text-text-heading">
-					On this page
+					Table of contents
 				</span>
 				<IconButton icon="x" label="Close table of contents" size="sm" onClick={toc.closePopup} />
 			</div>
