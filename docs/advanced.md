@@ -5,7 +5,7 @@ the single server is found and shared, what the rules for roots and URLs are, an
 story on the agent CLI and the cache. Two topics have pages of their own:
 
 - [The mdxserve document format](./document-spec.md): the document rules, ids and anchors,
-  page metadata, comments and what `mdxserve validate` checks
+  document metadata, comments and what `mdxserve validate` checks
 - [Using mdxserve remotely](./remote-access.md): pairing, the names the server answers,
   `tailscale serve`, discovery on the local network and plain HTTP on a trusted network
 

@@ -341,7 +341,7 @@ comments:
   update `row.id`, `context` and the value in `block` and `quote`; when you repair a text
   anchor that sits in a table cell, you may convert it to this form. Never change a `cell`
   with a `version` other than 1.
-- **Keep the frontmatter valid YAML.** One YAML error hides the page metadata and every
+- **Keep the frontmatter valid YAML.** One YAML error hides the document metadata and every
   thread, and the server refuses to add comments until it is fixed. Leave other keys alone.
 
 ### What `mdxserve validate` checks

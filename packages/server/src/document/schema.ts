@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DocumentMetadata } from "../docs/metadata.js";
 import type { Json } from "./literal.js";
 
 /**
@@ -11,13 +12,6 @@ import type { Json } from "./literal.js";
 
 /** Bumped when a node type or field changes meaning. */
 export const DOCUMENT_SCHEMA_VERSION = 1;
-
-interface DocMetadata {
-	title?: string;
-	description?: string;
-	canonical?: string;
-	openGraph: { property: string; content: string }[];
-}
 
 export interface TocEntry {
 	/** Equals the `id` of a section node or a tab. Also the URL anchor. */
@@ -133,7 +127,7 @@ export type BlockNode =
 export interface DocumentTree {
 	/** Bumped when a node type or field changes meaning. Starts at 1. */
 	schemaVersion: typeof DOCUMENT_SCHEMA_VERSION;
-	metadata: DocMetadata;
+	metadata: DocumentMetadata;
 	toc: TocEntry[];
 	children: BlockNode[];
 }

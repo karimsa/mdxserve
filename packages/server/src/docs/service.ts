@@ -269,7 +269,7 @@ export class DocsService implements MetadataPort {
 		return { kind: "ok", abs: located.abs, source: { text, version: versionOf(text) } };
 	}
 
-	/** Read static page metadata without the editor's source-size limit or version hash. */
+	/** Read static document metadata without the editor's source-size limit or version hash. */
 	async readMetadata(inputPath: string, publicOnly = false): Promise<ReadMetadataResult> {
 		const rootDirs = this.roots.list().map((rootInfo) => rootInfo.dir);
 		const resolved = await resolveDocPath(rootDirs, inputPath, publicOnly);

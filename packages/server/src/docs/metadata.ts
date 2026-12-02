@@ -62,7 +62,7 @@ function needsAbsoluteUrl(property: string): boolean {
 	return /^og:(?:url|image|audio|video)(?::(?:url|secure_url))?$/i.test(property);
 }
 
-/** Parse static page metadata from the leading YAML node without evaluating document code. */
+/** Parse static document metadata from the leading YAML node without evaluating document code. */
 export function parseMetadata(
 	source: string,
 	truncated = false,

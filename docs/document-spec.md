@@ -2,7 +2,7 @@
 
 What a document served by mdxserve can contain, and how the parts the server reads are
 written: the elements and components a page may use, the ids and URL anchors each node gets,
-the page metadata and comment threads kept in the frontmatter, and what `mdxserve validate`
+the document metadata and comment threads kept in the frontmatter, and what `mdxserve validate`
 reports. `.md` and `.mdx` follow the same rules throughout.
 
 ## Document rules
@@ -111,7 +111,7 @@ containing "screenshot", which are probably screenshots: renaming the file or wr
 `Screenshot` gets no hint. The text output prints each as a `hint:` line after the
 diagnostics.
 
-## Page metadata
+## Document metadata
 
 Leading YAML frontmatter can declare `title`, `description`, `canonical`, and `openGraph`. The server reads these fields as data and places them in the initial HTML head. Metadata extraction does not execute document JavaScript, including on restricted servers. The same metadata is available in the browser.
 
@@ -152,7 +152,7 @@ Canonical links and Open Graph URL values must use absolute HTTP or HTTPS URLs. 
 
 Malformed metadata produces `frontmatter-metadata` warnings from `mdxserve validate`. Invalid metadata falls back to the filename title and omits the declared head metadata, while the document body can still render. YAML aliases, duplicate keys, oversized metadata, and unsupported tags are rejected for metadata extraction. Edit metadata in the source file; saving a body section preserves the leading YAML block.
 
-The frontmatter block must be at the beginning of the document. A YAML example in a code fence or a later thematic break does not declare page metadata. Frontmatter is the only way to set page metadata: a document cannot import components or evaluate expressions, and head tags such as `<title>` and `<meta>` are not supported elements.
+The frontmatter block must be at the beginning of the document. A YAML example in a code fence or a later thematic break does not declare document metadata. Frontmatter is the only way to set document metadata: a document cannot import components or evaluate expressions, and head tags such as `<title>` and `<meta>` are not supported elements.
 
 ## Comments
 
@@ -166,7 +166,7 @@ block where it starts. While a section editor is open, the controls that write a
 `.md` and `.mdx` behave the same.
 
 Threads are stored in the doc's leading frontmatter under `comments`, so they travel with the
-file and an agent answers by editing it. Page metadata ignores the key.
+file and an agent answers by editing it. Document metadata ignores the key.
 
 ```yaml
 ---
@@ -268,7 +268,7 @@ A thread made on a cell before cell anchors existed keeps its text anchor until 
 replied to, edited or resolved; a client that found it on a cell then adds `cell` in that same
 write.
 
-Frontmatter is limited to 64 KiB, shared with page metadata. A comment write that would exceed it
+Frontmatter is limited to 64 KiB, shared with document metadata. A comment write that would exceed it
 is refused; that holds roughly 50 to 80 threads, resolved ones included, so remove old resolved
 threads from the file by hand. A write is also refused when the existing frontmatter is not valid
 YAML. The first server write re-serializes the frontmatter: keys, values and YAML comments are
