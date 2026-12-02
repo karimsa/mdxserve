@@ -97,6 +97,19 @@ it.each(DIAGRAM_AGENT_SETTINGS)(
 	},
 );
 
+it("keeps an agent saved elsewhere while the question was open", async () => {
+	const { file, config, service, agents, saved } = fixture();
+	const choose = async () => {
+		fs.writeFileSync(file, JSON.stringify({ diagrams: { agent: "claude" } }));
+		return "codex" as const;
+	};
+	expect(await service.configureDiagrams(config, agents, choose)).toEqual({
+		kind: "configured",
+		agent: "claude",
+	});
+	expect(saved()).toEqual({ diagrams: { agent: "claude" } });
+});
+
 it("asks again for the old auto, and keeps the models and unknown keys when saving", async () => {
 	const { file, config, service, agents, saved } = fixture();
 	fs.writeFileSync(

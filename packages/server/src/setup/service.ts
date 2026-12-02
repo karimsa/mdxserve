@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { ConfigService } from "../config/service.js";
-import type { DiagramAgentSetting } from "../config/schema.js";
+import { DIAGRAM_AGENT_SETTINGS, type DiagramAgentSetting } from "../config/schema.js";
 import type { DiagramAgent, DiagramAgentPort } from "../diagrams/types.js";
 import {
 	discoverSkills,
@@ -92,14 +92,22 @@ export class SetupService {
 		if (!choose || ready.length === 0) return { kind: "detected", agent: detected };
 		const choice = await choose(ready, detected);
 		if (choice === undefined) return { kind: "cancelled" };
+		// Someone may have chosen an agent elsewhere while the question was open: theirs stays.
+		let newer: DiagramAgentSetting | undefined;
 		const written = config.update((raw) => {
-			const diagrams =
+			const diagrams: Record<string, unknown> =
 				typeof raw.diagrams === "object" && raw.diagrams !== null && !Array.isArray(raw.diagrams)
 					? { ...raw.diagrams }
 					: {};
+			const saved = DIAGRAM_AGENT_SETTINGS.find((setting) => setting === diagrams.agent);
+			if (saved !== undefined) {
+				newer = saved;
+				return raw;
+			}
 			return { ...raw, diagrams: { ...diagrams, agent: choice } };
 		});
 		if (written.kind !== "ok") return { kind: "error", message: written.message };
+		if (newer !== undefined) return { kind: "configured", agent: newer };
 		return { kind: "saved", agent: choice };
 	}
 
