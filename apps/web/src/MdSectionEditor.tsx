@@ -8,6 +8,7 @@ import type { ExistingDiagram } from "./diagrams/edit-context";
 import { blockSlash } from "./editor/slash";
 import { focusEditor, focusEditorAfterDialog } from "./editor/focus";
 import { MdxBlock } from "./editor/mdx-block";
+import { EditorTableKit } from "./editor/table";
 import { ImageDialog } from "./editor/ImageDialog";
 import { LinkDialog } from "./editor/LinkDialog";
 import { MermaidDialog } from "./diagrams/Dialog";
@@ -25,7 +26,6 @@ import type { Mark } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { TableKit } from "@tiptap/extension-table";
 import { Image } from "@tiptap/extension-image";
 import { Markdown } from "@tiptap/markdown";
 import { AnimatePresence, motion } from "framer-motion";
@@ -175,7 +175,7 @@ export default function MdSectionEditor({
 			}),
 			TaskList,
 			TaskItem.configure({ nested: true }),
-			TableKit,
+			...EditorTableKit,
 			Image,
 			Markdown,
 		],
