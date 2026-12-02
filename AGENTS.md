@@ -443,3 +443,17 @@ never changes the live site or `CHANGELOG.md`.
    `npm version 0.6.0 --no-git-tag-version --no-workspaces-update`.
    `yarn changelog 0.6.0` lists every change since the previous stable release, including
    those that shipped in candidates.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues on `karimsa/mdxserve`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repository root, shared by every workspace. See `docs/agents/domain.md`.
