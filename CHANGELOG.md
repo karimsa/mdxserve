@@ -1,3 +1,17 @@
+v0.8.1
+
+What's new
+
+- feat(mobile): Run the app at full size on iPad, with iPad App Store screenshots ([#193](https://github.com/karimsa/mdxserve/pull/193))
+
+Bug fixes
+
+- fix: Use the glossary's words in the reader, the CLI and the docs ([#201](https://github.com/karimsa/mdxserve/pull/201))
+
+- fix: Use the glossary's words across the copy and say the iPhone app is on the App Store ([#202](https://github.com/karimsa/mdxserve/pull/202))
+
+- fix(editor): Keep escaped pipes in table cells when saving a section ([#203](https://github.com/karimsa/mdxserve/pull/203))
+
 v0.8.0
 
 What's new
