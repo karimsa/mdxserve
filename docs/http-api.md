@@ -26,7 +26,7 @@ stdio bridge use, in `packages/server/src/servers/`. Reach for that (or any tRPC
 `AppRouter` type) before hand-writing requests.
 
 In `--permissions restricted` mode, queries for the reader, tree, search, components, and document source
-remain available. Diagram preferences and every mutation are blocked. The restricted policy is
+remain available. The diagram settings (`getDiagramSettings`, `setDiagramSettings`) and every mutation are blocked. The restricted policy is
 set at server startup, so a reverse proxy's local upstream connection cannot grant write or
 server-side execution privileges.
 

@@ -1,6 +1,7 @@
 import path from "node:path";
-import type { PreferencesService, PreferenceResult } from "../preferences/service.js";
-import type { DiagramAgentPort } from "../diagrams/types.js";
+import type { ConfigService } from "../config/service.js";
+import type { DiagramAgentSetting } from "../config/schema.js";
+import type { DiagramAgent, DiagramAgentPort } from "../diagrams/types.js";
 import {
 	discoverSkills,
 	formatCommand,
@@ -27,6 +28,27 @@ export type OxmgrStatus =
 	| { kind: "unknown"; message: string }
 	| { kind: "available"; hasEntry: boolean; command: string };
 
+/** What `setup` did about the diagram agent. */
+export type DiagramSetupResult =
+	/** The config already chooses one: nothing was asked or written. */
+	| { kind: "configured"; agent: DiagramAgentSetting }
+	/** The person chose one, and it was saved. */
+	| { kind: "saved"; agent: DiagramAgentSetting }
+	/** The person cancelled the question: nothing was written. */
+	| { kind: "cancelled" }
+	/** No one could be asked: nothing was written, and the server will detect this one. */
+	| { kind: "detected"; agent: DiagramAgentSetting }
+	| { kind: "error"; message: string };
+
+/**
+ * Asks which diagram agent to save, offered the signed-in ones and `disabled`; undefined when the
+ * person cancels.
+ */
+type ChooseAgent = (
+	ready: DiagramAgent[],
+	defaultAgent: DiagramAgentSetting,
+) => Promise<DiagramAgentSetting | undefined>;
+
 const STDERR_TAIL_LINES = 5;
 
 function stderrTail(stderr: string): string {
@@ -36,45 +58,49 @@ function stderrTail(stderr: string): string {
 export class SetupService {
 	private readonly pkgRoot: string;
 	private readonly runner: CommandRunner;
-	private readonly diagramSetups = new WeakMap<PreferencesService, Promise<PreferenceResult>>();
 
 	constructor(options: { pkgRoot: string; runner: CommandRunner }) {
 		this.pkgRoot = options.pkgRoot;
 		this.runner = options.runner;
 	}
 
+	/**
+	 * Save the diagram agent a person chooses, when the config chooses none. With no one to ask
+	 * (`choose` absent) it writes nothing and says what the server will detect at its start.
+	 */
 	async configureDiagrams(
-		preferences: PreferencesService,
+		config: ConfigService,
 		agents: DiagramAgentPort,
-	): Promise<PreferenceResult> {
-		const pending = this.diagramSetups.get(preferences);
-		if (pending) return pending;
-		const work = this.initializeDiagrams(preferences, agents);
-		this.diagramSetups.set(preferences, work);
-		try {
-			return await work;
-		} finally {
-			this.diagramSetups.delete(preferences);
-		}
-	}
-
-	private async initializeDiagrams(
-		preferences: PreferencesService,
-		agents: DiagramAgentPort,
-	): Promise<PreferenceResult> {
-		const existing = preferences.read();
-		if (existing.kind !== "ok" || existing.configured) return existing;
+		choose?: ChooseAgent,
+	): Promise<DiagramSetupResult> {
+		const loaded = config.load();
+		if (loaded.kind !== "ok") return loaded;
+		const chosen = config.current().diagrams.agent;
+		if (chosen !== undefined && chosen !== "auto") return { kind: "configured", agent: chosen };
+		let ready: DiagramAgent[];
 		try {
 			const statuses = await agents.probe();
-			// A Settings save during detection takes precedence over setup's suggestion.
-			const latest = preferences.read();
-			if (latest.kind !== "ok" || latest.configured) return latest;
-			const detected =
-				statuses.find((status) => status.state === "ready")?.diagramAgent ?? "disabled";
-			return preferences.set(detected, latest.models);
+			ready = statuses
+				.filter((status) => status.state === "ready")
+				.map((status) => status.diagramAgent);
 		} catch {
 			return { kind: "error", message: "Could not check the local diagram agents" };
 		}
+		const detected = ready[0] ?? "disabled";
+		// With no agent signed in there is nothing to choose between, and saving "disabled" would
+		// stop the server from detecting one that is signed in later.
+		if (!choose || ready.length === 0) return { kind: "detected", agent: detected };
+		const choice = await choose(ready, detected);
+		if (choice === undefined) return { kind: "cancelled" };
+		const written = config.update((raw) => {
+			const diagrams =
+				typeof raw.diagrams === "object" && raw.diagrams !== null && !Array.isArray(raw.diagrams)
+					? { ...raw.diagrams }
+					: {};
+			return { ...raw, diagrams: { ...diagrams, agent: choice } };
+		});
+		if (written.kind !== "ok") return { kind: "error", message: written.message };
+		return { kind: "saved", agent: choice };
 	}
 
 	/** `interactive`: a terminal is attached, so `skills add` may ask the user its own questions. */

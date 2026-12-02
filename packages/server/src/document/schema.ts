@@ -116,7 +116,7 @@ export type BlockNode =
 			type: "table";
 			/** The hash id the renderer has always given a Markdown table. */
 			id: string;
-			/** False when that id is ambiguous and table preferences must not persist. */
+			/** False when that id is ambiguous and table settings must not persist. */
 			persist: boolean;
 			align: TableAlign[];
 			head: InlineNode[][];

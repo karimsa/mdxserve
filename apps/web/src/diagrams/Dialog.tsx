@@ -66,7 +66,7 @@ export function MermaidDialog({
 	useEffect(() => {
 		const owner = dialog;
 		mounted.current = true;
-		void trpcClient.getDiagramPreferences
+		void trpcClient.getDiagramSettings
 			.query({})
 			.then((settings) => {
 				if (mounted.current) {
@@ -96,7 +96,7 @@ export function MermaidDialog({
 	}, [image, dialog]);
 	useEffect(() => {
 		const changed = () => {
-			void trpcClient.getDiagramPreferences
+			void trpcClient.getDiagramSettings
 				.query({})
 				.then((result) => {
 					setAgentEnabled(result.agent !== "disabled");

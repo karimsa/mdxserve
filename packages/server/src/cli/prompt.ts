@@ -1,7 +1,9 @@
 import checkbox from "@inquirer/checkbox";
 import confirm from "@inquirer/confirm";
+import select from "@inquirer/select";
 
 type ChecklistResult = { kind: "chosen"; values: string[] } | { kind: "cancelled" };
+type SelectResult = { kind: "chosen"; value: string } | { kind: "cancelled" };
 
 /** How setup asks the user; tests pass a scripted one. */
 export interface Prompter {
@@ -12,6 +14,12 @@ export interface Prompter {
 		message: string,
 		items: readonly { value: string; label: string }[],
 	): Promise<ChecklistResult>;
+	/** Asks the user to pick one of `items`, starting on `defaultValue`. */
+	select(
+		message: string,
+		items: readonly { value: string; label: string }[],
+		defaultValue: string,
+	): Promise<SelectResult>;
 }
 
 /** Inquirer's errors for Ctrl-C (`ExitPromptError`) and an aborted prompt (`AbortPromptError`). */
@@ -37,7 +45,8 @@ async function withEscape<Result>(ask: (signal: AbortSignal) => Promise<Result>)
 
 /**
  * Asks on this process's terminal with inquirer. A checklist starts with every
- * item checked: space toggles, Enter confirms. Ctrl-C or Esc cancels.
+ * item checked: space toggles, Enter confirms. A selection moves with the arrow
+ * keys and Enter picks. Ctrl-C or Esc cancels.
  */
 export function terminalPrompter(): Prompter {
 	return {
@@ -67,6 +76,24 @@ export function terminalPrompter(): Prompter {
 					),
 				);
 				return { kind: "chosen", values };
+			} catch (error) {
+				if (isCancel(error)) return { kind: "cancelled" };
+				throw error;
+			}
+		},
+		async select(message, items, defaultValue) {
+			try {
+				const value = await withEscape((signal) =>
+					select(
+						{
+							message,
+							choices: items.map((item) => ({ value: item.value, name: item.label })),
+							default: defaultValue,
+						},
+						{ signal },
+					),
+				);
+				return { kind: "chosen", value };
 			} catch (error) {
 				if (isCancel(error)) return { kind: "cancelled" };
 				throw error;

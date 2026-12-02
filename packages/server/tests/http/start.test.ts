@@ -76,6 +76,20 @@ it("rejects invalid startup config and releases the server lock", async () => {
 	expect(await fs.readFile(path.join(tmpDir, "config.json"), "utf8")).toBe('{"roots":42}');
 });
 
+it("refuses to start on a config with a bad setting, naming the key, and releases the lock", async () => {
+	const content = '{"defaultAuthMode":"open"}';
+	await fs.writeFile(path.join(tmpDir, "config.json"), content);
+	const outcome = await startServer({ roots: [], port: 0, host: "127.0.0.1" });
+	expect(outcome).toEqual({ kind: "error", message: expect.stringContaining("defaultAuthMode") });
+	const lock = new ServerLock(defaultLockPath());
+	try {
+		expect(lock.acquire()).toEqual({ kind: "ok" });
+	} finally {
+		lock.release();
+	}
+	expect(await fs.readFile(path.join(tmpDir, "config.json"), "utf8")).toBe(content);
+});
+
 it.each(["0.0.0.0", "::", "192.168.1.10", "docs.local"])(
 	"rejects explicit full permissions on %s before changing saved roots or taking the lock",
 	async (host) => {

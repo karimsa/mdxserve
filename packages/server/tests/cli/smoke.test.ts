@@ -1,8 +1,14 @@
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");
+// `serve` reads the config before it starts: never the real one.
+const home = fs.mkdtempSync(path.join(os.tmpdir(), "mdxserve-smoke-"));
+const env = { ...process.env, MDXSERVE_HOME: home };
+afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
 
 describe("mdxserve --help", () => {
 	it("lists the agent-facing verbs", () => {
@@ -12,7 +18,7 @@ describe("mdxserve --help", () => {
 			timeout: 60_000,
 		});
 		expect(result.status).toBe(0);
-		for (const verb of ["validate", "search", "docs", "roots", "setup"]) {
+		for (const verb of ["validate", "search", "docs", "roots", "setup", "config"]) {
 			expect(result.stdout).toMatch(new RegExp(`^\\s+${verb}\\b`, "m"));
 		}
 		expect(result.stdout).not.toMatch(/^\s+mcp\b/m);
@@ -98,7 +104,7 @@ it("exposes permission mode and requires a root for default network access", () 
 	const missingRoot = spawnSync(
 		process.execPath,
 		["--import", "tsx", "src/index.ts", "serve", "--host", "0.0.0.0"],
-		{ cwd: repoRoot, encoding: "utf8", timeout: 60_000 },
+		{ cwd: repoRoot, env, encoding: "utf8", timeout: 60_000 },
 	);
 	expect(missingRoot.status).toBe(1);
 	expect(missingRoot.stderr).toContain(
@@ -115,7 +121,7 @@ it("rejects an unknown permission mode and full network access without opt-in", 
 		const result = spawnSync(
 			process.execPath,
 			["--import", "tsx", "src/index.ts", "serve", ...argumentsList],
-			{ cwd: repoRoot, encoding: "utf8", timeout: 60_000 },
+			{ cwd: repoRoot, env, encoding: "utf8", timeout: 60_000 },
 		);
 		expect(result.status).toBe(1);
 		expect(result.stderr).toContain(expected);
@@ -123,7 +129,7 @@ it("rejects an unknown permission mode and full network access without opt-in", 
 }, 90_000);
 
 describe("serve's auth mode", () => {
-	it("shows --auth in help, with jwt as the default and none as the way out", () => {
+	it("shows --auth in help, with the config's default and none as the way out", () => {
 		const help = spawnSync(
 			process.execPath,
 			["--import", "tsx", "src/index.ts", "serve", "--help"],
@@ -134,7 +140,21 @@ describe("serve's auth mode", () => {
 			},
 		);
 		expect(help.stdout).toContain("--auth <mode>");
-		expect(help.stdout.replace(/\s+/g, " ")).toContain('(default: "jwt")');
+		expect(help.stdout.replace(/\s+/g, " ")).toContain(
+			"(default: defaultAuthMode in the config, jwt unless changed)",
+		);
 		expect(help.stdout.replace(/\s+/g, " ")).toMatch(/none: anyone who can reach/);
 	}, 90_000);
 });
+
+it("exits 1 on --no-update-notifier and names the setting that replaces it", () => {
+	const result = spawnSync(
+		process.execPath,
+		["--import", "tsx", "src/index.ts", "--no-update-notifier", "status"],
+		{ cwd: repoRoot, env, encoding: "utf8", timeout: 60_000 },
+	);
+	expect(result.status).toBe(1);
+	expect(result.stderr.trim()).toBe(
+		"mdxserve: --no-update-notifier is now a setting. Run: mdxserve config set updateNotifier.enabled false",
+	);
+}, 90_000);

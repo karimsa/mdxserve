@@ -279,7 +279,8 @@ configured      = diagrams.agent is codex, claude or disabled
 if an agent is chosen in the config: print it, stop
 statuses = agents.probe()
 ready = providers whose state is ready
-if interactive:
+if none is ready: write nothing; say none is signed in
+else if interactive:
     choice = prompter.select("Diagram agent", [...ready, "disabled"], default: ready[0] ?? "disabled")
     cancelled -> write nothing
     else config.update(diagrams.agent = choice)
@@ -423,3 +424,13 @@ to add. The checks are:
 ## Changelog of implementation
 
 - 2026-12-02: Design and glossary terms committed on `design/config-module`.
+- 2026-12-02: Server change implemented. Where the build differs from the text above:
+  `RootsService.followConfig(onError)` subscribes the roots to `ConfigService.onChange`;
+  `ConfigService` exposes its `file`; a file that existed and is then deleted is an error to
+  `load` and `update` too (not only to `watch`), so a root added after a delete cannot replace
+  the roots; `watch` looks once more 500 ms after it starts, since `fs.watchFile` takes its first
+  stat asynchronously; `DiagramsService.detect` also runs when the config changes and no agent
+  is chosen, at most once per process; `setDiagramSettings` adds a model to the file only when it
+  differs from the default or is already there (S7); `config set` of a default value that is
+  not in the file writes nothing (S7); `serve`'s auth resolution is `cli/serve-auth.ts` so a test
+  can reach it without starting a server; the agent is `localDiagramAgentPort()`.

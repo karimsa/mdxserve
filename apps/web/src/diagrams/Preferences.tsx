@@ -33,7 +33,7 @@ function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boo
 	const [checking, setChecking] = useState(false);
 	const [loaded, setLoaded] = useState(false);
 	useEffect(() => {
-		void trpcClient.getDiagramPreferences
+		void trpcClient.getDiagramSettings
 			.query({})
 			.then((result) => {
 				setAgent(result.agent);
@@ -75,7 +75,7 @@ function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boo
 		setPending(true);
 		setError("");
 		try {
-			await trpcClient.setDiagramPreferences.mutate({ agent: nextAgent, models: nextModels });
+			await trpcClient.setDiagramSettings.mutate({ agent: nextAgent, models: nextModels });
 			window.dispatchEvent(new Event("mdxserve-diagram-preferences"));
 		} catch {
 			setAgent(previousAgent);

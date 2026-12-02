@@ -128,7 +128,7 @@ export default function MdSectionEditor({
 	useEffect(() => {
 		let active = true;
 		const refresh = () => {
-			void trpcClient.getDiagramPreferences
+			void trpcClient.getDiagramSettings
 				.query({})
 				.then((settings) => {
 					if (active) {

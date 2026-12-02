@@ -24,22 +24,55 @@ locked. Every other command finds the server through that record:
 | `mdxserve validate`                    | When one is running; else static only |
 | `mdxserve search \| docs`              | Yes; exit 1 when nothing is running   |
 | `mdxserve components …`                | No — reads the built registry         |
+| `mdxserve config …`                    | No — reads and writes `config.json`   |
 
 A second `serve` exits with an error naming the running server's URL and pointing you at
 `roots add` or `status`. A stale lock left by a crashed process is detected by pid and taken
 over automatically; a stale row in `servers.db` is pruned the same way.
 
-Roots persist in `~/.mdxserve/config.json` (or `$MDXSERVE_HOME/config.json`).
+Set `MDXSERVE_HOME` to move the lock, the database and the config somewhere else — useful for
+running a throwaway server side by side with your real one, since each home has its own server.
+
+### The config
+
+The server settings live in `~/.mdxserve/config.json` (or `$MDXSERVE_HOME/config.json`). Every
+key is optional; a key that is not in the file has its default:
+
+| Key                      | Default      | What it does                                                                                                           | A change under a running server |
+| ------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `roots`                  | `[]`         | The folders the server serves                                                                                          | Applies within 2 s              |
+| `serverId`               | none         | The server's id, written on its first start (see [Server identity](#server-identity))                                  | Ignored until restart           |
+| `defaultAuthMode`        | `"jwt"`      | The auth mode `serve` starts with when `--auth` is not given: `jwt` (pairing) or `none`                                | Ignored until restart           |
+| `updateNotifier.enabled` | `true`       | Whether the CLI checks npm for a newer version, at most once a day. `NO_UPDATE_NOTIFIER` also turns it off             | The next command uses it        |
+| `diagrams.agent`         | detected     | The diagram agent: `codex`, `claude` or `disabled`. Unset, the server uses the first signed-in agent it finds at start | The next conversion uses it     |
+| `diagrams.models.codex`  | `gpt-6-luna` | The model Codex converts diagrams with                                                                                 | The next conversion uses it     |
+| `diagrams.models.claude` | `haiku`      | The model Claude Code converts diagrams with                                                                           | The next conversion uses it     |
+
+`mdxserve config` reads and changes it, with or without a running server; a running server
+sees the change through its watch on the file:
+
+| Command                             | Does                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| `mdxserve config list [--json]`     | Every setting, its value and whether it was `(set)`, `(default)` or `(detected)` |
+| `mdxserve config get <key>`         | One setting's value                                                              |
+| `mdxserve config set <key> <value>` | Checks and writes one setting                                                    |
+| `mdxserve config unset <key>`       | Removes one setting from the file, so its default (or detection) applies again   |
+
+For example, `mdxserve config set defaultAuthMode none` makes every later `mdxserve serve`
+start without pairing, and `mdxserve config set updateNotifier.enabled false` turns the update
+check off. `roots` changes with `mdxserve roots add` and `remove`, and `serverId` cannot be
+set. A default is never written to the file, and a key mdxserve does not know is kept.
+
+The whole file is valid or it is not. A server refuses to start on an invalid file and prints
+the reason, naming the key. A running server keeps its last valid config when the file becomes
+invalid or is deleted, logs the reason once, and picks the file up again once it is fixed.
+
 The `roots` array contains folder paths; `~` expands to your home and relative paths
 resolve against the config directory. `serve` restores this list and adds any `-w` paths.
 Root commands update the file. You can edit it yourself while the server is running or
 stopped; a running server reloads valid changes automatically. Set `roots` to `[]` to
-remove every root. Invalid edits or a deleted config keep the last working roots active
-and log an error; correcting the file resumes reloading. Invalid startup configuration
-prevents startup.
-
-Set `MDXSERVE_HOME` to move the lock and database somewhere else — useful for running a
-throwaway server side by side with your real one, since each home has its own server.
+remove every root. A root that does not exist, is `/` or is nested in another keeps the last
+working roots active and logs an error; correcting the file resumes reloading.
 
 ### Server identity
 
@@ -132,3 +165,4 @@ mdxserve cache clean          # remove what older releases left in the cache fol
 | `MDXSERVE_TAILSCALE_CLI` | `PATH`, then the app | The Tailscale CLI the server asks about `tailscale serve`  |
 | `MDXSERVE_DEBUG`         | unset                | When set, startup says why Tailscale detection failed      |
 | `MDXSERVE_KEY_STORE`     | keychain, then file  | Where the signing key is kept: `keychain` or `file`        |
+| `NO_UPDATE_NOTIFIER`     | unset                | When set, the CLI never checks for a newer version         |

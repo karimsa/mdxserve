@@ -2,11 +2,11 @@ import os from "node:os";
 import { z } from "zod";
 import { readPackageVersion } from "../../infra/pkg.js";
 import { runProcess } from "../../infra/process-runner.js";
-import { isDiagramModel } from "../../preferences/service.js";
+import { diagramModelSchema } from "../../config/schema.js";
 import type { DiagramAgentModel, DiagramAgent } from "../types.js";
 import { environment } from "./environment.js";
 
-const modelName = z.string().refine(isDiagramModel);
+const modelName = diagramModelSchema;
 const codexPage = z.object({
 	data: z
 		.array(

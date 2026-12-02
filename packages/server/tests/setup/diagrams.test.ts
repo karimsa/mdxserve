@@ -3,7 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { SetupService } from "../../src/setup/service.js";
-import { DIAGRAM_AGENT_SETTINGS, PreferencesService } from "../../src/preferences/service.js";
+import { ConfigService } from "../../src/config/service.js";
+import { DIAGRAM_AGENT_SETTINGS } from "../../src/config/schema.js";
 import type { DiagramAgentStatus } from "../../src/diagrams/types.js";
 import { fakeRunner } from "./fake-runner.js";
 const folders: string[] = [];
@@ -14,7 +15,7 @@ function fixture() {
 	const folder = fs.mkdtempSync(path.join(os.tmpdir(), "setup-diagram-"));
 	folders.push(folder);
 	const file = path.join(folder, "config.json");
-	const preferences = new PreferencesService(file);
+	const config = new ConfigService(file);
 	const service = new SetupService({
 		pkgRoot: folder,
 		runner: fakeRunner({ available: new Set(), exitCodes: () => 0 }),
@@ -22,73 +23,106 @@ function fixture() {
 	const agents = {
 		models: vi.fn(async () => []),
 		probe: vi.fn(async (): Promise<DiagramAgentStatus[]> => [
+			{ diagramAgent: "codex", state: "ready" },
 			{ diagramAgent: "claude", state: "ready" },
 		]),
 		convert: vi.fn(),
 	};
-	return { file, preferences, service, agents };
+	const saved = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined);
+	return { file, config, service, agents, saved };
 }
-it("automatically initializes missing preferences once, including overlapping calls", async () => {
-	const { file, preferences, service, agents } = fixture();
-	const save = vi.spyOn(preferences, "set");
-	const results = await Promise.all([
-		service.configureDiagrams(preferences, agents),
-		service.configureDiagrams(preferences, agents),
-	]);
-	for (const result of results)
-		expect(result).toMatchObject({ kind: "ok", agent: "claude", configured: true });
-	const saved = fs.readFileSync(file, "utf8");
-	await service.configureDiagrams(preferences, agents);
-	expect(agents.probe).toHaveBeenCalledTimes(1);
-	expect(save).toHaveBeenCalledTimes(1);
-	expect(fs.readFileSync(file, "utf8")).toBe(saved);
+
+it("offers every signed-in agent and Disabled, starting on the first, and saves the choice", async () => {
+	const { config, service, agents, saved } = fixture();
+	const choose = vi.fn(async () => "claude" as const);
+	expect(await service.configureDiagrams(config, agents, choose)).toEqual({
+		kind: "saved",
+		agent: "claude",
+	});
+	expect(choose).toHaveBeenCalledWith(["codex", "claude"], "codex");
+	expect(saved()).toEqual({ diagrams: { agent: "claude" } });
 	expect(agents.models).not.toHaveBeenCalled();
 	expect(agents.convert).not.toHaveBeenCalled();
 });
+
+it("does not ask, and saves nothing, when no agent is signed in", async () => {
+	const { config, service, agents, saved } = fixture();
+	agents.probe.mockResolvedValue([{ diagramAgent: "codex", state: "signed-out" }]);
+	const choose = vi.fn(async () => "disabled" as const);
+	expect(await service.configureDiagrams(config, agents, choose)).toEqual({
+		kind: "detected",
+		agent: "disabled",
+	});
+	expect(choose).not.toHaveBeenCalled();
+	expect(saved()).toBeUndefined();
+});
+
+it("writes nothing when the person cancels", async () => {
+	const { config, service, agents, saved } = fixture();
+	expect(await service.configureDiagrams(config, agents, async () => undefined)).toEqual({
+		kind: "cancelled",
+	});
+	expect(saved()).toBeUndefined();
+});
+
+it("without a terminal writes nothing and says what the server will detect", async () => {
+	const { config, service, agents, saved } = fixture();
+	agents.probe.mockResolvedValue([
+		{ diagramAgent: "codex", state: "missing" },
+		{ diagramAgent: "claude", state: "ready" },
+	]);
+	expect(await service.configureDiagrams(config, agents)).toEqual({
+		kind: "detected",
+		agent: "claude",
+	});
+	expect(saved()).toBeUndefined();
+});
+
 it.each(DIAGRAM_AGENT_SETTINGS)(
-	"preserves configured %s and model overrides without probing or writing",
+	"keeps a chosen %s and its models without probing, asking or writing",
 	async (agent) => {
-		const { preferences, service, agents } = fixture();
-		const models = { codex: "custom-codex", claude: "custom-claude" };
-		preferences.set(agent, models);
-		const save = vi.spyOn(preferences, "set");
-		expect(await service.configureDiagrams(preferences, agents)).toMatchObject({
-			kind: "ok",
+		const { file, config, service, agents } = fixture();
+		const content = JSON.stringify({
+			diagrams: { agent, models: { codex: "custom-codex", claude: "custom-claude" } },
+		});
+		fs.writeFileSync(file, content);
+		const choose = vi.fn();
+		expect(await service.configureDiagrams(config, agents, choose)).toEqual({
+			kind: "configured",
 			agent,
-			models,
 		});
 		expect(agents.probe).not.toHaveBeenCalled();
-		expect(save).not.toHaveBeenCalled();
+		expect(choose).not.toHaveBeenCalled();
+		expect(fs.readFileSync(file, "utf8")).toBe(content);
 	},
 );
-it("initializes Disabled when no agent is ready without repeating work on rerun", async () => {
-	const { preferences, service, agents } = fixture();
-	agents.probe.mockResolvedValue([{ diagramAgent: "codex", state: "signed-out" }]);
-	expect(await service.configureDiagrams(preferences, agents)).toMatchObject({
-		agent: "disabled",
-		configured: true,
+
+it("asks again for the old auto, and keeps the models and unknown keys when saving", async () => {
+	const { file, config, service, agents, saved } = fixture();
+	fs.writeFileSync(
+		file,
+		JSON.stringify({ roots: ["/docs"], diagrams: { agent: "auto", models: { codex: "x1" } } }),
+	);
+	expect(await service.configureDiagrams(config, agents, async () => "codex")).toEqual({
+		kind: "saved",
+		agent: "codex",
 	});
-	await service.configureDiagrams(preferences, agents);
-	expect(agents.probe).toHaveBeenCalledTimes(1);
-});
-it("preserves settings saved while detection was in progress", async () => {
-	const { preferences, service, agents } = fixture();
-	agents.probe.mockImplementation(async () => {
-		preferences.set("disabled");
-		return [{ diagramAgent: "claude", state: "ready" }];
-	});
-	expect(await service.configureDiagrams(preferences, agents)).toMatchObject({
-		agent: "disabled",
-		configured: true,
+	expect(saved()).toEqual({
+		roots: ["/docs"],
+		diagrams: { agent: "codex", models: { codex: "x1" } },
 	});
 });
-it("allows retry after detection failure without saving a partial setup", async () => {
-	const { preferences, service, agents } = fixture();
+
+it("reports a probe failure and a config that is not valid, writing nothing", async () => {
+	const { file, config, service, agents, saved } = fixture();
 	agents.probe.mockRejectedValueOnce(new Error("unavailable"));
-	expect(await service.configureDiagrams(preferences, agents)).toMatchObject({ kind: "error" });
-	expect(preferences.read()).toMatchObject({ configured: false });
-	expect(await service.configureDiagrams(preferences, agents)).toMatchObject({
-		agent: "claude",
-		configured: true,
+	expect(await service.configureDiagrams(config, agents, async () => "codex")).toMatchObject({
+		kind: "error",
+	});
+	expect(saved()).toBeUndefined();
+	fs.writeFileSync(file, '{"defaultAuthMode":"maybe"}');
+	expect(await service.configureDiagrams(config, agents, async () => "codex")).toMatchObject({
+		kind: "error",
+		message: expect.stringContaining("defaultAuthMode"),
 	});
 });

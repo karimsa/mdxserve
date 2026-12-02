@@ -4,7 +4,7 @@ import { toString } from "mdast-util-to-string";
 export interface TableIdentity {
 	/** `markdown-table-v2-<hash>`, plus `-ambiguous-<n>` when another table hashes the same. */
 	id: string;
-	/** False when the id is ambiguous, so table preferences must not be kept under it. */
+	/** False when the id is ambiguous, so table settings must not be kept under it. */
 	persist: boolean;
 }
 
@@ -46,7 +46,7 @@ function collectTables(
  * The id of every Markdown table in `tree`: a hash of the headings above it
  * and its header row, so inserting another table elsewhere leaves it alone.
  * Two tables with the same hash both get an ambiguous id that never persists
- * preferences.
+ * settings.
  */
 export function tableIdentities(tree: Root): Map<Table, TableIdentity> {
 	const tables: TableSignature[] = [];

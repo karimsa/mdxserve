@@ -13,9 +13,9 @@ let compactScreen = false;
 const rpc = vi.hoisted(() => ({ get: vi.fn(), list: vi.fn(), save: vi.fn(), probe: vi.fn() }));
 vi.mock("../src/api", () => ({
 	trpcClient: {
-		getDiagramPreferences: { query: rpc.get },
+		getDiagramSettings: { query: rpc.get },
 		listDiagramModels: { mutate: rpc.list },
-		setDiagramPreferences: { mutate: rpc.save },
+		setDiagramSettings: { mutate: rpc.save },
 		probeDiagramAgents: { mutate: rpc.probe },
 	},
 }));

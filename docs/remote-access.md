@@ -10,7 +10,10 @@ directly is plain HTTP that anyone on the path can read and change.
 
 A server requires pairing by default (`--auth jwt`): every browser and phone pairs once before
 it can read or change anything. `--auth none` turns it off, which is right for a
-server only you can reach.
+server only you can reach. Without `--auth`, `serve` uses `defaultAuthMode` from the config
+(`jwt` unless changed): `mdxserve config set defaultAuthMode none` turns pairing off for every
+later start, and `--auth jwt` still turns it on for one. A running server keeps the mode it
+started with.
 
 | Command                            | What it does                                                                                                  |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |

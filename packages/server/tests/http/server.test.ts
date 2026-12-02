@@ -374,7 +374,7 @@ describe("restricted permissions", () => {
 		await expect(client.addRoots.mutate({ dirs: [fixtureDir] })).rejects.toMatchObject({
 			data: { code: "FORBIDDEN" },
 		});
-		await expect(client.getDiagramPreferences.query({})).rejects.toMatchObject({
+		await expect(client.getDiagramSettings.query({})).rejects.toMatchObject({
 			data: { code: "FORBIDDEN" },
 		});
 		expect(await fs.readFile(docPath, "utf8")).toBe(before);

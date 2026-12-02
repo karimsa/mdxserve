@@ -13,7 +13,7 @@ const rpc = vi.hoisted(() => ({
 vi.mock("mermaid", () => ({ default: { initialize: vi.fn(), parse: rpc.parse } }));
 vi.mock("../src/api", () => ({
 	trpcClient: {
-		getDiagramPreferences: { query: rpc.preferences },
+		getDiagramSettings: { query: rpc.preferences },
 		convertDiagram: { mutate: rpc.convert },
 		cancelDiagramConversion: { mutate: rpc.cancel },
 		releaseDiagramSession: { mutate: rpc.release },

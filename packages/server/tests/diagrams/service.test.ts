@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { describe, it, expect, vi } from "vitest";
 import { fixture, draft, input } from "./fixture.js";
 describe("DiagramsService", () => {
@@ -5,17 +6,17 @@ describe("DiagramsService", () => {
 		const test = fixture();
 		try {
 			expect((await test.service.convert(input, false)).kind).toBe("forbidden");
-			test.preferences.set("disabled");
+			test.choose("disabled");
 			expect((await test.service.convert(input, true)).kind).toBe("disabled");
 			expect(test.port.probe).not.toHaveBeenCalled();
 		} finally {
 			test.cleanup();
 		}
 	});
-	it("honors explicit preference without fallback", async () => {
+	it("honors an explicit choice without fallback", async () => {
 		const test = fixture();
 		try {
-			test.preferences.set("claude", { codex: "gpt-6-luna", claude: "custom-claude" });
+			test.choose("claude", { codex: "gpt-6-luna", claude: "custom-claude" });
 			const result = await test.service.convert(input, true);
 			expect(result).toMatchObject({ kind: "ok", value: { diagramAgent: "claude" } });
 			expect(test.port.probe).not.toHaveBeenCalled();
@@ -157,7 +158,7 @@ describe("DiagramsService", () => {
 		try {
 			const pending = test.service.convert(input, true);
 			await began;
-			test.service.setPreferences("disabled", true);
+			test.service.setSettings("disabled", true);
 			expect((await pending).kind).toBe("cancelled");
 		} finally {
 			test.cleanup();
@@ -168,8 +169,8 @@ describe("DiagramsService", () => {
 it("detects only on explicit request, including while disabled", async () => {
 	const test = fixture();
 	try {
-		test.preferences.set("disabled");
-		test.service.getPreferences(true);
+		test.choose("disabled");
+		test.service.getSettings(true);
 		expect(test.port.probe).not.toHaveBeenCalled();
 		expect((await test.service.probe(true)).kind).toBe("ok");
 		expect(test.port.probe).toHaveBeenCalledTimes(1);
@@ -181,7 +182,7 @@ it("detects only on explicit request, including while disabled", async () => {
 it("passes the configured model through syntax repair without probing or switching", async () => {
 	const test = fixture();
 	try {
-		test.preferences.set("codex", { codex: "custom-codex", claude: "haiku" });
+		test.choose("codex", { codex: "custom-codex", claude: "haiku" });
 		test.validate.mockResolvedValueOnce("syntax error");
 		expect((await test.service.convert(input, true)).kind).toBe("ok");
 		expect(test.port.convert).toHaveBeenCalledTimes(2);
@@ -219,7 +220,7 @@ it("bounds discovery concurrency and aborts discovery on shutdown", async () => 
 	try {
 		const running = test.service.listModels("codex", true);
 		await began;
-		test.preferences.set("disabled");
+		test.choose("disabled");
 		test.service.stopIfDisabled();
 		expect(models.mock.calls[0][1]?.aborted).toBe(false);
 		expect((await test.service.listModels("claude", true)).kind).toBe("busy");
@@ -319,3 +320,157 @@ it.each([false, true])(
 		}
 	},
 );
+
+describe("detection", () => {
+	it("uses the first signed-in agent once detection finishes, and never writes it", async () => {
+		const test = fixture(undefined, { choose: false });
+		try {
+			expect(test.service.getSettings(true)).toMatchObject({
+				kind: "ok",
+				agent: "disabled",
+				configured: false,
+			});
+			expect((await test.service.convert(input, true)).kind).toBe("disabled");
+			await test.service.detect();
+			expect(test.service.getSettings(true)).toMatchObject({
+				kind: "ok",
+				agent: "codex",
+				configured: false,
+			});
+			expect(await test.service.convert({ ...input, revision: 2 }, true)).toMatchObject({
+				kind: "ok",
+				value: { diagramAgent: "codex" },
+			});
+			expect(fs.existsSync(test.file)).toBe(false);
+			await test.service.detect();
+			expect(test.port.probe).toHaveBeenCalledTimes(1);
+		} finally {
+			test.cleanup();
+		}
+	});
+	it("keeps the probe's order and skips agents that are not ready", async () => {
+		const test = fixture(
+			{
+				models: async () => [],
+				probe: async () => [
+					{ diagramAgent: "codex", state: "signed-out" },
+					{ diagramAgent: "claude", state: "ready" },
+				],
+				convert: async () => draft,
+			},
+			{ choose: false },
+		);
+		try {
+			await test.service.detect();
+			expect(test.service.getSettings(true)).toMatchObject({ agent: "claude", configured: false });
+		} finally {
+			test.cleanup();
+		}
+	});
+	it("leaves conversion disabled when the probe throws", async () => {
+		const test = fixture(
+			{
+				models: async () => [],
+				probe: async () => {
+					throw new Error("no CLI");
+				},
+				convert: async () => draft,
+			},
+			{ choose: false },
+		);
+		try {
+			await test.service.detect();
+			expect(test.service.getSettings(true)).toMatchObject({ agent: "disabled" });
+		} finally {
+			test.cleanup();
+		}
+	});
+	it("does not probe when an agent is chosen, and a chosen agent wins over a detected one", async () => {
+		const test = fixture(undefined, { choose: false });
+		try {
+			test.choose("disabled");
+			await test.service.detect();
+			expect(test.port.probe).not.toHaveBeenCalled();
+			test.config.update(() => ({}));
+			await test.service.detect();
+			expect(test.service.getSettings(true)).toMatchObject({ agent: "codex", configured: false });
+			test.choose("claude");
+			expect(test.service.getSettings(true)).toMatchObject({ agent: "claude", configured: true });
+		} finally {
+			test.cleanup();
+		}
+	});
+	it("treats the old auto as no choice", async () => {
+		const test = fixture(undefined, { choose: false });
+		try {
+			fs.writeFileSync(test.file, JSON.stringify({ diagrams: { agent: "auto" } }));
+			expect(test.config.load().kind).toBe("ok");
+			await test.service.detect();
+			expect(test.service.getSettings(true)).toMatchObject({ agent: "codex", configured: false });
+		} finally {
+			test.cleanup();
+		}
+	});
+});
+
+describe("setSettings", () => {
+	it("writes the agent and custom models, keeps other keys and drops liveConversion", () => {
+		const test = fixture(undefined, { choose: false });
+		try {
+			fs.writeFileSync(
+				test.file,
+				JSON.stringify({
+					roots: ["/docs"],
+					other: 1,
+					diagrams: { liveConversion: false, extra: 2 },
+				}),
+			);
+			const models = { codex: "custom-codex", claude: "haiku" };
+			expect(test.service.setSettings("claude", true, models)).toEqual({
+				kind: "ok",
+				agent: "claude",
+				configured: true,
+				models,
+			});
+			// The default claude model is not added to the file.
+			expect(JSON.parse(fs.readFileSync(test.file, "utf8"))).toEqual({
+				roots: ["/docs"],
+				other: 1,
+				diagrams: { extra: 2, agent: "claude", models: { codex: "custom-codex" } },
+			});
+		} finally {
+			test.cleanup();
+		}
+	});
+	it("keeps the saved models when none are given", () => {
+		const test = fixture(undefined, { choose: false });
+		try {
+			test.choose("codex", { codex: "custom-codex", claude: "sonnet" });
+			expect(test.service.setSettings("claude", true)).toMatchObject({
+				agent: "claude",
+				models: { codex: "custom-codex", claude: "sonnet" },
+			});
+		} finally {
+			test.cleanup();
+		}
+	});
+	it("refuses to overwrite a config that is not valid", () => {
+		const test = fixture(undefined, { choose: false });
+		try {
+			fs.writeFileSync(test.file, "bad");
+			expect(test.service.setSettings("codex", true).kind).toBe("error");
+			expect(fs.readFileSync(test.file, "utf8")).toBe("bad");
+		} finally {
+			test.cleanup();
+		}
+	});
+	it("refuses remote callers", () => {
+		const test = fixture();
+		try {
+			expect(test.service.setSettings("disabled", false).kind).toBe("forbidden");
+			expect(test.service.getSettings(false).kind).toBe("forbidden");
+		} finally {
+			test.cleanup();
+		}
+	});
+});

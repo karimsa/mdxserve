@@ -55,8 +55,8 @@ export function Privacy() {
 				<p>
 					mdxserve makes one request of its own: at most once a day, the command line tool asks the
 					npm registry whether a newer version exists. Set{" "}
-					<InlineCode>NO_UPDATE_NOTIFIER</InlineCode> or pass{" "}
-					<InlineCode>--no-update-notifier</InlineCode> to turn it off.
+					<InlineCode>NO_UPDATE_NOTIFIER</InlineCode> or run{" "}
+					<InlineCode>mdxserve config set updateNotifier.enabled false</InlineCode> to turn it off.
 				</p>
 				<p>
 					Installing with npm or npx downloads the package from npm, under npm's privacy policy.

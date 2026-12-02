@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { procedure, requireLoopback, type ApiContext } from "../api/trpc.js";
-import { DIAGRAM_AGENT_SETTINGS, isDiagramModel } from "../preferences/service.js";
+import { DIAGRAM_AGENT_SETTINGS, diagramModelSchema } from "../config/schema.js";
 import { draftSchema } from "./types.js";
 import type { Outcome } from "./service.js";
 const diagramAgentSettingSchema = z.enum(DIAGRAM_AGENT_SETTINGS);
 const diagramModelsSchema = z.object({
-	codex: z.string().refine(isDiagramModel),
-	claude: z.string().refine(isDiagramModel),
+	codex: diagramModelSchema,
+	claude: diagramModelSchema,
 });
-const diagramPreferencesSchema = z.object({
+const diagramSettingsSchema = z.object({
 	agent: diagramAgentSettingSchema,
 	configured: z.boolean(),
 	models: diagramModelsSchema,
@@ -51,11 +51,7 @@ export const diagramsController = {
 	)
 		.use(requireLoopback)
 		.input(z.object({ provider: z.enum(["codex", "claude"]) }))
-		.output(
-			z
-				.array(z.object({ id: z.string().refine(isDiagramModel), label: z.string().max(200) }))
-				.max(2000),
-		)
+		.output(z.array(z.object({ id: diagramModelSchema, label: z.string().max(200) })).max(2000))
 		.mutation(async ({ ctx, input }) =>
 			unwrap(await service(ctx).listModels(input.provider, ctx.isLoopback)),
 		),
@@ -66,14 +62,14 @@ export const diagramsController = {
 		.mutation(({ ctx, input }) =>
 			unwrap(service(ctx).discardUpload(input.session, input.imageId, ctx.isLoopback)),
 		),
-	getDiagramPreferences: procedure(
-		"Read the local diagram agent preference; Disabled hides creation controls.",
+	getDiagramSettings: procedure(
+		"Read the diagram agent in use (chosen, or detected when none is chosen) and its models; Disabled hides creation controls.",
 	)
 		.use(requireLoopback)
 		.input(z.object({}))
-		.output(diagramPreferencesSchema)
+		.output(diagramSettingsSchema)
 		.query(({ ctx }) => {
-			const result = service(ctx).getPreferences(ctx.isLoopback);
+			const result = service(ctx).getSettings(ctx.isLoopback);
 			if (result.kind !== "ok")
 				throw new TRPCError({ code: "BAD_REQUEST", message: result.message });
 			return {
@@ -82,14 +78,14 @@ export const diagramsController = {
 				models: result.models,
 			};
 		}),
-	setDiagramPreferences: procedure(
+	setDiagramSettings: procedure(
 		"Set the default diagram agent or disable diagram conversion, cancelling in-flight work.",
 	)
 		.use(requireLoopback)
 		.input(z.object({ agent: diagramAgentSettingSchema, models: diagramModelsSchema.optional() }))
-		.output(diagramPreferencesSchema)
+		.output(diagramSettingsSchema)
 		.mutation(({ ctx, input }) => {
-			const result = service(ctx).setPreferences(input.agent, ctx.isLoopback, input.models);
+			const result = service(ctx).setSettings(input.agent, ctx.isLoopback, input.models);
 			if (result.kind !== "ok")
 				throw new TRPCError({ code: "BAD_REQUEST", message: result.message });
 			return {
