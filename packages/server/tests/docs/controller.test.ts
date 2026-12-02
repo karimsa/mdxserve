@@ -85,7 +85,7 @@ describe("getNodeSource", () => {
 		}
 	});
 
-	it("applies the public path rules in restricted mode", async () => {
+	it("applies the restricted path rules in restricted mode", async () => {
 		const hidden = path.join(fixtureDir, ".hidden-node.md");
 		await fs.writeFile(hidden, "# Hidden\n", "utf8");
 		try {

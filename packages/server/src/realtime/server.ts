@@ -101,7 +101,7 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 			);
 		},
 	});
-	const publicOnly = deps.permissions === "restricted";
+	const restrictedPaths = deps.permissions === "restricted";
 	const { auth } = deps;
 	let stopEndedListener: (() => void) | undefined;
 	if (auth) {
@@ -149,7 +149,7 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 				if (!parsed.success) return { ok: false };
 				const { joined } = socket.data;
 				if (!joined.has(parsed.data.path) && joined.size >= MAX_JOINED_PATHS) return { ok: false };
-				const located = await deps.docs.locateDocument(parsed.data.path, publicOnly);
+				const located = await deps.docs.locateDocument(parsed.data.path, restrictedPaths);
 				if (located.kind !== "ok") return { ok: false };
 				const room = documentRoom(located.abs);
 				socket.data.joined.set(parsed.data.path, room);
