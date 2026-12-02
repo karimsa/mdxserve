@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { resolveAnchor } from "@mdxserve/client/comments/anchor";
-import type { TextMark } from "@mdxserve/client/comments/marks";
+import type { Highlight } from "@mdxserve/client/comments/highlights";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { DocumentTree, InlineNode } from "@mdxserve/client/document/tree-types";
 import {
@@ -31,21 +31,21 @@ function documentOf(...children: unknown[]): DocumentTree {
 	} as unknown as DocumentTree;
 }
 
-const NO_MARKS = { marksOf: () => undefined, activeThread: null };
+const NO_HIGHLIGHTS = { highlightsOf: () => undefined, activeThread: null };
 
 /** The tree's second block (the first is the heading), its runs, and the blocks. */
 function paragraphOf(
 	inline: unknown[],
-	marks: {
-		marksOf(source: object): readonly TextMark[] | undefined;
+	highlights: {
+		highlightsOf(source: object): readonly Highlight[] | undefined;
 		activeThread: string | null;
-	} = NO_MARKS,
+	} = NO_HIGHLIGHTS,
 ) {
 	const tree = documentOf({ type: "paragraph", children: inline });
 	const blocks = collectTreeBlocks(tree);
 	const block = blocks.blocks[1];
 	const content = block.key as InlineNode[];
-	return { tree, blocks, block, content, runs: blockRuns(content, block, marks) as BlockText };
+	return { tree, blocks, block, content, runs: blockRuns(content, block, highlights) as BlockText };
 }
 
 /** What elements.tsx's `Text` shows for the same nodes. */
@@ -113,7 +113,7 @@ describe("blockRuns", () => {
 		expect(run("[1]").press).toBeNull();
 	});
 
-	it("cuts a text node at its marks, and a mark inside a link keeps the link's press", () => {
+	it("cuts a text node at its highlights, and a highlight inside a link keeps the link's press", () => {
 		const inline = [
 			text("alpha beta gamma "),
 			{ type: "link", href: "/x", title: null, children: [text("linked")] },
@@ -123,34 +123,34 @@ describe("blockRuns", () => {
 		const block = blocks.blocks[1];
 		const content = block.key as InlineNode[];
 		const [plain, link] = [content[0], (content[1] as { children: object[] }).children[0]];
-		const marks = new Map<object, TextMark[]>([
+		const highlights = new Map<object, Highlight[]>([
 			[plain, [{ start: 6, end: 10, threadId: "one" }]],
 			[link, [{ start: 0, end: 6, threadId: "two" }]],
 		]);
 		const runs = blockRuns(content, block, {
-			marksOf: (source) => marks.get(source),
+			highlightsOf: (source) => highlights.get(source),
 			activeThread: "two",
 		})!;
 		expect(runs.runs.map((run) => [run.text, run.style.background, run.press])).toEqual([
 			["alpha ", "none", null],
-			["beta", "mark", { kind: "mark", threadIds: ["one"] }],
+			["beta", "highlight", { kind: "highlight", threadIds: ["one"] }],
 			[" gamma ", "none", null],
 			["linked", "active", { kind: "link", href: "/x" }],
 		]);
 		expect(runs.text).toBe("alpha beta gamma linked");
 	});
 
-	it("colours a chip covered by a mark with the mark", () => {
+	it("colours a chip covered by a highlight with the highlight", () => {
 		const tree = documentOf({ type: "paragraph", children: [text("run "), code("npm")] });
 		const blocks = collectTreeBlocks(tree);
 		const block = blocks.blocks[1];
 		const content = block.key as InlineNode[];
 		const runs = blockRuns(content, block, {
-			marksOf: (source) =>
+			highlightsOf: (source) =>
 				source === content[1] ? [{ start: 0, end: 3, threadId: "one" }] : undefined,
 			activeThread: null,
 		})!;
-		expect(runs.runs[1].style).toMatchObject({ background: "mark", rounded: true });
+		expect(runs.runs[1].style).toMatchObject({ background: "highlight", rounded: true });
 	});
 
 	it("is null for a block holding an image, a builtin or an HTML element", () => {
@@ -163,7 +163,7 @@ describe("blockRuns", () => {
 			[text("a "), { type: "element", id: null, tag: "kbd", attrs: {}, children: [text("K")] }],
 		]) {
 			const { content, block } = paragraphOf(inline);
-			expect(blockRuns(content, block, NO_MARKS)).toBeNull();
+			expect(blockRuns(content, block, NO_HIGHLIGHTS)).toBeNull();
 		}
 	});
 
@@ -176,7 +176,7 @@ describe("blockRuns", () => {
 	it("is null when the nodes are not the block's", () => {
 		const { content } = paragraphOf([text("one")]);
 		const other = paragraphOf([text("one")]).block;
-		expect(blockRuns(content, other, NO_MARKS)).toBeNull();
+		expect(blockRuns(content, other, NO_HIGHLIGHTS)).toBeNull();
 	});
 });
 
@@ -200,7 +200,8 @@ describe("runActions", () => {
 		const content = block.key as InlineNode[];
 		const last = content[4];
 		const runs = blockRuns(content, block, {
-			marksOf: (source) => (source === last ? [{ start: 1, end: 5, threadId: "one" }] : undefined),
+			highlightsOf: (source) =>
+				source === last ? [{ start: 1, end: 5, threadId: "one" }] : undefined,
 			activeThread: null,
 		})!;
 		expect(runActions(runs)).toEqual([
@@ -301,8 +302,8 @@ const THEME: RunTheme = {
 	link: 3,
 	code: { fontFamily: "JetBrains Mono", fontWeight: 500, fontSize: 13, color: 4, background: 5 },
 	footnoteSize: 12,
-	mark: 6,
-	markActive: 7,
+	highlight: 6,
+	highlightActive: 7,
 };
 
 describe("nativeRuns", () => {

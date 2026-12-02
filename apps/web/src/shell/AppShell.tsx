@@ -24,9 +24,9 @@ import {
 	docMtime,
 	shellInfo,
 	useFolderListing,
-	useTree,
+	useListing,
 	type Route,
-	type TreeNode,
+	type ListingNode,
 } from "../router";
 import { Breadcrumb, type BreadcrumbItem } from "../ui/Breadcrumb";
 import { CommentsPopover } from "../comments/CommentsPopover";
@@ -67,9 +67,9 @@ function stripDocExt(name: string): string {
 }
 
 /** Depth-first doc order of the tree, matching the sidebar's rendering order. */
-function flattenDocs(nodes: TreeNode[] | null): TreeNode[] {
-	const result: TreeNode[] = [];
-	function walk(list: TreeNode[]) {
+function flattenDocs(nodes: ListingNode[] | null): ListingNode[] {
+	const result: ListingNode[] = [];
+	function walk(list: ListingNode[]) {
 		for (const node of list) {
 			if (node.isDoc) result.push(node);
 			if (node.children) walk(node.children);
@@ -152,7 +152,7 @@ function useListingMaxWidth(contentWidth: number, stored: number | null) {
 export function AppShell({ route, navigate }: { route: Route; navigate: (path: string) => void }) {
 	const [diagramPreferences, setDiagramPreferences] = useState(false);
 	const { theme, toggle } = useTheme();
-	const { roots } = useTree();
+	const { roots } = useListing();
 
 	// The listing route's entries come from the server-embedded route JSON (or
 	// the navigation fetch) and are seeded into the query cache, so read them
@@ -289,14 +289,14 @@ export function AppShell({ route, navigate }: { route: Route; navigate: (path: s
 
 	// The sidebar footer counts every doc across all mounted roots.
 	const docCount = useMemo(
-		() => (roots ?? []).reduce((sum, root) => sum + flattenDocs(root.tree).length, 0),
+		() => (roots ?? []).reduce((sum, root) => sum + flattenDocs(root.nodes).length, 0),
 		[roots],
 	);
 
 	// Prev/next is scoped to the root the open doc lives in, not every mounted root.
 	const activeTree = useMemo(() => {
 		if (route.kind !== "doc") return null;
-		return roots?.find((root) => root.dir === route.rootDir)?.tree ?? null;
+		return roots?.find((root) => root.dir === route.rootDir)?.nodes ?? null;
 	}, [roots, route]);
 	const flatDocs = useMemo(() => flattenDocs(activeTree), [activeTree]);
 	const { prev, next } = useMemo((): { prev?: PageNavLink; next?: PageNavLink } => {

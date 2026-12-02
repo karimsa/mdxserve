@@ -207,7 +207,7 @@ export function ThreadView({
 	const quote = (
 		<View className="gap-0.5">
 			<Text size="sm" numberOfLines={1} className="text-text-heading">
-				<Text size="sm" className={active ? "bg-comment-mark-active" : "bg-comment-mark"}>
+				<Text size="sm" className={active ? "bg-comment-highlight-active" : "bg-comment-highlight"}>
 					{thread.anchor.quote}
 				</Text>
 			</Text>

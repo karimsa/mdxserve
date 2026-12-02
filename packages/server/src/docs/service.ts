@@ -13,12 +13,12 @@ import { DocumentService } from "../document/service.js";
 import { HighlightingService } from "../highlighting/service.js";
 import type { DocumentTree } from "../document/schema.js";
 import { assetUrl } from "../assets/url.js";
+import type { DocumentMetadata } from "../document/schema.js";
 import type { Diagnostic } from "../validation/validate.js";
 import {
 	MAX_METADATA_PREFIX_BYTES,
 	MAX_YAML_BYTES,
 	parseMetadata,
-	type DocumentMetadata,
 	type MetadataDiagnostic,
 } from "./metadata.js";
 
@@ -269,7 +269,7 @@ export class DocsService implements MetadataPort {
 		return { kind: "ok", abs: located.abs, source: { text, version: versionOf(text) } };
 	}
 
-	/** Read static page metadata without the editor's source-size limit or version hash. */
+	/** Read static document metadata without the editor's source-size limit or version hash. */
 	async readMetadata(inputPath: string, restrictedPaths = false): Promise<ReadMetadataResult> {
 		const rootDirs = this.roots.list().map((rootInfo) => rootInfo.dir);
 		const resolved = await resolveDocPath(rootDirs, inputPath, restrictedPaths);

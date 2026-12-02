@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import { z } from "zod";
 import { readListing } from "../../src/listing/folder.js";
-import { readTree } from "../../src/listing/tree.js";
+import { readNestedListing } from "../../src/listing/nested-listing.js";
 import { DocCache } from "../../src/docs/doc-cache.js";
 import { createCallerFactory } from "../../src/api/trpc.js";
 import { appRouter } from "../../src/api/router.js";
-import { folderListingSchema, treeNodeSchema } from "../../src/listing/controller.js";
+import { folderListingSchema, listingNodeSchema } from "../../src/listing/controller.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { makeContext } from "../helpers/context.js";
 
@@ -123,7 +123,7 @@ async function rmTree(dirAbs: string): Promise<void> {
 
 describe("schema faithfulness", () => {
 	it(
-		"readListing and readTree parse under their output schemas, idempotently",
+		"readListing and readNestedListing parse under their output schemas, idempotently",
 		async () => {
 			await fc.assert(
 				fc.asyncProperty(entriesArb(3), async (entries) => {
@@ -141,9 +141,9 @@ describe("schema faithfulness", () => {
 							const parsedListing = folderListingSchema.parse(listing);
 							expect(folderListingSchema.parse(parsedListing)).toEqual(parsedListing);
 
-							const treeArraySchema = z.array(treeNodeSchema);
-							const parsedTree = treeArraySchema.parse(readTree(dirAbs));
-							expect(treeArraySchema.parse(parsedTree)).toEqual(parsedTree);
+							const listingNodesSchema = z.array(listingNodeSchema);
+							const parsedTree = listingNodesSchema.parse(readNestedListing(dirAbs));
+							expect(listingNodesSchema.parse(parsedTree)).toEqual(parsedTree);
 						}
 					} finally {
 						await rmTree(root);
@@ -228,7 +228,7 @@ describe("getFolderListing servability", () => {
 
 describe("getDocTree / getFolderListing agreement", () => {
 	it(
-		"per directory, the doc names from readListing match the non-dir node names from readTree",
+		"per directory, the doc names from readListing match the non-dir node names from readNestedListing",
 		async () => {
 			await fc.assert(
 				fc.asyncProperty(entriesArb(2), async (entries) => {
@@ -243,7 +243,7 @@ describe("getDocTree / getFolderListing agreement", () => {
 								.entries.filter((entry) => entry.isDoc)
 								.map((entry) => entry.name)
 								.sort();
-							const treeDocNames = readTree(dirAbs)
+							const treeDocNames = readNestedListing(dirAbs)
 								.filter((node) => !node.isDir)
 								.map((node) => node.name)
 								.sort();

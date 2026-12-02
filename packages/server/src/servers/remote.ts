@@ -1,7 +1,7 @@
 import { createTRPCClient, httpLink, isTRPCClientError } from "@trpc/client";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../api/router.js";
-import type { DocTreeRoot } from "../listing/controller.js";
+import type { ListingRoot } from "../listing/controller.js";
 import type { AddRootsOutput, ListRootsOutput, RemoveRootsOutput } from "../roots/controller.js";
 import type { ServerRecord } from "./server-registry.js";
 import type { ValidationResult } from "../validation/validate.js";
@@ -29,7 +29,7 @@ export type ListSessionsOutput = Outputs["listSessions"];
 export interface Remote {
 	validateDoc(absPath: string): Promise<RemoteOutcome<ValidationResult>>;
 	searchDocs(query: string): Promise<RemoteOutcome<SearchResult[]>>;
-	listDocs(dirPath: string | undefined, maxDepth: number): Promise<RemoteOutcome<DocTreeRoot[]>>;
+	listDocs(dirPath: string | undefined, maxDepth: number): Promise<RemoteOutcome<ListingRoot[]>>;
 	listRoots(): Promise<RemoteOutcome<ListRootsOutput>>;
 	addRoots(dirs: string[]): Promise<RemoteOutcome<AddRootsOutput>>;
 	removeRoots(dirs: string[]): Promise<RemoteOutcome<RemoveRootsOutput>>;
@@ -182,7 +182,7 @@ export class RemoteClient implements Remote {
 	async listDocs(
 		dirPath: string | undefined,
 		maxDepth: number,
-	): Promise<RemoteOutcome<DocTreeRoot[]>> {
+	): Promise<RemoteOutcome<ListingRoot[]>> {
 		const outcome = await this.call((client) =>
 			client.getDocTree.query({ path: dirPath, maxDepth }),
 		);

@@ -25,13 +25,13 @@ describe("TrashService", () => {
 		await fs.rm(escapeOutside, { recursive: true, force: true });
 	});
 
-	it("deletes a real file via the injected trashFile spy", async () => {
+	it("trashes a real file via the injected trashFile spy", async () => {
 		const spy = vi.fn(async () => {});
 		const target = path.join(trashDir, "delete-me.md");
 		const result = await new TrashService([{ name: "docs", dir: trashDir }], spy).moveToTrash([
 			target,
 		]);
-		expect(result.deleted).toEqual([target]);
+		expect(result.trashed).toEqual([target]);
 		expect(result.failed).toEqual([]);
 		expect(spy).toHaveBeenCalledWith(target);
 	});

@@ -21,9 +21,9 @@ export const CODE_SIZE = "text-[length:var(--size-sm)]";
 export const CODE_BACKGROUND = "bg-code-bg-inline";
 /** A footnote reference, `[1]`. */
 export const FOOTNOTE = "text-[length:var(--size-xs)] text-text-link";
-/** A comment highlight's background, and the active thread's (the `--comment-mark` tokens). */
-export const MARK = "bg-comment-mark";
-export const MARK_ACTIVE = "bg-comment-mark-active";
+/** A comment highlight's background, and the active thread's (the `--comment-highlight` tokens). */
+export const HIGHLIGHT = "bg-comment-highlight";
+export const HIGHLIGHT_ACTIVE = "bg-comment-highlight-active";
 /** Code no longer than this, with no space in it, is drawn as a chip. */
 export const CHIP_LIMIT = 24;
 

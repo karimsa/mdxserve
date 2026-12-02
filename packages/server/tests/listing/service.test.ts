@@ -56,14 +56,14 @@ describe("ListingService.folderListing", () => {
 	});
 });
 
-describe("ListingService.docTree", () => {
+describe("ListingService.nestedListing", () => {
 	it("with no path, returns one entry per rootInfo", async () => {
 		const rootInfos = [
 			{ name: "docs", dir: fixtureDir },
 			{ name: "other", dir: outsideDir },
 		];
 		const service = new ListingService(rootInfos, new DocCache());
-		const result = await service.docTree({ maxDepth: 8 });
+		const result = await service.nestedListing({ maxDepth: 8 });
 		expect(result.kind).toBe("ok");
 		if (result.kind !== "ok") return;
 		expect(result.roots.map((rootEntry) => rootEntry.name).sort()).toEqual(["docs", "other"]);
@@ -71,7 +71,10 @@ describe("ListingService.docTree", () => {
 	});
 
 	it("narrows to the given directory and sets dirAbs", async () => {
-		const result = await makeService().docTree({ path: path.join(fixtureDir, "sub"), maxDepth: 8 });
+		const result = await makeService().nestedListing({
+			path: path.join(fixtureDir, "sub"),
+			maxDepth: 8,
+		});
 		expect(result.kind).toBe("ok");
 		if (result.kind !== "ok") return;
 		expect(result.roots).toHaveLength(1);
@@ -80,7 +83,7 @@ describe("ListingService.docTree", () => {
 	});
 
 	it("returns not-found for a path outside every root", async () => {
-		const result = await makeService().docTree({ path: outsideDir, maxDepth: 8 });
+		const result = await makeService().nestedListing({ path: outsideDir, maxDepth: 8 });
 		expect(result.kind).toBe("not-found");
 	});
 });

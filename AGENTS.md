@@ -284,7 +284,7 @@ because its result is the file's bytes, not JSON. Its query is still a zod schem
   spreads into the aggregate router. A schema `src/cli/` needs is exported so the verb reuses
   it instead of keeping a second copy; the rest stay private to the file.
 - Pure helpers stay plain exported functions in their own files (`roots/paths.ts`,
-  `docs/edit.ts`, `listing/tree.ts`, …). Write a class only when there is a dependency to hold
+  `docs/edit.ts`, `listing/nested-listing.ts`, …). Write a class only when there is a dependency to hold
   or state to own — never wrap a pure function in one for symmetry.
 
 ### No container

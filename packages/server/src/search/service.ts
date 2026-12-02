@@ -9,7 +9,7 @@ import {
 	type IndexedDoc,
 	type SearchResult,
 } from "@mdxserve/shared/search";
-import { readTree, type TreeNode } from "../listing/tree.js";
+import { readNestedListing, type ListingNode } from "../listing/nested-listing.js";
 import type { DocCache } from "../docs/doc-cache.js";
 import type { RootInfo } from "../roots/root-info.js";
 import type { DocumentService } from "../document/service.js";
@@ -64,7 +64,7 @@ function collectTargetIds(node: unknown, out: Set<string>): void {
 /** An index entry, with the mtime it was read at. */
 type TimedDoc = IndexedDoc & { mtime: number };
 
-function flatten(nodes: TreeNode[], out: TreeNode[] = []): TreeNode[] {
+function flatten(nodes: ListingNode[], out: ListingNode[] = []): ListingNode[] {
 	for (const node of nodes) {
 		if (node.isDoc) out.push(node);
 		if (node.children) flatten(node.children, out);
@@ -140,12 +140,12 @@ export class SearchService {
 	private readonly indexed = new Map<string, TimedDoc>();
 
 	/** Bring the index up to date and return the docs in tree order. */
-	sync(roots: RootInfo[], restrictedPaths = false): TreeNode[] {
-		const allNodes: TreeNode[] = [];
+	sync(roots: RootInfo[], restrictedPaths = false): ListingNode[] {
+		const allNodes: ListingNode[] = [];
 		const seen = new Set<string>();
 
 		for (const root of roots) {
-			const nodes = flatten(readTree(root.dir, 8, restrictedPaths ? root.dir : undefined));
+			const nodes = flatten(readNestedListing(root.dir, 8, restrictedPaths ? root.dir : undefined));
 			for (const node of nodes) {
 				allNodes.push(node);
 				seen.add(node.path);

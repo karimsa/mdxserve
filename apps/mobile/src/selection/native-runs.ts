@@ -22,8 +22,8 @@ export interface RunTheme {
 	link: number;
 	code: Face & { background: number };
 	footnoteSize: number;
-	mark: number;
-	markActive: number;
+	highlight: number;
+	highlightActive: number;
 }
 
 function colorOf(style: RunStyle, theme: RunTheme): number {
@@ -43,10 +43,10 @@ function backgroundOf(style: RunStyle, theme: RunTheme): number | null {
 	switch (style.background) {
 		case "code":
 			return theme.code.background;
-		case "mark":
-			return theme.mark;
+		case "highlight":
+			return theme.highlight;
 		case "active":
-			return theme.markActive;
+			return theme.highlightActive;
 		default:
 			return null;
 	}
@@ -121,8 +121,8 @@ export interface CodeTheme {
 	color: number;
 	/** Each token colour name's colour. */
 	palette: Readonly<Partial<Record<string, number>>>;
-	mark: number;
-	markActive: number;
+	highlight: number;
+	highlightActive: number;
 }
 
 /** A code block's runs as the native view takes them: one native run per run, in the code face. */
@@ -139,9 +139,9 @@ export function nativeCodeRuns(
 		color: theme.palette[run.color] ?? theme.color,
 		backgroundColor:
 			run.background === "active"
-				? theme.markActive
-				: run.background === "mark"
-					? theme.mark
+				? theme.highlightActive
+				: run.background === "highlight"
+					? theme.highlight
 					: null,
 		rounded: false,
 		strikethrough: false,

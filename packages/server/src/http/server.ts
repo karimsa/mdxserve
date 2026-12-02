@@ -21,7 +21,7 @@ import { GET_ASSET_PATH } from "../assets/url.js";
 import { handleGetAsset, serveRootFile } from "./asset.js";
 import { notFound, sendClientAsset, sendFile } from "./files.js";
 import type { PermissionMode } from "../servers/bind-host.js";
-import type { DocumentMetadata } from "../docs/metadata.js";
+import type { DocumentMetadata } from "../document/schema.js";
 import type { ServerInfoService } from "../server-info/service.js";
 import type { AuthService, Caller } from "../auth/service.js";
 import { PAIRING_REQUIRED_MESSAGE } from "../api/trpc.js";

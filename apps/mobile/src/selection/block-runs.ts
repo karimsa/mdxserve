@@ -6,7 +6,7 @@ import {
 	type BlockDescription,
 	type NodePoint,
 } from "@mdxserve/client/comments/anchor";
-import { splitByMarks, type TextMark } from "@mdxserve/client/comments/marks";
+import { splitByHighlights, type Highlight } from "@mdxserve/client/comments/highlights";
 import type { InlineNode } from "@mdxserve/client/document/tree-types";
 import { isChip } from "@mdxserve/ui/document/text-runs";
 
@@ -29,13 +29,14 @@ export interface RunStyle {
 	face: "base" | "mono";
 	size: "base" | "code" | "footnote";
 	weight: "base" | "strong" | "code";
-	background: "none" | "code" | "mark" | "active";
+	background: "none" | "code" | "highlight" | "active";
 	/** Inline code short enough to be a chip: its background is rounded. */
 	rounded: boolean;
 }
 
 /** What tapping a run does: open a link, or a thread's highlight. */
-type RunPress = { kind: "link"; href: string } | { kind: "mark"; threadIds: readonly string[] };
+type RunPress =
+	{ kind: "link"; href: string } | { kind: "highlight"; threadIds: readonly string[] };
 
 interface Run {
 	text: string;
@@ -57,9 +58,9 @@ interface BlockStrings {
 	sources: readonly (object | null)[];
 }
 
-export interface RunMarks {
-	/** The marks on a text or inline code node. */
-	marksOf(source: object): readonly TextMark[] | undefined;
+export interface RunHighlights {
+	/** The highlights on a text or inline code node. */
+	highlightsOf(source: object): readonly Highlight[] | undefined;
 	activeThread: string | null;
 }
 
@@ -85,7 +86,7 @@ class Unsupported extends Error {}
 export function blockRuns(
 	content: readonly InlineNode[],
 	block: BlockStrings,
-	marks: RunMarks,
+	highlights: RunHighlights,
 ): BlockText | null {
 	const runs: Run[] = [];
 	const map: (NodePoint | null)[] = [];
@@ -123,11 +124,11 @@ export function blockRuns(
 		return index;
 	}
 
-	/** A text or inline code node, cut at its marks; text has each run of whitespace collapsed. */
+	/** A text or inline code node, cut at its highlights; text has each run of whitespace collapsed. */
 	function value(node: { value: string }, context: Context, code: boolean): void {
 		const index = claim(node);
 		const chip = code && isChip(node.value);
-		for (const piece of splitByMarks(node.value.length, marks.marksOf(node) ?? [])) {
+		for (const piece of splitByHighlights(node.value.length, highlights.highlightsOf(node) ?? [])) {
 			let text = "";
 			const points: NodePoint[] = [];
 			for (let offset = piece.start; offset < piece.end; offset++) {
@@ -139,11 +140,11 @@ export function blockRuns(
 				} else text += char;
 				points.push({ node: index, offset });
 			}
-			const marked = piece.threadIds.length > 0;
-			const background: RunStyle["background"] = marked
-				? piece.threadIds.includes(marks.activeThread ?? "")
+			const highlighted = piece.threadIds.length > 0;
+			const background: RunStyle["background"] = highlighted
+				? piece.threadIds.includes(highlights.activeThread ?? "")
 					? "active"
-					: "mark"
+					: "highlight"
 				: chip
 					? "code"
 					: "none";
@@ -161,8 +162,8 @@ export function blockRuns(
 			const press: RunPress | null =
 				context.link !== null
 					? { kind: "link", href: context.link }
-					: marked
-						? { kind: "mark", threadIds: piece.threadIds }
+					: highlighted
+						? { kind: "highlight", threadIds: piece.threadIds }
 						: null;
 			push(text, style, press, points);
 		}
@@ -224,8 +225,8 @@ function samePress(left: RunPress | null, right: RunPress | null): boolean {
 	if (!left || !right || left.kind !== right.kind) return false;
 	if (left.kind === "link" && right.kind === "link") return left.href === right.href;
 	return (
-		left.kind === "mark" &&
-		right.kind === "mark" &&
+		left.kind === "highlight" &&
+		right.kind === "highlight" &&
 		left.threadIds.length === right.threadIds.length &&
 		left.threadIds.every((id, index) => id === right.threadIds[index])
 	);

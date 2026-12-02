@@ -2,22 +2,22 @@ import type { DocCache } from "../docs/doc-cache.js";
 import { resolveDirPath } from "../roots/paths.js";
 import { rootInfoFor, type RootInfo } from "../roots/root-info.js";
 import { readListing, type FolderListing } from "./folder.js";
-import { readTree, type TreeNode } from "./tree.js";
+import { readNestedListing, type ListingNode } from "./nested-listing.js";
 
 export type FolderListingResult =
 	{ kind: "ok"; listing: FolderListing } | { kind: "not-found"; message: string };
 
-interface DocTreeRoot {
+interface ListingRoot {
 	name: string;
 	dir: string;
-	nodes: TreeNode[];
+	nodes: ListingNode[];
 }
 
-export type DocTreeResult =
-	{ kind: "ok"; roots: DocTreeRoot[]; dirAbs?: string } | { kind: "not-found"; message: string };
+export type NestedListingResult =
+	{ kind: "ok"; roots: ListingRoot[]; dirAbs?: string } | { kind: "not-found"; message: string };
 
 /**
- * Resolves and reads folder listings and doc trees for the mounted roots.
+ * Resolves and reads folder listings and nested listings for the mounted roots.
  */
 export class ListingService {
 	constructor(
@@ -56,18 +56,18 @@ export class ListingService {
 	}
 
 	/**
-	 * Returns the doc tree of every mounted root when `input.path` is
+	 * Returns the listing of every mounted root when `input.path` is
 	 * undefined, or — when given — of the single root that owns that
 	 * directory, with `dirAbs` set to the resolved directory.
 	 */
-	async docTree(input: { path?: string; maxDepth: number }): Promise<DocTreeResult> {
+	async nestedListing(input: { path?: string; maxDepth: number }): Promise<NestedListingResult> {
 		if (input.path === undefined) {
 			return {
 				kind: "ok",
 				roots: this.rootInfos.map((rootInfo) => ({
 					name: rootInfo.name,
 					dir: rootInfo.dir,
-					nodes: readTree(
+					nodes: readNestedListing(
 						rootInfo.dir,
 						input.maxDepth,
 						this.restrictedPaths ? rootInfo.dir : undefined,
@@ -93,7 +93,7 @@ export class ListingService {
 				{
 					name: rootInfo.name,
 					dir: rootInfo.dir,
-					nodes: readTree(
+					nodes: readNestedListing(
 						resolved.abs,
 						input.maxDepth,
 						this.restrictedPaths ? resolved.root : undefined,

@@ -42,7 +42,7 @@ import {
 import type { DocumentTree, TreeNode } from "@mdxserve/client/document/tree-types";
 import Card from "@mdxserve/ui/builtins/Card";
 import Screenshot from "@mdxserve/ui/builtins/Screenshot";
-import { CommentMarksContext } from "@mdxserve/ui/document/comment-marks";
+import { CommentHighlightsContext } from "@mdxserve/ui/document/comment-highlights";
 import { BlockStateStorageContext } from "@mdxserve/ui/block-state/useBlockState";
 import { DocContext } from "@mdxserve/ui/document/DocContext";
 import { SectionHeading } from "@mdxserve/ui/document/elements";
@@ -810,7 +810,7 @@ function DocumentReader({
 					<FootnoteContext value={footnotes ?? EMPTY_FOOTNOTES}>
 						<TabSelectionContext value={tabSelection}>
 							<TaskTogglesProvider value={toggles}>
-								<CommentMarksContext value={model.store}>
+								<CommentHighlightsContext value={model.store}>
 									<DocumentSelectionContext value={selection}>
 										<SelectableBlockContext value={selectableBlock}>
 											<CellMenuContext value={CellMenu}>
@@ -897,7 +897,7 @@ function DocumentReader({
 											</CellMenuContext>
 										</SelectableBlockContext>
 									</DocumentSelectionContext>
-								</CommentMarksContext>
+								</CommentHighlightsContext>
 							</TaskTogglesProvider>
 						</TabSelectionContext>
 					</FootnoteContext>

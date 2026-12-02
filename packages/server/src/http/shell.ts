@@ -4,7 +4,7 @@ import { escapeHtml } from "./html.js";
 import type { FolderListing } from "../listing/folder.js";
 import type { RootInfo } from "../roots/root-info.js";
 import type { PermissionMode } from "../servers/bind-host.js";
-import type { DocumentMetadata } from "../docs/metadata.js";
+import type { DocumentMetadata } from "../document/schema.js";
 import { missingBuildArtifact } from "../infra/pkg.js";
 
 export type Route =

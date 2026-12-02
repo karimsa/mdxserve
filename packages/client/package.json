@@ -7,7 +7,7 @@
 		"./comments/anchor": "./comments/anchor.ts",
 		"./comments/cells": "./comments/cells.ts",
 		"./comments/drafts": "./comments/drafts.ts",
-		"./comments/marks": "./comments/marks.ts",
+		"./comments/highlights": "./comments/highlights.ts",
 		"./comments/threads": "./comments/threads.ts",
 		"./comments/time": "./comments/time.ts",
 		"./comments/tree-blocks": "./comments/tree-blocks.ts",

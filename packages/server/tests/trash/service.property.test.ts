@@ -131,7 +131,7 @@ function isSubsequence(sub: string[], full: string[]): boolean {
 
 describe("moveDocsToTrash partition", () => {
 	it(
-		"deleted + failed is a permutation of the input, in-order within each bucket, duplicates counted twice",
+		"trashed + failed is a permutation of the input, in-order within each bucket, duplicates counted twice",
 		async () => {
 			await fc.assert(
 				fc.asyncProperty(entriesArb(2), async (entries) => {
@@ -150,10 +150,10 @@ describe("moveDocsToTrash partition", () => {
 						const result = await new TrashService([{ name: "docs", dir: root }], spy).moveToTrash(
 							paths,
 						);
-						const combined = [...result.deleted, ...result.failed.map((failure) => failure.path)];
+						const combined = [...result.trashed, ...result.failed.map((failure) => failure.path)];
 
 						expect([...combined].sort()).toEqual([...paths].sort());
-						expect(isSubsequence(result.deleted, paths)).toBe(true);
+						expect(isSubsequence(result.trashed, paths)).toBe(true);
 						expect(
 							isSubsequence(
 								result.failed.map((failure) => failure.path),

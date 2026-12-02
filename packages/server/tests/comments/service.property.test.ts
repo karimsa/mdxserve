@@ -54,7 +54,7 @@ const stepArb = fc.oneof(
 );
 
 describe("CommentsService properties", () => {
-	it("keeps the body, page metadata, and size limit through any mutation sequence", async () => {
+	it("keeps the body, document metadata, and size limit through any mutation sequence", async () => {
 		await fc.assert(
 			fc.asyncProperty(startArb, fc.array(stepArb, { maxLength: 8 }), async (start, steps) => {
 				const abs = path.join(root, `doc-${counter++}.md`);

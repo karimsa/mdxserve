@@ -12,7 +12,7 @@ import type { Json } from "./literal.js";
 /** Bumped when a node type or field changes meaning. */
 export const DOCUMENT_SCHEMA_VERSION = 1;
 
-interface DocMetadata {
+export interface DocumentMetadata {
 	title?: string;
 	description?: string;
 	canonical?: string;
@@ -133,7 +133,7 @@ export type BlockNode =
 export interface DocumentTree {
 	/** Bumped when a node type or field changes meaning. Starts at 1. */
 	schemaVersion: typeof DOCUMENT_SCHEMA_VERSION;
-	metadata: DocMetadata;
+	metadata: DocumentMetadata;
 	toc: TocEntry[];
 	children: BlockNode[];
 }

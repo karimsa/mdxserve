@@ -6,10 +6,10 @@ import { queryClient, trpc } from "./api";
 import { liveUpdates } from "./live-update";
 // Type-only: see the comment in apps/web/src/api.ts — no server code enters the client bundle.
 import type { AppRouter } from "@karimsa/mdxserve/src/api/router";
-import type { DocumentMetadata } from "@karimsa/mdxserve/src/docs/metadata";
+import type { DocumentMetadata } from "@karimsa/mdxserve/src/document/schema";
 
 type RouterOutputs = inferRouterOutputs<AppRouter>;
-type DocTreeOutput = RouterOutputs["getDocTree"];
+type NestedListingOutput = RouterOutputs["getDocTree"];
 type FolderListingOutput = RouterOutputs["getFolderListing"];
 
 export type ListingEntry = FolderListingOutput["entries"][number];
@@ -36,13 +36,13 @@ export type Route =
 	| { kind: "notfound"; path: string; rootName?: string; rootDir?: string };
 
 // Derived from the router's own output schema (src/listing/controller.ts's
-// treeNodeSchema is itself typed against src/listing/tree.ts's TreeNode), so this
+// listingNodeSchema is itself typed against src/listing/nested-listing.ts's ListingNode), so this
 // can't drift from the server the way a hand-copied interface could.
-export type TreeNode = DocTreeOutput["roots"][number]["nodes"][number];
+export type ListingNode = NestedListingOutput["roots"][number]["nodes"][number];
 
-/** A mounted root together with its doc tree. */
-export interface RootTree extends RootInfo {
-	tree: TreeNode[];
+/** A mounted root together with its listing. */
+export interface RootListing extends RootInfo {
+	nodes: ListingNode[];
 }
 
 import { decodeRoutePath } from "./route-path";
@@ -51,7 +51,7 @@ import { documentQueryOptions, invalidateDocument } from "./document/query";
 /**
  * What the server-rendered shell already knows about the roots, seeded by
  * entry.tsx before React mounts so multi-root navigation (home crumb, `..`
- * row) doesn't flash in or out while the tree query is still loading.
+ * row) doesn't flash in or out while the listing query is still loading.
  */
 export const shellInfo: {
 	rootCount: number | null;
@@ -75,35 +75,35 @@ export const shellInfo: {
 	sessionSecondsLeft: null,
 };
 
-function mapRoots(data: DocTreeOutput): RootTree[] {
-	return data.roots.map((root) => ({ name: root.name, dir: root.dir, tree: root.nodes }));
+function mapRoots(data: NestedListingOutput): RootListing[] {
+	return data.roots.map((root) => ({ name: root.name, dir: root.dir, nodes: root.nodes }));
 }
 
-/** Fetch the doc tree once and cache it; subsequent calls reuse the react-query cache. */
-async function loadTree(): Promise<{ roots: RootTree[] | null }> {
+/** Fetch the listing once and cache it; subsequent calls reuse the react-query cache. */
+async function loadListing(): Promise<{ roots: RootListing[] | null }> {
 	try {
 		const data = await queryClient.ensureQueryData(
 			trpc.getDocTree.queryOptions({}, { staleTime: Infinity }),
 		);
 		return { roots: mapRoots(data) };
 	} catch {
-		// Leave the previous (possibly absent) tree in place; callers can retry.
+		// Leave the previous (possibly absent) listing in place; callers can retry.
 		const cached = queryClient.getQueryData(trpc.getDocTree.queryKey({}));
 		return { roots: cached ? mapRoots(cached) : null };
 	}
 }
 
-/** React hook for the shared doc tree; triggers the initial fetch on first use. */
-export function useTree(): { roots: RootTree[] | null } {
+/** React hook for the shared listing; triggers the initial fetch on first use. */
+export function useListing(): { roots: RootListing[] | null } {
 	const { data } = useQuery(trpc.getDocTree.queryOptions({}, { staleTime: Infinity }));
 	// Referentially stable across renders (consumers use this in deps arrays)
 	// as long as the underlying query data hasn't changed.
 	return useMemo(() => ({ roots: data ? mapRoots(data) : null }), [data]);
 }
 
-/** Look up a doc's mtime in the cached tree (undefined if not loaded/found). */
+/** Look up a doc's mtime in the cached listing (undefined if not loaded/found). */
 export function docMtime(path: string): number | undefined {
-	function find(nodes: TreeNode[]): number | undefined {
+	function find(nodes: ListingNode[]): number | undefined {
 		for (const node of nodes) {
 			if (!node.isDir && node.path === path) return node.mtime;
 			if (node.children) {
@@ -124,7 +124,7 @@ export function docMtime(path: string): number | undefined {
 
 /**
  * The mounted root containing `path` (longest `dir` prefix match), or
- * undefined before the tree loads or when `path` lies outside every root.
+ * undefined before the listing loads or when `path` lies outside every root.
  */
 export function rootFor(path: string): RootInfo | undefined {
 	const data = queryClient.getQueryData(trpc.getDocTree.queryKey({}));
@@ -247,7 +247,7 @@ export function useRouter(initialRoute: Route) {
 		if (path === "/") {
 			// Mirrors the server's own "/" handling: a single root redirects
 			// straight to its listing; otherwise show the roots home page.
-			const { roots } = await loadTree();
+			const { roots } = await loadListing();
 			if (roots && roots.length === 1) return loadRoute(`${roots[0].dir}/`);
 			return {
 				kind: "home",
@@ -405,11 +405,11 @@ export function useRouter(initialRoute: Route) {
 
 	// A mounted root can be added or removed at runtime (api.ts turns the
 	// socket's `roots-changed` signal into a window CustomEvent once it has
-	// refetched the tree and diffed its roots). If the *current* route lives under a root that just
+	// refetched the listing and diffed its roots). If the *current* route lives under a root that just
 	// got removed, its doc module/listing no longer describe anything real —
 	// navigate home rather than leaving a dead page on screen. Adding a root
 	// or removing an unrelated one needs no action here: HomeView re-renders
-	// itself from the live tree query.
+	// itself from the live listing query.
 	useEffect(() => {
 		function onRootsChanged(event: Event) {
 			const detail = (
@@ -428,7 +428,7 @@ export function useRouter(initialRoute: Route) {
 
 			// Route off the event's own `roots` list rather than calling
 			// navigate("/"): that re-derives the destination from the getDocTree
-			// query cache via loadTree(), which api.ts invalidated moments ago but
+			// query cache via loadListing(), which api.ts invalidated moments ago but
 			// may not have finished refetching yet — a stale read there would still
 			// contain the root that was just removed and redirect straight into
 			// its now-404 listing. `detail.roots` is the server's ground truth for

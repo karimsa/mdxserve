@@ -20,7 +20,7 @@ vi.mock("../src/api", () => ({
 	},
 }));
 
-vi.mock("../src/router", () => ({ useTree: () => ({ roots: null }) }));
+vi.mock("../src/router", () => ({ useListing: () => ({ roots: null }) }));
 
 let host: HTMLDivElement;
 let root: Root;

@@ -1,10 +1,10 @@
 import path from "node:path";
 import { DocCache } from "../docs/doc-cache.js";
-import type { DocTreeRoot } from "../listing/controller.js";
+import type { ListingRoot } from "../listing/controller.js";
 import { ListingService } from "../listing/service.js";
 import { expandHome } from "../roots/paths.js";
 import { mountedRoots, type LiveServer } from "../servers/mounted-roots.js";
-import { formatDocTree, NO_ROOTS_MESSAGE, NO_SERVER_MESSAGE } from "./format.js";
+import { formatListing, NO_ROOTS_MESSAGE, NO_SERVER_MESSAGE } from "./format.js";
 import { fail, ok, type CommandOutcome } from "./outcome.js";
 
 const MIN_DEPTH = 1;
@@ -27,14 +27,14 @@ export async function runDocs(
 
 	const dirAbs = dir === undefined ? undefined : path.resolve(deps.cwd, expandHome(dir, deps.home));
 
-	let roots: DocTreeRoot[];
+	let roots: ListingRoot[];
 	const outcome = await deps.server.remote.listDocs(dirAbs, maxDepth);
 	if (outcome.kind === "error") return fail(outcome.message);
 	if (outcome.kind === "ok") {
 		roots = outcome.value;
 	} else {
 		// unavailable: walk the snapshot roots locally.
-		const result = await new ListingService(mounted.roots, new DocCache()).docTree({
+		const result = await new ListingService(mounted.roots, new DocCache()).nestedListing({
 			path: dirAbs,
 			maxDepth,
 		});
@@ -43,5 +43,5 @@ export async function runDocs(
 	}
 
 	if (options.json) return ok([JSON.stringify({ roots }, null, 2)]);
-	return ok([formatDocTree(roots, dirAbs ?? null)]);
+	return ok([formatListing(roots, dirAbs ?? null)]);
 }

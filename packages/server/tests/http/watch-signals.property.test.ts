@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { describeDocChange } from "../../src/http/doc-change.js";
 import { isWatchIgnored } from "../../src/http/watch-signals.js";
-import { isIgnoredDir } from "../../src/listing/tree.js";
+import { isIgnoredDir } from "../../src/listing/nested-listing.js";
 
 const plainSegment = fc
 	.stringMatching(/^[a-z][a-z0-9-]{0,7}$/)

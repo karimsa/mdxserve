@@ -18,7 +18,7 @@ import {
 	View,
 } from "react-native";
 import { useResolveClassNames } from "uniwind";
-import { splitByMarks, type TextMark } from "@mdxserve/client/comments/marks";
+import { splitByHighlights, type Highlight } from "@mdxserve/client/comments/highlights";
 import { cutCodeRuns, type CodeRun } from "@mdxserve/client/document/code-runs";
 import type { ErrorNode } from "@mdxserve/client/document/tree-types";
 import { CellAlignContext } from "../data-table/cell-align";
@@ -26,7 +26,7 @@ import { ALIGN, TABULAR } from "../data-table/layout";
 import Kbd from "../builtins/Kbd";
 import { Heading, headingClasses, Link } from "../primitives/Text";
 import { SPRINGS } from "../tokens/springs";
-import { CommentMarksContext, type CommentMarks } from "./comment-marks";
+import { CommentHighlightsContext, type CommentHighlights } from "./comment-highlights";
 import { useDocumentEnvironment, type ImageView } from "./environment";
 import {
 	CODE_BACKGROUND,
@@ -34,8 +34,8 @@ import {
 	CODE_TEXT,
 	FOOTNOTE,
 	isChip,
-	MARK,
-	MARK_ACTIVE,
+	HIGHLIGHT,
+	HIGHLIGHT_ACTIVE,
 	PROSE,
 	SelectableBlockContext,
 	STRONG,
@@ -285,30 +285,30 @@ export function Delete({ children }: Children) {
 /** Inside a link a highlight does not take the press: the link keeps it. */
 const InsideLinkContext = createContext(false);
 
-const NO_MARKS: CommentMarks["subscribe"] = () => () => {};
+const NO_HIGHLIGHTS: CommentHighlights["subscribe"] = () => () => {};
 
 /**
- * The comment marks on one tree node and the active thread, redrawn only when they change for
- * this node. `press` is null inside a link, or with no comment marks around the document.
+ * The comment highlights on one tree node and the active thread, redrawn only when they change for
+ * this node. `press` is null inside a link, or with no comment highlights around the document.
  */
-function useMarks(source: object | undefined): {
-	marks: readonly TextMark[] | undefined;
+function useHighlights(source: object | undefined): {
+	highlights: readonly Highlight[] | undefined;
 	active: string | null;
 	press: ((threadIds: readonly string[]) => void) | null;
 } {
-	const context = useContext(CommentMarksContext);
+	const context = useContext(CommentHighlightsContext);
 	const insideLink = useContext(InsideLinkContext);
-	const subscribe = context?.subscribe ?? NO_MARKS;
-	const marks = useSyncExternalStore(subscribe, () =>
-		context && source ? context.marksOf(source) : undefined,
+	const subscribe = context?.subscribe ?? NO_HIGHLIGHTS;
+	const highlights = useSyncExternalStore(subscribe, () =>
+		context && source ? context.highlightsOf(source) : undefined,
 	);
 	const active = useSyncExternalStore(subscribe, () =>
-		context && marks ? context.activeThread() : null,
+		context && highlights ? context.activeThread() : null,
 	);
 	return {
-		marks,
+		highlights,
 		active,
-		press: context && !insideLink ? (threadIds) => context.pressMark(threadIds) : null,
+		press: context && !insideLink ? (threadIds) => context.pressHighlight(threadIds) : null,
 	};
 }
 
@@ -318,14 +318,14 @@ export function renderText(node: { value: string }): ReactNode {
 }
 
 /**
- * A node's text with its comment highlights: each marked stretch a nested `Text` with the mark's
- * background, which taps open its thread. With no marks it is the same string `textOf` gives.
- * The marks' offsets are in `value`; each piece is collapsed on its own, which gives the same
- * text because a mark never starts or ends inside a run of whitespace. `code` keeps the value's
+ * A node's text with its comment highlights: each highlighted stretch a nested `Text` with the highlight's
+ * background, which taps open its thread. With no highlights it is the same string `textOf` gives.
+ * The highlights' offsets are in `value`; each piece is collapsed on its own, which gives the same
+ * text because a highlight never starts or ends inside a run of whitespace. `code` keeps the value's
  * own whitespace, for inline code and code blocks.
  *
- * `runs` are a highlighted code block's (their texts joined are `value`): each is cut at the mark
- * edges, and a piece with a class from `runClass` or a mark is a nested `Text`; the rest are
+ * `runs` are a highlighted code block's (their texts joined are `value`): each is cut at the highlight
+ * edges, and a piece with a class from `runClass` or a highlight is a nested `Text`; the rest are
  * bare strings in the block's own `Text`.
  */
 export function MarkedText({
@@ -341,24 +341,24 @@ export function MarkedText({
 	runs?: readonly CodeRun[];
 	runClass?: (run: CodeRun) => string | null;
 }) {
-	const { marks, active, press } = useMarks(source);
+	const { highlights, active, press } = useHighlights(source);
 	if (runs && runClass) {
 		return (
 			<>
-				{cutCodeRuns(runs, marks ?? []).map((piece) => {
-					const markClass =
+				{cutCodeRuns(runs, highlights ?? []).map((piece) => {
+					const highlightClass =
 						piece.threadIds.length === 0
 							? null
 							: piece.threadIds.includes(active ?? "")
-								? MARK_ACTIVE
-								: MARK;
-					const className = [runClass(piece.run), markClass].filter(Boolean).join(" ");
+								? HIGHLIGHT_ACTIVE
+								: HIGHLIGHT;
+					const className = [runClass(piece.run), highlightClass].filter(Boolean).join(" ");
 					if (className === "") return piece.text;
 					return (
 						<Text
 							key={piece.start}
 							className={className}
-							onPress={markClass && press ? () => press(piece.threadIds) : undefined}
+							onPress={highlightClass && press ? () => press(piece.threadIds) : undefined}
 						>
 							{piece.text}
 						</Text>
@@ -368,16 +368,16 @@ export function MarkedText({
 		);
 	}
 	const shown = (text: string) => (code ? text : textOf(text));
-	if (!marks || marks.length === 0) return shown(value);
+	if (!highlights || highlights.length === 0) return shown(value);
 	return (
 		<>
-			{splitByMarks(value.length, marks).map((piece) => {
+			{splitByHighlights(value.length, highlights).map((piece) => {
 				const text = shown(value.slice(piece.start, piece.end));
 				if (piece.threadIds.length === 0) return text;
 				return (
 					<Text
 						key={piece.start}
-						className={piece.threadIds.includes(active ?? "") ? MARK_ACTIVE : MARK}
+						className={piece.threadIds.includes(active ?? "") ? HIGHLIGHT_ACTIVE : HIGHLIGHT}
 						onPress={press ? () => press(piece.threadIds) : undefined}
 					>
 						{text}
@@ -474,7 +474,7 @@ export function InlineCode({ value, source }: { value: string; source?: object }
 		typeof around.lineHeight === "number" ? around.lineHeight * fontScale : undefined,
 		PixelRatio.get(),
 	);
-	const { marks, active, press } = useMarks(source);
+	const { highlights, active, press } = useHighlights(source);
 	if (!isChip(value)) {
 		return (
 			<Text className={`${CODE_TEXT} ${CODE_SIZE}`}>
@@ -482,22 +482,22 @@ export function InlineCode({ value, source }: { value: string; source?: object }
 			</Text>
 		);
 	}
-	// A mark over the whole chip colours the chip, which a nested run's background cannot round.
-	// Another thread's mark on part of the chip still draws its own run on top, with its press.
-	const all = marks ?? [];
-	const covers = (mark: TextMark) => mark.start <= 0 && mark.end >= value.length;
-	const threadIds = all.filter(covers).map((mark) => mark.threadId);
-	const markClass =
-		threadIds.length === 0 ? null : threadIds.includes(active ?? "") ? MARK_ACTIVE : MARK;
-	const runs = source !== undefined && (markClass === null || !all.every(covers));
+	// A highlight over the whole chip colours the chip, which a nested run's background cannot round.
+	// Another thread's highlight on part of the chip still draws its own run on top, with its press.
+	const all = highlights ?? [];
+	const covers = (highlight: Highlight) => highlight.start <= 0 && highlight.end >= value.length;
+	const threadIds = all.filter(covers).map((highlight) => highlight.threadId);
+	const highlightClass =
+		threadIds.length === 0 ? null : threadIds.includes(active ?? "") ? HIGHLIGHT_ACTIVE : HIGHLIGHT;
+	const runs = source !== undefined && (highlightClass === null || !all.every(covers));
 	return (
 		<View
 			style={{ transform: [{ translateY: shift }] }}
-			className={`rounded-xs px-1 ${markClass ?? CODE_BACKGROUND}`}
+			className={`rounded-xs px-1 ${highlightClass ?? CODE_BACKGROUND}`}
 		>
 			<Text
 				className={`${CODE_TEXT} ${CODE_SIZE}`}
-				onPress={markClass && !runs && press ? () => press(threadIds) : undefined}
+				onPress={highlightClass && !runs && press ? () => press(threadIds) : undefined}
 			>
 				{runs ? <MarkedText source={source} value={value} code={true} /> : value}
 			</Text>

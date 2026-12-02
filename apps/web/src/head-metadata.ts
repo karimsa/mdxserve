@@ -1,4 +1,4 @@
-import type { DocumentMetadata } from "@karimsa/mdxserve/src/docs/metadata";
+import type { DocumentMetadata } from "@karimsa/mdxserve/src/document/schema";
 
 const marker = "data-mdxserve-metadata";
 

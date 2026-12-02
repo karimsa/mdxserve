@@ -131,7 +131,7 @@ function valueIndex(index: ResolveIndex, tables: readonly ResolveTable[]): Resol
  * Where a thread is in the document. With `index.tables`, a cell anchor is found by its row and
  * column (`resolveCell`): on its cell, on its table when the cell is gone, else on its section
  * (its text is never looked for among paragraphs), and a text anchor that lands in a table cell
- * marks that whole cell. Without them, `resolveAnchor`.
+ * highlights that whole cell. Without them, `resolveAnchor`.
  */
 export function resolveThread(anchor: AnchorFields, index: ResolveIndex): Resolution {
 	const tables = index.tables;

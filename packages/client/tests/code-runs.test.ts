@@ -45,7 +45,7 @@ describe("codeRuns", () => {
 });
 
 describe("cutCodeRuns", () => {
-	it("cuts runs at mark edges and keeps each piece's run", () => {
+	it("cuts runs at highlight edges and keeps each piece's run", () => {
 		const runs = codeRuns({ value: 'let s = "x"', tokens: [[3, KEYWORD, 5, PLAIN, 3, STRING]] });
 		if (!runs) throw new Error("expected runs");
 		const pieces = cutCodeRuns(runs, [{ start: 1, end: 9, threadId: "one" }]);

@@ -14,7 +14,10 @@ import type {
 import { createMemoryBlockStorage } from "@mdxserve/ui/block-state/storage";
 import { BlockStateStorageContext } from "@mdxserve/ui/block-state/useBlockState";
 import { CellMenuContext } from "@mdxserve/ui/data-table/cell-menu";
-import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
+import {
+	CommentHighlightsContext,
+	type CommentHighlights,
+} from "@mdxserve/ui/document/comment-highlights";
 import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { ClipboardContext } from "@mdxserve/ui/primitives/clipboard";
@@ -127,17 +130,17 @@ async function choose(menu: Host, title: string) {
 
 /** A store with thread "thread" on one cell (`row` null: its header), active or not. */
 function threadOn(table: string, row: number | null, column: number, active = false) {
-	const pressMark = jest.fn();
+	const pressHighlight = jest.fn();
 	const ids = ["thread"];
-	const store: CommentMarks = {
+	const store: CommentHighlights = {
 		subscribe: () => () => {},
-		marksOf: () => undefined,
+		highlightsOf: () => undefined,
 		cellThreads: (onTable, onRow, onColumn) =>
 			onTable === table && onRow === row && onColumn === column ? ids : undefined,
 		activeThread: () => (active ? "thread" : null),
-		pressMark,
+		pressHighlight,
 	};
-	return { store, pressMark };
+	return { store, pressHighlight };
 }
 
 /** The flattened style of the box of the table's cell at a shown row and column. */
@@ -154,12 +157,12 @@ async function draw(
 	{
 		menu = CellMenu,
 		startThread = jest.fn<(anchor: AnchorFields) => void>(),
-		marks = null,
+		highlights = null,
 		cellAnchors = true,
 	}: {
 		menu?: typeof CellMenu | null;
 		startThread?: ((anchor: AnchorFields) => void) | null;
-		marks?: CommentMarks | null;
+		highlights?: CommentHighlights | null;
 		/** Whether the server stores cell anchors; false is a server from before them. */
 		cellAnchors?: boolean;
 	} = {},
@@ -170,7 +173,7 @@ async function draw(
 		<ClipboardContext value={copyText}>
 			<BlockStateStorageContext value={createMemoryBlockStorage()}>
 				<DocumentEnvironmentProvider value={{ ...appDocumentEnvironment, openLink }}>
-					<CommentMarksContext value={marks}>
+					<CommentHighlightsContext value={highlights}>
 						<DocumentSelectionContext
 							value={{ blocks: collectTreeBlocks(tree), startThread, cellAnchors }}
 						>
@@ -178,7 +181,7 @@ async function draw(
 								<NodeList nodes={tree.children as TreeNode[]} />
 							</CellMenuContext>
 						</DocumentSelectionContext>
-					</CommentMarksContext>
+					</CommentHighlightsContext>
 				</DocumentEnvironmentProvider>
 			</BlockStateStorageContext>
 		</ClipboardContext>,
@@ -228,17 +231,17 @@ describe.each(["light", "dark"] as const)("a table cell's menu (%s)", (theme) =>
 
 	it("draws a cell with a thread in the highlight's colour, the active one's in its own", async () => {
 		Uniwind.setTheme(theme);
-		await draw(documentOf(TABLE), { marks: threadOn("menu", 1, 0).store });
-		expect(boxStyle("menu", 1, 0).backgroundColor).toBe(variables["--comment-mark"]);
+		await draw(documentOf(TABLE), { highlights: threadOn("menu", 1, 0).store });
+		expect(boxStyle("menu", 1, 0).backgroundColor).toBe(variables["--comment-highlight"]);
 		expect(boxStyle("menu", 0, 0).backgroundColor).toBeUndefined();
-		await draw(documentOf(TABLE, BUILTIN), { marks: threadOn("prices", 0, 1, true).store });
-		expect(boxStyle("prices", 0, 1).backgroundColor).toBe(variables["--comment-mark-active"]);
+		await draw(documentOf(TABLE, BUILTIN), { highlights: threadOn("prices", 0, 1, true).store });
+		expect(boxStyle("prices", 0, 1).backgroundColor).toBe(variables["--comment-highlight-active"]);
 		const header = screen.getByTestId("data-table-menu-header-2", { includeHiddenElements: true });
 		expect(StyleSheet.flatten(header.props.style).backgroundColor).toBeUndefined();
-		await draw(documentOf(TABLE), { marks: threadOn("menu", null, 2).store });
+		await draw(documentOf(TABLE), { highlights: threadOn("menu", null, 2).store });
 		const tinted = screen.getByTestId("data-table-menu-header-2", { includeHiddenElements: true });
 		expect(StyleSheet.flatten(tinted.props.style).backgroundColor).toBe(
-			variables["--comment-mark"],
+			variables["--comment-highlight"],
 		);
 	});
 });
@@ -395,15 +398,15 @@ describe("a table cell menu's actions", () => {
 	});
 
 	it("shows a cell's thread from its menu, and a tap on the cell opens it", async () => {
-		const { store, pressMark } = threadOn("menu", 1, 0);
-		await draw(documentOf(TABLE), { marks: store });
+		const { store, pressHighlight } = threadOn("menu", 1, 0);
+		await draw(documentOf(TABLE), { highlights: store });
 		expect(titles(menuOf("Beta words"))).toContain("Show comment: ");
 		expect(titles(menuOf("Alpha at the site"))).not.toContain("Show comment: ");
 		await choose(menuOf("Beta words"), "Show comment");
-		expect(pressMark).toHaveBeenLastCalledWith(["thread"]);
-		pressMark.mockClear();
+		expect(pressHighlight).toHaveBeenLastCalledWith(["thread"]);
+		pressHighlight.mockClear();
 		await fireEvent.press(screen.getByText("Beta words", { includeHiddenElements: true }));
-		expect(pressMark).toHaveBeenCalledWith(["thread"]);
+		expect(pressHighlight).toHaveBeenCalledWith(["thread"]);
 	});
 
 	it("keeps Show comment and the tap on a cell whose value was cleared", async () => {
@@ -411,20 +414,20 @@ describe("a table cell menu's actions", () => {
 			...BUILTIN,
 			props: { ...(BUILTIN as { props: object }).props, data: [{ item: "Tea", price: null }] },
 		} as BlockNode;
-		const { store, pressMark } = threadOn("prices", 0, 1);
-		await draw(documentOf(cleared), { marks: store });
+		const { store, pressHighlight } = threadOn("prices", 0, 1);
+		await draw(documentOf(cleared), { highlights: store });
 		const menu = menus().find((candidate) =>
 			(candidate.props.items as MenuItemSpec[]).some((item) => item.title === "Show comment"),
 		);
 		expect(menu && titles(menu)).toEqual(["Show comment: "]);
 		await choose(menu!, "Show comment");
-		expect(pressMark).toHaveBeenLastCalledWith(["thread"]);
+		expect(pressHighlight).toHaveBeenLastCalledWith(["thread"]);
 		expect(boxStyle("prices", 0, 1).backgroundColor).toBeDefined();
 	});
 
 	it("keeps the highlight on the same data cell when the table is sorted", async () => {
 		const { store } = threadOn("menu", 0, 0);
-		await draw(documentOf(TABLE), { marks: store });
+		await draw(documentOf(TABLE), { highlights: store });
 		expect(boxStyle("menu", 0, 0).backgroundColor).toBeDefined();
 		// Descending by name: Gamma, Beta words, then Alpha, the cell with the thread.
 		await choose(menuOf("Name"), "Sort descending");

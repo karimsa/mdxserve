@@ -26,7 +26,7 @@ const block = fc
 		return { value, tokens };
 	});
 
-const marks = fc.array(
+const highlights = fc.array(
 	fc.record({
 		start: fc.integer({ min: -2, max: 30 }),
 		end: fc.integer({ min: -2, max: 30 }),
@@ -63,18 +63,20 @@ describe("codeRuns guarantees", () => {
 		);
 	});
 
-	it("cuts at mark edges without losing or reordering text", () => {
+	it("cuts at highlight edges without losing or reordering text", () => {
 		fc.assert(
-			fc.property(block, marks, (node, markList) => {
+			fc.property(block, highlights, (node, highlightList) => {
 				const runs = codeRuns(node) ?? [];
-				const pieces = cutCodeRuns(runs, markList);
+				const pieces = cutCodeRuns(runs, highlightList);
 				expect(pieces.map(({ text }) => text).join("")).toBe(node.value);
 				for (const piece of pieces) {
 					expect(node.value.slice(piece.start, piece.end)).toBe(piece.text);
-					for (const mark of markList) {
+					for (const highlight of highlightList) {
 						const covers =
-							mark.start <= piece.start && mark.end >= piece.end && mark.end > mark.start;
-						expect(piece.threadIds.includes(mark.threadId) || !covers).toBe(true);
+							highlight.start <= piece.start &&
+							highlight.end >= piece.end &&
+							highlight.end > highlight.start;
+						expect(piece.threadIds.includes(highlight.threadId) || !covers).toBe(true);
 					}
 				}
 			}),

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { procedure } from "../api/trpc.js";
-import type { TreeNode } from "./tree.js";
+import type { ListingNode } from "./nested-listing.js";
 import { ListingService } from "./service.js";
 
 const listingEntrySchema = z.object({
@@ -35,9 +35,9 @@ const getDocTreeInput = z.object({
 });
 
 // Recursive schema via zod 4 getter syntax: `children` refers back to
-// `treeNodeSchema` itself, so the reference must be lazy.
+// `listingNodeSchema` itself, so the reference must be lazy.
 /** @internal Exported for its tests. */
-export const treeNodeSchema: z.ZodType<TreeNode> = z.object({
+export const listingNodeSchema: z.ZodType<ListingNode> = z.object({
 	name: z.string(),
 	/** Absolute filesystem path; directories end in "/". */
 	path: z.string(),
@@ -46,18 +46,18 @@ export const treeNodeSchema: z.ZodType<TreeNode> = z.object({
 	/** Last modified time, epoch milliseconds. */
 	mtime: z.number().optional(),
 	get children() {
-		return z.array(treeNodeSchema).optional();
+		return z.array(listingNodeSchema).optional();
 	},
 });
 
-const docTreeRootSchema = z.object({
+const listingRootSchema = z.object({
 	name: z.string(),
 	dir: z.string(),
-	nodes: z.array(treeNodeSchema),
+	nodes: z.array(listingNodeSchema),
 });
 
-const docTreeSchema = z.object({
-	roots: z.array(docTreeRootSchema),
+const nestedListingSchema = z.object({
+	roots: z.array(listingRootSchema),
 });
 
 const getFolderListing = procedure(
@@ -79,17 +79,20 @@ const getFolderListing = procedure(
 	});
 
 const getDocTree = procedure(
-	"Returns the full doc tree of every served root, or of one directory, up to maxDepth levels. Used by the sidebar, ⌘K search, prev/next navigation, and `mdxserve docs`.",
+	"Returns the full listing of every served root, or of one directory, up to maxDepth levels. Used by the sidebar, ⌘K search, prev/next navigation, and `mdxserve docs`.",
 )
 	.input(getDocTreeInput)
-	.output(docTreeSchema)
+	.output(nestedListingSchema)
 	.query(async ({ ctx, input }) => {
 		const listingService = new ListingService(
 			ctx.rootInfos,
 			ctx.docCache,
 			ctx.permissions === "restricted",
 		);
-		const result = await listingService.docTree({ path: input.path, maxDepth: input.maxDepth });
+		const result = await listingService.nestedListing({
+			path: input.path,
+			maxDepth: input.maxDepth,
+		});
 		if (result.kind === "not-found") {
 			throw new TRPCError({ code: "NOT_FOUND", message: result.message });
 		}
@@ -98,4 +101,4 @@ const getDocTree = procedure(
 
 export const listingController = { getFolderListing, getDocTree };
 
-export type DocTreeRoot = z.infer<typeof docTreeRootSchema>;
+export type ListingRoot = z.infer<typeof listingRootSchema>;

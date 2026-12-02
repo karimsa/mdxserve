@@ -1,5 +1,5 @@
-import type { TreeNode } from "../listing/tree.js";
-import type { DocTreeRoot } from "../listing/controller.js";
+import type { ListingNode } from "../listing/nested-listing.js";
+import type { ListingRoot } from "../listing/controller.js";
 import type { SearchResult } from "../search/service.js";
 import type { ValidationResult, Diagnostic } from "../validation/validate.js";
 
@@ -48,21 +48,21 @@ export function formatSearchResults(query: string, results: SearchResult[]): str
 		: results.map((result) => `${result.path} — ${result.title}\n    ${result.excerpt}`).join("\n");
 }
 
-export function formatDocTree(roots: DocTreeRoot[], dirAbs: string | null): string {
+export function formatListing(roots: ListingRoot[], dirAbs: string | null): string {
 	return roots
 		.map((rootEntry) => {
 			const body =
-				rootEntry.nodes.length === 0 ? "  (no docs)" : indentTree(rootEntry.nodes, 1).join("\n");
+				rootEntry.nodes.length === 0 ? "  (no docs)" : indentNodes(rootEntry.nodes, 1).join("\n");
 			return `${rootEntry.name} (${dirAbs ?? rootEntry.dir})\n${body}`;
 		})
 		.join("\n\n");
 }
 
-function indentTree(nodes: TreeNode[], depth = 0): string[] {
+function indentNodes(nodes: ListingNode[], depth = 0): string[] {
 	const lines: string[] = [];
 	for (const node of nodes) {
 		lines.push(`${"  ".repeat(depth)}${node.isDir ? `${node.name}/` : node.name}`);
-		if (node.children) lines.push(...indentTree(node.children, depth + 1));
+		if (node.children) lines.push(...indentNodes(node.children, depth + 1));
 	}
 	return lines;
 }

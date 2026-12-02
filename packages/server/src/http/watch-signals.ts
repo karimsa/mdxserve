@@ -4,7 +4,7 @@ import { isServable } from "../roots/servable.js";
 import type { RootInfo } from "../roots/root-info.js";
 import type { LiveUpdates } from "../live-update/server.js";
 import { describeDocChange } from "./doc-change.js";
-import { isIgnoredDir } from "../listing/tree.js";
+import { isIgnoredDir } from "../listing/nested-listing.js";
 
 /** The events of the chokidar watcher `startServer` creates that turn into signals. */
 export interface FileWatcher {
@@ -17,7 +17,7 @@ export interface FileWatcher {
 /**
  * Whether the watcher skips `changedPath`: anything below a hidden or
  * `node_modules` segment (which the listings, the doc routes and the doc-change
- * signal all refuse, `isServable`), or below a directory the tree also leaves
+ * signal all refuse, `isServable`), or below a directory the listing also leaves
  * out (build output, virtualenvs; `isIgnoredDir`). A save's temp file is a
  * dotfile, so it is skipped too. Only the part below a root counts, so a root
  * that itself sits under a `build/` or hidden folder is still watched. The

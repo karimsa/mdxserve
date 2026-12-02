@@ -65,8 +65,8 @@
 	--color-status-note-fg: var(--status-note-fg);
 
 	/* comment highlights */
-	--color-comment-mark: var(--comment-mark);
-	--color-comment-mark-active: var(--comment-mark-active);
+	--color-comment-highlight: var(--comment-highlight);
+	--color-comment-highlight-active: var(--comment-highlight-active);
 
 	/* code surfaces */
 	--color-code-bg: var(--code-bg);

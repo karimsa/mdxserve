@@ -52,7 +52,7 @@ const targetsArb = fc
 
 async function withTargets(
 	targets: Target[],
-	body: (root: string, paths: string[], deletable: Set<string>) => Promise<void>,
+	body: (root: string, paths: string[], trashable: Set<string>) => Promise<void>,
 ): Promise<void> {
 	const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-trash-prop-")));
 	const outside = await fs.realpath(
@@ -60,7 +60,7 @@ async function withTargets(
 	);
 	try {
 		const paths: string[] = [];
-		const deletable = new Set<string>();
+		const trashable = new Set<string>();
 		for (const target of targets) {
 			if (target.kind === "outside") {
 				const abs = path.join(outside, target.name);
@@ -71,7 +71,7 @@ async function withTargets(
 			const abs = path.join(root, target.name);
 			if (target.kind === "doc") {
 				await fs.writeFile(abs, "# Doc\n", "utf8");
-				deletable.add(abs);
+				trashable.add(abs);
 			} else if (target.kind === "dir") {
 				await fs.mkdir(abs);
 			} else if (target.kind === "dotfile") {
@@ -79,7 +79,7 @@ async function withTargets(
 			}
 			paths.push(abs);
 		}
-		await body(root, paths, deletable);
+		await body(root, paths, trashable);
 	} finally {
 		await fs.rm(root, { recursive: true, force: true });
 		await fs.rm(outside, { recursive: true, force: true });
@@ -120,15 +120,15 @@ describe("moveDocsToTrash properties", () => {
 		async () => {
 			await fc.assert(
 				fc.asyncProperty(targetsArb, async (targets) => {
-					await withTargets(targets, async (root, paths, deletable) => {
+					await withTargets(targets, async (root, paths, trashable) => {
 						trashed.length = 0;
 						const caller = createCaller(makeContext(root, registry));
 						const result = await caller.moveDocsToTrash({ paths });
 
-						expect([...result.deleted].sort()).toEqual([...deletable].sort());
-						expect([...trashed].sort()).toEqual([...deletable].sort());
+						expect([...result.deleted].sort()).toEqual([...trashable].sort());
+						expect([...trashed].sort()).toEqual([...trashable].sort());
 						for (const failure of result.failed) {
-							expect(deletable.has(failure.path)).toBe(false);
+							expect(trashable.has(failure.path)).toBe(false);
 							expect(failure.error.length).toBeGreaterThan(0);
 						}
 					});
@@ -144,7 +144,7 @@ describe("moveDocsToTrash properties", () => {
 		async () => {
 			await fc.assert(
 				fc.asyncProperty(targetsArb, async (targets) => {
-					await withTargets(targets, async (root, paths, deletable) => {
+					await withTargets(targets, async (root, paths, trashable) => {
 						trashed.length = 0;
 						const caller = createCaller(makeContext(root, registry));
 						await caller.moveDocsToTrash({ paths });
@@ -153,7 +153,7 @@ describe("moveDocsToTrash properties", () => {
 						const again = await caller.moveDocsToTrash({ paths });
 						expect(again.deleted).toEqual([]);
 						expect(trashed).toEqual([]);
-						for (const alreadyGone of deletable) {
+						for (const alreadyGone of trashable) {
 							expect(again.failed).toContainEqual({ path: alreadyGone, error: "Not found" });
 						}
 					});

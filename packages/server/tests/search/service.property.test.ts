@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import { SearchService, type SearchResult } from "../../src/search/service.js";
 import { DocCache } from "../../src/docs/doc-cache.js";
-import { readTree, type TreeNode } from "../../src/listing/tree.js";
+import { readNestedListing, type ListingNode } from "../../src/listing/nested-listing.js";
 import { DocumentService } from "../../src/document/service.js";
 import { assetUrl } from "../../src/assets/url.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
@@ -21,10 +21,10 @@ async function rmTree(dirAbs: string): Promise<void> {
 	await fs.rm(dirAbs, { recursive: true, force: true });
 }
 
-function flattenTreeDocPaths(nodes: TreeNode[], out: string[] = []): string[] {
+function flattenListingDocPaths(nodes: ListingNode[], out: string[] = []): string[] {
 	for (const node of nodes) {
 		if (!node.isDir) out.push(node.path);
-		if (node.children) flattenTreeDocPaths(node.children, out);
+		if (node.children) flattenListingDocPaths(node.children, out);
 	}
 	return out;
 }
@@ -201,7 +201,7 @@ describe("SearchService.search — label formula and empty-query tree order", ()
 						const service = new SearchService(new DocCache());
 
 						const emptyResults = service.search([rootInfo], "").results;
-						const treeDocPaths = flattenTreeDocPaths(readTree(root));
+						const treeDocPaths = flattenListingDocPaths(readNestedListing(root));
 						expect(emptyResults.map((result) => result.path)).toEqual(treeDocPaths.slice(0, 30));
 
 						for (const result of emptyResults) {

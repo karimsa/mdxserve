@@ -9,10 +9,13 @@ import {
 	resolveAnchor,
 	type AnchorFields,
 } from "@mdxserve/client/comments/anchor";
-import { marksOf } from "@mdxserve/client/comments/marks";
+import { highlightsOf } from "@mdxserve/client/comments/highlights";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { DocumentTree, TreeNode } from "@mdxserve/client/document/tree-types";
-import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
+import {
+	CommentHighlightsContext,
+	type CommentHighlights,
+} from "@mdxserve/ui/document/comment-highlights";
 import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { SelectableBlockContext } from "@mdxserve/ui/document/text-runs";
@@ -96,7 +99,7 @@ function viewWith(prefix: string): Host {
 	return found;
 }
 
-function marksFor(tree: DocumentTree, quotes: Record<string, string>, active: string | null) {
+function highlightsFor(tree: DocumentTree, quotes: Record<string, string>, active: string | null) {
 	const blocks = collectTreeBlocks(tree);
 	const resolutions = new Map(
 		Object.entries(quotes).map(([id, quote]) => {
@@ -107,16 +110,16 @@ function marksFor(tree: DocumentTree, quotes: Record<string, string>, active: st
 			return [id, resolveAnchor(anchor, blocks.index)];
 		}),
 	);
-	const marks = marksOf(blocks, resolutions);
-	const pressMark = jest.fn();
-	const store: CommentMarks = {
+	const highlights = highlightsOf(blocks, resolutions);
+	const pressHighlight = jest.fn();
+	const store: CommentHighlights = {
 		subscribe: () => () => {},
-		marksOf: (source) => marks.get(source),
+		highlightsOf: (source) => highlights.get(source),
 		cellThreads: () => undefined,
 		activeThread: () => active,
-		pressMark,
+		pressHighlight,
 	};
-	return { store, pressMark };
+	return { store, pressHighlight };
 }
 
 async function draw(
@@ -124,24 +127,24 @@ async function draw(
 	{
 		selectable = selectableBlock,
 		startThread = jest.fn<(anchor: AnchorFields) => void>(),
-		marks = null,
+		highlights = null,
 		openLink = jest.fn(),
 	}: {
 		selectable?: typeof selectableBlock;
 		startThread?: ((anchor: AnchorFields) => void) | null;
-		marks?: CommentMarks | null;
+		highlights?: CommentHighlights | null;
 		openLink?: (href: string) => void;
 	} = {},
 ) {
 	await render(
 		<DocumentEnvironmentProvider value={{ ...appDocumentEnvironment, openLink }}>
-			<CommentMarksContext value={marks}>
+			<CommentHighlightsContext value={highlights}>
 				<DocumentSelectionContext value={{ blocks: collectTreeBlocks(tree), startThread }}>
 					<SelectableBlockContext value={selectable}>
 						<NodeList nodes={tree.children as TreeNode[]} />
 					</SelectableBlockContext>
 				</DocumentSelectionContext>
-			</CommentMarksContext>
+			</CommentHighlightsContext>
 		</DocumentEnvironmentProvider>,
 	);
 	return { startThread, openLink };
@@ -199,21 +202,25 @@ describe.each(["light", "dark"] as const)("selectable text (%s)", (theme) => {
 		expect(StyleSheet.flatten(twin.parent?.props.style as never)).toMatchObject({ opacity: 0 });
 	});
 
-	it("draws highlights and the active one with the mark tokens, and their taps open the thread", async () => {
+	it("draws highlights and the active one with the highlight tokens, and their taps open the thread", async () => {
 		Uniwind.setTheme(theme);
 		const tree = document();
-		const { store, pressMark } = marksFor(tree, { one: "bold words", two: "Quoted" }, "two");
-		await draw(tree, { marks: store });
+		const { store, pressHighlight } = highlightsFor(
+			tree,
+			{ one: "bold words", two: "Quoted" },
+			"two",
+		);
+		await draw(tree, { highlights: store });
 		const runs = viewWith("The reader").props.runs as NativeTextRun[];
 		const bold = runs.findIndex((run) => run.text === "bold words");
-		expect(runs[bold].backgroundColor).toBe(color("--comment-mark"));
+		expect(runs[bold].backgroundColor).toBe(color("--comment-highlight"));
 		expect((viewWith("Quoted").props.runs as NativeTextRun[])[0].backgroundColor).toBe(
-			color("--comment-mark-active"),
+			color("--comment-highlight-active"),
 		);
 		await act(async () =>
 			viewWith("The reader").props.onPressRun({ nativeEvent: { index: bold } }),
 		);
-		expect(pressMark).toHaveBeenCalledWith(["one"]);
+		expect(pressHighlight).toHaveBeenCalledWith(["one"]);
 	});
 });
 
