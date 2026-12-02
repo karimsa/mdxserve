@@ -41,7 +41,7 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   from the EAS `development` profile (`developmentClient: true`, internal distribution). Some
   behaviour only exists there: Expo Go 58.0.5 has no `ExpoStatusBar` native module, so
   `verticalBarBehaviorIOS` (iPhone Duo's top bar when unfolded) does nothing in Expo Go
-- The app is iPhone only (`supportsTablet: false`); an iPad runs it in iPhone compatibility mode
+- The app runs on iPhone and iPad (`supportsTablet: true`); its layouts were designed for iPhone
 - A release build is one from the EAS `preview` or `production` profile, which set
   `EXPO_PUBLIC_APP_VARIANT=release` in `eas.json` (`development` sets `development`; Metro for
   Expo Go has none). It has no component gallery (`src/gallery/`, with the selection and table
@@ -142,24 +142,28 @@ React single-page app that Vercel builds with `yarn workspace @mdxserve/site bui
 `apps/app-store/` holds everything App Store Connect shows: the copy and the images.
 
 - `apps/app-store/listing.md` is the only copy of the listing's text: name, subtitle,
-  promotional text, keywords, description, each screenshot's headline and subtitle, URLs,
+  keywords, description, an optional promotional text (left out today: App Store Connect shows
+  it directly above the description, so it is for news), each screenshot's headline and subtitle, URLs,
   categories, copyright and the App Review notes and contact. `src/listing.ts` reads it (its top
   comment says how), so edit the copy there and nowhere else. Prettier leaves it alone: its
   values go to App Store Connect byte for byte. `yarn app-store test` checks Apple's length
   limits and that every shot has copy
 - The images come from the real app, never from drawn screens.
   `yarn app-store capture` builds a Release build of the app (`EXPO_PUBLIC_APP_VARIANT=release`),
-  installs it on an iPhone 17 Pro and an iPhone Duo simulator (dark, 9:41, full bars) and runs
-  the Maestro flows in `apps/app-store/maestro/`, which add the sample server and open the
-  example plan (`apps/mobile/sample-server/01-example-plan.mdx`). It writes
-  `apps/app-store/captures/<shot>.png`. It needs Xcode, the simulator runtimes and Maestro, so
-  it runs locally, never in CI
-- The set (`apps/app-store/src/shots.ts`) is two display sets, which App Store Connect tells
-  apart by image size: iPhone 6.9" (reader, comments, diagram, data, 1320×2868) and iPhone Duo,
+  installs it on an iPhone 17 Pro, an iPhone Duo and an iPad Pro 13-inch (M5) simulator, one
+  booted at a time (dark, 9:41, full bars), and runs the Maestro flows in
+  `apps/app-store/maestro/`, which add the sample server and open the example plan
+  (`apps/mobile/sample-server/01-example-plan.mdx`). It writes `apps/app-store/captures/<shot>.png`. It needs Xcode, the simulator runtimes and Maestro, so
+  it runs locally, never in CI. `--only iphone|duo|ipad` runs one device's flow and
+  `--skip-build` reuses the last build
+- The set (`apps/app-store/src/shots.ts`) is three display sets, which App Store Connect tells
+  apart by image size: iPhone 6.9" (reader, comments, diagram, data, 1320×2868), iPhone Duo,
   which has a folded version of each (`duo-reader`, `duo-comments`, `duo-outer` for the diagram,
-  `duo-data`, 1398×2034) and then the unfolded `duo-inner`. `maestro/iphone.yaml` and
-  `maestro/duo.yaml` take the same screens. A Duo version shows its iPhone shot's headline and
-  subtitle (its `copy` in `shots.ts`); only `duo-outer` and `duo-inner` have rows of their own
+  `duo-data`, 1398×2034) and then the unfolded `duo-inner`, and iPad 13" (`ipad-reader`,
+  `ipad-comments`, `ipad-diagram`, `ipad-data`, portrait, 2064×2752, which deliver files as
+  `APP_IPAD_PRO_3GEN_129`). `maestro/iphone.yaml`, `maestro/duo.yaml` and `maestro/ipad.yaml`
+  take the same screens. A Duo or iPad version shows its iPhone shot's headline and subtitle (its
+  `copy` in `shots.ts`); only `duo-outer` and `duo-inner` have rows of their own
 - The Duo simulator boots folded and cannot be unfolded from the command line: take
   `captures/duo-inner.png` (2853×2007, the diagram full screen) on an unfolded iPhone Duo
 - The Duo shots are framed in Apple's own iPhone Duo bezel (Night Sky), drawn over the capture.
@@ -174,6 +178,13 @@ React single-page app that Vercel builds with `yarn workspace @mdxserve/site bui
   screen opening, measured from its alpha, is in `shots.ts`. Without the bezels Storybook draws
   the phone instead, the tests that read them skip, and `yarn app-store export` refuses to write
   a captured Duo shot
+- The iPad shots are framed the same way, in Apple's iPad Pro 13-inch (M5) bezel (Space Black,
+  portrait). Download
+  `https://devimages-cdn.apple.com/design/resources/download/Bezel-iPad-Pro-(M5).dmg` from the
+  same page, open it, accept its licence, and copy
+  `iPad Pro (M5) 13" - Space Black - Portrait.png` from its PNG folder into
+  `apps/app-store/bezels/`. Keep Apple's name, double quote included: `shots.ts` looks the bezel
+  up by it. Without it the iPad shots fall back as the Duo's do
 - `yarn app-store export` builds the Storybook (`apps/app-store/src/Shots.stories.tsx`, one
   story per image, its copy from `listing.md`) and writes each image at its exact size, with no
   alpha channel, to `apps/app-store/screenshots/<shot>.png`. Those are committed: they are what

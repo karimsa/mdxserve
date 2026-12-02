@@ -1,0 +1,62 @@
+# The iPad 13" shots (apps/app-store/src/shots.ts) on an iPad Pro 13-inch (M5), in portrait,
+# which is how the simulator boots: the same screens as iphone.yaml, so each iPhone shot has an
+# iPad version.
+appId: co.alibhai.mdxserve
+---
+- runFlow: add-sample.yaml
+
+- runFlow: open-plan.yaml
+
+# Diagram: the flowchart full screen.
+- runFlow: open-diagram.yaml
+- takeScreenshot: ipad-diagram
+- tapOn: "Done"
+- waitForAnimationToEnd
+
+# Reader: the top of the plan. An iPad's screen is tall enough to show the flowchart under it,
+# so this comes after the diagram shot, once the flowchart has been drawn.
+- scrollUntilVisible:
+    element: "Plan: Resize photos before upload"
+    direction: UP
+    timeout: 20000
+# The title can come into view before the page is at its very top.
+- swipe:
+    start: 50%, 35%
+    end: 50%, 85%
+- waitForAnimationToEnd
+- takeScreenshot: ipad-reader
+
+# Data: Resized in KB, sorted largest first, and a cell's menu with its value in other units.
+- scrollUntilVisible:
+    element:
+      id: data-table-upload-measurements-header-2
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- longPressOn:
+    id: data-table-upload-measurements-header-2
+- tapOn: "Change unit.*"
+- tapOn: "Show in KB"
+- waitForAnimationToEnd
+- tapOn:
+    id: data-table-upload-measurements-header-2
+- tapOn:
+    id: data-table-upload-measurements-header-2
+- waitForAnimationToEnd
+- longPressOn:
+    id: data-table-upload-measurements-cell-0-2
+# The menu can still be opening once the lift settles: wait for it.
+- extendedWaitUntil:
+    visible: "Copy KB.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: ipad-data
+
+# Comments: the thread on "keeps the original on the device", with the agent's reply.
+- stopApp
+- runFlow: open-plan.yaml
+- tapOn: "Comments, 1 open"
+- tapOn:
+    id: thread-keep-originals
+- waitForAnimationToEnd
+- takeScreenshot: ipad-comments

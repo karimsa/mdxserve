@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
 	Alert,
 	Linking,
@@ -137,8 +137,15 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 	const { openLink } = useDocumentEnvironment();
 	const { fontScale } = useWindowDimensions();
 	const theme = useRunTheme(look.text);
-	const [twinHeight, setTwinHeight] = useState(0);
-	const [nativeHeight, setNativeHeight] = useState(0);
+	const [twin, setTwin] = useState({ width: 0, height: 0 });
+	// The native text's height, with the block's width when it was reported. The report comes
+	// after the layout, so when the block's width changes the last one is for the old width: it
+	// is ignored until the next arrives, or a block that just got wider (and shorter) would grow
+	// back to its old height and shrink again, moving every row under it twice.
+	const [native, setNative] = useState({ width: 0, height: 0 });
+	const twinWidth = useRef(0);
+	const twinHeight = twin.height;
+	const nativeHeight = native.width === twin.width ? native.height : 0;
 	// The runs the native view said it could not read: the block is drawn with `Text` instead.
 	const [unreadable, setUnreadable] = useState<readonly NativeTextRun[] | null>(null);
 
@@ -194,7 +201,13 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 				aria-hidden={true}
 				className={look.text}
 				style={{ opacity: 0 }}
-				onLayout={(event) => setTwinHeight(event.nativeEvent.layout.height)}
+				onLayout={(event) => {
+					const { width, height } = event.nativeEvent.layout;
+					twinWidth.current = width;
+					setTwin((last) =>
+						last.width === width && last.height === height ? last : { width, height },
+					);
+				}}
 			>
 				{runs.map((run, index) => (
 					<Text key={index} style={layoutStyle(run)}>
@@ -210,7 +223,9 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 				commentTitle={startThread ? COMMENT : undefined}
 				actions={actions}
 				heading={look.heading !== undefined}
-				onTextSize={(event) => setNativeHeight(event.nativeEvent.height)}
+				onTextSize={(event) =>
+					setNative({ width: twinWidth.current, height: event.nativeEvent.height })
+				}
 				onRunsError={() => setUnreadable(runs)}
 				onPressRun={(event) => {
 					const source = runs[event.nativeEvent.index]?.source;

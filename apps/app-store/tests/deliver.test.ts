@@ -29,13 +29,17 @@ describe("deliverScreenshots", () => {
 			{ id: "duo-comments", name: "6_duo-comments.png" },
 			{ id: "duo-outer", name: "7_duo-outer.png" },
 			{ id: "duo-data", name: "8_duo-data.png" },
+			{ id: "ipad-reader", name: "10_ipad-reader.png" },
+			{ id: "ipad-comments", name: "11_ipad-comments.png" },
+			{ id: "ipad-diagram", name: "12_ipad-diagram.png" },
+			{ id: "ipad-data", name: "13_ipad-data.png" },
 		]);
 	});
 
 	it("orders each display set as the iPhone set reads, the unfolded Duo shot last", () => {
 		const files = deliverScreenshots(new Set(SHOTS.map((shot) => shot.id)));
 		// App Store Connect files an image in a display set by its size (both Duo sizes are one
-		// set), and deliver orders each set by a natural sort of the file names.
+		// set), and deliver orders each set by a natural sort of the file names: 10 after 9.
 		const inSet = (device: string) =>
 			files
 				.filter((file) => shotById(file.id).device.name.startsWith(device))
@@ -53,6 +57,12 @@ describe("deliverScreenshots", () => {
 			"7_duo-outer.png",
 			"8_duo-data.png",
 			"9_duo-inner.png",
+		]);
+		expect(inSet("iPad")).toEqual([
+			"10_ipad-reader.png",
+			"11_ipad-comments.png",
+			"12_ipad-diagram.png",
+			"13_ipad-data.png",
 		]);
 	});
 

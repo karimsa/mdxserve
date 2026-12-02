@@ -1,12 +1,13 @@
 // `yarn app-store capture`: captures the app's screens for the App Store set on the iOS simulator.
-// It builds a Release build of apps/mobile, installs it on an iPhone 17 Pro simulator and an
-// iPhone Duo simulator (dark, 9:41, full bars), runs maestro/iphone.yaml and maestro/duo.yaml,
-// and copies each screenshot to captures/<shot>.png. Both flows take the same screens, so every
-// iPhone shot has a Duo version on the folded Duo's outer display (duo-outer is the diagram's).
+// It builds a Release build of apps/mobile, installs it on an iPhone 17 Pro, an iPhone Duo and an
+// iPad Pro 13-inch (M5) simulator in turn (dark, 9:41, full bars), runs maestro/iphone.yaml,
+// maestro/duo.yaml and maestro/ipad.yaml, and copies each screenshot to captures/<shot>.png. The
+// flows take the same screens, so every iPhone shot has a Duo version on the folded Duo's outer
+// display (duo-outer is the diagram's) and an iPad version, in portrait.
 // The simulator cannot be unfolded from the command line, so captures/duo-inner.png is a
 // screenshot from a device. Local only: it needs Xcode, the iOS simulator runtimes and Maestro.
 //
-//   tsx scripts/capture.ts [--skip-build] [--only iphone|duo]
+//   tsx scripts/capture.ts [--skip-build] [--only iphone|duo|ipad]
 //
 // --skip-build reuses the last build in apps/mobile/ios/build; --only runs one device's flow.
 import { execFileSync, type ExecFileSyncOptions } from "node:child_process";
@@ -33,6 +34,11 @@ const IPHONE = {
 const DUO = {
 	name: "mdxserve store iPhone Duo",
 	type: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
+};
+/** It boots in portrait, the orientation the iPad shots are in. */
+const IPAD = {
+	name: "mdxserve store iPad Pro 13-inch (M5)",
+	type: "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB",
 };
 
 /**
@@ -248,15 +254,23 @@ async function captureOn(
 
 async function main() {
 	const only = option("--only");
-	if (only !== undefined && only !== "iphone" && only !== "duo")
-		throw new Error(`--only takes iphone or duo, not ${only}`);
+	if (only !== undefined && only !== "iphone" && only !== "duo" && only !== "ipad")
+		throw new Error(`--only takes iphone, duo or ipad, not ${only}`);
+	const runs = (device: string) => only === undefined || only === device;
 	fs.mkdirSync(capturesDir, { recursive: true });
 	if (!process.argv.includes("--skip-build")) buildApp();
-	if (only !== "duo")
+	if (runs("iphone"))
 		await captureOn(IPHONE, "iphone.yaml", ["reader", "diagram", "data", "comments"]);
-	if (only !== "iphone")
+	if (runs("duo"))
 		await captureOn(DUO, "duo.yaml", ["duo-reader", "duo-outer", "duo-data", "duo-comments"]);
-	if (!fs.existsSync(path.join(capturesDir, "duo-inner.png")))
+	if (runs("ipad"))
+		await captureOn(IPAD, "ipad.yaml", [
+			"ipad-reader",
+			"ipad-diagram",
+			"ipad-data",
+			"ipad-comments",
+		]);
+	if (runs("duo") && !fs.existsSync(path.join(capturesDir, "duo-inner.png")))
 		console.log(
 			"captures/duo-inner.png is missing: take it on an unfolded iPhone Duo (2853×2007, the diagram full screen) and drop it in.",
 		);

@@ -34,6 +34,23 @@ describe("the store shots", () => {
 		}
 	});
 
+	it("exports the iPad shots at the size deliver files under the 13-inch iPad set", () => {
+		// fastlane deliver 2.242.0 (apps/app-store/Gemfile.lock) takes 2064×2752 as
+		// APP_IPAD_PRO_3GEN_129, the 13-inch iPad display type, and no other.
+		const ipad = SHOTS.filter((shot) => shot.id.startsWith("ipad-"));
+		expect(ipad.map((shot) => [shot.id, shot.copy])).toEqual([
+			["ipad-reader", "reader"],
+			["ipad-comments", "comments"],
+			["ipad-diagram", "diagram"],
+			["ipad-data", "data"],
+		]);
+		for (const shot of ipad) {
+			expect(shot.canvas).toEqual({ width: 2064, height: 2752 });
+			// The capture is the iPad Pro 13-inch (M5) screen, in portrait.
+			expect(shot.device.screen).toEqual({ width: 2064, height: 2752 });
+		}
+	});
+
 	it("has one shot per id", () => {
 		expect(new Set(SHOTS.map((shot) => shot.id)).size).toBe(SHOTS.length);
 	});
@@ -46,6 +63,10 @@ describe("the store shots", () => {
 			"duo-outer",
 			"duo-data",
 			"duo-inner",
+			"ipad-reader",
+			"ipad-comments",
+			"ipad-diagram",
+			"ipad-data",
 		]);
 		for (const shot of bezelled) {
 			const geometry = bezelGeometry(shot);
@@ -60,9 +81,12 @@ describe("the store shots", () => {
 	});
 
 	// The bezels are never committed (their licence forbids it), so this runs only where they are.
-	for (const shot of [shotById("duo-outer"), shotById("duo-inner")]) {
-		const bezel = shot.device.bezel;
-		if (!bezel) throw new Error(`${shot.id} has no bezel`);
+	const bezels = new Map(
+		SHOTS.flatMap((shot) =>
+			shot.device.bezel ? [[shot.device.bezel.file, shot.device.bezel]] : [],
+		),
+	);
+	for (const bezel of bezels.values()) {
 		const file = path.join(bezelsDir, bezel.file);
 		it.skipIf(!fs.existsSync(file))(`measured ${bezel.file}'s opening from its alpha`, async () => {
 			const { data, info } = await sharp(file)

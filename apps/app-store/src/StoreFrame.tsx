@@ -16,9 +16,9 @@ export interface StoreFrameProps {
 
 /**
  * One App Store image at its exact pixel size: the headline and subtitle centred at the top, and
- * the phone holding a capture of the app, running off the bottom edge. The iPhone Duo's phone is
- * Apple's bezel, drawn over the capture, when the bezel is in `bezels/`; otherwise, and for the
- * iPhone, the phone is drawn. Colours and the face come from @mdxserve/ui's tokens (store.css).
+ * the phone holding a capture of the app, running off the bottom edge. The iPhone Duo's and the
+ * iPad's device is Apple's bezel, drawn over the capture, when the bezel is in `bezels/`;
+ * otherwise, and for the iPhone, the phone is drawn. Colours and the face come from @mdxserve/ui's tokens (store.css).
  * `data-store-frame` is what `yarn app-store export` screenshots; `data-ready` is set once the
  * capture has loaded or failed.
  */
