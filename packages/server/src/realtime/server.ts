@@ -17,7 +17,7 @@ import { AUTH_TOKEN_SECONDS } from "../auth/policy.js";
 export interface RealtimeDeps {
 	/** Resolves a joined path with the rules `getDocument` applies. */
 	docs: Pick<DocsService, "locateDocument">;
-	/** Restricted mode applies the public reader's path rules to a join, as it does to `getDocument`. */
+	/** Restricted mode applies its path rules to a join, as it does to `getDocument`. */
 	permissions: PermissionMode;
 	/** Runs on every handshake; false refuses the connection. */
 	acceptsPeer: (req: http.IncomingMessage) => Promise<boolean>;
@@ -60,7 +60,7 @@ type RealtimeSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, 
 
 /**
  * The most paths one connection may hold joined at once. A tab holds one
- * (the open document); the cap bounds what a peer of a public server can
+ * (the open document); the cap bounds what a peer of a restricted server can
  * make the server remember.
  * @internal Exported for its tests.
  */

@@ -54,7 +54,7 @@ export type ResolvedDoc = { ok: true; abs: string; root: string } | { ok: false;
  * when exactly one root has a file at that location. Then apply the same
  * safety checks as the server's doc-serving route: per-segment servability,
  * a realpath containment check (so a symlinked directory can't point outside
- * its root), and a .md/.mdx regular-file check. Public readers also reject
+ * its root), and a .md/.mdx regular-file check. Restricted servers also reject
  * symlinks whose target has a hidden segment inside the root.
  *
  * When `roots` is empty (no mdxserve server running), only an absolute path
@@ -152,7 +152,7 @@ export type ResolvedDir = { ok: true; abs: string; root: string } | { ok: false;
 /**
  * Resolve an absolute directory path inside a served root, with the same
  * realpath containment check as `resolveDocPath` so a symlinked directory
- * can't be used to list files outside every root. Public readers also reject
+ * can't be used to list files outside every root. Restricted servers also reject
  * directory aliases whose target has a hidden segment.
  */
 export async function resolveDirPath(

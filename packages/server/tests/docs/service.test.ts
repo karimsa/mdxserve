@@ -116,7 +116,7 @@ describe("DocsService.locateDocument", () => {
 			"not-found",
 		);
 		expect((await service.locateDocument(huge)).kind).toBe("too-large");
-		// A public alias of a hidden file is refused only to a public reader.
+		// A visible alias of a hidden file is refused only by a restricted server.
 		expect((await service.locateDocument(path.join(root, "alias.md"))).kind).toBe("ok");
 		expect((await service.locateDocument(path.join(root, "alias.md"), true)).kind).toBe(
 			"not-found",

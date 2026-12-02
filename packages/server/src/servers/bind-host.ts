@@ -27,7 +27,7 @@ export function resolveBindPermissions(
 	if (permissions === "full" && !dangerousAllowNetwork) {
 		return {
 			kind: "error",
-			message: `refusing full permissions on non-loopback host ${JSON.stringify(host)} without --dangerous-allow-network; use --permissions restricted for public access`,
+			message: `refusing full permissions on non-loopback host ${JSON.stringify(host)} without --dangerous-allow-network; use --permissions restricted for read-only access`,
 		};
 	}
 	return { kind: "ok", host, permissions };

@@ -307,7 +307,7 @@ describe("getDocument", () => {
 	it("applies the restricted-mode path rules", async () => {
 		await fs.mkdir(path.join(fixtureDir, ".private"), { recursive: true });
 		await fs.writeFile(path.join(fixtureDir, ".private", "hidden.md"), "# Hidden\n", "utf8");
-		// A visible link to a hidden file: served locally, refused to a public reader.
+		// A visible link to a hidden file: served locally, refused by a restricted server.
 		const link = path.join(fixtureDir, "linked.md");
 		await fs.symlink(path.join(".private", "hidden.md"), link);
 		const local = await createCaller(makeContext()).getDocument({ path: link });

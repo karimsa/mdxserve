@@ -24,7 +24,7 @@ const ASSET_CACHE = "no-cache";
 /**
  * `getAsset`: serve one non-document file from a mounted root, the one endpoint whose
  * result is the file's bytes rather than JSON. `query` is the request's search params.
- * A restricted server applies the public reader's path rules. A request that names
+ * A restricted server also refuses hidden and `node_modules` paths. A request that names
  * another origin is refused, and the response may only be loaded by this origin's pages.
  */
 export async function handleGetAsset(

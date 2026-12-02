@@ -15,13 +15,12 @@ export function plainHttpWarning(host: string, port: number): string[] {
 }
 
 /**
- * A read-only server in mode jwt (the default) is not a public reader: every reader must pair.
- * Said at startup so nobody deploys one by mistake, with the way to make a public one.
+ * A read-only server in mode jwt (the default) still requires pairing. Said at startup so
+ * nobody expects it to be open to whoever can reach it.
  */
 export function pairingNotice(auth: AuthMode, permissions: PermissionMode): string[] {
 	if (auth !== "jwt" || permissions !== "restricted") return [];
 	return [
 		"mdxserve: this read-only server requires pairing: each browser and phone must be paired with mdxserve pair before it can read.",
-		"  For a public reader anyone can open, start it with --auth none.",
 	];
 }

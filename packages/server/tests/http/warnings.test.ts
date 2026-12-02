@@ -11,10 +11,9 @@ it("warns about plain HTTP on a non-loopback address and recommends tailscale se
 		expect(plainHttpWarning(host, 4040)).toEqual([]);
 });
 
-it("tells a read-only server that needs pairing how to be a public reader instead", () => {
+it("tells a read-only server that it still requires pairing", () => {
 	expect(pairingNotice("jwt", "restricted")).toEqual([
 		"mdxserve: this read-only server requires pairing: each browser and phone must be paired with mdxserve pair before it can read.",
-		"  For a public reader anyone can open, start it with --auth none.",
 	]);
 	expect(pairingNotice("jwt", "full")).toEqual([]);
 	expect(pairingNotice("none", "restricted")).toEqual([]);

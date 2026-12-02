@@ -31,7 +31,7 @@ function isDeniedName(name: string): boolean {
 	);
 }
 
-/** Whether every segment of `relative` may be served, for a full reader or a public one. */
+/** Whether every segment of `relative` may be served, with full permissions or restricted ones. */
 function segmentsAllowed(relative: string, publicOnly: boolean): boolean {
 	const segments = relative.split(path.sep).filter(Boolean);
 	return segments.every(
@@ -56,8 +56,8 @@ export class AssetsService {
 	 * Locate the file at absolute path `input`. Refused: a path outside every mounted root,
 	 * lexically (`..` is collapsed first) or through a symlink; a `.md` or `.mdx` file under
 	 * either name, since clients read documents as JSON; a file under `.git`, an environment
-	 * file or a key; anything that is not a regular file. A public reader (`publicOnly`) is
-	 * also refused any hidden or `node_modules` segment, in the path as asked and in the
+	 * file or a key; anything that is not a regular file. A restricted server (`publicOnly`) also
+	 * refuses any hidden or `node_modules` segment, in the path as asked and in the
 	 * path it really resolves to.
 	 */
 	async locate(input: string, publicOnly: boolean): Promise<AssetLookup> {
