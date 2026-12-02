@@ -495,3 +495,24 @@ mdxserve sends no telemetry, so the checks are local:
   `addConfirmed` returns `pair-open` for a new `open` server instead of saving it;
   `completePairing` and `redeemCode` take an optional code. `redeemCode` casts its input once,
   because the router type still requires `code` until the server half lands.
+- 2026-12-02: Server and web half. `code` and `open` replace `jwt` and `none` (`parseAuthMode`, `--auth`
+  default `code`, `startServer` default `open`); `openAuth` always builds an `AuthService`, one key per
+  mode (`<serverId>` / `<serverId>-open`, `auth-key` / `auth-key-open`); the `unrestricted` caller and
+  the optional `ctx.auth` are gone. `redeemPairing` takes an optional code: `wrong-mode`
+  (`BAD_REQUEST`), a per-address `RateLimit` (`auth/rate-limit.ts`, 5 per 60 s, 1,024 addresses),
+  `addOpen` with the 32 cap (`TOO_MANY_REQUESTS`), one log line per refused redeem. `createPairing` and
+  `getPairingStatus` are `PRECONDITION_FAILED` on `open`. `devices pair` on `open` prints the address
+  and its QR (`--open`, `--json { url }`); `devices rotate-key` offline rotates both modes. Web:
+  `/pair` redeems with no code on `open`, `next` is kept when it is a path on this origin, the
+  `mdxserve:paired:<serverId>` record is written on every redeem, `LockedView` pairs an unknown
+  browser on its own and shows "This browser was unpaired from ..." with **Pair again** otherwise.
+- Deviations: the paired-device store keeps `removeAll()` (offline rotation, both modes) and gains
+  `remove(kid)` (the service's rotation, S10) instead of making `removeAll` take the current kid. The
+  K9 hint about `--auth none` is dropped rather than rewritten to `--auth open`: `open` needs a key
+  too. The web client reads the server id for the pairing record from `getServerInfo` (the shell
+  carries no id). `next` also refuses `/\\`, which browsers read as `//`. The `Try again` button
+  appears for open-mode failures only.
+- Left for the app PR: `apps/mobile/scripts/sample-server/build.mts` builds an `ApiContext` with
+  `auth: "none"`, the `unrestricted` caller and no `auth`; it needs an open-mode `AuthService` and a
+  paired-device caller now, or `yarn deadcode` (knip loads the app's Metro config, which runs it) and
+  the app's typecheck fail.

@@ -56,7 +56,7 @@ const SETUP_STEPS: SetupStep[] = [
 	},
 	{
 		title: "Pair your browser",
-		body: "Every browser pairs once before it can read. This opens one that already has.",
+		body: "Every browser pairs once before it can read. This opens one that already has. A server started with --auth open pairs a browser on its own.",
 		lines: [
 			{ kind: "command", text: "mdxserve pair --open" },
 			{

@@ -21,7 +21,8 @@ const PROBLEMS: { question: string; answer: ReactNode }[] = [
 		answer: (
 			<>
 				Every browser pairs once. Run <InlineCode>mdxserve pair --open</InlineCode> to open one that
-				already has.
+				already has. To let any browser or phone that reaches the server pair itself, with no code,
+				start it with <InlineCode>mdxserve serve --auth open</InlineCode>.
 			</>
 		),
 	},

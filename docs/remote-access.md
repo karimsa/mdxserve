@@ -8,20 +8,22 @@ directly is plain HTTP that anyone on the path can read and change.
 
 ## Pairing
 
-A server requires pairing by default (`--auth jwt`): every browser and phone pairs once before
-it can read or change anything. `--auth none` turns it off, which is right for a
-server only you can reach. Without `--auth`, `serve` uses `defaultAuthMode` from the config
-(`jwt` unless changed): `mdxserve config set defaultAuthMode none` turns pairing off for every
-later start, and `--auth jwt` still turns it on for one. A running server keeps the mode it
-started with.
+A server requires pairing in both auth modes: every browser and phone pairs once before it can
+read or change anything. Without `--auth`, `serve` uses `defaultAuthMode` from the config (`code` unless changed):
+`mdxserve config set defaultAuthMode open` makes every later start open, and `--auth code` still
+starts one with codes. A running server keeps the mode it started with. In `--auth code`, a pairing code from `mdxserve devices
+pair` proves you are at the computer. In `--auth open`, any browser or phone that reaches the
+server pairs itself with no code, and you can still list the paired devices and unpair any of
+them (a device that was unpaired can pair again with a click, so `open` is for a server only
+people you trust can reach). A mode change ends every pairing: each mode has its own signing key.
 
-| Command                            | What it does                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `mdxserve pair --open`             | Pairs this computer's browser: opens a link that works once                                                   |
-| `mdxserve pair`                    | Prints a QR code and a link for another device, which work once, for ten minutes. `--lan` for the LAN address |
-| `mdxserve devices list`            | Lists the paired browsers and devices, with when each was last used                                           |
-| `mdxserve devices unpair <ids...>` | Ends those pairings; `--all` ends every one                                                                   |
-| `mdxserve devices rotate-key`      | Makes a new signing key, which ends every pairing                                                             |
+| Command                            | What it does                                                                                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mdxserve pair --open`             | Pairs this computer's browser: opens a link that works once (`open`: opens the server's address)                                                    |
+| `mdxserve pair`                    | Prints a QR code and a link for another device, which work once, for ten minutes. `--lan` for the LAN address (`open`: the address and its QR code) |
+| `mdxserve devices list`            | Lists the paired browsers and devices, with when each was last used                                                                                 |
+| `mdxserve devices unpair <ids...>` | Ends those pairings; `--all` ends every one                                                                                                         |
+| `mdxserve devices rotate-key`      | Makes a new signing key, which ends every pairing                                                                                                   |
 
 A pairing lasts 30 days, and every use extends it. A browser keeps it in HttpOnly cookies, one
 pair per host name, so the tailnet address and `127.0.0.1` are paired separately; the app keeps
@@ -30,7 +32,7 @@ web".
 
 The signing key is kept in the macOS keychain when the server starts in a logged-in session.
 Started over SSH, before login or where there is no keychain (Linux, Windows, containers), it is
-kept in `~/.mdxserve/auth-key` (mode 0600), and on a Mac startup says why. Devices paired under
+kept in `~/.mdxserve/auth-key` (`auth-key-open` in mode `open`; mode 0600), and on a Mac startup says why. Devices paired under
 one key do not work under the other. Set `MDXSERVE_KEY_STORE=keychain` or `file` to choose. The
 paired devices are listed in `~/.mdxserve/auth-sessions-<key id>.json`. In a container, keep
 `MDXSERVE_HOME` on a volume: a new home makes a new key and ends every pairing.
@@ -132,8 +134,8 @@ What anyone on the tailnet gets:
 - Pages and live updates. The server answers the addresses `tailscale serve status --json`
   reports as proxying `/` to this port, only on connections from loopback, where
   `tailscale serve` connects from.
-- Reading and editing, with full permissions, for each device you pair; with `--auth none`,
-  every device on the tailnet can edit.
+- Reading and editing, with full permissions, for each device you pair; with `--auth open`,
+  every device on the tailnet can pair and edit.
 - Not the same-machine privileges: a request with a tailnet `Host` cannot add or remove
   roots.
 
