@@ -3,8 +3,8 @@ import path from "node:path";
 import { isPublicPath, isServable } from "../roots/servable.js";
 
 // The file watcher skips the same directories (src/http/watch-signals.ts), so
-// the tree never surfaces directories we don't watch for changes.
-const TREE_IGNORED_DIRS = new Set([
+// the listing never surfaces directories we don't watch for changes.
+const LISTING_IGNORED_DIRS = new Set([
 	".git",
 	"node_modules",
 	".mdxserve",
@@ -17,12 +17,12 @@ const TREE_IGNORED_DIRS = new Set([
 	"__pycache__",
 ]);
 
-/** Whether a directory with this name is left out of the tree and of the file watcher. */
+/** Whether a directory with this name is left out of the listing and of the file watcher. */
 export function isIgnoredDir(name: string): boolean {
-	return TREE_IGNORED_DIRS.has(name);
+	return LISTING_IGNORED_DIRS.has(name);
 }
 
-export interface TreeNode {
+export interface ListingNode {
 	name: string;
 	/** Absolute filesystem path; directories end in "/". */
 	path: string;
@@ -30,16 +30,20 @@ export interface TreeNode {
 	isDoc: boolean;
 	/** Last modified time, epoch milliseconds. */
 	mtime?: number;
-	children?: TreeNode[];
+	children?: ListingNode[];
 }
 
 /**
- * Recursively read the doc tree rooted at the absolute directory `dirAbs`.
+ * Recursively read the listing rooted at the absolute directory `dirAbs`.
  * Only .md/.mdx files and directories that (transitively) contain at least
  * one doc are included. Purely data — no HTML.
  */
-export function readTree(dirAbs: string, maxDepth = 8, publicRoot?: string): TreeNode[] {
-	function walk(dir: string, depth: number): TreeNode[] {
+export function readNestedListing(
+	dirAbs: string,
+	maxDepth = 8,
+	publicRoot?: string,
+): ListingNode[] {
+	function walk(dir: string, depth: number): ListingNode[] {
 		let dirents: fs.Dirent[];
 		try {
 			dirents = fs.readdirSync(dir, { withFileTypes: true });
@@ -47,14 +51,14 @@ export function readTree(dirAbs: string, maxDepth = 8, publicRoot?: string): Tre
 			return [];
 		}
 
-		const nodes: TreeNode[] = [];
+		const nodes: ListingNode[] = [];
 		for (const dirent of dirents) {
 			if (!isServable(dirent.name)) continue;
 			const abs = path.join(dir, dirent.name);
 			if (publicRoot && !isPublicPath(publicRoot, abs)) continue;
 
 			if (dirent.isDirectory()) {
-				if (TREE_IGNORED_DIRS.has(dirent.name)) continue;
+				if (LISTING_IGNORED_DIRS.has(dirent.name)) continue;
 				if (depth >= maxDepth) continue;
 				const children = walk(abs, depth + 1);
 				if (children.length === 0) continue;

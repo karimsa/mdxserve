@@ -3,7 +3,7 @@ import {
 	NO_ROOTS_MESSAGE,
 	NO_SERVER_MESSAGE,
 	formatDiagnostic,
-	formatDocTree,
+	formatListing,
 	formatSearchResults,
 	formatValidationResult,
 } from "../../src/cli/format.js";
@@ -78,8 +78,8 @@ describe("formatters", () => {
 		expect(text).toBe("/a.md — A\n    about x");
 	});
 
-	it("formatDocTree indents nodes and marks empty roots, preferring the header dir", () => {
-		const text = formatDocTree(
+	it("formatListing indents nodes and marks empty roots, preferring the header dir", () => {
+		const text = formatListing(
 			[
 				{
 					name: "docs",
@@ -94,6 +94,6 @@ describe("formatters", () => {
 			null,
 		);
 		expect(text).toBe("docs (/docs)\n  sub/\n  a.md\n\nempty (/empty)\n  (no docs)");
-		expect(formatDocTree([{ name: "docs", dir: "/docs", nodes: [] }], "/x")).toContain("docs (/x)");
+		expect(formatListing([{ name: "docs", dir: "/docs", nodes: [] }], "/x")).toContain("docs (/x)");
 	});
 });

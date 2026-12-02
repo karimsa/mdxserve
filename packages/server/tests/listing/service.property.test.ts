@@ -6,7 +6,7 @@ import * as fc from "fast-check";
 import { ListingService } from "../../src/listing/service.js";
 import { DocCache } from "../../src/docs/doc-cache.js";
 import { isServable } from "../../src/roots/servable.js";
-import type { TreeNode } from "../../src/listing/tree.js";
+import type { ListingNode } from "../../src/listing/nested-listing.js";
 
 const PROPERTY_TIMEOUT_MS = 30000;
 
@@ -83,13 +83,13 @@ async function rmTree(dirAbs: string): Promise<void> {
 }
 
 /**
- * Simulate `readTree(dirAbs, maxDepth)`'s own depth pruning against an
+ * Simulate `readNestedListing(dirAbs, maxDepth)`'s own depth pruning against an
  * already-computed tree from a larger `maxDepth`: a directory whose depth is
  * `>= maxDepth` is dropped entirely (and, transitively, everything under
  * it); files are never depth-limited on their own.
  */
-function truncate(nodes: TreeNode[], maxDepth: number, depth = 0): TreeNode[] {
-	const result: TreeNode[] = [];
+function truncate(nodes: ListingNode[], maxDepth: number, depth = 0): ListingNode[] {
+	const result: ListingNode[] = [];
 	for (const node of nodes) {
 		if (!node.isDir) {
 			result.push(node);
@@ -103,7 +103,7 @@ function truncate(nodes: TreeNode[], maxDepth: number, depth = 0): TreeNode[] {
 	return result;
 }
 
-function assertWellOrdered(nodes: TreeNode[]): void {
+function assertWellOrdered(nodes: ListingNode[]): void {
 	for (let index = 1; index < nodes.length; index++) {
 		const previous = nodes[index - 1];
 		const current = nodes[index];
@@ -121,9 +121,9 @@ function assertWellOrdered(nodes: TreeNode[]): void {
 	}
 }
 
-describe("ListingService.docTree — depth truncation", () => {
+describe("ListingService.nestedListing — depth truncation", () => {
 	it(
-		"docTree({maxDepth: n}) equals docTree({maxDepth: n+1}) with nodes deeper than n pruned",
+		"nestedListing({maxDepth: n}) equals nestedListing({maxDepth: n+1}) with nodes deeper than n pruned",
 		async () => {
 			await fc.assert(
 				fc.asyncProperty(entriesArb(3), fc.integer({ min: 0, max: 3 }), async (entries, depth) => {
@@ -131,8 +131,8 @@ describe("ListingService.docTree — depth truncation", () => {
 					try {
 						await materialize(root, entries);
 						const service = new ListingService([{ name: "docs", dir: root }], new DocCache());
-						const shallow = await service.docTree({ maxDepth: depth });
-						const deep = await service.docTree({ maxDepth: depth + 1 });
+						const shallow = await service.nestedListing({ maxDepth: depth });
+						const deep = await service.nestedListing({ maxDepth: depth + 1 });
 						expect(shallow.kind).toBe("ok");
 						expect(deep.kind).toBe("ok");
 						if (shallow.kind !== "ok" || deep.kind !== "ok") return;
@@ -148,7 +148,7 @@ describe("ListingService.docTree — depth truncation", () => {
 	);
 });
 
-describe("ListingService.docTree — ordering and servability", () => {
+describe("ListingService.nestedListing — ordering and servability", () => {
 	it(
 		"every level is dirs-before-files in case-insensitive name order, and no non-servable name appears",
 		async () => {
@@ -158,7 +158,7 @@ describe("ListingService.docTree — ordering and servability", () => {
 					try {
 						await materialize(root, entries);
 						const service = new ListingService([{ name: "docs", dir: root }], new DocCache());
-						const result = await service.docTree({ maxDepth: 8 });
+						const result = await service.nestedListing({ maxDepth: 8 });
 						expect(result.kind).toBe("ok");
 						if (result.kind !== "ok") return;
 						assertWellOrdered(result.roots[0].nodes);
@@ -173,7 +173,7 @@ describe("ListingService.docTree — ordering and servability", () => {
 	);
 });
 
-describe("ListingService.docTree — dirAbs", () => {
+describe("ListingService.nestedListing — dirAbs", () => {
 	it(
 		"dirAbs is set iff a path was given",
 		async () => {
@@ -183,7 +183,7 @@ describe("ListingService.docTree — dirAbs", () => {
 					try {
 						await materialize(root, entries);
 						const service = new ListingService([{ name: "docs", dir: root }], new DocCache());
-						const result = await service.docTree(
+						const result = await service.nestedListing(
 							givePath ? { path: root, maxDepth: 8 } : { maxDepth: 8 },
 						);
 						expect(result.kind).toBe("ok");

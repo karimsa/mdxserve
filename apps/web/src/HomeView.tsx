@@ -6,9 +6,9 @@ import { stagger } from "./motion";
 import { BranchBadge } from "@mdxserve/ui/primitives/BranchBadge";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { HomeEmptyState } from "./HomeEmptyState";
-import { useTree, type Route, type TreeNode } from "./router";
+import { useListing, type Route, type ListingNode } from "./router";
 
-function countDocs(nodes: TreeNode[] | null): number {
+function countDocs(nodes: ListingNode[] | null): number {
 	if (!nodes) return 0;
 	let count = 0;
 	for (const node of nodes) {
@@ -29,13 +29,13 @@ const rowVariants = {
  * than one — a single root redirects straight to its listing instead).
  */
 export function HomeView({ route }: { route: Extract<Route, { kind: "home" }> }) {
-	const { roots: liveRoots } = useTree();
-	// Roots can be added/removed at runtime; once the tree query has loaded,
+	const { roots: liveRoots } = useListing();
+	// Roots can be added/removed at runtime; once the listing query has loaded,
 	// trust it over the route's own snapshot so the page updates without a
 	// reload. Before that first load, fall back to what the server embedded
 	// so the list doesn't flash empty.
 	const roots = liveRoots ?? route.roots;
-	const treeByDir = new Map((liveRoots ?? []).map((root) => [root.dir, root.tree]));
+	const nodesByDir = new Map((liveRoots ?? []).map((root) => [root.dir, root.nodes]));
 	// The branch each root is on comes from `listRoots`, asked again whenever this page mounts:
 	// a checkout elsewhere sends no signal. An older server sends none.
 	const { data: listed } = useQuery(trpc.listRoots.queryOptions());
@@ -55,7 +55,7 @@ export function HomeView({ route }: { route: Extract<Route, { kind: "home" }> })
 			className="divide-y divide-border-subtle border-y border-border-subtle"
 		>
 			{roots.map((root) => {
-				const docCount = countDocs(treeByDir.get(root.dir) ?? null);
+				const docCount = countDocs(nodesByDir.get(root.dir) ?? null);
 				const branch = branchByDir.get(root.dir);
 				return (
 					<motion.div

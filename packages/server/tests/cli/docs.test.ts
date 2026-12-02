@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runDocs } from "../../src/cli/docs.js";
 import { NO_ROOTS_MESSAGE, NO_SERVER_MESSAGE } from "../../src/cli/format.js";
-import type { DocTreeRoot } from "../../src/listing/controller.js";
+import type { ListingRoot } from "../../src/listing/controller.js";
 import { fakeLiveServer } from "../helpers/remote.js";
 
 let fixtureDir: string;
@@ -69,7 +69,7 @@ describe("runDocs", () => {
 	});
 
 	it("prefers a remote ok result and passes the resolved dir and depth", async () => {
-		const canned: DocTreeRoot[] = [{ name: "remote-root", dir: "/remote/root", nodes: [] }];
+		const canned: ListingRoot[] = [{ name: "remote-root", dir: "/remote/root", nodes: [] }];
 		const calls: Array<[string | undefined, number]> = [];
 		const server = fakeLiveServer({
 			snapshot: [{ name: "docs", dir: fixtureDir }],
@@ -112,7 +112,7 @@ describe("runDocs", () => {
 
 	it("--json prints { roots }", async () => {
 		const outcome = await runDocs(undefined, { depth: "8", json: true }, localDeps());
-		const parsed = JSON.parse(outcome.stdout[0]) as { roots: DocTreeRoot[] };
+		const parsed = JSON.parse(outcome.stdout[0]) as { roots: ListingRoot[] };
 		expect(parsed.roots.map((rootEntry) => rootEntry.dir)).toEqual([fixtureDir, otherDir]);
 	});
 });

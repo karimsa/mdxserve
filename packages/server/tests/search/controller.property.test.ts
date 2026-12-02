@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as fc from "fast-check";
 import { z } from "zod";
-import { readTree, type TreeNode } from "../../src/listing/tree.js";
+import { readNestedListing, type ListingNode } from "../../src/listing/nested-listing.js";
 import { DocCache } from "../../src/docs/doc-cache.js";
 import { SearchService } from "../../src/search/service.js";
 import { searchResultSchema } from "../../src/search/controller.js";
@@ -74,10 +74,10 @@ async function materialize(dirAbs: string, entries: EntrySpec[]): Promise<void> 
 	}
 }
 
-function flattenTreeDocPaths(nodes: TreeNode[], out: string[] = []): string[] {
+function flattenListingDocPaths(nodes: ListingNode[], out: string[] = []): string[] {
 	for (const node of nodes) {
 		if (!node.isDir) out.push(node.path);
-		if (node.children) flattenTreeDocPaths(node.children, out);
+		if (node.children) flattenListingDocPaths(node.children, out);
 	}
 	return out;
 }
@@ -141,7 +141,7 @@ describe("searchDocs well-formedness + oracle", () => {
 						const noncePath = path.join(root, "nonce-doc.md");
 						await fs.writeFile(noncePath, `# Nonce\n\n${nonce} appears in this doc.\n`, "utf8");
 						const rootInfo = { name: "docs", dir: root };
-						const treeDocPaths = flattenTreeDocPaths(readTree(root));
+						const treeDocPaths = flattenListingDocPaths(readNestedListing(root));
 
 						const searchService = new SearchService(new DocCache());
 						const results = searchService.search([rootInfo], nonce).results;
