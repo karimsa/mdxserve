@@ -232,7 +232,7 @@ which adapter is calling it. Paths in this section are relative to `packages/ser
 
 Each top-level folder in `src/` with a `service.ts` is a domain module: `roots/`, `docs/`,
 `listing/`, `search/`, `validation/`, `trash/`, `components/`, `setup/`, `diagrams/`,
-`document/`, `assets/`, `comments/`, `preferences/`, `server-info/`, `tailscale/`, `discovery/`, `host-check/`, and `auth/`. `setup/` is
+`document/`, `assets/`, `comments/`, `config/`, `server-info/`, `tailscale/`, `discovery/`, `host-check/`, and `auth/`. `setup/` is
 CLI-only (no `controller.ts`), and its `runner.ts` delegates to `src/infra/process-runner.ts`, the only process-spawning
 adapter. Non-interactive diagram agents use that same bounded, cancellable adapter.
 `tailscale/` has no controller either: `TailscaleService.detect` asks the Tailscale CLI (through
@@ -250,7 +250,16 @@ over `node:dgram` (the codec is `dns-message.ts`, the protocol rules `responder.
 `document/` has no controller either: `DocumentService.parse` turns source text into the JSON
 document tree, its diagnostics and its line ranges, and its procedure (`getDocument`) lives in
 `docs/controller.ts`, behind `DocsService.readDocument`.
-`auth/` is auth mode `jwt` (`serve --auth jwt`; the default is `none`): `AuthService` decides who a
+`config/` has no controller either: `schema.ts` is the one zod schema of `MDXSERVE_HOME/config.json`
+(the server settings, with their defaults), and `ConfigService` reads it (`load`, `current`),
+writes it (`update`, which changes the raw object so unknown keys survive and no default is
+written) and polls it (`watch`, `onChange`). The whole file is valid or it is not: a server
+refuses to start on an invalid one and keeps the last valid config when it turns invalid.
+`RootsService`, the server id, `DiagramsService`, `serve`'s default auth mode, the update check
+and `mdxserve config` all read it through `ConfigService`; no procedure writes the auth mode or
+the update check.
+`auth/` is auth mode `jwt` (`serve --auth jwt`, or `defaultAuthMode` in the config; `startServer`
+without one is `none`): `AuthService` decides who a
 request is (`authenticate`, from a `Bearer` header or the auth cookie, read by
 `src/http/credentials.ts`), and owns pairing, refresh and the paired-device list
 (`auth-sessions-<kid>.json` in `MDXSERVE_HOME`, no secret in it). `openAuth` (`auth/open.ts`)
@@ -293,9 +302,10 @@ There is no service registry, factory, or dependency-injection bag. An adapter `
 service it needs, inline, with the values it already has; a stateless service may be
 constructed per request, and two adapters constructing the same service is fine. Only
 genuinely per-process state is created once — in `startServer` (`src/http/start.ts`) or a
-CLI command — and carried through the request context: `DocCache`, `SearchService`,
+CLI command — and carried through the request context: `ConfigService` (it owns the last valid
+config, the raw object it came from, its listeners and the poll of the file), `DocCache`, `SearchService`,
 `DocsService` (it owns the per-file save lock), `RootsService` (it owns the mutable set of mounted roots and its change hook), `ServerLock`,
-`DiagramsService` (it owns conversion scheduling, dialogs and temporary uploads),
+`DiagramsService` (it owns conversion scheduling, dialogs, temporary uploads and the detected diagram agent),
 `TailnetHosts` (it owns the trusted tailnet `Host` set, the MagicDNS name and their
 refresh, at most once every 30 seconds), `HostCheckService` (it owns the cached allowlist and
 which refused hosts it has logged),

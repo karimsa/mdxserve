@@ -1,5 +1,5 @@
 import { DiagramsService } from "../diagrams/service.js";
-import { PreferencesService } from "../preferences/service.js";
+import { ConfigService } from "../config/service.js";
 import { localDiagramAgentPort } from "../diagrams/adapters/agents.js";
 import { normalizeDiagramImage } from "../diagrams/adapters/image.js";
 import { validateDiagram } from "../diagrams/adapters/validate.js";
@@ -66,7 +66,7 @@ export interface StartServerOptions {
 	allowHosts?: string[];
 	/**
 	 * `--auth`: `jwt` or `none`. Left out it is `none`, for tests and embedders that build their
-	 * own server; the CLI's `serve` passes `jwt` unless told otherwise.
+	 * own server; the CLI's `serve` passes `--auth`, else `defaultAuthMode` from the config.
 	 */
 	auth?: string;
 	/** Where the signing key is kept; tests pass memory stores. */
@@ -207,9 +207,17 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	}
 	if (acquired.kind === "error") return { kind: "error", message: acquired.message };
 
+	// Per-process state, under the lock: the config. A file that is not valid stops the start.
+	const config = new ConfigService(path.join(mdxserveHome(), "config.json"));
+	const loaded = config.load();
+	if (loaded.kind !== "ok") {
+		lock.release();
+		return loaded;
+	}
+
 	// Under the lock, so no other server writes the config while the id is created. A
 	// restricted server keeps an id too: apps tell servers apart by it.
-	const serverId = readOrCreateServerId(path.join(mdxserveHome(), "config.json"));
+	const serverId = readOrCreateServerId(config);
 	if (serverId.kind !== "ok") {
 		lock.release();
 		return serverId;
@@ -259,7 +267,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		process.cwd(),
 		os.homedir(),
 		[],
-		restricted ? undefined : path.join(mdxserveHome(), "config.json"),
+		restricted ? undefined : config,
 	);
 	const initialized = await rootsService.initialize(roots);
 	if (initialized.kind !== "ok") {
@@ -300,12 +308,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	const search = new SearchService(docCache, new DocumentService(registry, assetUrl));
 	const diagrams = restricted
 		? undefined
-		: new DiagramsService(
-				new PreferencesService(path.join(mdxserveHome(), "config.json")),
-				localDiagramAgentPort(),
-				validateDiagram,
-				normalizeDiagramImage,
-			);
+		: new DiagramsService(config, localDiagramAgentPort(), validateDiagram, normalizeDiagramImage);
 	const diagramWatch = diagrams ? setInterval(() => diagrams.stopIfDisabled(), 1000) : undefined;
 	diagramWatch?.unref();
 	httpServer.once("close", () => {
@@ -413,11 +416,18 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		}
 	});
 
-	const stopConfigWatch = rootsService.watchConfig((message) =>
-		console.error(`mdxserve: ${message}`),
-	);
+	const logConfigError = (message: string) => console.error(`mdxserve: ${message}`);
+	const stopRootsFollow = rootsService.followConfig(logConfigError);
 
 	const actualPort = await listenWithFallback(httpServer, options.port, host);
+	// Once listening: the config's watch (an invalid edit keeps the last valid config, logged
+	// once), and diagram agent detection, which is not awaited (S9).
+	const stopConfigWatch = config.watch(logConfigError);
+	if (diagrams) {
+		void diagrams.detect();
+		// An agent unset while running is detected then, not at the next start.
+		config.onChange(() => void diagrams.detect());
+	}
 	printBanner(actualPort, host, actualPort !== options.port, rootsService.list(), permissions, {
 		mode: authMode.mode,
 		paired: auth?.activeCount(),
@@ -487,6 +497,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	function releaseInstance(): void {
 		cliCredential?.remove();
 		stopConfigWatch();
+		stopRootsFollow();
 		serverRegistry.unregister(process.pid);
 		lock.release();
 	}

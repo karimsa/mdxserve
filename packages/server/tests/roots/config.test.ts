@@ -4,14 +4,21 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as fc from "fast-check";
 import { RootsService } from "../../src/roots/service.js";
-import { readConfig, writeConfig } from "../../src/roots/config.js";
+import { ConfigService } from "../../src/config/service.js";
 
 let base: string;
 let config: string;
 let first: string;
 let second: string;
 const stops: (() => void)[] = [];
-const service = () => new RootsService(base, base, [], config);
+/** A fresh process: a new `ConfigService` on the same file, loaded the way `startServer` does. */
+const service = () => new RootsService(base, base, [], loadedConfig());
+function loadedConfig(): ConfigService {
+	const configService = new ConfigService(config);
+	configService.load();
+	return configService;
+}
+const storedRoots = async () => JSON.parse(await fs.readFile(config, "utf8")).roots;
 const dirs = (roots: RootsService) => roots.list().map((root) => root.dir);
 
 beforeEach(async () => {
@@ -47,17 +54,18 @@ it("preserves user spelling on startup and unrelated settings on mutations", asy
 	expect(await fs.readFile(config, "utf8")).toBe(content);
 	expect(dirs(roots)).toEqual([first]);
 	await roots.add([second]);
-	expect(readConfig(config).value).toEqual({
+	expect(JSON.parse(await fs.readFile(config, "utf8"))).toEqual({
 		roots: [first, second],
 		appearance: { theme: "dark" },
 	});
 });
 
 it("reloads edits, atomic replacements, empty roots and recreation after deletion", async () => {
-	const roots = service();
+	const configService = loadedConfig();
+	const roots = new RootsService(base, base, [], configService);
 	await roots.initialize([first]);
 	const onError = vi.fn();
-	stops.push(roots.watchConfig(onError));
+	stops.push(roots.followConfig(onError), configService.watch(onError));
 	await fs.writeFile(config, JSON.stringify({ roots: ["second"] }));
 	await vi.waitFor(() => expect(dirs(roots)).toEqual([second]), { timeout: 3000 });
 	await fs.writeFile(`${config}.new`, JSON.stringify({ roots: [] }));
@@ -125,16 +133,24 @@ it("reads pending user edits before mutations and removes deleted directories", 
 	expect(dirs(roots)).toEqual([second, first]);
 	await fs.rm(second, { recursive: true });
 	expect((await roots.remove([second])).kind).toBe("ok");
-	expect(readConfig(config).value.roots).toEqual([first]);
+	expect(await storedRoots()).toEqual([first]);
 });
 
-it("does not overwrite an intervening user edit", async () => {
-	await service().initialize([first]);
-	const snapshot = readConfig(config);
-	await fs.writeFile(config, JSON.stringify({ roots: [second] }));
-	expect(() => writeConfig(config, snapshot, [])).toThrow("configuration changed");
-	expect(readConfig(config).value.roots).toEqual([second]);
-	expect((await fs.readdir(base)).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+it("does not create the file when nothing is added, and creates it on the first root", async () => {
+	const roots = service();
+	expect((await roots.initialize([])).kind).toBe("ok");
+	await expect(fs.access(config)).rejects.toThrow();
+	await roots.add([first]);
+	expect(JSON.parse(await fs.readFile(config, "utf8"))).toEqual({ roots: [first] });
+});
+
+it("refuses to add after the file is deleted under a running server", async () => {
+	const roots = service();
+	await roots.initialize([first]);
+	await fs.unlink(config);
+	expect((await roots.add([second])).kind).toBe("config-error");
+	expect(dirs(roots)).toEqual([first]);
+	await expect(fs.access(config)).rejects.toThrow();
 });
 
 it("failed writes leave mounted roots unchanged", async () => {
@@ -151,7 +167,7 @@ it("serializes concurrent additions without losing either root", async () => {
 	await roots.initialize([]);
 	const results = await Promise.all([roots.add([first]), roots.add([second])]);
 	expect(results.map((result) => result.kind)).toEqual(["ok", "ok"]);
-	expect(readConfig(config).value.roots).toEqual([first, second]);
+	expect(await storedRoots()).toEqual([first, second]);
 });
 
 it("arbitrary add/remove sequences always survive restart", async () => {

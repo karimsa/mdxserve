@@ -6,7 +6,7 @@ it("an explicit diagram agent is never changed", async () => {
 		asyncProperty(constantFrom("codex" as const, "claude" as const), async (diagramAgent) => {
 			const test = fixture();
 			try {
-				test.preferences.set(diagramAgent);
+				test.choose(diagramAgent);
 				expect(await test.service.convert(input, true)).toMatchObject({
 					kind: "ok",
 					value: { diagramAgent },

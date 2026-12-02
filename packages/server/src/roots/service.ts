@@ -1,11 +1,11 @@
 import fsp from "node:fs/promises";
-import { watchFile, unwatchFile } from "node:fs";
-import { ensureConfig, readConfig, writeConfig, type ConfigSnapshot } from "./config.js";
+import { isDeepStrictEqual } from "node:util";
 import os from "node:os";
 import path from "node:path";
 import { expandHome } from "./paths.js";
 import { computeRootInfos, isInside, type RootInfo } from "./root-info.js";
 import { withGitBranches, type ListedRoot } from "./git-branch.js";
+import type { ConfigService } from "../config/service.js";
 
 export type AdmitRootsResult =
 	| { kind: "ok"; roots: string[]; rootInfos: RootInfo[] }
@@ -74,7 +74,7 @@ async function realpathThroughMissingTail(abs: string): Promise<string> {
  * the move to a single long-lived server whose roots can change at runtime)
  * the one place that owns which directories are currently mounted. `admit`
  * is the stateless check `serve` uses at startup; `add`/`remove` mutate the
- * configuration (when configured), update the live set and notify listeners (the file watcher, the server registry, the
+ * config (when given one), update the live set and notify listeners (the file watcher, the server registry, the
  * live update socket) so a running server stays in sync with what it serves.
  * `add`/`remove` run inside a single queue so two concurrent calls can never
  * interleave their read-modify-write of the mounted set.
@@ -88,7 +88,7 @@ export class RootsService {
 		private readonly cwd: string,
 		private readonly home: string = os.homedir(),
 		mounted: string[] = [],
-		private readonly configPath?: string,
+		private readonly config?: ConfigService,
 	) {
 		this.mounted = computeRootInfos(mounted);
 	}
@@ -197,17 +197,15 @@ export class RootsService {
 			const resolved = await this.resolveInputs(inputs);
 			if (resolved.kind !== "ok") return resolved;
 
-			let snapshot: ConfigSnapshot | undefined;
+			let stored: string[] | undefined;
 			let currentDirs = this.mounted.map((info) => info.dir);
-			try {
-				if (this.configPath) {
-					snapshot = readConfig(this.configPath);
-					const admitted = await this.admit(this.configInputs(snapshot));
-					if (admitted.kind !== "ok") return this.configError(admitted.message);
-					currentDirs = admitted.roots;
-				}
-			} catch (error) {
-				return this.configError(error);
+			if (this.config) {
+				const loaded = this.config.load();
+				if (loaded.kind !== "ok") return this.configError(loaded.message);
+				stored = this.config.current().roots;
+				const admitted = await this.admit(this.configInputs(stored));
+				if (admitted.kind !== "ok") return this.configError(admitted.message);
+				currentDirs = admitted.roots;
 			}
 
 			const currentSet = new Set(currentDirs);
@@ -216,11 +214,9 @@ export class RootsService {
 			const conflict = this.checkSet([...currentDirs, ...added]);
 			if (conflict) return conflict;
 
-			try {
-				if (this.configPath && snapshot && added.length > 0)
-					writeConfig(this.configPath, snapshot, [...currentDirs, ...added]);
-			} catch (error) {
-				return this.configError(error);
+			if (stored && added.length > 0) {
+				const written = this.writeRoots(stored, [...currentDirs, ...added]);
+				if (written) return written;
 			}
 			await this.apply([...currentDirs, ...added]);
 			const roots = this.list();
@@ -240,30 +236,26 @@ export class RootsService {
 	 */
 	async remove(inputs: string[]): Promise<RemoveRootsResult> {
 		return this.enqueue(async () => {
-			let snapshot: ConfigSnapshot | undefined;
+			let stored: string[] | undefined;
 			let currentDirs = this.mounted.map((info) => info.dir);
-			try {
-				if (this.configPath) {
-					snapshot = readConfig(this.configPath);
-					currentDirs = await Promise.all(
-						this.configInputs(snapshot).map(realpathThroughMissingTail),
-					);
-					// Validate the entire snapshot before removing anything: removing an
-					// invalid entry must not activate the rest of a rejected user edit.
-					const conflict = this.checkSet(currentDirs);
-					if (conflict) return this.configError(conflict.message);
-					for (const dir of currentDirs) {
-						const admitted = await this.admit([dir]);
-						if (admitted.kind === "ok") continue;
-						// A previously mounted directory may have been deleted. Keep it
-						// removable, but do not admit new missing paths from user edits.
-						if (admitted.kind === "not-found" && this.mounted.some((info) => info.dir === dir))
-							continue;
-						return this.configError(admitted.message);
-					}
+			if (this.config) {
+				const loaded = this.config.load();
+				if (loaded.kind !== "ok") return this.configError(loaded.message);
+				stored = this.config.current().roots;
+				currentDirs = await Promise.all(this.configInputs(stored).map(realpathThroughMissingTail));
+				// Validate the entire file before removing anything: removing an
+				// invalid entry must not activate the rest of a rejected user edit.
+				const conflict = this.checkSet(currentDirs);
+				if (conflict) return this.configError(conflict.message);
+				for (const dir of currentDirs) {
+					const admitted = await this.admit([dir]);
+					if (admitted.kind === "ok") continue;
+					// A previously mounted directory may have been deleted. Keep it
+					// removable, but do not admit new missing paths from user edits.
+					if (admitted.kind === "not-found" && this.mounted.some((info) => info.dir === dir))
+						continue;
+					return this.configError(admitted.message);
 				}
-			} catch (error) {
-				return this.configError(error);
 			}
 			const removed: string[] = [];
 			const seen = new Set<string>();
@@ -281,15 +273,12 @@ export class RootsService {
 			}
 
 			let remaining = currentDirs.filter((dir) => !seen.has(dir));
-			if (this.configPath && snapshot) {
+			if (stored) {
 				const admitted = await this.admit(remaining);
 				if (admitted.kind !== "ok") return this.configError(admitted.message);
 				remaining = admitted.roots;
-				try {
-					writeConfig(this.configPath, snapshot, admitted.roots);
-				} catch (error) {
-					return this.configError(error);
-				}
+				const written = this.writeRoots(stored, admitted.roots);
+				if (written) return written;
 			}
 			await this.apply(remaining);
 			const roots = this.list();
@@ -297,17 +286,32 @@ export class RootsService {
 		});
 	}
 
-	private configError(error: unknown): ConfigError {
+	/** The config's messages already name the file; the root checks' do not. */
+	private configError(message: string): ConfigError {
+		const file = this.config?.file;
 		return {
 			kind: "config-error",
-			message: `${this.configPath}: ${error instanceof Error ? error.message : String(error)}`,
+			message: file && !message.startsWith(file) ? `${file}: ${message}` : message,
 		};
 	}
 
-	private configInputs(snapshot: ConfigSnapshot): string[] {
-		return snapshot.value.roots.map((input) =>
-			path.resolve(path.dirname(this.configPath!), expandHome(input, this.home)),
+	private configInputs(stored: string[]): string[] {
+		return stored.map((input) =>
+			path.resolve(path.dirname(this.config!.file), expandHome(input, this.home)),
 		);
+	}
+
+	/**
+	 * Write `roots` over the `stored` roots they were worked out from. An edit to the roots that
+	 * lands in between wins: the write gives up rather than overwrite it.
+	 */
+	private writeRoots(stored: string[], roots: string[]): ConfigError | undefined {
+		const result = this.config!.update((raw) => {
+			if (!isDeepStrictEqual(raw.roots ?? [], stored))
+				throw new Error("the roots changed while they were being updated; retry");
+			return { ...raw, roots };
+		});
+		return result.kind === "ok" ? undefined : this.configError(result.message);
 	}
 
 	private async apply(dirs: string[]): Promise<void> {
@@ -322,46 +326,40 @@ export class RootsService {
 		for (const listener of this.listeners) await listener(change);
 	}
 
-	/** Initialize only at startup; a deleted config during runtime is an error, not an empty set. */
+	/** Mount the config's roots and `inputs`, saving `inputs` to the config. Run once, at startup. */
 	async initialize(inputs: string[]): Promise<AddRootsResult> {
-		try {
-			if (this.configPath) ensureConfig(this.configPath);
-		} catch (error) {
-			return this.configError(error);
-		}
 		return this.add(inputs);
 	}
 
+	/** Mount the config's roots as the file holds them now. */
 	async reload(): Promise<{ kind: "ok" } | ConfigError> {
 		return this.enqueue(async () => {
-			if (!this.configPath) return { kind: "ok" };
-			try {
-				const snapshot = readConfig(this.configPath);
-				const admitted = await this.admit(this.configInputs(snapshot));
-				if (admitted.kind !== "ok") return this.configError(admitted.message);
-				await this.apply(admitted.roots);
-				return { kind: "ok" };
-			} catch (error) {
-				return this.configError(error);
-			}
+			if (!this.config) return { kind: "ok" };
+			const loaded = this.config.load();
+			if (loaded.kind !== "ok") return this.configError(loaded.message);
+			const admitted = await this.admit(this.configInputs(this.config.current().roots));
+			if (admitted.kind !== "ok") return this.configError(admitted.message);
+			await this.apply(admitted.roots);
+			return { kind: "ok" };
 		});
 	}
 
-	/** Poll the path so atomic editor replacements and deletion/recreation remain observable. */
-	watchConfig(onError: (message: string) => void): () => void {
-		if (!this.configPath) return () => {};
+	/**
+	 * Mount the config's roots whenever they change in it (the config's own watch sees edits to
+	 * the file). Returns a function that stops.
+	 */
+	followConfig(onError: (message: string) => void): () => void {
+		if (!this.config) return () => {};
 		let closed = false;
-		const reload = () => {
-			if (closed) return;
+		const stop = this.config.onChange((next, previous) => {
+			if (isDeepStrictEqual(next.roots, previous.roots)) return;
 			void this.reload().then((result) => {
 				if (!closed && result.kind !== "ok") onError(result.message);
 			});
-		};
-		watchFile(this.configPath, { interval: 250, persistent: false }, reload);
-		reload();
+		});
 		return () => {
 			closed = true;
-			unwatchFile(this.configPath!, reload);
+			stop();
 		};
 	}
 

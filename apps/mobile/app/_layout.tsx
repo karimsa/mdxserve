@@ -10,7 +10,7 @@ import "../src/global.css";
 import { copyText } from "../src/clipboard";
 import { useAppFonts } from "../src/fonts";
 import { ListingSortProvider } from "../src/library/ListingSortProvider";
-import { TableNumbersProvider } from "../src/preferences/TableNumbersProvider";
+import { TableNumbersProvider } from "../src/settings/TableNumbersProvider";
 import { Opening } from "../src/opening/Opening";
 import { deviceStorage } from "../src/servers/device-storage";
 import { CommentsLiftedContext, initialDetent } from "../src/comments/sheet";

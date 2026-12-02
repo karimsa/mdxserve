@@ -31,7 +31,7 @@ function normalizeFilter(filter: Filter, column: Column): Filter {
 	};
 }
 
-/** Reconcile persisted preferences before they reach sorting, filters, or labels. */
+/** Reconcile persisted settings before they reach sorting, filters, or labels. */
 export function normalizeTableState(state: TableState, columns: Column[]): TableState {
 	const columnTypes = Object.fromEntries(columns.map((column) => [column.key, column.type]));
 	const normalized: TableState = { columnTypes, filters: {}, units: {} };

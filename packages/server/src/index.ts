@@ -24,7 +24,11 @@ import { runRootsAdd, runRootsList, runRootsRemove } from "./cli/roots.js";
 import { getPackageRoot } from "./infra/pkg.js";
 import { SetupService } from "./setup/service.js";
 import { zxCommandRunner } from "./setup/runner.js";
-import { notifyAboutUpdates } from "./cli/updates.js";
+import { notifyAboutUpdates, REMOVED_UPDATE_NOTIFIER_FLAG } from "./cli/updates.js";
+import { runConfigGet, runConfigList, runConfigSet, runConfigUnset } from "./cli/config.js";
+import { ConfigService } from "./config/service.js";
+import { serveAuthMode } from "./cli/serve-auth.js";
+import { localDiagramAgentPort } from "./diagrams/adapters/agents.js";
 import { runPair } from "./cli/pair.js";
 import { runDevices, runUnpair } from "./cli/devices.js";
 import { runRotateKey } from "./cli/rotate-key.js";
@@ -71,9 +75,13 @@ const HELP_GROUPS = {
 	setup: "Setup and maintenance:",
 };
 
+/** The config in `MDXSERVE_HOME`, not loaded yet. */
+function homeConfig(): ConfigService {
+	return new ConfigService(path.join(mdxserveHome(), "config.json"));
+}
+
 program
 	.name("mdxserve")
-	.option("--no-update-notifier", "disable update checks and notifications")
 	.description("Serve a folder of Markdown/MDX files as documents")
 	.version(readPackageVersion());
 
@@ -111,8 +119,7 @@ program
 	)
 	.option(
 		"--auth <mode>",
-		"who may read: jwt requires pairing each browser and phone with `mdxserve pair`; none: anyone who can reach the server reads it",
-		"jwt",
+		"who may read: jwt requires pairing each browser and phone with `mdxserve pair`; none: anyone who can reach the server reads it (default: defaultAuthMode in the config, jwt unless changed)",
 	)
 	.action(
 		async (opts: {
@@ -146,6 +153,13 @@ program
 				return;
 			}
 
+			const auth = serveAuthMode(opts.auth, homeConfig());
+			if (auth.kind !== "ok") {
+				console.error(`mdxserve: ${auth.message}`);
+				process.exitCode = 1;
+				return;
+			}
+
 			const outcome = await startServer({
 				roots,
 				port,
@@ -156,7 +170,7 @@ program
 				advertise: opts.advertise,
 				name: opts.name,
 				allowHosts: opts.allowHost,
-				auth: opts.auth,
+				auth: auth.auth,
 			});
 			if (outcome.kind === "ok") return;
 			process.exitCode = 1;
@@ -388,7 +402,10 @@ devices
 				server: liveServerFrom(new ServerRegistry()),
 				lock: new ServerLock(),
 				offline: async () => {
-					const serverId = readServerId(path.join(home, "config.json"));
+					const config = homeConfig();
+					const loaded = config.load();
+					if (loaded.kind !== "ok") return loaded;
+					const serverId = readServerId(config);
 					if (serverId === undefined) {
 						return {
 							kind: "error",
@@ -491,6 +508,52 @@ cache
 		console.log(removed ? `Removed ${getCacheHome()}` : `Nothing to clean at ${getCacheHome()}`);
 	});
 
+const configCommand = program
+	.command("config")
+	.helpGroup(HELP_GROUPS.setup)
+	.description(
+		"Read and change the server settings in config.json; a running server picks up a change",
+	);
+
+configCommand
+	.command("list")
+	.description(
+		"Print every setting, its value and whether it was set, is the default or was detected",
+	)
+	.option("--json", "print { key: { value, source } } as JSON")
+	.action(async (opts: { json?: boolean }) => {
+		printOutcome(
+			await runConfigList(opts, { config: homeConfig(), agents: localDiagramAgentPort() }),
+		);
+	});
+
+configCommand
+	.command("get <key>")
+	.description("Print one setting's value")
+	.action(async (key: string) => {
+		printOutcome(
+			await runConfigGet(key, { config: homeConfig(), agents: localDiagramAgentPort() }),
+		);
+	});
+
+configCommand
+	.command("set <key> <value>")
+	.description(
+		"Change one setting: defaultAuthMode, updateNotifier.enabled, diagrams.agent, diagrams.models.codex or diagrams.models.claude",
+	)
+	.action((key: string, value: string) => {
+		printOutcome(
+			runConfigSet(key, value, { config: homeConfig(), agents: localDiagramAgentPort() }),
+		);
+	});
+
+configCommand
+	.command("unset <key>")
+	.description("Remove one setting from config.json, so its default (or detection) applies again")
+	.action((key: string) => {
+		printOutcome(runConfigUnset(key, { config: homeConfig(), agents: localDiagramAgentPort() }));
+	});
+
 program
 	.command("setup")
 	.helpGroup(HELP_GROUPS.setup)
@@ -522,15 +585,15 @@ program
 				console.log(`nothing registered with ${cleanup.client}`);
 			else console.log(`${cleanup.client} not found, skipping`);
 		}
+		const prompter = terminalPrompter();
+		const print = (line: string) => console.log(line);
 		try {
-			await setupDiagrams(service);
+			await setupDiagrams(service, { interactive, prompter, print });
 		} catch (error) {
 			console.error(error instanceof Error ? error.message : "Diagram setup failed");
 			process.exitCode = 1;
 		}
 		const server = liveServerFrom(new ServerRegistry());
-		const prompter = terminalPrompter();
-		const print = (line: string) => console.log(line);
 		const printError = (line: string) => console.error(line);
 		await offerServer({
 			service,
@@ -584,5 +647,9 @@ addMovedCommand("auth rotate-key", "devices rotate-key");
 program.commandsGroup(HELP_GROUPS.setup).helpCommand(true);
 program.addHelpText("after", helpExamples());
 
+if (process.argv.includes("--no-update-notifier")) {
+	console.error(REMOVED_UPDATE_NOTIFIER_FLAG);
+	process.exit(1);
+}
 await notifyAboutUpdates();
 await program.parseAsync(process.argv);

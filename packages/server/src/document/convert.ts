@@ -842,7 +842,7 @@ export function convertDocument(root: Root, options: ConvertOptions): ConvertRes
 		return isDocumentRelative(url) || isLocalAbsolute(url) ? options.assetUrl(url) : url;
 	}
 
-	// A table's id is a hash its persisted preferences are kept under, so it
+	// A table's id is a hash its persisted settings are kept under, so it
 	// cannot move: reserve every one before any other node takes an id.
 	for (const { id } of options.tables.values()) ids.claim(id);
 	return { children: convertRoot(), ranges };

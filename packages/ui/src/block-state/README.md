@@ -1,7 +1,7 @@
 # Document block state
 
-Use this area for local preferences belonging to a block on a document page. App-wide
-preferences (theme, sidebar, listing order) have different scopes and stay in their own modules.
+Use this area for the client settings of a block on a document page. App-wide
+settings (theme, sidebar, listing order) have different scopes and stay in their own modules.
 
 ```tsx
 const scope = useDocumentBlockScope({ kind: "chart", version: 1, blockId: id });
@@ -28,15 +28,15 @@ Import the hooks from `@mdxserve/ui/block-state/useBlockState` and storage helpe
   pure normalization against current block props. State must be JSON-compatible. Validation
   checks saved data; normalization handles changes to the block's current content or schema.
 - The first render uses defaults. Storage is restored in an effect before
-  any state is saved. Changing scope loads that scope's preferences without exposing or saving
+  any state is saved. Changing scope loads that scope's settings without exposing or saving
   the old scope's state under the new key. The setter supports React-style functional updates.
 - Invalid saved data, blocked storage, and quota errors fall back to usable in-memory state.
   Normalization runs before rendering and saving and is committed to memory, so removed
-  preferences do not reappear on later content edits. It may return a fresh object.
+  settings do not reappear on later content edits. It may return a fresh object.
 - Set `persist: false` for blocks without an unambiguous identity. They retain in-memory
-  interaction but never read or write saved preferences.
+  interaction but never read or write saved settings.
 - For migrations, provide `legacyKeys(scope)`. Only a missing current key permits legacy reads;
-  a corrupt current value does not resurrect older preferences. Successful restoration is saved
+  a corrupt current value does not resurrect older settings. Successful restoration is saved
   under the new key. Legacy keys are left intact for compatibility with older app versions.
 - Use `blockStateKey(scope)` as a React key if transient UI state (open menus, focused cells)
   should also reset when the scope changes. Persistence itself does not require a remount.

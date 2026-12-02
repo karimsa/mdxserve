@@ -173,14 +173,14 @@ people will compare, sort, or filter. Use **native Markdown tables for facts**: 
 references, prose comparisons, and key/value documentation. Native tables get the same
 bordered interface with conservative type detection; they do not automatically get bars.
 Native tables use heading context for generated IDs. Same-header tables within the same
-heading context remain interactive but do not persist preferences; use explicit `DataTable`
+heading context remain interactive but do not persist settings; use explicit `DataTable`
 IDs when persistent state is required for those tables.
 Both forms work identically in `.md` and `.mdx`. For documents mainly read elsewhere,
 retain portable Markdown unless richer mdxserve content was requested.
 
 Check `mdxserve components show DataTable` before first use. Supply a stable, descriptive
 `id` unique within the document, and preserve it when updating data. Sorting, filters, and
-unit preferences are saved locally under the document and ID. Give columns stable unique
+unit settings are saved locally under the document and ID. Give columns stable unique
 `key` values; row objects use those keys. Missing values use `null`, never an invented zero.
 Every `DataTable` needs `rowKey`: the key of the field whose value identifies each row
 (`rowKey="endpoint"`). A comment on a cell is found again by its row's key. To pick one:

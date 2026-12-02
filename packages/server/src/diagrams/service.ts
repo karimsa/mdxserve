@@ -1,9 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type {
-	PreferencesService,
-	DiagramAgentSetting,
-	DiagramModels,
-} from "../preferences/service.js";
+import type { ConfigService } from "../config/service.js";
+import type { Config, DiagramAgentSetting } from "../config/schema.js";
 import {
 	draftSchema,
 	type DiagramAgentPort,
@@ -15,11 +12,21 @@ import {
 	type ValidationPort,
 } from "./types.js";
 import { diagramPolicyError } from "./policy.js";
+import { DEFAULT_CONFIG } from "../config/schema.js";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 export type Failure =
 	| { kind: "error"; message: string }
 	| { kind: "disabled" | "forbidden" | "cancelled" | "busy"; message: string };
 export type Outcome<Value> = { kind: "ok"; value: Value } | Failure;
+type DiagramModels = Config["diagrams"]["models"];
+/** The diagram agent in use, whether a person chose it, and each agent's model. */
+type DiagramSettings = { agent: DiagramAgentSetting; configured: boolean; models: DiagramModels };
+export type SettingsResult =
+	({ kind: "ok" } & DiagramSettings) | { kind: "forbidden" | "error"; message: string };
 interface Dialog {
 	revision: number;
 	abort?: AbortController;
@@ -42,24 +49,59 @@ export class DiagramsService {
 	private running?: AbortController;
 	private discovering = false;
 	private discoveryAbort?: AbortController;
+	/** The agent detection found; undefined until it has finished. Never written to the config. */
+	private detected?: DiagramAgentSetting;
+	private detection?: AbortController;
+	/** The detection that is running, so a reader of the settings can wait for its answer. */
+	private detecting?: Promise<void>;
 	constructor(
-		private readonly preferences: PreferencesService,
+		private readonly config: ConfigService,
 		private readonly agents: DiagramAgentPort,
 		private readonly validate: ValidationPort,
 		private readonly normalize: ImagePort,
 	) {}
+	/**
+	 * The agent a person chose in the config, else the one detection found once it has finished,
+	 * else disabled. Read from the config at every use, so an edit applies to the next one.
+	 */
+	private settings(): DiagramSettings {
+		const { agent, models } = this.config.current().diagrams;
+		if (agent !== undefined && agent !== "auto") return { agent, configured: true, models };
+		return { agent: this.detected ?? "disabled", configured: false, models };
+	}
+	/**
+	 * Find a signed-in agent for a server where no one has chosen one: the first ready one, in
+	 * the probe's order, or disabled. Writes nothing. Does nothing while an agent is chosen, or
+	 * once detection has run or while it runs.
+	 */
+	detect(): Promise<void> {
+		if (this.settings().configured || this.detected !== undefined) return Promise.resolve();
+		this.detecting ??= this.runDetection();
+		return this.detecting;
+	}
+	private async runDetection(): Promise<void> {
+		this.detection = new AbortController();
+		try {
+			const statuses = await this.agents.probe(this.detection.signal);
+			this.detected = statuses.find((status) => status.state === "ready")?.diagramAgent;
+		} catch {
+			// A probe that throws finds nothing: conversion stays disabled.
+		} finally {
+			this.detected ??= "disabled";
+			this.detection = undefined;
+			this.detecting = undefined;
+		}
+	}
 	private access(allowed: boolean): Failure | null {
 		if (!allowed)
 			return {
 				kind: "forbidden",
 				message: "Diagram conversion requires a same-machine connection",
 			};
-		const settings = this.preferences.read();
-		if (settings.kind === "error") return settings;
-		if (settings.agent === "disabled")
+		if (this.settings().agent === "disabled")
 			return {
 				kind: "disabled",
-				message: "Diagram conversion is disabled. Enable it in Preferences or mdxserve setup.",
+				message: "Diagram conversion is disabled. Enable it in Settings or with `mdxserve setup`.",
 			};
 		return null;
 	}
@@ -75,29 +117,60 @@ export class DiagramsService {
 			if (dialog.revision !== Number.MAX_SAFE_INTEGER) count++;
 		return count;
 	}
-	/** Called on configuration change and shutdown, including external setup changes. */
+	/** Called on a timer and at shutdown, so a config edit that disables conversion stops it. */
 	stopIfDisabled() {
-		const settings = this.preferences.read();
-		if (settings.kind === "error" || settings.agent === "disabled") this.stopConversions();
+		if (this.settings().agent === "disabled") this.stopConversions();
 		else this.prune();
 	}
 	dispose() {
 		this.discoveryAbort?.abort();
+		this.detection?.abort();
 		this.stopConversions();
 	}
 	private stopConversions() {
 		for (const dialog of this.dialogs.values()) dialog.abort?.abort();
 		this.uploads.clear();
 	}
-	getPreferences(allowed: boolean) {
-		if (!allowed) return { kind: "forbidden" as const, message: "Local access required" };
-		return this.preferences.read();
+	/**
+	 * Waits for a detection that is running, so a client that asks during startup is never told
+	 * disabled while the answer is still being found.
+	 */
+	async getSettings(allowed: boolean): Promise<SettingsResult> {
+		if (!allowed) return { kind: "forbidden", message: "Local access required" };
+		await this.detecting;
+		return { kind: "ok", ...this.settings() };
 	}
-	setPreferences(agent: DiagramAgentSetting, allowed: boolean, models?: DiagramModels) {
-		if (!allowed) return { kind: "forbidden" as const, message: "Local access required" };
-		const result = this.preferences.set(agent, models);
-		if (result.kind === "ok" && agent === "disabled") this.dispose();
-		return result;
+	/**
+	 * Save the chosen agent, and the models when given. A model left at its default is not added
+	 * to the file. Drops the legacy `diagrams.liveConversion` key.
+	 */
+	setSettings(
+		agent: DiagramAgentSetting,
+		allowed: boolean,
+		models?: DiagramModels,
+	): SettingsResult {
+		if (!allowed) return { kind: "forbidden", message: "Local access required" };
+		const defaults = DEFAULT_CONFIG.diagrams.models;
+		const result = this.config.update((raw) => {
+			const diagrams = isRecord(raw.diagrams) ? { ...raw.diagrams } : {};
+			delete diagrams.liveConversion;
+			diagrams.agent = agent;
+			if (models) {
+				const saved = isRecord(diagrams.models) ? { ...diagrams.models } : {};
+				for (const provider of ["codex", "claude"] as const)
+					if (provider in saved || models[provider] !== defaults[provider])
+						saved[provider] = models[provider];
+				if (Object.keys(saved).length > 0) diagrams.models = saved;
+			}
+			return { ...raw, diagrams };
+		});
+		if (result.kind !== "ok")
+			return {
+				kind: "error",
+				message: `Could not save settings; check the config and retry (${result.message})`,
+			};
+		if (agent === "disabled") this.dispose();
+		return { kind: "ok", ...this.settings() };
 	}
 	async listModels(
 		diagramAgent: DiagramAgent,
@@ -286,8 +359,7 @@ export class DiagramsService {
 					image = upload.ready;
 					upload.touched = Date.now();
 				}
-				const settings = this.preferences.read();
-				if (settings.kind !== "ok") return settings;
+				const settings = this.settings();
 				if (settings.agent === "disabled")
 					return { kind: "disabled", message: "Diagram conversion disabled" };
 				deadline = setTimeout(() => abort.abort(), 95000);

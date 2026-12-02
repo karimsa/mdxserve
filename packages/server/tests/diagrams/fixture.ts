@@ -2,7 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { vi } from "vitest";
-import { PreferencesService } from "../../src/preferences/service.js";
+import { ConfigService } from "../../src/config/service.js";
+import type { DiagramAgentSetting } from "../../src/config/schema.js";
 import { DiagramsService } from "../../src/diagrams/service.js";
 import type { DiagramAgentPort } from "../../src/diagrams/types.js";
 export const draft = {
@@ -10,10 +11,15 @@ export const draft = {
 	assumptions: [],
 	changes: [],
 };
-export function fixture(agents?: DiagramAgentPort) {
+/** A `DiagramsService` on a config in a temporary folder, with `codex` chosen unless `choose` is false. */
+export function fixture(agents?: DiagramAgentPort, options: { choose?: boolean } = {}) {
 	const folder = fs.mkdtempSync(path.join(os.tmpdir(), "diagram-test-"));
-	const preferences = new PreferencesService(path.join(folder, "config.json"));
-	preferences.set("codex");
+	const file = path.join(folder, "config.json");
+	const config = new ConfigService(file);
+	/** Write a choice to the config the way an edit or `config set` would, not through the service. */
+	const choose = (agent: DiagramAgentSetting, models?: { codex: string; claude: string }) =>
+		config.update((raw) => ({ ...raw, diagrams: { agent, ...(models && { models }) } }));
+	if (options.choose !== false) choose("codex");
 	const port = agents ?? {
 		models: async () => [],
 		probe: vi.fn(async () => [
@@ -24,10 +30,12 @@ export function fixture(agents?: DiagramAgentPort) {
 	};
 	const validate = vi.fn(async () => null as string | null);
 	return {
-		preferences,
+		file,
+		config,
+		choose,
 		port,
 		validate,
-		service: new DiagramsService(preferences, port, validate, async (bytes) => bytes),
+		service: new DiagramsService(config, port, validate, async (bytes) => bytes),
 		cleanup: () => fs.rmSync(folder, { recursive: true, force: true }),
 	};
 }

@@ -34,7 +34,10 @@ mdxserve serve -w <dir>
   says so; read the port it printed, or `mdxserve status`.
 - Pairing is on by default (`--auth jwt`): a browser or phone reads only after it is paired
   (section 6). The `mdxserve` verbs on this computer need nothing. `--auth none` turns pairing
-  off; use it only when the user asks for an open server.
+  off; use it only when the user asks for an open server. Without `--auth`, `serve` uses
+  `defaultAuthMode` from the config (`mdxserve config get <key>`); setting it to `none` with
+  `mdxserve config set <key> <value>` turns pairing off for every later start, so do that only
+  when the user asks for it.
 - `--permissions full` (the default on loopback) lets a paired browser or phone edit, comment and add
   roots. `--permissions restricted` is read-only, serves exactly one `-w` folder, and needs
   its own `MDXSERVE_HOME` when another server is running. It still requires pairing, and

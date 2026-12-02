@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MdSectionEditor from "../src/MdSectionEditor";
 vi.mock("../src/api", () => ({
-	trpcClient: { getDiagramPreferences: { query: async () => ({ agent: "codex" }) } },
+	trpcClient: { getDiagramSettings: { query: async () => ({ agent: "codex" }) } },
 }));
 vi.mock("../src/diagrams/Dialog", () => ({
 	MermaidDialog: ({ initialSource, onClose }: { initialSource: string; onClose: () => void }) =>

@@ -47,8 +47,8 @@ const procedureKeys: Array<keyof AppRouter["_def"]["procedures"]> = [
 	"listRoots",
 	"addRoots",
 	"removeRoots",
-	"getDiagramPreferences",
-	"setDiagramPreferences",
+	"getDiagramSettings",
+	"setDiagramSettings",
 	"probeDiagramAgents",
 	"listDiagramModels",
 	"convertDiagram",
@@ -165,6 +165,6 @@ it("restricted policy blocks direct mutation callers even when their context cla
 		code: "FORBIDDEN",
 	});
 	await expect(api.validateDoc({ path: docPath })).rejects.toMatchObject({ code: "FORBIDDEN" });
-	await expect(api.getDiagramPreferences({})).rejects.toMatchObject({ code: "FORBIDDEN" });
+	await expect(api.getDiagramSettings({})).rejects.toMatchObject({ code: "FORBIDDEN" });
 	expect(await fs.readFile(docPath, "utf8")).toBe(before);
 });

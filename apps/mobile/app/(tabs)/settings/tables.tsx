@@ -6,7 +6,7 @@ import type { ComponentType } from "react";
 import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import { DECIMAL_PLACES, roundNumber } from "@mdxserve/ui/data-table/number-display";
 import { Text } from "@mdxserve/ui/primitives/Text";
-import { useTableNumbers } from "../../../src/preferences/TableNumbersProvider";
+import { useTableNumbers } from "../../../src/settings/TableNumbersProvider";
 import { useSideInsets } from "../../../src/side-insets";
 
 // The package types its component as a class mixed from React Native's own, which React 19's

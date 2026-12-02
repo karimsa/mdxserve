@@ -2468,6 +2468,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@inquirer/select@npm:5.2.8":
+  version: 5.2.8
+  resolution: "@inquirer/select@npm:5.2.8"
+  dependencies:
+    "@inquirer/ansi": "npm:^2.0.10"
+    "@inquirer/core": "npm:^12.0.6"
+    "@inquirer/figures": "npm:^2.0.10"
+    "@inquirer/type": "npm:4.2.1"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10c0/a63be21ad080cbbedd47e80d17e067807fcb2ea7a92b988d5a26212192267a1fefe2b3886962236ac301367395859e02ea03e926a46802d8da03c408a23c14bf
+  languageName: node
+  linkType: hard
+
 "@inquirer/type@npm:4.2.1":
   version: 4.2.1
   resolution: "@inquirer/type@npm:4.2.1"
@@ -3016,6 +3033,7 @@ __metadata:
   dependencies:
     "@inquirer/checkbox": "npm:5.2.8"
     "@inquirer/confirm": "npm:6.3.5"
+    "@inquirer/select": "npm:5.2.8"
     "@mdxserve/shared": "workspace:*"
     "@trpc/client": "npm:11.18.0"
     "@trpc/server": "npm:11.18.0"

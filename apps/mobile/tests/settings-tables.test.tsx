@@ -10,7 +10,7 @@ import { BlockStateStorageContext } from "@mdxserve/ui/block-state/useBlockState
 import DataTable from "@mdxserve/ui/builtins/DataTable";
 import { TABLE_NUMBERS_STORAGE_KEY } from "@mdxserve/ui/data-table/number-display";
 import TablesSettings from "../app/(tabs)/settings/tables";
-import { TableNumbersProvider } from "../src/preferences/TableNumbersProvider";
+import { TableNumbersProvider } from "../src/settings/TableNumbersProvider";
 import { deviceStorage } from "../src/servers/device-storage";
 import type { KeyValueStorage } from "../src/servers/storage";
 import { APP_ROUTES } from "./app-routes";

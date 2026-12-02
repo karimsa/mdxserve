@@ -41,6 +41,7 @@
 	"dependencies": {
 		"@inquirer/checkbox": "5.2.8",
 		"@inquirer/confirm": "6.3.5",
+		"@inquirer/select": "5.2.8",
 		"@trpc/client": "11.18.0",
 		"@trpc/server": "11.18.0",
 		"better-sqlite3": "13.2.0",

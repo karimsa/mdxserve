@@ -10,7 +10,7 @@ import { fixtureRegistry } from "@karimsa/mdxserve/tests/fixtures/registry";
 const rpc = vi.hoisted(() => ({ save: vi.fn(), source: vi.fn(), invalidate: vi.fn() }));
 vi.mock("../src/api", () => ({
 	trpcClient: {
-		getDiagramPreferences: { query: async () => ({ agent: "codex" }) },
+		getDiagramSettings: { query: async () => ({ agent: "codex" }) },
 		getNodeSource: { query: rpc.source },
 		saveDocNode: { mutate: rpc.save },
 	},
