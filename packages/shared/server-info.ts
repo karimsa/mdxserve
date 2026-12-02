@@ -27,7 +27,7 @@ export const serverInfoSchema = z.object({
 	/** The `https://` origins `tailscale serve` publishes this server under. */
 	tailnetUrls: z.array(z.url()).max(TAILNET_ADDRESSES_MAX),
 	/**
-	 * The auth mode: `"code"` or `"open"` (`@mdxserve/shared/auth-mode`). Older servers report
+	 * The auth mode: `"code"` or `"open"`. Older servers report
 	 * `"jwt"` (now `"code"`) or `"none"` (no pairing), or nothing, which is `"none"`; read it with
 	 * `pairingKindOf`. A string, not an enum, so a later mode does not make an older client
 	 * reject the whole answer.
