@@ -13,12 +13,12 @@ import { DocumentService } from "../document/service.js";
 import { HighlightingService } from "../highlighting/service.js";
 import type { DocumentTree } from "../document/schema.js";
 import { assetUrl } from "../assets/url.js";
+import type { DocumentMetadata } from "../document/schema.js";
 import type { Diagnostic } from "../validation/validate.js";
 import {
 	MAX_METADATA_PREFIX_BYTES,
 	MAX_YAML_BYTES,
 	parseMetadata,
-	type DocumentMetadata,
 	type MetadataDiagnostic,
 } from "./metadata.js";
 

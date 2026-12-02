@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { DocumentMetadata } from "../docs/metadata.js";
 import type { Json } from "./literal.js";
 
 /**
@@ -12,6 +11,13 @@ import type { Json } from "./literal.js";
 
 /** Bumped when a node type or field changes meaning. */
 export const DOCUMENT_SCHEMA_VERSION = 1;
+
+export interface DocumentMetadata {
+	title?: string;
+	description?: string;
+	canonical?: string;
+	openGraph: { property: string; content: string }[];
+}
 
 export interface TocEntry {
 	/** Equals the `id` of a section node or a tab. Also the URL anchor. */

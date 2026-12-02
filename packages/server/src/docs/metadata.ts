@@ -1,13 +1,7 @@
 import { z } from "zod";
 import { isAlias, isMap, isScalar, LineCounter, parseDocument, visit, type Node } from "yaml";
+import type { DocumentMetadata } from "../document/schema.js";
 import { leadingFrontmatter } from "./frontmatter.js";
-
-export interface DocumentMetadata {
-	title?: string;
-	description?: string;
-	canonical?: string;
-	openGraph: { property: string; content: string }[];
-}
 
 export interface MetadataDiagnostic {
 	severity: "warning";
