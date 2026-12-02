@@ -180,8 +180,8 @@ _Avoid_: Orphaned, stale, lost
 ### Access
 
 **Auth mode**:
-Whether a client must be paired before the server answers it.
-_Avoid_: Security mode, login
+Whether pairing with a server needs a pairing code: `code` (it does) or `open` (it does not). In either mode, the server answers only paired devices.
+_Avoid_: Security mode, login, `none`, `jwt`
 
 **Permission mode**:
 How much the server lets a client do: `full` or `restricted`. It is separate from the auth mode.
@@ -190,6 +190,14 @@ _Avoid_: Access level, role, full-permission
 **Pairing**:
 The one-time act of letting a browser or phone use a server.
 _Avoid_: Login, linking, connecting, sign-in
+
+**Open pairing**:
+Pairing that any browser or phone can complete without a pairing code, on a server in auth mode `open`.
+_Avoid_: Auto-pairing, guest access
+
+**Unpairing**:
+Ending a paired device's pairing, from the server's side. The device must be paired again, by a person, before it can use the server.
+_Avoid_: Kicking, revoking, logging out
 
 **Pairing code**:
 The short-lived, single-use secret that completes a pairing.
