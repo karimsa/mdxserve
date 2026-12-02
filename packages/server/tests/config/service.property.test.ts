@@ -1,10 +1,11 @@
+import { AUTH_MODES } from "@mdxserve/shared/auth-mode";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as fc from "fast-check";
 import { ConfigService } from "../../src/config/service.js";
-import { AUTH_MODES, DEFAULT_CONFIG, configSchema } from "../../src/config/schema.js";
+import { DEFAULT_CONFIG, configSchema } from "../../src/config/schema.js";
 
 let folder: string;
 let runs = 0;
@@ -75,7 +76,7 @@ it("parses {} into the default config", () => {
 	expect(configSchema.parse({})).toEqual(DEFAULT_CONFIG);
 	expect(DEFAULT_CONFIG).toEqual({
 		roots: [],
-		defaultAuthMode: "jwt",
+		defaultAuthMode: "code",
 		updateNotifier: { enabled: true },
 		diagrams: { models: { codex: "gpt-6-luna", claude: "haiku" } },
 	});
@@ -140,7 +141,7 @@ it("a config that does not validate is never written, and the last valid one sta
 		fc.property(
 			validConfig,
 			fc.constantFrom<[string, unknown]>(
-				["defaultAuthMode", "open"],
+				["defaultAuthMode", "none"],
 				["roots", 42],
 				["serverId", "box"],
 				["updateNotifier", { enabled: "no" }],

@@ -34,7 +34,7 @@ describe("config list", () => {
 		expect(outcome.stdout.map((line) => line.replace(/\s+/g, " "))).toEqual([
 			"roots [] (default)",
 			"serverId (none) (default)",
-			"defaultAuthMode jwt (default)",
+			"defaultAuthMode code (default)",
 			"updateNotifier.enabled true (default)",
 			"diagrams.agent claude (detected)",
 			"diagrams.models.codex gpt-6-luna (default)",
@@ -46,13 +46,13 @@ describe("config list", () => {
 	it("says (set) for what the file holds, and does not probe when an agent is chosen", async () => {
 		fs.writeFileSync(
 			file,
-			JSON.stringify({ roots: ["/docs"], defaultAuthMode: "none", diagrams: { agent: "codex" } }),
+			JSON.stringify({ roots: ["/docs"], defaultAuthMode: "open", diagrams: { agent: "codex" } }),
 		);
 		const outcome = await runConfigList({ json: true }, deps());
 		expect(JSON.parse(outcome.stdout.join("\n"))).toMatchObject({
 			roots: { value: ["/docs"], source: "set" },
 			serverId: { value: null, source: "default" },
-			defaultAuthMode: { value: "none", source: "set" },
+			defaultAuthMode: { value: "open", source: "set" },
 			"updateNotifier.enabled": { value: true, source: "default" },
 			"diagrams.agent": { value: "codex", source: "set" },
 		});
@@ -73,7 +73,7 @@ describe("config list", () => {
 
 describe("config get", () => {
 	it("prints one effective value", async () => {
-		expect((await runConfigGet("defaultAuthMode", deps())).stdout).toEqual(["jwt"]);
+		expect((await runConfigGet("defaultAuthMode", deps())).stdout).toEqual(["code"]);
 		expect((await runConfigGet("diagrams.agent", deps())).stdout).toEqual(["claude"]);
 		fs.writeFileSync(file, JSON.stringify({ roots: ["/docs"] }));
 		expect((await runConfigGet("roots", deps())).stdout).toEqual(['["/docs"]']);
@@ -92,7 +92,7 @@ describe("config set", () => {
 	it("validates and writes each settable key, keeping the rest of the file", () => {
 		fs.writeFileSync(file, JSON.stringify({ roots: ["/docs"], other: 1 }));
 		for (const [key, value] of [
-			["defaultAuthMode", "none"],
+			["defaultAuthMode", "open"],
 			["updateNotifier.enabled", "false"],
 			["diagrams.agent", "codex"],
 			["diagrams.models.codex", "o9-mini"],
@@ -102,7 +102,7 @@ describe("config set", () => {
 		expect(stored()).toEqual({
 			roots: ["/docs"],
 			other: 1,
-			defaultAuthMode: "none",
+			defaultAuthMode: "open",
 			updateNotifier: { enabled: false },
 			diagrams: { agent: "codex", models: { codex: "o9-mini", claude: "sonnet" } },
 		});
@@ -117,7 +117,7 @@ describe("config set", () => {
 	});
 
 	it.each([
-		["defaultAuthMode", "open"],
+		["defaultAuthMode", "none"],
 		["updateNotifier.enabled", "no"],
 		["diagrams.agent", "auto"],
 		["diagrams.models.codex", "--bad"],
@@ -167,12 +167,12 @@ describe("config unset", () => {
 });
 
 it("stops every command on a config that is not valid, touching nothing", async () => {
-	const content = '{"defaultAuthMode":"open"}';
+	const content = '{"defaultAuthMode":"none"}';
 	fs.writeFileSync(file, content);
 	for (const outcome of [
 		await runConfigList({}, deps()),
 		await runConfigGet("defaultAuthMode", deps()),
-		runConfigSet("defaultAuthMode", "none", deps()),
+		runConfigSet("defaultAuthMode", "open", deps()),
 		runConfigUnset("defaultAuthMode", deps()),
 	]) {
 		expect(outcome.exitCode).toBe(1);

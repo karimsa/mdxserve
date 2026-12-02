@@ -498,6 +498,10 @@ mdxserve sends no telemetry, so the checks are local:
 
 ## Changelog of implementation
 
+- 2026-12-02: Rebased onto #207 (`config.json`). The config schema takes `AUTH_MODES` from
+  `@mdxserve/shared/auth-mode` and defaults `defaultAuthMode` to `code`; `serve`'s chain is
+  `--auth`, `defaultAuthMode`, `code`; a `config.json` holding `none` or `jwt` stops the start,
+  naming the key. `--auth` has no commander default, so the config's value can apply.
 - 2026-12-02: Only the current mode's key is kept (review finding). `openAuth` takes
   `stores: (mode) => KeyStores` and deletes the other mode's key and its list at start, failing the
   start when it cannot; `rotateOffline` rotates only the key that exists and deletes its list

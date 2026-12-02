@@ -1,7 +1,7 @@
+import { AUTH_MODES } from "@mdxserve/shared/auth-mode";
 import { z } from "zod";
 import type { ConfigService } from "../config/service.js";
 import {
-	AUTH_MODES,
 	DEFAULT_CONFIG,
 	DIAGRAM_AGENT_SETTINGS,
 	diagramModelSchema,

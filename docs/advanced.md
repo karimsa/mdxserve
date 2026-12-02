@@ -42,7 +42,7 @@ key is optional; a key that is not in the file has its default:
 | ------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | `roots`                  | `[]`         | The folders the server serves                                                                                          | Applies within 2 s              |
 | `serverId`               | none         | The server's id, written on its first start (see [Server identity](#server-identity))                                  | Ignored until restart           |
-| `defaultAuthMode`        | `"jwt"`      | The auth mode `serve` starts with when `--auth` is not given: `jwt` (pairing) or `none`                                | Ignored until restart           |
+| `defaultAuthMode`        | `"code"`     | The auth mode `serve` starts with when `--auth` is not given: `code` (pairing code) or `open`                          | Ignored until restart           |
 | `updateNotifier.enabled` | `true`       | Whether the CLI checks npm for a newer version, at most once a day. `NO_UPDATE_NOTIFIER` also turns it off             | The next command uses it        |
 | `diagrams.agent`         | detected     | The diagram agent: `codex`, `claude` or `disabled`. Unset, the server uses the first signed-in agent it finds at start | The next conversion uses it     |
 | `diagrams.models.codex`  | `gpt-6-luna` | The model Codex converts diagrams with                                                                                 | The next conversion uses it     |
@@ -58,8 +58,8 @@ sees the change through its watch on the file:
 | `mdxserve config set <key> <value>` | Checks and writes one setting                                                    |
 | `mdxserve config unset <key>`       | Removes one setting from the file, so its default (or detection) applies again   |
 
-For example, `mdxserve config set defaultAuthMode none` makes every later `mdxserve serve`
-start without pairing, and `mdxserve config set updateNotifier.enabled false` turns the update
+For example, `mdxserve config set defaultAuthMode open` makes every later `mdxserve serve`
+start with browsers pairing themselves, without a code, and `mdxserve config set updateNotifier.enabled false` turns the update
 check off. `roots` changes with `mdxserve roots add` and `remove`, and `serverId` cannot be
 set. A default is never written to the file, and a key mdxserve does not know is kept.
 

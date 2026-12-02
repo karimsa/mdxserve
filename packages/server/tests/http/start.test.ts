@@ -77,7 +77,7 @@ it("rejects invalid startup config and releases the server lock", async () => {
 });
 
 it("refuses to start on a config with a bad setting, naming the key, and releases the lock", async () => {
-	const content = '{"defaultAuthMode":"open"}';
+	const content = '{"defaultAuthMode":"none"}';
 	await fs.writeFile(path.join(tmpDir, "config.json"), content);
 	const outcome = await startServer({ roots: [], port: 0, host: "127.0.0.1" });
 	expect(outcome).toEqual({ kind: "error", message: expect.stringContaining("defaultAuthMode") });

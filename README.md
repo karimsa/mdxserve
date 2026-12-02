@@ -85,8 +85,8 @@ server once before it can read. In another terminal, open a paired browser on th
 mdxserve pair --open
 ```
 
-A server only you can reach can skip pairing: `mdxserve config set defaultAuthMode none` makes
-every later `mdxserve serve` start without it (see
+A server only you can reach can skip the pairing code: `mdxserve config set defaultAuthMode open`
+makes every later `mdxserve serve` start with browsers pairing themselves (see
 [Pairing](docs/remote-access.md#pairing)).
 
 To serve more folders, repeat `-w`, or add one while the server runs:

@@ -6,8 +6,8 @@ A person who runs mdxserve has three kinds of choices to make about their server
 kept in a different way today:
 
 - **The diagram agent** is in `config.json`, validated by hand in `PreferencesService`.
-- **The auth mode** is a flag, `serve --auth`. A person who wants a server without pairing has to
-  pass `--auth none` on every start, and in every `oxmgr` entry and script that starts it.
+- **The auth mode** is a flag, `serve --auth`. A person who wants a server without a pairing code has to
+  pass `--auth open` on every start, and in every `oxmgr` entry and script that starts it.
 - **The update check** is a flag, `--no-update-notifier`, on every command. Turning it off for
   good means a shell alias or an environment variable.
 
@@ -55,7 +55,7 @@ Priority: P0 must ship in this change, P1 ships in this change unless it blocks 
 | ID  | Requirement                                                                                                               | Priority |
 | --- | ------------------------------------------------------------------------------------------------------------------------- | -------- |
 | S1  | The config schema shall parse `{}` into the default config.                                                               | P0       |
-| S2  | The server shall resolve its auth mode as the `--auth` flag, then `defaultAuthMode`, then `jwt`.                          | P0       |
+| S2  | The server shall resolve its auth mode as the `--auth` flag, then `defaultAuthMode`, then `code`.                         | P0       |
 | S3  | A running server shall keep the auth mode it started with when `defaultAuthMode` changes.                                 | P0       |
 | S4  | A server shall refuse to start when `config.json` is not valid, printing the reason.                                      | P0       |
 | S5  | A running server shall keep its last valid config when `config.json` becomes invalid, and log the reason once per change. | P0       |
@@ -89,7 +89,7 @@ classDiagram
     class Config {
         roots: string[] = []
         serverId?: uuid
-        defaultAuthMode: "jwt" | "none" = "jwt"
+        defaultAuthMode: "code" | "open" = "code"
         updateNotifier: UpdateNotifier
         diagrams: Diagrams
     }
@@ -112,7 +112,7 @@ classDiagram
 `packages/server/src/config/schema.ts` holds the one schema (zod 4):
 
 ```ts
-export const AUTH_MODES = ["jwt", "none"] as const;
+export const AUTH_MODES = ["code", "open"] as const; // from @mdxserve/shared/auth-mode
 export const DIAGRAM_AGENT_SETTINGS = ["codex", "claude", "disabled"] as const;
 
 const diagramModel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/);
@@ -120,7 +120,7 @@ const diagramModel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/);
 export const configSchema = z.looseObject({
 	roots: z.array(z.string().min(1)).default([]),
 	serverId: z.uuid().optional(),
-	defaultAuthMode: z.enum(AUTH_MODES).default("jwt"),
+	defaultAuthMode: z.enum(AUTH_MODES).default("code"),
 	updateNotifier: z.looseObject({ enabled: z.boolean().default(true) }).prefault({}),
 	diagrams: z
 		.looseObject({
@@ -236,8 +236,8 @@ startServer
 - `serve --auth <mode>` loses its commander default. The `serve` action builds a `ConfigService`,
   loads it, and passes `auth: opts.auth ?? config.current().defaultAuthMode` to `startServer`
   (S2). An invalid file prints `mdxserve: <message>` and exits 1.
-- The flag's help says: `(default: defaultAuthMode in the config, jwt unless changed)`.
-- `startServer` itself is unchanged: called without `auth` (tests, embedders) it is `none`.
+- The flag's help says: `(default: defaultAuthMode in the config, code unless changed)`.
+- `startServer` itself is unchanged: called without `auth` (tests, embedders) it is `open`.
 - Nothing subscribes to `defaultAuthMode` (S3).
 
 #### Update check
@@ -308,7 +308,7 @@ Settable keys, and how the text value is read:
 
 | Key                      | Values                          |
 | ------------------------ | ------------------------------- |
-| `defaultAuthMode`        | `jwt`, `none`                   |
+| `defaultAuthMode`        | `code`, `open`                  |
 | `updateNotifier.enabled` | `true`, `false`                 |
 | `diagrams.agent`         | `codex`, `claude`, `disabled`   |
 | `diagrams.models.codex`  | a model name the schema accepts |
@@ -378,9 +378,9 @@ Tests never touch a real `MDXSERVE_HOME`: each builds its `ConfigService` on a t
 
 - **Flag users see a failure.** A script that passes `--no-update-notifier` exits 1 until it is
   changed. The message names the replacement, and `NO_UPDATE_NOTIFIER` keeps working.
-- **`defaultAuthMode: "none"` is one line away from an open server.** It is the owner's file on
+- **`defaultAuthMode: "open"` is one line away from an open server.** It is the owner's file on
   the owner's machine, mode `0600`, and no procedure writes the key. The start banner already
-  says when a server runs without pairing.
+  says when a server lets any browser pair.
 - **Detection runs at every start while no agent is chosen**: up to four short CLI calls, each
   capped at 5 s, off the start path. Until it finishes, a diagram conversion says conversion is
   disabled.
@@ -401,8 +401,8 @@ to add. The checks are:
 - `yarn test`, `yarn lint`, `yarn typecheck`, `yarn deadcode` and `yarn build` pass.
 - By hand, with a scratch `MDXSERVE_HOME`:
   1. With no `config.json`, `mdxserve config list` prints the defaults and creates no file.
-  2. `mdxserve config set defaultAuthMode none`, then `mdxserve serve -w .` starts without
-     pairing; `mdxserve serve -w . --auth jwt` starts with it.
+  2. `mdxserve config set defaultAuthMode open`, then `mdxserve serve -w .` starts open;
+     `mdxserve serve -w . --auth code` starts with pairing codes.
   3. With a server running, adding a root to `config.json` by hand shows it in the reader within
      2 s; writing broken JSON logs one error and the server keeps serving.
   4. `mdxserve --no-update-notifier status` exits 1 and names the replacement.
@@ -420,6 +420,8 @@ to add. The checks are:
   `setup` asks which agent; client code renamed with no behaviour change; one pull request with
   stacked commits; no ADR.
 - 2026-12-02: Added `config unset`, which the review did not cover.
+- 2026-12-02: Auth modes `jwt` and `none` became `code` and `open` (open-pairing design); the
+  text above uses the new names.
 
 ## Changelog of implementation
 
