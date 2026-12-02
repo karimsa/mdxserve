@@ -158,7 +158,7 @@ it("verifies a token in well under a millisecond (N2)", async () => {
 });
 
 it("makes ids a command line never reads as an option", async () => {
-	// `mdxserve unpair <id>`: an id that starts with "-" would be taken for a flag.
+	// `mdxserve devices unpair <id>`: an id that starts with "-" would be taken for a flag.
 	for (let run = 0; run < 4000; run += 1) {
 		const id = randomId();
 		expect(id).toMatch(/^[A-Za-z0-9_][A-Za-z0-9_-]{15}$/);

@@ -169,5 +169,5 @@ async function endQuietly(
 }
 
 function leftOver(server: string): string {
-	return `The pairing stays on ${server} as a paired device: on the computer, find it with mdxserve devices and remove it with mdxserve unpair.`;
+	return `The pairing stays on ${server} as a paired device: on the computer, find it with mdxserve devices list and remove it with mdxserve devices unpair.`;
 }

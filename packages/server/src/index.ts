@@ -37,9 +37,39 @@ import { keychainStore } from "./auth/adapters/keychain.js";
 import { keyFileStore } from "./auth/adapters/key-file.js";
 import { pairedDeviceFileStore } from "./auth/paired-device-file.js";
 
+/** The commands `mdxserve --help` ends with: each a command to copy and one sentence on what it does. */
+const HELP_EXAMPLES: Array<{ command: string; does: string }> = [
+	{ command: "mdxserve serve -w ~/notes", does: "Serve a folder at http://127.0.0.1:4040." },
+	{
+		command: "mdxserve roots add ~/work/docs",
+		does: "Add a folder as a root of the running server.",
+	},
+	{ command: "mdxserve pair --open", does: "Pair this computer's browser with the server." },
+	{ command: "mdxserve pair", does: "Show a QR code to pair a phone or another computer." },
+	{ command: "mdxserve validate docs/plan.md", does: "Check a document for errors." },
+	{ command: 'mdxserve search "rate limit"', does: "Search the documents under the roots." },
+	{ command: "mdxserve setup", does: "Install the agent skills and start the server." },
+];
+
+function helpExamples(): string {
+	const width = Math.max(...HELP_EXAMPLES.map((example) => example.command.length));
+	const lines = HELP_EXAMPLES.map(
+		(example) => `  ${example.command.padEnd(width)}  ${example.does}`,
+	);
+	return ["", "Examples:", ...lines].join("\n");
+}
+
 const program = new Command();
 
 const NOT_RUNNING = `mdxserve: ${NO_SERVER_MESSAGE}`;
+
+/** The headings `mdxserve --help` lists the commands under, in the order they first appear. */
+const HELP_GROUPS = {
+	server: "Server:",
+	documents: "Documents:",
+	devices: "Paired devices:",
+	setup: "Setup and maintenance:",
+};
 
 program
 	.name("mdxserve")
@@ -49,6 +79,7 @@ program
 
 program
 	.command("serve", { isDefault: true })
+	.helpGroup(HELP_GROUPS.server)
 	.description(
 		"Start the server; add roots with -w (repeatable) or later with `mdxserve roots add <dir>`",
 	)
@@ -152,7 +183,10 @@ program
 		},
 	);
 
-const roots = program.command("roots").description("Manage the roots of the running server");
+const roots = program
+	.command("roots")
+	.helpGroup(HELP_GROUPS.server)
+	.description("Manage the roots of the running server");
 
 roots
 	.command("add <dirs...>")
@@ -192,6 +226,7 @@ roots
 
 program
 	.command("validate <paths...>")
+	.helpGroup(HELP_GROUPS.documents)
 	.description(
 		"Check .md/.mdx files for syntax errors, document rule violations, unknown components and props",
 	)
@@ -217,6 +252,7 @@ program
 
 program
 	.command("search <query>")
+	.helpGroup(HELP_GROUPS.documents)
 	.description("Full-text search the documents under the roots")
 	.option("--json", "print the results as JSON")
 	.action(async (query: string, opts: { json?: boolean }) => {
@@ -225,6 +261,7 @@ program
 
 program
 	.command("docs [dir]")
+	.helpGroup(HELP_GROUPS.documents)
 	.description("List the documents under the roots, or under one folder")
 	.option("--depth <n>", "how many levels deep to list (1 to 8)", "8")
 	.option("--json", "print the tree as JSON")
@@ -240,6 +277,7 @@ program
 
 program
 	.command("status")
+	.helpGroup(HELP_GROUPS.server)
 	.description("Show the running server's pid, port, and roots")
 	.option("--json", "print the server record as JSON")
 	.action((opts: { json?: boolean }) => {
@@ -267,68 +305,80 @@ program
 		}
 	});
 
-program
-	.command("pair")
-	.description(
-		"Pair a browser or device with the running server: prints a QR code and a link that work once, for 10 minutes",
-	)
-	.option("--open", "open the link in this computer's default browser instead of printing it")
-	.option("--lan", "use the LAN address even when there is a tailnet one")
-	.option("--force", "print the code even when the terminal looks too small for it")
-	.option("--origin <url>", "the origin the link names, e.g. a reverse proxy's")
-	.option("--name <label>", "what `mdxserve devices` calls the device")
-	.option("--no-wait", "print the link and exit without waiting for the device")
-	.option("--json", "print { url, sessionId, expiresInSeconds } and exit")
-	.action(
-		async (opts: {
-			open?: boolean;
-			origin?: string;
-			lan?: boolean;
-			force?: boolean;
-			name?: string;
-			wait: boolean;
-			json?: boolean;
-		}) => {
-			const serverRegistry = new ServerRegistry();
-			printOutcome(
-				await runPair(opts, {
-					server: liveServerFrom(serverRegistry),
-					record: () => serverRegistry.current(),
-					interfaces: os.networkInterfaces(),
-					terminal: process.stdout.isTTY
-						? { columns: process.stdout.columns, rows: process.stdout.rows }
-						: undefined,
-					color: process.stdout.isTTY === true && !("NO_COLOR" in process.env),
-					open: defaultBrowserOpener(),
-					write: (line) => console.log(line),
-					sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-					now: () => Date.now(),
-				}),
-			);
-		},
-	);
+/** `mdxserve devices pair`, which `mdxserve pair` is a second name for: both get this command. */
+function addPairCommand(parent: Command): Command {
+	return parent
+		.command("pair")
+		.description(
+			"Pair a browser or device with the running server: prints a QR code and a link that work once, for 10 minutes",
+		)
+		.option("--open", "open the link in this computer's default browser instead of printing it")
+		.option("--lan", "use the LAN address even when there is a tailnet one")
+		.option("--force", "print the code even when the terminal looks too small for it")
+		.option("--origin <url>", "the origin the link names, e.g. a reverse proxy's")
+		.option("--name <label>", "what `mdxserve devices list` calls the device")
+		.option("--no-wait", "print the link and exit without waiting for the device")
+		.option("--json", "print { url, sessionId, expiresInSeconds } and exit")
+		.action(
+			async (opts: {
+				open?: boolean;
+				origin?: string;
+				lan?: boolean;
+				force?: boolean;
+				name?: string;
+				wait: boolean;
+				json?: boolean;
+			}) => {
+				const serverRegistry = new ServerRegistry();
+				printOutcome(
+					await runPair(opts, {
+						server: liveServerFrom(serverRegistry),
+						record: () => serverRegistry.current(),
+						interfaces: os.networkInterfaces(),
+						terminal: process.stdout.isTTY
+							? { columns: process.stdout.columns, rows: process.stdout.rows }
+							: undefined,
+						color: process.stdout.isTTY === true && !("NO_COLOR" in process.env),
+						open: defaultBrowserOpener(),
+						write: (line) => console.log(line),
+						sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+						now: () => Date.now(),
+					}),
+				);
+			},
+		);
+}
 
-program
+addPairCommand(program)
+	.helpGroup(HELP_GROUPS.devices)
+	.summary("Pair a browser or device with the running server (same as `devices pair`)");
+
+const devices = program
 	.command("devices")
+	.helpGroup(HELP_GROUPS.devices)
+	.description("Manage the browsers and devices paired with the running server");
+
+addPairCommand(devices);
+
+devices
+	.command("list")
 	.description("List the devices and browsers paired with the running server")
 	.option("--json", "print the list as JSON")
 	.action(async (opts: { json?: boolean }) => {
 		printOutcome(await runDevices(opts, { server: liveServerFrom(new ServerRegistry()) }));
 	});
 
-program
+devices
 	.command("unpair [ids...]")
 	.description(
-		"End the pairing of one or more devices (ids from `mdxserve devices`), or of every device",
+		"End the pairing of one or more devices (ids from `mdxserve devices list`), or of every device",
 	)
 	.option("--all", "unpair every device and browser")
 	.action(async (ids: string[], opts: { all?: boolean }) => {
 		printOutcome(await runUnpair(ids, opts, { server: liveServerFrom(new ServerRegistry()) }));
 	});
 
-const auth = program.command("auth").description("Manage the server's signing key");
-
-auth
+devices
 	.command("rotate-key")
 	.description("Replace the signing key; every device and browser must pair again")
 	.action(async () => {
@@ -359,6 +409,7 @@ auth
 
 const components = program
 	.command("components")
+	.helpGroup(HELP_GROUPS.documents)
 	.description("Inspect the builtin component registry");
 
 components
@@ -425,7 +476,10 @@ components
 		console.log(formatComponent(entry));
 	});
 
-const cache = program.command("cache").description("Manage the cache folder (~/.cache/mdxserve/)");
+const cache = program
+	.command("cache")
+	.helpGroup(HELP_GROUPS.setup)
+	.description("Manage the cache folder (~/.cache/mdxserve/)");
 
 cache
 	.command("clean")
@@ -439,6 +493,8 @@ cache
 
 program
 	.command("setup")
+	.helpGroup(HELP_GROUPS.setup)
+	.summary("Install the mdxserve skills, pick a diagram agent, and offer to start the server")
 	.description(
 		"Install the mdxserve skills (writing documents, running the server) with `npx skills add`, which asks which skills and agents in a terminal; remove the MCP registration earlier versions created; pick a diagram agent; offer to start the server under oxmgr when none runs; and offer to add ./docs and Claude Code's and Codex's plans folders. Safe to re-run; re-run after upgrading.",
 	)
@@ -497,6 +553,36 @@ program
 		});
 		if (!offered.ok) process.exitCode = 1;
 	});
+
+/**
+ * A command that moved under `devices`: hidden from the help, it runs nothing and says what to
+ * run instead, with the arguments it was given. Installed apps and older docs still name it.
+ */
+function addMovedCommand(moved: string, replacement: string): void {
+	const [name, ...subcommand] = moved.split(" ");
+	program
+		.command(`${name} [args...]`, { hidden: true })
+		.allowUnknownOption()
+		.helpOption(false)
+		.action((_args: string[], _opts: unknown, command: Command) => {
+			// What followed the old name: `auth rotate-key` loses its `rotate-key`.
+			const rest = command.args.slice(
+				subcommand.every((word, index) => command.args[index] === word) ? subcommand.length : 0,
+			);
+			console.error(
+				`mdxserve: \`mdxserve ${moved}\` is now \`mdxserve ${replacement}\`. Run: ${["mdxserve", replacement, ...rest].join(" ")}`,
+			);
+			process.exitCode = 1;
+		});
+}
+
+addMovedCommand("unpair", "devices unpair");
+addMovedCommand("auth rotate-key", "devices rotate-key");
+
+// The built-in `help` command takes the group that is the default when it is created. Set after
+// every subcommand exists, because a subcommand created later would inherit the grouped command.
+program.commandsGroup(HELP_GROUPS.setup).helpCommand(true);
+program.addHelpText("after", helpExamples());
 
 await notifyAboutUpdates();
 await program.parseAsync(process.argv);

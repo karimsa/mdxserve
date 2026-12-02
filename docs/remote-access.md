@@ -12,13 +12,13 @@ A server requires pairing by default (`--auth jwt`): every browser and phone pai
 it can read or change anything. `--auth none` turns it off, which is right for a
 server only you can reach.
 
-| Command                    | What it does                                                                                                  |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `mdxserve pair --open`     | Pairs this computer's browser: opens a link that works once                                                   |
-| `mdxserve pair`            | Prints a QR code and a link for another device, which work once, for ten minutes. `--lan` for the LAN address |
-| `mdxserve devices`         | Lists the paired browsers and devices, with when each was last used                                           |
-| `mdxserve unpair <ids...>` | Ends those pairings; `--all` ends every one                                                                   |
-| `mdxserve auth rotate-key` | Makes a new signing key, which ends every pairing                                                             |
+| Command                            | What it does                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `mdxserve pair --open`             | Pairs this computer's browser: opens a link that works once                                                   |
+| `mdxserve pair`                    | Prints a QR code and a link for another device, which work once, for ten minutes. `--lan` for the LAN address |
+| `mdxserve devices list`            | Lists the paired browsers and devices, with when each was last used                                           |
+| `mdxserve devices unpair <ids...>` | Ends those pairings; `--all` ends every one                                                                   |
+| `mdxserve devices rotate-key`      | Makes a new signing key, which ends every pairing                                                             |
 
 A pairing lasts 30 days, and every use extends it. A browser keeps it in HttpOnly cookies, one
 pair per host name, so the tailnet address and `127.0.0.1` are paired separately; the app keeps

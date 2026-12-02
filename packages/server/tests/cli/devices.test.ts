@@ -26,7 +26,7 @@ const SESSION = {
 	refreshExpiresAt: "2026-11-29T10:01:00.000Z",
 };
 
-describe("mdxserve devices", () => {
+describe("mdxserve devices list", () => {
 	it("prints a table of paired devices, and JSON with --json", async () => {
 		const server = fakeLiveServer({
 			remote: { listSessions: async () => ({ kind: "ok", value: { sessions: [SESSION] } }) },
@@ -61,7 +61,7 @@ describe("mdxserve devices", () => {
 	});
 });
 
-describe("mdxserve unpair", () => {
+describe("mdxserve devices unpair", () => {
 	it("ends the named paired devices and reports ids that were not paired", async () => {
 		const asked: unknown[] = [];
 		const server = fakeLiveServer({
@@ -92,7 +92,7 @@ describe("mdxserve unpair", () => {
 	});
 });
 
-describe("mdxserve auth rotate-key", () => {
+describe("mdxserve devices rotate-key", () => {
 	const info = { ...TEST_IDENTITY, treeSchemaVersion: 1, tailnetUrls: [] };
 
 	it("asks a running jwt server to rotate, so it drops every paired device itself", async () => {

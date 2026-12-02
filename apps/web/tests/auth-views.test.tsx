@@ -71,7 +71,7 @@ describe("the pairing page", () => {
 	});
 
 	it.each([
-		["CONFLICT", "This code was already used", "mdxserve unpair --all"],
+		["CONFLICT", "This code was already used", "mdxserve devices unpair --all"],
 		["PRECONDITION_FAILED", "This code has expired", "mdxserve pair"],
 		["UNAUTHORIZED", "not valid for this server", "mdxserve pair"],
 	])("says what a %s answer means", async (code, title, command) => {

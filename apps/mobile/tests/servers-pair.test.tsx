@@ -185,7 +185,7 @@ describe("pairing by scanning the code mdxserve pair prints (A3)", () => {
 		await fireEvent.press(await screen.findByRole("button", { name: "Pair with box" }));
 		expect(
 			await screen.findByText(
-				"This code was already used. If that was not you, run mdxserve unpair --all on the computer.",
+				"This code was already used. If that was not you, run mdxserve devices unpair --all on the computer.",
 			),
 		).toBeOnTheScreen();
 		expect(keychain()?.size ?? 0).toBe(0);

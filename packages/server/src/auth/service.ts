@@ -102,13 +102,13 @@ export interface AuthServiceOptions {
 }
 
 const USED_MESSAGE =
-	"This code was already used. If that was not you, run `mdxserve unpair --all` on the computer.";
+	"This code was already used. If that was not you, run `mdxserve devices unpair --all` on the computer.";
 const EXPIRED_MESSAGE = "This code has expired. Run `mdxserve pair` again.";
 const INVALID_MESSAGE =
 	"This pairing code is not valid for this server. Run `mdxserve pair` on its computer.";
 const UNAUTHORIZED_MESSAGE = "This pairing has ended. Pair again at your computer: mdxserve pair";
 const TOO_MANY_MESSAGE =
-	"Too many pairings are waiting or active; end some with `mdxserve unpair` first";
+	"Too many pairings are waiting or active; end some with `mdxserve devices unpair` first";
 /** How many pairings that left the list `pairingStatus` still remembers. */
 const RECENT_PAIRINGS_KEPT = 64;
 

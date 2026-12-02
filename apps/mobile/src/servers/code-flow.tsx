@@ -46,7 +46,7 @@ interface ServerShown {
 	permissions: Permissions;
 }
 
-/** What this phone calls itself in `mdxserve devices`, at most 63 characters. */
+/** What this phone calls itself in `mdxserve devices list`, at most 63 characters. */
 function deviceName(): string | undefined {
 	const name = Device.deviceName ?? Device.modelName ?? undefined;
 	return name === undefined || name.trim() === "" ? undefined : name.trim().slice(0, 63);

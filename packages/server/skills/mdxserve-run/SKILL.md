@@ -139,7 +139,7 @@ print or copy that file, and never send its contents anywhere.
   prints, or open the link on that device. The code works once, for ten minutes.
 - Never paste a pairing link or code into a document, a commit, an issue or a message. It lets
   whoever has it pair.
-- `mdxserve devices` lists paired devices; `mdxserve unpair <id>` (or `--all`) ends pairings.
+- `mdxserve devices list` lists paired devices; `mdxserve devices unpair <id>` (or `--all`) ends pairings.
   Ask the user before unpairing anything.
 - Startup prints `- Auth: jwt (N paired)` and `- Key:` with where the signing key is kept. On a
   Mac, a server started over SSH or before login keeps the key in a file and says why; devices
