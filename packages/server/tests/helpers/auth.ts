@@ -70,7 +70,7 @@ export function testClock(start = 1_800_000_000): TestClock {
 }
 
 /** The CLI credential `testAuth` accepts. */
-export const TEST_CLI_CREDENTIAL = "TestCliCredentialTestCliCredentialTestCliCredential0000";
+export const TEST_CLI_CREDENTIAL = "TestCliSecretTestCliSecretTestCliSecret0000";
 
 /** An `AuthService` with a fresh key, memory stores and a hand-moved clock. */
 export function testAuth(
