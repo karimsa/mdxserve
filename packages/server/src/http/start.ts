@@ -45,7 +45,7 @@ import { keychainStore } from "../auth/adapters/keychain.js";
 import { keyFileStore } from "../auth/adapters/key-file.js";
 import { sessionFileStore } from "../auth/session-file.js";
 import { cliCredentialFile } from "../auth/adapters/cli-credential.js";
-import { hashSecret, newCliSecret } from "../auth/secrets.js";
+import { hashSecret, newCliCredential } from "../auth/secrets.js";
 import type { AuthService } from "../auth/service.js";
 import { cookieNames, readSocketCredential } from "./credentials.js";
 import { pairingNotice, plainHttpWarning } from "./warnings.js";
@@ -220,15 +220,15 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	// Auth mode jwt: the credential CLI verbs present (Q6 as decided), new at every start and
 	// deleted on a clean exit. The server keeps only its hash.
 	const cliCredential = authMode.mode === "jwt" ? cliCredentialFile(mdxserveHome()) : undefined;
-	let cliSecretHash: string | undefined;
+	let cliCredentialHash: string | undefined;
 	if (cliCredential) {
-		const secret = newCliSecret();
+		const secret = newCliCredential();
 		const written = cliCredential.write(secret);
 		if (written.kind !== "ok") {
 			lock.release();
 			return { kind: "error", message: written.message };
 		}
-		cliSecretHash = hashSecret(secret);
+		cliCredentialHash = hashSecret(secret);
 	}
 	const opened = await openAuth({
 		mode: authMode.mode,
@@ -240,7 +240,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			file: keyFileStore(mdxserveHome()),
 		},
 		sessions: sessionFileStore(mdxserveHome(), (line) => console.error(line)),
-		cliSecretHash,
+		cliCredentialHash,
 	});
 	if (opened.kind === "error") {
 		cliCredential?.remove();
@@ -378,7 +378,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		permissions,
 		acceptsPeer: realtimePeerCheck(hostCheck),
 		auth: auth && {
-			// The app sends its token in the handshake; a browser sends its cookie. A CLI token
+			// The app sends its token in the handshake; a browser sends its cookie. A CLI credential
 			// never opens a socket.
 			authenticate: (req, handshakeToken) =>
 				auth.authenticate(readSocketCredential(req, handshakeToken, names), { sameMachine: false }),

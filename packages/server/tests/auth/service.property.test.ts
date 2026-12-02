@@ -75,7 +75,7 @@ it("never authenticates arbitrary strings", async () => {
 				const result = await service.auth.redeem({ code: token, transport: "body" });
 				expect(result.kind).toBe("invalid");
 				expect(
-					(await service.auth.authenticate({ cliSecret: token }, { sameMachine: true })).kind,
+					(await service.auth.authenticate({ cliCredential: token }, { sameMachine: true })).kind,
 				).toBe("anonymous");
 			},
 		),

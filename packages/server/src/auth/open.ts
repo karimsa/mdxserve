@@ -196,7 +196,7 @@ export async function openAuth(options: {
 	stores: KeyStores;
 	sessions: SessionStore;
 	/** The SHA-256 of the CLI credential this start wrote (`secrets.ts`). */
-	cliSecretHash?: string;
+	cliCredentialHash?: string;
 }): Promise<OpenAuthResult> {
 	if (options.mode === "none") return { kind: "none" };
 	const forced = forcedStore(options.env);
@@ -212,7 +212,7 @@ export async function openAuth(options: {
 			key: picked.key,
 			sessions: options.sessions,
 			persistKey: keyPersister(stores, serverId, forced.forced, options.platform),
-			cliSecretHash: options.cliSecretHash,
+			cliCredentialHash: options.cliCredentialHash,
 		});
 		return { kind: "ok", auth, location: picked.location, warnings: picked.warnings };
 	} catch (error) {

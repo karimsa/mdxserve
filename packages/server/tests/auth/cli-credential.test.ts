@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cliCredentialFile } from "../../src/auth/adapters/cli-credential.js";
-import { newCliSecret } from "../../src/auth/secrets.js";
+import { newCliCredential } from "../../src/auth/secrets.js";
 
 let parent: string;
 let home: string;
@@ -17,12 +17,12 @@ afterEach(() => fs.rmSync(parent, { recursive: true, force: true }));
 describe.runIf(process.platform !== "win32")("the CLI credential file", () => {
 	it("is written 0600 in a 0700 folder, replaced at each start and removed", () => {
 		const file = cliCredentialFile(home, { warn: () => {} });
-		const first = newCliSecret();
+		const first = newCliCredential();
 		expect(file.write(first)).toEqual({ kind: "ok" });
 		expect(fs.statSync(home).mode & 0o777).toBe(0o700);
 		expect(fs.statSync(file.path).mode & 0o777).toBe(0o600);
 		expect(file.read()).toEqual({ kind: "ok", secret: first });
-		const second = newCliSecret();
+		const second = newCliCredential();
 		file.write(second);
 		expect(file.read()).toEqual({ kind: "ok", secret: second });
 		file.remove();
@@ -30,7 +30,7 @@ describe.runIf(process.platform !== "win32")("the CLI credential file", () => {
 	});
 
 	it("refuses a symbolic link, another user's file, an open file and a malformed one, never quoting it", () => {
-		const secret = newCliSecret();
+		const secret = newCliCredential();
 		fs.mkdirSync(home, { mode: 0o700 });
 		const target = path.join(parent, "elsewhere");
 		fs.writeFileSync(target, secret, { mode: 0o600 });
@@ -53,7 +53,7 @@ describe.runIf(process.platform !== "win32")("the CLI credential file", () => {
 });
 
 it("makes 256-bit secrets that differ every time", () => {
-	const secrets = new Set(Array.from({ length: 100 }, () => newCliSecret()));
+	const secrets = new Set(Array.from({ length: 100 }, () => newCliCredential()));
 	expect(secrets.size).toBe(100);
 	for (const secret of secrets) expect(secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
 });

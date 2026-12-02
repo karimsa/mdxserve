@@ -31,7 +31,7 @@ type CredentialSource = "cookie" | "header" | "socket";
  * What a request presented, read by the adapter: a token, the CLI credential, or nothing.
  */
 export type Credential =
-	{ token: string; via: CredentialSource } | { cliSecret: string } | undefined;
+	{ token: string; via: CredentialSource } | { cliCredential: string } | undefined;
 
 /** A pair of tokens and how long each has left, in seconds. */
 export interface IssuedTokens {
@@ -94,7 +94,7 @@ export interface AuthServiceOptions {
 	 * The SHA-256 (`hashSecret`) of the CLI credential this server start wrote; absent, no
 	 * caller is ever `cli`.
 	 */
-	cliSecretHash?: string;
+	cliCredentialHash?: string;
 	/** Seconds since the epoch. */
 	now?: () => number;
 	randomId?: () => string;
@@ -129,7 +129,7 @@ export class AuthService {
 	private readonly now: () => number;
 	private readonly newId: () => string;
 	private readonly newCode: () => string;
-	private readonly cliSecretHash: string | undefined;
+	private readonly cliCredentialHash: string | undefined;
 	private readonly listeners = new Set<(sessionId: string) => void>();
 	/** Pairings that left the list, so `pairingStatus` can say how. */
 	private readonly departed = new Map<string, "expired" | "ended">();
@@ -141,7 +141,7 @@ export class AuthService {
 		this.now = options.now ?? systemNow;
 		this.newId = options.randomId ?? defaultRandomId;
 		this.newCode = options.newCode ?? newPairingCode;
-		this.cliSecretHash = options.cliSecretHash;
+		this.cliCredentialHash = options.cliCredentialHash;
 		this.sessions = transitions.prune(this.store.load(this.key.kid), this.now());
 	}
 
@@ -165,11 +165,11 @@ export class AuthService {
 		connection: { sameMachine: boolean },
 	): Promise<Caller> {
 		if (!credential) return { kind: "anonymous", reason: "missing" };
-		if ("cliSecret" in credential) {
+		if ("cliCredential" in credential) {
 			const valid =
 				connection.sameMachine &&
-				this.cliSecretHash !== undefined &&
-				sameHash(hashSecret(credential.cliSecret), this.cliSecretHash);
+				this.cliCredentialHash !== undefined &&
+				sameHash(hashSecret(credential.cliCredential), this.cliCredentialHash);
 			return valid ? { kind: "cli" } : { kind: "anonymous", reason: "invalid" };
 		}
 		const now = this.now();

@@ -67,7 +67,7 @@ export interface ApiContext {
 /**
  * Who may call a procedure in auth mode `jwt`: `session` needs a paired device or the CLI,
  * `open` needs nothing (it is authenticated by its input, or says nothing private), `cli`
- * needs a CLI token on a same-machine connection.
+ * needs a CLI credential on a same-machine connection.
  * @internal Exported for its tests.
  */
 export type ProcedureAccess = "session" | "open" | "cli";
@@ -137,7 +137,7 @@ const requireSession = trpc.middleware(({ ctx, next }) => {
 	return next();
 });
 
-// Pairing and the paired-device list are the operator's, at the computer: a CLI token, which
+// Pairing and the paired-device list are the operator's, at the computer: a CLI credential, which
 // needs the signing key and a same-machine connection (P2).
 const requireCli = trpc.middleware(({ ctx, next }) => {
 	const { kind } = ctx.caller;

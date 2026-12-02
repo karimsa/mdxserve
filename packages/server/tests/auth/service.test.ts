@@ -6,7 +6,7 @@ import { REFRESH_TOKEN_SECONDS } from "../../src/auth/policy.js";
 import {
 	memorySessionStore,
 	pairDevice,
-	TEST_CLI_SECRET,
+	TEST_CLI_CREDENTIAL,
 	testAuth,
 	testClock,
 } from "../helpers/auth.js";
@@ -145,14 +145,14 @@ describe("authenticate", () => {
 
 	it("accepts the CLI credential only on a same-machine connection, and only the right one", async () => {
 		const { auth } = testAuth();
-		expect(await auth.authenticate({ cliSecret: TEST_CLI_SECRET }, { sameMachine: true })).toEqual({
+		expect(await auth.authenticate({ cliCredential: TEST_CLI_CREDENTIAL }, { sameMachine: true })).toEqual({
 			kind: "cli",
 		});
 		expect(
-			(await auth.authenticate({ cliSecret: TEST_CLI_SECRET }, { sameMachine: false })).kind,
+			(await auth.authenticate({ cliCredential: TEST_CLI_CREDENTIAL }, { sameMachine: false })).kind,
 		).toBe("anonymous");
-		const wrong = TEST_CLI_SECRET.slice(0, -1) + "1";
-		expect((await auth.authenticate({ cliSecret: wrong }, { sameMachine: true })).kind).toBe(
+		const wrong = TEST_CLI_CREDENTIAL.slice(0, -1) + "1";
+		expect((await auth.authenticate({ cliCredential: wrong }, { sameMachine: true })).kind).toBe(
 			"anonymous",
 		);
 		const noCredential = new AuthService({
@@ -161,7 +161,7 @@ describe("authenticate", () => {
 			persistKey: async () => ({ kind: "ok" }),
 		});
 		expect(
-			(await noCredential.authenticate({ cliSecret: TEST_CLI_SECRET }, { sameMachine: true })).kind,
+			(await noCredential.authenticate({ cliCredential: TEST_CLI_CREDENTIAL }, { sameMachine: true })).kind,
 		).toBe("anonymous");
 	});
 

@@ -11,7 +11,7 @@ export function newPairingCode(): string {
 }
 
 /** 32 random bytes as 43 base64url characters: the CLI credential a server start writes. */
-export function newCliSecret(): string {
+export function newCliCredential(): string {
 	return randomBytes(32).toString("base64url");
 }
 

@@ -10,7 +10,7 @@ import type { Caller } from "../../src/auth/service.js";
 import { sign, generateSigningKey } from "../../src/auth/jwt.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { makeContext } from "../helpers/context.js";
-import { pairDevice, TEST_CLI_SECRET, testAuth } from "../helpers/auth.js";
+import { pairDevice, TEST_CLI_CREDENTIAL, testAuth } from "../helpers/auth.js";
 
 let dir: string;
 beforeAll(async () => {
@@ -121,8 +121,8 @@ it("no token that this service did not issue for an active session reaches a gat
 				expect(caller.kind).toBe("anonymous");
 				expect(await call(caller, name, auth)).toBe("UNAUTHORIZED");
 				// The CLI credential, or anything in its place, counts only on a same-machine connection.
-				for (const cliSecret of [TEST_CLI_SECRET, token]) {
-					const fromAfar = await auth.authenticate({ cliSecret }, { sameMachine: false });
+				for (const cliCredential of [TEST_CLI_CREDENTIAL, token]) {
+					const fromAfar = await auth.authenticate({ cliCredential }, { sameMachine: false });
 					expect(await call(fromAfar, name, auth)).toBe("UNAUTHORIZED");
 				}
 			},
