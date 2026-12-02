@@ -23,7 +23,7 @@ export type ListSessionsOutput = Outputs["listSessions"];
  * instance, over a tRPC client (see `getServer` below), so the server's warm search index
  * and mounted roots are the single source of truth.
  * `{ kind: "unavailable" }` means no server is running, the request itself failed to reach
- * it, or the server needs a CLI token and no signing key could be read; `validate`'s caller
+ * it, or the server needs a CLI credential and no signing key could be read; `validate`'s caller
  * falls back to local, static-only handling in that case.
  */
 export interface Remote {

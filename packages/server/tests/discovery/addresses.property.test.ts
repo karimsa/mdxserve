@@ -28,7 +28,7 @@ const boundHostArb = fc.oneof(
 	ipv4Arb,
 );
 
-const tailnetUrlsArb = fc.array(
+const tailnetAddressesArb = fc.array(
 	fc.oneof(
 		fc.domain().map((domain) => `https://${domain}`),
 		fc.domain().map((domain) => `http://${domain}`),
@@ -52,10 +52,10 @@ it("property: no origin is loopback, a tailnet one is https, and a wildcard LAN 
 		fc.property(
 			boundHostArb,
 			fc.integer({ min: 1, max: 65535 }),
-			tailnetUrlsArb,
+			tailnetAddressesArb,
 			interfacesArb,
-			(boundHost, port, tailnetUrls, interfaces) => {
-				const origins = reachableOrigins({ boundHost, port, tailnetUrls, interfaces });
+			(boundHost, port, tailnetAddresses, interfaces) => {
+				const origins = reachableOrigins({ boundHost, port, tailnetAddresses, interfaces });
 				for (const origin of origins) {
 					expect(isLoopbackOrigin(origin.url)).toBe(false);
 					if (origin.via === "tailnet") expect(new URL(origin.url).protocol).toBe("https:");

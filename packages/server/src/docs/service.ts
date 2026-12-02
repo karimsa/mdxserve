@@ -207,8 +207,8 @@ export class DocsService implements MetadataPort {
 	 * "Raw" matters: the line ranges in the document tree index into the
 	 * on-disk file.
 	 */
-	async readSource(inputPath: string, publicOnly = false): Promise<ReadSourceResult> {
-		const read = await this.readResolved(inputPath, publicOnly);
+	async readSource(inputPath: string, restrictedPaths = false): Promise<ReadSourceResult> {
+		const read = await this.readResolved(inputPath, restrictedPaths);
 		if (read.kind !== "ok") return read;
 		return { kind: "ok", source: read.source };
 	}
@@ -222,10 +222,10 @@ export class DocsService implements MetadataPort {
 	 */
 	async readDocument(
 		inputPath: string,
-		publicOnly = false,
+		restrictedPaths = false,
 		options: { highlight?: boolean } = {},
 	): Promise<ReadDocumentResult> {
-		const read = await this.readResolved(inputPath, publicOnly);
+		const read = await this.readResolved(inputPath, restrictedPaths);
 		if (read.kind === "not-found") return read;
 		if (read.kind === "too-large") return { kind: "too-large" };
 		const { tree } = new DocumentService(this.registry, assetUrl).parse(read.source.text, read.abs);
@@ -240,9 +240,9 @@ export class DocsService implements MetadataPort {
 	 * `abs` is the doc's absolute path inside its root, the form the file
 	 * watcher reports a change under.
 	 */
-	async locateDocument(inputPath: string, publicOnly = false): Promise<LocateDocumentResult> {
+	async locateDocument(inputPath: string, restrictedPaths = false): Promise<LocateDocumentResult> {
 		const rootDirs = this.roots.list().map((rootInfo) => rootInfo.dir);
-		const resolved = await resolveDocPath(rootDirs, inputPath, publicOnly);
+		const resolved = await resolveDocPath(rootDirs, inputPath, restrictedPaths);
 		if (!resolved.ok) return { kind: "not-found", message: resolved.error };
 
 		let size: number;
@@ -257,22 +257,22 @@ export class DocsService implements MetadataPort {
 
 	private async readResolved(
 		inputPath: string,
-		publicOnly: boolean,
+		restrictedPaths: boolean,
 	): Promise<
 		| { kind: "ok"; abs: string; source: DocSource }
 		| { kind: "not-found"; message: string }
 		| { kind: "too-large"; size: number }
 	> {
-		const located = await this.locateDocument(inputPath, publicOnly);
+		const located = await this.locateDocument(inputPath, restrictedPaths);
 		if (located.kind !== "ok") return located;
 		const text = await fsp.readFile(located.abs, "utf8");
 		return { kind: "ok", abs: located.abs, source: { text, version: versionOf(text) } };
 	}
 
 	/** Read static document metadata without the editor's source-size limit or version hash. */
-	async readMetadata(inputPath: string, publicOnly = false): Promise<ReadMetadataResult> {
+	async readMetadata(inputPath: string, restrictedPaths = false): Promise<ReadMetadataResult> {
 		const rootDirs = this.roots.list().map((rootInfo) => rootInfo.dir);
-		const resolved = await resolveDocPath(rootDirs, inputPath, publicOnly);
+		const resolved = await resolveDocPath(rootDirs, inputPath, restrictedPaths);
 		if (!resolved.ok) return { kind: "not-found", message: resolved.error };
 		let handle;
 		try {
@@ -395,9 +395,9 @@ export class DocsService implements MetadataPort {
 	async readNodeSource(
 		inputPath: string,
 		id: string,
-		publicOnly = false,
+		restrictedPaths = false,
 	): Promise<ReadNodeSourceResult> {
-		const read = await this.readResolved(inputPath, publicOnly);
+		const read = await this.readResolved(inputPath, restrictedPaths);
 		if (read.kind === "not-found") return read;
 		if (read.kind === "too-large") return { kind: "too-large" };
 		const { ranges } = new DocumentService(this.registry, assetUrl).parse(

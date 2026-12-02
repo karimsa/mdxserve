@@ -1,15 +1,15 @@
 import { it, expect } from "vitest";
 import { assert, asyncProperty, constantFrom, integer } from "fast-check";
 import { fixture, input } from "./fixture.js";
-it("an explicit provider is never changed", async () => {
+it("an explicit diagram agent is never changed", async () => {
 	await assert(
-		asyncProperty(constantFrom("codex" as const, "claude" as const), async (provider) => {
+		asyncProperty(constantFrom("codex" as const, "claude" as const), async (diagramAgent) => {
 			const test = fixture();
 			try {
-				test.preferences.set(provider);
+				test.preferences.set(diagramAgent);
 				expect(await test.service.convert(input, true)).toMatchObject({
 					kind: "ok",
-					value: { provider },
+					value: { diagramAgent },
 				});
 			} finally {
 				test.cleanup();
@@ -23,7 +23,7 @@ it("cancelled revisions cannot resurrect", async () => {
 		asyncProperty(integer({ min: 2, max: 1000 }), async (revision) => {
 			const test = fixture();
 			try {
-				test.service.cancel(input.session, revision, true);
+				test.service.cancel(input.dialog, revision, true);
 				expect((await test.service.convert({ ...input, revision: revision - 1 }, true)).kind).toBe(
 					"cancelled",
 				);

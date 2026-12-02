@@ -29,7 +29,7 @@ async function start(auth: ReturnType<typeof testAuth>["auth"]) {
 		auth: {
 			authenticate: (req, token) =>
 				auth.authenticate(readSocketCredential(req, token, names), { sameMachine: false }),
-			onSessionEnded: (listener) => auth.onSessionEnded(listener),
+			onPairedDeviceEnded: (listener) => auth.onPairedDeviceEnded(listener),
 		},
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -96,7 +96,7 @@ it("drops every connection when the key rotates, and refuses the old token after
 	});
 });
 
-it("keeps other sessions connected when one is unpaired", async () => {
+it("keeps other pairedDevices connected when one is unpaired", async () => {
 	const { auth } = testAuth({ clock: realClock() });
 	const one = (await pairDevice(auth)).redeemed;
 	const two = (await pairDevice(auth)).redeemed;
@@ -105,7 +105,7 @@ it("keeps other sessions connected when one is unpaired", async () => {
 	const dropped = open({ token: one.authToken });
 	await Promise.all([connected(kept), connected(dropped)]);
 	const gone = new Promise<string>((resolve) => dropped.once("disconnect", resolve));
-	auth.end(one.sessionId);
+	auth.end(one.pairedDeviceId);
 	expect(await gone).toBe("io server disconnect");
 	await new Promise((resolve) => setTimeout(resolve, 100));
 	expect(kept.connected).toBe(true);

@@ -14,8 +14,8 @@ export function isDocFile(filePath: string): boolean {
 	return ext === ".md" || ext === ".mdx";
 }
 
-/** Check both the requested path and its symlink target against a publishable root. */
-export function isPublicPath(root: string, candidate: string): boolean {
+/** Check both the requested path and its symlink target against a root that restricted permission mode serves from. */
+export function isServableWithin(root: string, candidate: string): boolean {
 	const relative = path.relative(root, candidate);
 	if (relative !== "" && (relative.startsWith("..") || path.isAbsolute(relative))) return false;
 	if (relative !== "" && !relative.split(path.sep).every(isServable)) return false;

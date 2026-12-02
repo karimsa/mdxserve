@@ -83,11 +83,11 @@ describe("AssetsService.locate properties", () => {
 		const segmentsArb = fc.array(fc.constantFrom(...SEGMENTS), { minLength: 1, maxLength: 6 });
 		let found = 0;
 		await fc.assert(
-			fc.asyncProperty(segmentsArb, fc.boolean(), async (segments, publicOnly) => {
+			fc.asyncProperty(segmentsArb, fc.boolean(), async (segments, restrictedPaths) => {
 				const input = `${root}/${segments.join("/")}`;
 				const located = await new AssetsService([{ name: "root", dir: root }]).locate(
 					input,
-					publicOnly,
+					restrictedPaths,
 				);
 				let real: string | null = null;
 				try {
@@ -107,7 +107,7 @@ describe("AssetsService.locate properties", () => {
 				expect(input).not.toMatch(/\.mdx?$/i);
 				const realSegments = path.relative(root, located.abs).split(path.sep);
 				expect(realSegments.some(DENIED)).toBe(false);
-				if (publicOnly) {
+				if (restrictedPaths) {
 					expect(realSegments.some((segment) => segment.startsWith("."))).toBe(false);
 					expect(realSegments).not.toContain("node_modules");
 					const asked = path.relative(root, path.resolve(input)).split(path.sep);

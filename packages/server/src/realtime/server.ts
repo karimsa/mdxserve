@@ -23,12 +23,12 @@ export interface RealtimeDeps {
 	acceptsPeer: (req: http.IncomingMessage) => Promise<boolean>;
 	/**
 	 * Auth mode jwt: who a handshake is, from the app's `auth.token` or the browser's cookie.
-	 * Only a session may connect; the connection is dropped when its auth token expires, and
-	 * when `onSessionEnded` reports its session ended (L9). Absent in auth mode `none`.
+	 * Only a paired device may connect; the connection is dropped when its auth token expires, and
+	 * when `onPairedDeviceEnded` reports its paired device ended (L9). Absent in auth mode `none`.
 	 */
 	auth?: {
 		authenticate: (req: http.IncomingMessage, handshakeToken: unknown) => Promise<Caller>;
-		onSessionEnded: (listener: (sessionId: string) => void) => () => void;
+		onPairedDeviceEnded: (listener: (pairedDeviceId: string) => void) => () => void;
 	};
 }
 
@@ -50,8 +50,8 @@ export interface Realtime {
 interface SocketData {
 	/** Each path this socket joined, mapped to the room it resolved to. */
 	joined: Map<string, string>;
-	/** Auth mode jwt: the session this connection belongs to. */
-	sessionId?: string;
+	/** Auth mode jwt: the paired device this connection belongs to. */
+	pairedDeviceId?: string;
 	/** Auth mode jwt: when its auth token expires, in seconds since the epoch. */
 	expiresAt?: number;
 }
@@ -66,9 +66,9 @@ type RealtimeSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, 
  */
 export const MAX_JOINED_PATHS = 16;
 
-/** The room of every connection of one session. */
-function sessionRoom(sessionId: string): string {
-	return `session:${sessionId}`;
+/** The room of every connection of one paired device. */
+function pairedDeviceRoom(pairedDeviceId: string): string {
+	return `paired-device:${pairedDeviceId}`;
 }
 
 /** The room for one document, named from its resolved absolute path. */
@@ -101,7 +101,7 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 			);
 		},
 	});
-	const publicOnly = deps.permissions === "restricted";
+	const restrictedPaths = deps.permissions === "restricted";
 	const { auth } = deps;
 	let stopEndedListener: (() => void) | undefined;
 	if (auth) {
@@ -110,22 +110,22 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 			const refuse = () => next(Object.assign(new Error("unauthorized"), { data: UNAUTHORIZED }));
 			auth.authenticate(socket.request, socket.handshake.auth?.token).then((caller) => {
 				if (caller.kind === "unrestricted") return next();
-				if (caller.kind !== "session") return refuse();
-				socket.data.sessionId = caller.sessionId;
+				if (caller.kind !== "paired-device") return refuse();
+				socket.data.pairedDeviceId = caller.pairedDeviceId;
 				socket.data.expiresAt = caller.expiresAt;
 				return next();
 			}, refuse);
 		});
-		stopEndedListener = auth.onSessionEnded((sessionId) => {
-			io.in(sessionRoom(sessionId)).disconnectSockets(true);
+		stopEndedListener = auth.onPairedDeviceEnded((pairedDeviceId) => {
+			io.in(pairedDeviceRoom(pairedDeviceId)).disconnectSockets(true);
 		});
 	}
 
 	io.on("connection", (socket: RealtimeSocket) => {
 		socket.data.joined = new Map();
-		const { sessionId, expiresAt } = socket.data;
-		if (sessionId !== undefined && expiresAt !== undefined) {
-			void socket.join(sessionRoom(sessionId));
+		const { pairedDeviceId, expiresAt } = socket.data;
+		if (pairedDeviceId !== undefined && expiresAt !== undefined) {
+			void socket.join(pairedDeviceRoom(pairedDeviceId));
 			// A connection never outlives its token. Dropping the transport (not a server
 			// disconnect) makes the client reconnect, with a fresh token or not at all.
 			// At most a token's lifetime, so a clock far ahead cannot overflow the timer.
@@ -149,7 +149,7 @@ export function attachRealtime(httpServer: http.Server, deps: RealtimeDeps): Rea
 				if (!parsed.success) return { ok: false };
 				const { joined } = socket.data;
 				if (!joined.has(parsed.data.path) && joined.size >= MAX_JOINED_PATHS) return { ok: false };
-				const located = await deps.docs.locateDocument(parsed.data.path, publicOnly);
+				const located = await deps.docs.locateDocument(parsed.data.path, restrictedPaths);
 				if (located.kind !== "ok") return { ok: false };
 				const room = documentRoom(located.abs);
 				socket.data.joined.set(parsed.data.path, room);

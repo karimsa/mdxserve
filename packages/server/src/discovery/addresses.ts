@@ -47,10 +47,10 @@ export interface ReachableOrigin {
 export function reachableOrigins(input: {
 	boundHost: string;
 	port: number;
-	tailnetUrls: readonly string[];
+	tailnetAddresses: readonly string[];
 	interfaces: NetworkInterfaces;
 }): ReachableOrigin[] {
-	const origins: ReachableOrigin[] = input.tailnetUrls
+	const origins: ReachableOrigin[] = input.tailnetAddresses
 		.filter((url) => URL.canParse(url) && new URL(url).protocol === "https:")
 		.map((url) => ({ url: new URL(url).origin, via: "tailnet" }));
 	const lan = lanAddress(input.boundHost, input.interfaces);

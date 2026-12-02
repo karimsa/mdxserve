@@ -17,7 +17,7 @@ describe("DiagramsService", () => {
 		try {
 			test.preferences.set("claude", { codex: "gpt-6-luna", claude: "custom-claude" });
 			const result = await test.service.convert(input, true);
-			expect(result).toMatchObject({ kind: "ok", value: { provider: "claude" } });
+			expect(result).toMatchObject({ kind: "ok", value: { diagramAgent: "claude" } });
 			expect(test.port.probe).not.toHaveBeenCalled();
 			expect(test.port.convert).toHaveBeenCalledWith(
 				"claude",
@@ -41,7 +41,7 @@ describe("DiagramsService", () => {
 	it("rejects late revisions cancelled before request arrival", async () => {
 		const test = fixture();
 		try {
-			test.service.cancel(input.session, 2, true);
+			test.service.cancel(input.dialog, 2, true);
 			expect((await test.service.convert(input, true)).kind).toBe("cancelled");
 			expect(test.port.convert).not.toHaveBeenCalled();
 		} finally {
@@ -52,19 +52,19 @@ describe("DiagramsService", () => {
 		const test = fixture();
 		try {
 			for (let index = 0; index < 120; index++) {
-				const session = `closed-${index}`;
-				expect((await test.service.convert({ ...input, session }, true)).kind).toBe("ok");
-				expect(test.service.release(session, true).kind).toBe("ok");
+				const dialog = `closed-${index}`;
+				expect((await test.service.convert({ ...input, dialog }, true)).kind).toBe("ok");
+				expect(test.service.release(dialog, true).kind).toBe("ok");
 			}
-			for (const session of ["closed-0", "closed-119"]) {
-				expect((await test.service.convert({ ...input, session, revision: 2 }, true)).kind).toBe(
+			for (const dialog of ["closed-0", "closed-119"]) {
+				expect((await test.service.convert({ ...input, dialog, revision: 2 }, true)).kind).toBe(
 					"cancelled",
 				);
-				expect(test.service.beginUpload(session, true).kind).toBe("cancelled");
+				expect(test.service.beginUpload(dialog, true).kind).toBe("cancelled");
 			}
 			test.service.cancel("cancel-before-arrival", 2, true);
 			expect(
-				(await test.service.convert({ ...input, session: "cancel-before-arrival" }, true)).kind,
+				(await test.service.convert({ ...input, dialog: "cancel-before-arrival" }, true)).kind,
 			).toBe("cancelled");
 			expect((await test.service.convert(input, true)).kind).toBe("ok");
 			expect(test.port.convert).toHaveBeenCalledTimes(121);
@@ -72,18 +72,18 @@ describe("DiagramsService", () => {
 			test.cleanup();
 		}
 	});
-	it("still bounds unreleased sessions and frees capacity when one closes", async () => {
+	it("still bounds unreleased dialogs and frees capacity when one closes", async () => {
 		const test = fixture();
 		try {
 			for (let index = 0; index < 100; index++)
-				expect(
-					(await test.service.convert({ ...input, session: `open-${index}` }, true)).kind,
-				).toBe("ok");
+				expect((await test.service.convert({ ...input, dialog: `open-${index}` }, true)).kind).toBe(
+					"ok",
+				);
 			expect((await test.service.convert(input, true)).kind).toBe("busy");
 			test.service.release("open-0", true);
 			expect((await test.service.convert(input, true)).kind).toBe("ok");
 			expect(
-				(await test.service.convert({ ...input, session: "open-0", revision: 2 }, true)).kind,
+				(await test.service.convert({ ...input, dialog: "open-0", revision: 2 }, true)).kind,
 			).toBe("cancelled");
 		} finally {
 			test.cleanup();
@@ -95,7 +95,7 @@ describe("DiagramsService", () => {
 		let calls = 0;
 		const test = fixture({
 			models: async () => [],
-			probe: async () => [{ provider: "codex", state: "ready" }],
+			probe: async () => [{ diagramAgent: "codex", state: "ready" }],
 			convert: async (_, __, signal) => {
 				calls++;
 				if (calls === 1) {
@@ -120,19 +120,19 @@ describe("DiagramsService", () => {
 	it("enforces image ordering, ownership and bounds", async () => {
 		const test = fixture();
 		try {
-			const upload = test.service.beginUpload(input.session, true);
+			const upload = test.service.beginUpload(input.dialog, true);
 			if (upload.kind !== "ok") throw new Error("upload");
 			expect(test.service.appendUpload("other", upload.value, 0, "YQ==", true).kind).toBe("error");
-			expect(test.service.appendUpload(input.session, upload.value, 1, "YQ==", true).kind).toBe(
+			expect(test.service.appendUpload(input.dialog, upload.value, 1, "YQ==", true).kind).toBe(
 				"error",
 			);
-			expect(test.service.appendUpload(input.session, upload.value, 0, "YQ==", true)).toEqual({
+			expect(test.service.appendUpload(input.dialog, upload.value, 0, "YQ==", true)).toEqual({
 				kind: "ok",
 				value: 1,
 			});
-			expect((await test.service.finishUpload(input.session, upload.value, true)).kind).toBe("ok");
-			test.service.release(input.session, true);
-			expect((await test.service.finishUpload(input.session, upload.value, true)).kind).toBe(
+			expect((await test.service.finishUpload(input.dialog, upload.value, true)).kind).toBe("ok");
+			test.service.release(input.dialog, true);
+			expect((await test.service.finishUpload(input.dialog, upload.value, true)).kind).toBe(
 				"error",
 			);
 		} finally {
@@ -151,7 +151,7 @@ describe("DiagramsService", () => {
 		});
 		const test = fixture({
 			models: async () => [],
-			probe: async () => [{ provider: "codex", state: "ready" }],
+			probe: async () => [{ diagramAgent: "codex", state: "ready" }],
 			convert,
 		});
 		try {
@@ -245,7 +245,7 @@ it("gives queued conversions their execution budget after dequeuing", async () =
 	try {
 		const first = test.service.convert(input, true);
 		await vi.advanceTimersByTimeAsync(0);
-		const second = test.service.convert({ ...input, session: "second" }, true);
+		const second = test.service.convert({ ...input, dialog: "second" }, true);
 		await vi.advanceTimersByTimeAsync(70000);
 		finish[0]();
 		await first;
@@ -283,18 +283,18 @@ it.each([false, true])(
 		try {
 			const first = test.service.convert({ ...input, text: "blocking conversion" }, true);
 			await began;
-			const others = ["other-1", "other-2"].map((session) =>
-				test.service.convert({ ...input, session }, true),
+			const others = ["other-1", "other-2"].map((dialog) =>
+				test.service.convert({ ...input, dialog }, true),
 			);
-			const revisions = [test.service.convert({ ...input, session: "editing" }, true)];
-			expect((await test.service.convert({ ...input, session: "overflow" }, true)).kind).toBe(
+			const revisions = [test.service.convert({ ...input, dialog: "editing" }, true)];
+			expect((await test.service.convert({ ...input, dialog: "overflow" }, true)).kind).toBe(
 				"busy",
 			);
 			for (let revision = 2; revision <= 10; revision++) {
 				if (cancelFirst) test.service.cancel("editing", revision - 1, true);
 				revisions.push(
 					test.service.convert(
-						{ ...input, session: "editing", revision, text: `edit ${revision}` },
+						{ ...input, dialog: "editing", revision, text: `edit ${revision}` },
 						true,
 					),
 				);

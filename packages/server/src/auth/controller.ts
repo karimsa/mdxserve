@@ -6,14 +6,19 @@ import {
 	refreshSessionResultSchema,
 	tokenStringSchema,
 } from "@mdxserve/shared/pairing";
-import { cliProcedure, openProcedure, sessionProcedure, type ApiContext } from "../api/trpc.js";
+import {
+	cliProcedure,
+	openProcedure,
+	pairedDeviceProcedure,
+	type ApiContext,
+} from "../api/trpc.js";
 import type { AuthService } from "./service.js";
 import { browserLabel } from "./label.js";
 
-const sessionIdSchema = z.string().regex(/^[A-Za-z0-9_-]{16}$/);
+const pairedDeviceIdSchema = z.string().regex(/^[A-Za-z0-9_-]{16}$/);
 const labelSchema = z.string().min(1).max(63);
 
-/** The session list's times are seconds; procedures answer ISO strings. */
+/** The paired-device list's times are seconds; procedures answer ISO strings. */
 const isoTime = z.iso.datetime();
 function iso(seconds: number): string;
 function iso(seconds: number | undefined): string | undefined;
@@ -32,7 +37,7 @@ function authOf(ctx: ApiContext): AuthService {
 }
 
 const redeemPairing = openProcedure(
-	"Redeems a pairing link's one-time code, once and within 10 minutes of `createPairing`, for a session of the caller's own. A browser asks for cookies; the app asks for the tokens in the body. Used by the web client's /pair page and the app's scanner.",
+	"Redeems a pairing link's one-time code, once and within 10 minutes of `createPairing`, for a paired device of the caller's own. A browser asks for cookies; the app asks for the tokens in the body. Used by the web client's /pair page and the app's scanner.",
 	"A caller has no credential before it pairs; this is authenticated by the link's one-time code, which the server accepts once.",
 )
 	.input(
@@ -81,7 +86,7 @@ const redeemPairing = openProcedure(
 	});
 
 const refreshSession = openProcedure(
-	"Returns a new 1 hour auth token and a new 30 day refresh token, which replaces the one presented, for the holder of a session's refresh token given in the input (the app) or in the refresh cookie (a browser, which gets both as cookies). Used by both clients when their auth token expires.",
+	"Returns a new 1 hour auth token and a new 30 day refresh token, which replaces the one presented, for the holder of a paired device's refresh token given in the input (the app) or in the refresh cookie (a browser, which gets both as cookies). Used by both clients when their auth token expires.",
 	"An expired auth token cannot prove anything; this is authenticated by the refresh token it is given.",
 )
 	// An object, never absent: a tRPC client sends no body for an absent input, which a POST
@@ -113,23 +118,23 @@ const refreshSession = openProcedure(
 		};
 	});
 
-const endSession = sessionProcedure(
-	"Ends the caller's own session (\"Unpair this browser\"), after which its tokens are refused, and clears its cookies. Used by the web client's settings and by the app when a server is removed.",
+const endSession = pairedDeviceProcedure(
+	"Ends the caller's own pairing (\"Unpair this browser\"), after which its tokens are refused, and clears its cookies. Used by the web client's settings and by the app when a server is removed.",
 )
 	.output(z.object({ ended: z.boolean() }))
 	.mutation(({ ctx }) => {
 		ctx.cookies.clear();
-		if (ctx.caller.kind !== "session" || !ctx.auth) return { ended: false };
-		return ctx.auth.end(ctx.caller.sessionId);
+		if (ctx.caller.kind !== "paired-device" || !ctx.auth) return { ended: false };
+		return ctx.auth.end(ctx.caller.pairedDeviceId);
 	});
 
 const createPairing = cliProcedure(
-	"Starts a pairing: a pending session and the one-time code of its link, valid once for 10 minutes. CLI only (`mdxserve pair`), with the CLI credential on this machine; no request from another machine can start one.",
+	"Starts a pairing: a pending pairing and the one-time code of its link, valid once for 10 minutes. CLI only (`mdxserve pair`), with the CLI credential on this machine; no request from another machine can start one.",
 )
 	.input(z.object({ label: labelSchema.optional() }))
 	.output(
 		z.object({
-			sessionId: sessionIdSchema,
+			sessionId: pairedDeviceIdSchema,
 			code: pairingCodeSchema,
 			expiresInSeconds: z.number().int().positive(),
 		}),
@@ -139,7 +144,7 @@ const createPairing = cliProcedure(
 		if (result.kind === "too-many")
 			throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: result.message });
 		return {
-			sessionId: result.sessionId,
+			sessionId: result.pairedDeviceId,
 			code: result.code,
 			expiresInSeconds: result.expiresInSeconds,
 		};
@@ -148,7 +153,7 @@ const createPairing = cliProcedure(
 const getPairingStatus = cliProcedure(
 	"Says whether a pairing is still waiting, was redeemed (and by which device, from which address), expired or ended. CLI only: `mdxserve pair` asks every second.",
 )
-	.input(z.object({ sessionId: sessionIdSchema }))
+	.input(z.object({ sessionId: pairedDeviceIdSchema }))
 	.output(
 		z.object({
 			state: z.enum(["pending", "paired", "expired", "ended"]),
@@ -165,7 +170,7 @@ const listSessions = cliProcedure(
 		z.object({
 			sessions: z.array(
 				z.object({
-					id: sessionIdSchema,
+					id: pairedDeviceIdSchema,
 					label: z.string(),
 					state: z.enum(["pending", "active"]),
 					createdAt: isoTime,
@@ -180,24 +185,24 @@ const listSessions = cliProcedure(
 	.query(({ ctx }) => ({
 		sessions: authOf(ctx)
 			.list()
-			.map((session) => ({
-				id: session.id,
-				label: session.label,
-				state: session.state,
-				createdAt: iso(session.createdAt),
-				redeemedAt: iso(session.redeemedAt),
-				redeemedFrom: session.redeemedFrom,
-				lastRefreshAt: iso(session.lastRefreshAt),
-				refreshExpiresAt: iso(session.refreshExpiresAt),
+			.map((pairedDevice) => ({
+				id: pairedDevice.id,
+				label: pairedDevice.label,
+				state: pairedDevice.state,
+				createdAt: iso(pairedDevice.createdAt),
+				redeemedAt: iso(pairedDevice.redeemedAt),
+				redeemedFrom: pairedDevice.redeemedFrom,
+				lastRefreshAt: iso(pairedDevice.lastRefreshAt),
+				refreshExpiresAt: iso(pairedDevice.refreshExpiresAt),
 			})),
 	}));
 
 const revokeSessions = cliProcedure(
-	"Ends the named sessions, or every session; their next request is refused and their live update connections are dropped. CLI only (`mdxserve unpair`).",
+	"Ends the named paired devices, or every one; their next request is refused and their live update connections are dropped. CLI only (`mdxserve unpair`).",
 )
 	.input(
 		z.union([
-			z.object({ ids: z.array(sessionIdSchema).min(1).max(64) }),
+			z.object({ ids: z.array(pairedDeviceIdSchema).min(1).max(64) }),
 			z.object({ all: z.literal(true) }),
 		]),
 	)

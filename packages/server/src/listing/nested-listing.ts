@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { isPublicPath, isServable } from "../roots/servable.js";
+import { isServableWithin, isServable } from "../roots/servable.js";
 
 // The file watcher skips the same directories (src/http/watch-signals.ts), so
 // the listing never surfaces directories we don't watch for changes.
@@ -41,7 +41,7 @@ export interface ListingNode {
 export function readNestedListing(
 	dirAbs: string,
 	maxDepth = 8,
-	publicRoot?: string,
+	containingRoot?: string,
 ): ListingNode[] {
 	function walk(dir: string, depth: number): ListingNode[] {
 		let dirents: fs.Dirent[];
@@ -55,7 +55,7 @@ export function readNestedListing(
 		for (const dirent of dirents) {
 			if (!isServable(dirent.name)) continue;
 			const abs = path.join(dir, dirent.name);
-			if (publicRoot && !isPublicPath(publicRoot, abs)) continue;
+			if (containingRoot && !isServableWithin(containingRoot, abs)) continue;
 
 			if (dirent.isDirectory()) {
 				if (LISTING_IGNORED_DIRS.has(dirent.name)) continue;

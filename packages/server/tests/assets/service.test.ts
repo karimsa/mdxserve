@@ -84,8 +84,8 @@ describe("AssetsService.locate", () => {
 		["a relative path", () => "img/shot.png"],
 		["a path with a NUL byte", () => `${path.join(root, "img", "shot.png")}\0.txt`],
 	])("refuses %s in either mode", async (_label, target) => {
-		for (const publicOnly of [false, true]) {
-			expect((await service().locate(target(), publicOnly)).kind).toBe("not-found");
+		for (const restrictedPaths of [false, true]) {
+			expect((await service().locate(target(), restrictedPaths)).kind).toBe("not-found");
 		}
 	});
 

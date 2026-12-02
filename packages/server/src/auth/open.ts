@@ -1,7 +1,7 @@
 import { decodeSecret, encodeSecret, generateSigningKey, type SigningKey } from "./jwt.js";
 import type { SigningKeyStore } from "./key-store.js";
 import { AuthService } from "./service.js";
-import type { SessionStore } from "./session-file.js";
+import type { PairedDeviceStore } from "./paired-device-file.js";
 
 /** `serve --auth`. */
 export type AuthMode = "jwt" | "none";
@@ -185,7 +185,7 @@ export type OpenAuthResult =
 
 /**
  * Open auth mode `mode` for server `serverId`: pick the store, load or create the key, and load
- * that key's session list. Called by `startServer` under the server lock and by
+ * that key's paired-device list. Called by `startServer` under the server lock and by
  * `mdxserve auth rotate-key` when no server runs. Mode `none` has no `AuthService`.
  */
 export async function openAuth(options: {
@@ -194,9 +194,9 @@ export async function openAuth(options: {
 	platform: NodeJS.Platform;
 	env: NodeJS.ProcessEnv;
 	stores: KeyStores;
-	sessions: SessionStore;
+	pairedDevices: PairedDeviceStore;
 	/** The SHA-256 of the CLI credential this start wrote (`secrets.ts`). */
-	cliSecretHash?: string;
+	cliCredentialHash?: string;
 }): Promise<OpenAuthResult> {
 	if (options.mode === "none") return { kind: "none" };
 	const forced = forcedStore(options.env);
@@ -210,9 +210,9 @@ export async function openAuth(options: {
 	try {
 		const auth = new AuthService({
 			key: picked.key,
-			sessions: options.sessions,
+			pairedDevices: options.pairedDevices,
 			persistKey: keyPersister(stores, serverId, forced.forced, options.platform),
-			cliSecretHash: options.cliSecretHash,
+			cliCredentialHash: options.cliCredentialHash,
 		});
 		return { kind: "ok", auth, location: picked.location, warnings: picked.warnings };
 	} catch (error) {
@@ -225,14 +225,14 @@ export async function openAuth(options: {
 
 /**
  * `mdxserve auth rotate-key` with no server running: a new key in the store the rule picks,
- * the old one deleted from both, every session list deleted.
+ * the old one deleted from both, every paired-device list deleted.
  */
 export async function rotateOffline(options: {
 	serverId: string;
 	platform: NodeJS.Platform;
 	env: NodeJS.ProcessEnv;
 	stores: KeyStores;
-	sessions: SessionStore;
+	pairedDevices: PairedDeviceStore;
 }): Promise<{ kind: "ok"; keyId: string } | { kind: "error"; message: string }> {
 	const forced = forcedStore(options.env);
 	if (forced.kind !== "ok") return forced;
@@ -244,6 +244,6 @@ export async function rotateOffline(options: {
 		options.platform,
 	)(key);
 	if (persisted.kind !== "ok") return { kind: "error", message: persisted.message };
-	options.sessions.removeAll();
+	options.pairedDevices.removeAll();
 	return { kind: "ok", keyId: key.kid };
 }

@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { PreferencesService, PreferenceResult } from "../preferences/service.js";
-import type { AgentPort } from "../diagrams/types.js";
+import type { DiagramAgentPort } from "../diagrams/types.js";
 import {
 	discoverSkills,
 	formatCommand,
@@ -45,7 +45,7 @@ export class SetupService {
 
 	async configureDiagrams(
 		preferences: PreferencesService,
-		agents: AgentPort,
+		agents: DiagramAgentPort,
 	): Promise<PreferenceResult> {
 		const pending = this.diagramSetups.get(preferences);
 		if (pending) return pending;
@@ -60,7 +60,7 @@ export class SetupService {
 
 	private async initializeDiagrams(
 		preferences: PreferencesService,
-		agents: AgentPort,
+		agents: DiagramAgentPort,
 	): Promise<PreferenceResult> {
 		const existing = preferences.read();
 		if (existing.kind !== "ok" || existing.configured) return existing;
@@ -69,7 +69,8 @@ export class SetupService {
 			// A Settings save during detection takes precedence over setup's suggestion.
 			const latest = preferences.read();
 			if (latest.kind !== "ok" || latest.configured) return latest;
-			const detected = statuses.find((status) => status.state === "ready")?.provider ?? "disabled";
+			const detected =
+				statuses.find((status) => status.state === "ready")?.diagramAgent ?? "disabled";
 			return preferences.set(detected, latest.models);
 		} catch {
 			return { kind: "error", message: "Could not check local agents" };

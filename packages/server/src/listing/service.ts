@@ -23,7 +23,7 @@ export class ListingService {
 	constructor(
 		private readonly rootInfos: RootInfo[],
 		private readonly docCache: DocCache,
-		private readonly publicOnly = false,
+		private readonly restrictedPaths = false,
 	) {}
 
 	/**
@@ -40,7 +40,7 @@ export class ListingService {
 		const resolved = await resolveDirPath(
 			this.rootInfos.map((rootInfo) => rootInfo.dir),
 			inputPath,
-			this.publicOnly,
+			this.restrictedPaths,
 		);
 		if (!resolved.ok) return { kind: "not-found", message: "Not found" };
 
@@ -50,7 +50,7 @@ export class ListingService {
 				resolved.abs,
 				rootInfoFor(this.rootInfos, resolved.root),
 				this.docCache,
-				this.publicOnly,
+				this.restrictedPaths,
 			),
 		};
 	}
@@ -70,7 +70,7 @@ export class ListingService {
 					nodes: readNestedListing(
 						rootInfo.dir,
 						input.maxDepth,
-						this.publicOnly ? rootInfo.dir : undefined,
+						this.restrictedPaths ? rootInfo.dir : undefined,
 					),
 				})),
 			};
@@ -79,7 +79,7 @@ export class ListingService {
 		const resolved = await resolveDirPath(
 			this.rootInfos.map((rootInfo) => rootInfo.dir),
 			input.path,
-			this.publicOnly,
+			this.restrictedPaths,
 		);
 		if (!resolved.ok) {
 			return { kind: "not-found", message: resolved.error };
@@ -96,7 +96,7 @@ export class ListingService {
 					nodes: readNestedListing(
 						resolved.abs,
 						input.maxDepth,
-						this.publicOnly ? resolved.root : undefined,
+						this.restrictedPaths ? resolved.root : undefined,
 					),
 				},
 			],

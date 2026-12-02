@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DocCache } from "../docs/doc-cache.js";
 import type { RootInfo } from "../roots/root-info.js";
-import { isPublicPath, isServable } from "../roots/servable.js";
+import { isServableWithin, isServable } from "../roots/servable.js";
 
 interface ListingEntry {
 	name: string;
@@ -32,7 +32,7 @@ export function readListing(
 	dirAbs: string,
 	rootInfo: RootInfo,
 	docCache: DocCache,
-	publicOnly = false,
+	restrictedPaths = false,
 ): FolderListing {
 	const dirents = fs.readdirSync(dirAbs, { withFileTypes: true });
 
@@ -40,7 +40,7 @@ export function readListing(
 		.filter(
 			(dirent) =>
 				isServable(dirent.name) &&
-				(!publicOnly || isPublicPath(rootInfo.dir, path.join(dirAbs, dirent.name))),
+				(!restrictedPaths || isServableWithin(rootInfo.dir, path.join(dirAbs, dirent.name))),
 		)
 		.map((dirent) => {
 			const isDir = dirent.isDirectory();
