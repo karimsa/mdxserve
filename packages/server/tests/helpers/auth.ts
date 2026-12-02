@@ -2,8 +2,8 @@ import { AuthService } from "../../src/auth/service.js";
 import { generateSigningKey, type SigningKey } from "../../src/auth/jwt.js";
 import { hashSecret } from "../../src/auth/secrets.js";
 import type { SigningKeyStore } from "../../src/auth/key-store.js";
-import type { SessionStore } from "../../src/auth/session-file.js";
-import type { Session } from "../../src/auth/sessions.js";
+import type { PairedDeviceStore } from "../../src/auth/paired-device-file.js";
+import type { PairedDevice } from "../../src/auth/paired-devices.js";
 
 /** A key store in memory. `failure` makes every call `unavailable` with that message. */
 export function memoryKeyStore(
@@ -38,14 +38,16 @@ export function memoryKeyStore(
 	return store;
 }
 
-/** A session store in memory, keyed by key id. */
-export function memorySessionStore(): SessionStore & { lists: Map<string, Session[]> } {
-	const lists = new Map<string, Session[]>();
+/** A paired device store in memory, keyed by key id. */
+export function memoryPairedDeviceStore(): PairedDeviceStore & {
+	lists: Map<string, PairedDevice[]>;
+} {
+	const lists = new Map<string, PairedDevice[]>();
 	return {
 		lists,
 		load: (kid) => structuredClone(lists.get(kid) ?? []),
-		save: (kid, sessions) => {
-			lists.set(kid, structuredClone([...sessions]));
+		save: (kid, pairedDevices) => {
+			lists.set(kid, structuredClone([...pairedDevices]));
 		},
 		removeAll: () => lists.clear(),
 	};
@@ -72,15 +74,15 @@ export const TEST_CLI_CREDENTIAL = "TestCliCredentialTestCliCredentialTestCliCre
 
 /** An `AuthService` with a fresh key, memory stores and a hand-moved clock. */
 export function testAuth(
-	options: { key?: SigningKey; clock?: TestClock; sessions?: SessionStore } = {},
+	options: { key?: SigningKey; clock?: TestClock; pairedDevices?: PairedDeviceStore } = {},
 ) {
 	const key = options.key ?? generateSigningKey();
 	const clock = options.clock ?? testClock();
-	const sessions = options.sessions ?? memorySessionStore();
+	const pairedDevices = options.pairedDevices ?? memoryPairedDeviceStore();
 	const persisted: SigningKey[] = [];
 	const auth = new AuthService({
 		key,
-		sessions,
+		pairedDevices,
 		persistKey: async (next) => {
 			persisted.push(next);
 			return { kind: "ok" };
@@ -88,7 +90,7 @@ export function testAuth(
 		now: clock.now,
 		cliCredentialHash: hashSecret(TEST_CLI_CREDENTIAL),
 	});
-	return { auth, key, clock, sessions, persisted };
+	return { auth, key, clock, pairedDevices, persisted };
 }
 
 /** Pair a device: create a pairing and redeem it, returning the device's own tokens. */

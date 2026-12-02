@@ -2,9 +2,9 @@ import { randomId as defaultRandomId, sign, verify, generateSigningKey } from ".
 import type { SigningKey, TokenClaims } from "./jwt.js";
 import { AUTH_TOKEN_SECONDS, PAIRING_WINDOW_SECONDS } from "./policy.js";
 import { hashSecret, newPairingCode, sameHash } from "./secrets.js";
-import * as transitions from "./sessions.js";
-import type { Session } from "./sessions.js";
-import type { SessionStore } from "./session-file.js";
+import * as transitions from "./paired-devices.js";
+import type { PairedDevice } from "./paired-devices.js";
+import type { PairedDeviceStore } from "./paired-device-file.js";
 import { cleanLabel } from "./label.js";
 
 /** Who a request is, decided once per request by `AuthService.authenticate`. */
@@ -13,13 +13,13 @@ export type Caller =
 	| { kind: "unrestricted" }
 	| { kind: "anonymous"; reason: "missing" | "invalid" | "expired" | "ended" }
 	| {
-			kind: "session";
-			sessionId: string;
+			kind: "paired-device";
+			pairedDeviceId: string;
 			via: CredentialSource;
 			/** When the auth token expires, in seconds since the epoch. */
 			expiresAt: number;
-			/** When the session itself ends (its refresh token's expiry). */
-			sessionExpiresAt: number;
+			/** When the paired device itself ends (its refresh token's expiry). */
+			pairedDeviceExpiresAt: number;
 	  }
 	/** A CLI verb on this machine, with the credential the server wrote to `MDXSERVE_HOME`. */
 	| { kind: "cli" };
@@ -44,7 +44,7 @@ export interface IssuedTokens {
 export type CreatePairingResult =
 	| {
 			kind: "ok";
-			sessionId: string;
+			pairedDeviceId: string;
 			/** The one-time code of the pairing link; the server keeps only its hash. */
 			code: string;
 			expiresInSeconds: number;
@@ -58,7 +58,7 @@ export type PairingStatus =
 	| { state: "ended" };
 
 export type RedeemResult =
-	| ({ kind: "ok"; sessionId: string } & IssuedTokens)
+	| ({ kind: "ok"; pairedDeviceId: string } & IssuedTokens)
 	| { kind: "invalid"; message: string }
 	| { kind: "used"; message: string }
 	| { kind: "expired"; message: string };
@@ -68,8 +68,8 @@ export type RefreshResult =
 
 export type RotateResult = { kind: "ok"; keyId: string } | { kind: "unavailable"; message: string };
 
-/** What `listSessions` shows of a session: identifiers and times only. */
-export interface SessionSummary {
+/** What `listSessions` shows of a paired device: identifiers and times only. */
+export interface PairedDeviceSummary {
 	id: string;
 	label: string;
 	state: "pending" | "active";
@@ -82,7 +82,7 @@ export interface SessionSummary {
 
 export interface AuthServiceOptions {
 	key: SigningKey;
-	sessions: SessionStore;
+	pairedDevices: PairedDeviceStore;
 	/**
 	 * Keep `key` where the signing key is kept, replacing the old one in both stores. Called by
 	 * `rotateKey` before the new key is used.
@@ -119,30 +119,30 @@ function systemNow(): number {
 /**
  * The rules of auth mode `jwt`: who a token says a caller is, pairing, refresh and the list of
  * paired devices. Per-process state, created once by `openAuth` in `startServer`: the key, the
- * session list (saved through `SessionStore` at every change) and the listeners.
+ * paired-device list (saved through `PairedDeviceStore` at every change) and the listeners.
  */
 export class AuthService {
 	private key: SigningKey;
-	private sessions: Session[];
-	private readonly store: SessionStore;
+	private pairedDevices: PairedDevice[];
+	private readonly store: PairedDeviceStore;
 	private readonly persistKey: AuthServiceOptions["persistKey"];
 	private readonly now: () => number;
 	private readonly newId: () => string;
 	private readonly newCode: () => string;
 	private readonly cliCredentialHash: string | undefined;
-	private readonly listeners = new Set<(sessionId: string) => void>();
+	private readonly listeners = new Set<(pairedDeviceId: string) => void>();
 	/** Pairings that left the list, so `pairingStatus` can say how. */
 	private readonly departed = new Map<string, "expired" | "ended">();
 
 	constructor(options: AuthServiceOptions) {
 		this.key = options.key;
-		this.store = options.sessions;
+		this.store = options.pairedDevices;
 		this.persistKey = options.persistKey;
 		this.now = options.now ?? systemNow;
 		this.newId = options.randomId ?? defaultRandomId;
 		this.newCode = options.newCode ?? newPairingCode;
 		this.cliCredentialHash = options.cliCredentialHash;
-		this.sessions = transitions.prune(this.store.load(this.key.kid), this.now());
+		this.pairedDevices = transitions.prune(this.store.load(this.key.kid), this.now());
 	}
 
 	/** The id of the key tokens are signed with now. */
@@ -153,7 +153,7 @@ export class AuthService {
 	/** How many devices are paired now. */
 	activeCount(): number {
 		this.prune();
-		return this.sessions.filter((session) => session.state === "active").length;
+		return this.pairedDevices.filter((pairedDevice) => pairedDevice.state === "active").length;
 	}
 
 	/**
@@ -178,24 +178,24 @@ export class AuthService {
 		if (verified.kind === "invalid") return { kind: "anonymous", reason: "invalid" };
 		const { claims } = verified;
 		if (claims.use !== "a") return { kind: "anonymous", reason: "invalid" };
-		const session = this.activeSession(claims.sid, now);
-		if (!session) return { kind: "anonymous", reason: "ended" };
+		const pairedDevice = this.activePairedDevice(claims.sid, now);
+		if (!pairedDevice) return { kind: "anonymous", reason: "ended" };
 		return {
-			kind: "session",
-			sessionId: session.id,
+			kind: "paired-device",
+			pairedDeviceId: pairedDevice.id,
 			via: credential.via,
 			expiresAt: claims.exp,
-			sessionExpiresAt: session.refreshExpiresAt,
+			pairedDeviceExpiresAt: pairedDevice.refreshExpiresAt,
 		};
 	}
 
-	/** Start a pairing: a pending session and the one-time code of its link (P10, P11). */
+	/** Start a pairing: a pending record (a pairing not yet redeemed) and the one-time code of its link (P10, P11). */
 	createPairing(label?: string): CreatePairingResult {
 		const now = this.now();
-		const sessionId = this.newId();
+		const pairedDeviceId = this.newId();
 		const code = this.newCode();
 		const added = transitions.addPending(this.prunedList(now), {
-			id: sessionId,
+			id: pairedDeviceId,
 			label: cleanLabel(label) ?? "New device",
 			codeHash: hashSecret(code),
 			refreshJti: this.newId(),
@@ -203,21 +203,25 @@ export class AuthService {
 		});
 		if (added.kind === "too-many") return { kind: "too-many", message: TOO_MANY_MESSAGE };
 		this.commit(added.list);
-		return { kind: "ok", sessionId, code, expiresInSeconds: PAIRING_WINDOW_SECONDS };
+		return { kind: "ok", pairedDeviceId, code, expiresInSeconds: PAIRING_WINDOW_SECONDS };
 	}
 
-	/** Where the pairing `sessionId` stands, for the `mdxserve pair` that started it. */
-	pairingStatus(sessionId: string): PairingStatus {
+	/** Where the pairing `pairedDeviceId` stands, for the `mdxserve pair` that started it. */
+	pairingStatus(pairedDeviceId: string): PairingStatus {
 		this.prune();
-		const session = this.sessions.find((candidate) => candidate.id === sessionId);
-		if (session?.state === "pending") return { state: "pending", label: session.label };
-		if (session)
-			return { state: "paired", label: session.label, redeemedFrom: session.redeemedFrom };
-		return { state: this.departed.get(sessionId) ?? "ended" };
+		const pairedDevice = this.pairedDevices.find((candidate) => candidate.id === pairedDeviceId);
+		if (pairedDevice?.state === "pending") return { state: "pending", label: pairedDevice.label };
+		if (pairedDevice)
+			return {
+				state: "paired",
+				label: pairedDevice.label,
+				redeemedFrom: pairedDevice.redeemedFrom,
+			};
+		return { state: this.departed.get(pairedDeviceId) ?? "ended" };
 	}
 
 	/**
-	 * Redeem a pairing code, once, within its window (P10, P11). On success the session is
+	 * Redeem a pairing code, once, within its window (P10, P11). On success the paired device is
 	 * active and gets tokens of its own; the code is never accepted again.
 	 */
 	async redeem(input: {
@@ -231,12 +235,13 @@ export class AuthService {
 		const presented = hashSecret(input.code);
 		// Every code hash is compared, in constant time, so the time taken says nothing about
 		// which pairing came close.
-		let match: Session | undefined;
-		for (const session of this.sessions) {
-			if (session.codeHash !== undefined && sameHash(presented, session.codeHash)) match = session;
+		let match: PairedDevice | undefined;
+		for (const pairedDevice of this.pairedDevices) {
+			if (pairedDevice.codeHash !== undefined && sameHash(presented, pairedDevice.codeHash))
+				match = pairedDevice;
 		}
 		if (!match) return { kind: "invalid", message: INVALID_MESSAGE };
-		const transition = transitions.redeem(this.sessions, {
+		const transition = transitions.redeem(this.pairedDevices, {
 			id: match.id,
 			now,
 			newJti: this.newId(),
@@ -249,13 +254,13 @@ export class AuthService {
 		this.commit(transitions.prune(transition.list, now));
 		return {
 			kind: "ok",
-			sessionId: transition.session.id,
-			...(await this.issue(transition.session, now)),
+			pairedDeviceId: transition.pairedDevice.id,
+			...(await this.issue(transition.pairedDevice, now)),
 		};
 	}
 
 	/**
-	 * New tokens for the holder of a session's refresh token (R1): a new auth token and a new
+	 * New tokens for the holder of a paired device's refresh token (R1): a new auth token and a new
 	 * 30 day refresh token, which replaces the one presented (R5).
 	 */
 	async refresh(refreshToken: string): Promise<RefreshResult> {
@@ -280,17 +285,17 @@ export class AuthService {
 			return { kind: "unauthorized", message: UNAUTHORIZED_MESSAGE };
 		}
 		this.commit(transition.list);
-		return { kind: "ok", ...(await this.issue(transition.session, now)) };
+		return { kind: "ok", ...(await this.issue(transition.pairedDevice, now)) };
 	}
 
-	/** End one session (`endSession`, the browser's own "Unpair"). */
-	end(sessionId: string): { ended: boolean } {
-		return { ended: this.revoke(new Set([sessionId])).ended.length > 0 };
+	/** End one paired device (`endSession`, the browser's own "Unpair"). */
+	end(pairedDeviceId: string): { ended: boolean } {
+		return { ended: this.revoke(new Set([pairedDeviceId])).ended.length > 0 };
 	}
 
-	/** End the sessions in `ids`, or every session. */
+	/** End the paired devices in `ids`, or every paired device. */
 	revoke(ids: ReadonlySet<string> | "all"): { ended: string[] } {
-		const result = transitions.end(this.sessions, ids);
+		const result = transitions.end(this.pairedDevices, ids);
 		if (result.ended.length === 0) return { ended: [] };
 		this.commit(result.list);
 		this.notifyEnded(result.ended);
@@ -298,79 +303,81 @@ export class AuthService {
 	}
 
 	/** Every pairing, pending or active, oldest first. */
-	list(): SessionSummary[] {
+	list(): PairedDeviceSummary[] {
 		this.prune();
-		return this.sessions.map((session) => ({
-			id: session.id,
-			label: session.label,
-			state: session.state,
-			createdAt: session.createdAt,
-			redeemedAt: session.redeemedAt,
-			redeemedFrom: session.redeemedFrom,
-			lastRefreshAt: session.lastRefreshAt,
-			refreshExpiresAt: session.refreshExpiresAt,
+		return this.pairedDevices.map((pairedDevice) => ({
+			id: pairedDevice.id,
+			label: pairedDevice.label,
+			state: pairedDevice.state,
+			createdAt: pairedDevice.createdAt,
+			redeemedAt: pairedDevice.redeemedAt,
+			redeemedFrom: pairedDevice.redeemedFrom,
+			lastRefreshAt: pairedDevice.lastRefreshAt,
+			refreshExpiresAt: pairedDevice.refreshExpiresAt,
 		}));
 	}
 
 	/**
-	 * Replace the key pair (K8). Every session ends and every session list is deleted; the old
+	 * Replace the key pair (K8). Every paired device ends and every paired-device list is deleted; the old
 	 * key stays when the new one cannot be kept.
 	 */
 	async rotateKey(): Promise<RotateResult> {
 		const next = generateSigningKey();
 		const persisted = await this.persistKey(next);
 		if (persisted.kind !== "ok") return persisted;
-		const ended = this.sessions.map((session) => session.id);
+		const ended = this.pairedDevices.map((pairedDevice) => pairedDevice.id);
 		this.key = next;
 		this.store.removeAll();
-		this.sessions = [];
+		this.pairedDevices = [];
 		this.notifyEnded(ended);
 		return { kind: "ok", keyId: next.kid };
 	}
 
-	/** Hear about every session that ends (unpair, rotation, a reused refresh token). */
-	onSessionEnded(listener: (sessionId: string) => void): () => void {
+	/** Hear about every paired device that ends (unpair, rotation, a reused refresh token). */
+	onPairedDeviceEnded(listener: (pairedDeviceId: string) => void): () => void {
 		this.listeners.add(listener);
 		return () => this.listeners.delete(listener);
 	}
 
-	/** Drop expired pairings and sessions; `startServer` calls it once a minute. */
+	/** Drop expired pairings and paired devices; `startServer` calls it once a minute. */
 	prune(): void {
 		const list = this.prunedList(this.now());
-		if (list.length !== this.sessions.length) this.commit(list);
+		if (list.length !== this.pairedDevices.length) this.commit(list);
 	}
 
-	private prunedList(now: number): Session[] {
-		const kept = transitions.prune(this.sessions, now);
-		if (kept.length === this.sessions.length) return kept;
-		const keptIds = new Set(kept.map((session) => session.id));
-		for (const session of this.sessions) {
-			if (!keptIds.has(session.id) && session.state === "pending")
-				this.remember(session.id, "expired");
+	private prunedList(now: number): PairedDevice[] {
+		const kept = transitions.prune(this.pairedDevices, now);
+		if (kept.length === this.pairedDevices.length) return kept;
+		const keptIds = new Set(kept.map((pairedDevice) => pairedDevice.id));
+		for (const pairedDevice of this.pairedDevices) {
+			if (!keptIds.has(pairedDevice.id) && pairedDevice.state === "pending")
+				this.remember(pairedDevice.id, "expired");
 		}
 		return kept;
 	}
 
-	private activeSession(id: string, now: number): Session | undefined {
-		return this.sessions.find(
-			(session) =>
-				session.id === id && session.state === "active" && session.refreshExpiresAt > now,
+	private activePairedDevice(id: string, now: number): PairedDevice | undefined {
+		return this.pairedDevices.find(
+			(pairedDevice) =>
+				pairedDevice.id === id &&
+				pairedDevice.state === "active" &&
+				pairedDevice.refreshExpiresAt > now,
 		);
 	}
 
-	private async issue(session: Session, now: number): Promise<IssuedTokens> {
-		const authExpiresAt = Math.min(now + AUTH_TOKEN_SECONDS, session.refreshExpiresAt);
+	private async issue(pairedDevice: PairedDevice, now: number): Promise<IssuedTokens> {
+		const authExpiresAt = Math.min(now + AUTH_TOKEN_SECONDS, pairedDevice.refreshExpiresAt);
 		return {
-			authToken: await this.mint({ use: "a", sid: session.id, iat: now, exp: authExpiresAt }),
+			authToken: await this.mint({ use: "a", sid: pairedDevice.id, iat: now, exp: authExpiresAt }),
 			refreshToken: await this.mint({
 				use: "r",
-				sid: session.id,
-				jti: session.refreshJti,
+				sid: pairedDevice.id,
+				jti: pairedDevice.refreshJti,
 				iat: now,
-				exp: session.refreshExpiresAt,
+				exp: pairedDevice.refreshExpiresAt,
 			}),
 			authTokenExpiresIn: authExpiresAt - now,
-			refreshTokenExpiresIn: session.refreshExpiresAt - now,
+			refreshTokenExpiresIn: pairedDevice.refreshExpiresAt - now,
 		};
 	}
 
@@ -378,9 +385,9 @@ export class AuthService {
 		return sign(this.key, claims);
 	}
 
-	private commit(list: Session[]): void {
+	private commit(list: PairedDevice[]): void {
 		this.store.save(this.key.kid, list);
-		this.sessions = list;
+		this.pairedDevices = list;
 	}
 
 	private remember(id: string, how: "expired" | "ended"): void {

@@ -20,7 +20,7 @@ const strangers = [generateSigningKey(), service.key];
 
 const forgedClaims = oneof(
 	record({
-		sid: oneof(id, constant(redeemed.sessionId)),
+		sid: oneof(id, constant(redeemed.pairedDeviceId)),
 		life: integer({ min: 1, max: 7200 }),
 	}).map(({ sid, life }): TokenClaims => ({
 		use: "a",
@@ -29,7 +29,7 @@ const forgedClaims = oneof(
 		exp: service.clock.now() + life,
 	})),
 	record({
-		sid: oneof(id, constant(redeemed.sessionId)),
+		sid: oneof(id, constant(redeemed.pairedDeviceId)),
 		jti: id,
 		life: integer({ min: 1, max: 7200 }),
 	}).map(({ sid, jti, life }): TokenClaims => ({
@@ -41,7 +41,7 @@ const forgedClaims = oneof(
 	})),
 );
 
-it("authenticates a session only with an auth token it issued for a session that is active now", async () => {
+it("authenticates a paired device only with an auth token it issued for a paired device that is active now", async () => {
 	await assert(
 		asyncProperty(
 			forgedClaims,
@@ -54,8 +54,8 @@ it("authenticates a session only with an auth token it issued for a session that
 					{ sameMachine },
 				);
 				const legitimate =
-					signer === service.key && claims.use === "a" && claims.sid === redeemed.sessionId;
-				expect(caller.kind === "session").toBe(legitimate);
+					signer === service.key && claims.use === "a" && claims.sid === redeemed.pairedDeviceId;
+				expect(caller.kind === "paired-device").toBe(legitimate);
 				expect(caller.kind === "cli").toBe(false);
 			},
 		),
@@ -94,7 +94,7 @@ it("no result or message contains the private key", async () => {
 			await auth.redeem({ code: pairing.code, transport: "cookie" }),
 			await auth.redeem({ code: pairing.code, transport: "cookie" }),
 		);
-		results.push(auth.pairingStatus(pairing.sessionId));
+		results.push(auth.pairingStatus(pairing.pairedDeviceId));
 	}
 	results.push(await auth.refresh("garbage"), auth.revoke("all"), await auth.rotateKey());
 	const text = JSON.stringify(results);

@@ -252,13 +252,13 @@ document tree, its diagnostics and its line ranges, and its procedure (`getDocum
 `docs/controller.ts`, behind `DocsService.readDocument`.
 `auth/` is auth mode `jwt` (`serve --auth jwt`; the default is `none`): `AuthService` decides who a
 request is (`authenticate`, from a `Bearer` header or the auth cookie, read by
-`src/http/credentials.ts`), and owns pairing, refresh and the session list
+`src/http/credentials.ts`), and owns pairing, refresh and the paired-device list
 (`auth-sessions-<kid>.json` in `MDXSERVE_HOME`, no secret in it). `openAuth` (`auth/open.ts`)
 picks where the Ed25519 signing key is kept: the macOS keychain through `/usr/bin/security`
 (`auth/adapters/keychain.ts`, secrets on stdin through the process runner), else the key file
 `MDXSERVE_HOME/auth-key` (`auth/adapters/key-file.ts`, 0600 in a 0700 directory);
 `MDXSERVE_KEY_STORE=keychain|file` forces one. `handleRequest` authenticates after the `Host`
-check and before routing; every procedure says who may call it (`procedure`, `sessionProcedure`,
+check and before routing; every procedure says who may call it (`procedure`, `pairedDeviceProcedure`,
 `openProcedure`, `cliProcedure` in `src/api/trpc.ts`). A pairing link carries a one-time code
 (`/pair?code=`), never a token; refresh tokens last 30 days and every refresh replaces them.
 CLI verbs present the credential each server start writes to `MDXSERVE_HOME/cli-credential`
@@ -301,7 +301,7 @@ refresh, at most once every 30 seconds), `HostCheckService` (it owns the cached 
 which refused hosts it has logged),
 `ServerInfoService` (the server's id, name, version and permissions, and its `TailnetHosts`;
 the id is written once to `MDXSERVE_HOME/config.json` by `server-info/server-id.ts`),
-`DiscoveryService` (whether the advert is out; absent with `--no-advertise`), `AuthService` (the signing key, the session list and its listeners; absent in auth mode `none`), and `ServerRegistry`. Anything that is per-request rather than per-process — whether the caller
+`DiscoveryService` (whether the advert is out; absent with `--no-advertise`), `AuthService` (the signing key, the paired-device list and its listeners; absent in auth mode `none`), and `ServerRegistry`. Anything that is per-request rather than per-process — whether the caller
 is on loopback, and so whether a root mutation may run (`allowMutation`) — is a method
 argument, not a constructor argument.
 

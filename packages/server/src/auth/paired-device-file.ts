@@ -2,19 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Session } from "./sessions.js";
+import type { PairedDevice } from "./paired-devices.js";
 
-/** Where `AuthService` keeps its session list between starts. */
-export interface SessionStore {
-	/** The sessions saved for key `kid`; none when there is no list or it belongs to another key. */
-	load(kid: string): Session[];
-	save(kid: string, sessions: readonly Session[]): void;
+/** Where `AuthService` keeps its paired-device list between starts. */
+export interface PairedDeviceStore {
+	/** The paired devices saved for key `kid`; none when there is no list or it belongs to another key. */
+	load(kid: string): PairedDevice[];
+	save(kid: string, pairedDevices: readonly PairedDevice[]): void;
 	/** Delete every key's list (key rotation). */
 	removeAll(): void;
 }
 
 const time = z.iso.datetime();
-const sessionSchema = z.strictObject({
+const pairedDeviceSchema = z.strictObject({
 	id: z.string().length(16),
 	label: z.string().min(1).max(63),
 	state: z.enum(["pending", "active"]),
@@ -33,10 +33,10 @@ const sessionSchema = z.strictObject({
 	refreshExpiresAt: time,
 	lastRefreshAt: time.optional(),
 });
-const sessionFileSchema = z.strictObject({
+const pairedDeviceFileSchema = z.strictObject({
 	v: z.literal(1),
 	keyId: z.string(),
-	sessions: z.array(sessionSchema).max(64),
+	sessions: z.array(pairedDeviceSchema).max(64),
 });
 
 const FILE_PATTERN = /^auth-sessions-[A-Za-z0-9_-]{8}\.json$/;
@@ -58,22 +58,25 @@ function toSeconds(iso: string): number {
 }
 
 function convert<From, To>(
-	session: Record<string, unknown>,
+	pairedDevice: Record<string, unknown>,
 	mapTime: (value: From) => To,
 ): Record<string, unknown> {
-	const converted: Record<string, unknown> = { ...session };
+	const converted: Record<string, unknown> = { ...pairedDevice };
 	for (const field of TIME_FIELDS) {
-		if (session[field] !== undefined) converted[field] = mapTime(session[field] as From);
+		if (pairedDevice[field] !== undefined) converted[field] = mapTime(pairedDevice[field] as From);
 	}
 	return converted;
 }
 
 /**
- * The session lists in `home`, one file per key: `auth-sessions-<kid>.json`, mode 0600, written
+ * The paired-device lists in `home`, one file per key: `auth-sessions-<kid>.json`, mode 0600, written
  * to a temporary file and renamed. A file that does not parse, or that names another key, is
  * treated as empty (and replaced at the next save). `warn` hears about it.
  */
-export function sessionFileStore(home: string, warn: (line: string) => void): SessionStore {
+export function pairedDeviceFileStore(
+	home: string,
+	warn: (line: string) => void,
+): PairedDeviceStore {
 	const fileFor = (kid: string) => path.join(home, `auth-sessions-${kid}.json`);
 	return {
 		load(kid) {
@@ -93,25 +96,26 @@ export function sessionFileStore(home: string, warn: (line: string) => void): Se
 			} catch {
 				parsedJson = undefined;
 			}
-			const parsed = sessionFileSchema.safeParse(parsedJson);
+			const parsed = pairedDeviceFileSchema.safeParse(parsedJson);
 			if (!parsed.success || parsed.data.keyId !== kid) {
 				warn(
-					`mdxserve: ${file} is not a session list of this key; starting with no paired devices`,
+					`mdxserve: ${file} is not a paired-device list of this key; starting with no paired devices`,
 				);
 				return [];
 			}
 			return parsed.data.sessions.map(
-				(session) => convert<string, number>(session, toSeconds) as unknown as Session,
+				(pairedDevice) =>
+					convert<string, number>(pairedDevice, toSeconds) as unknown as PairedDevice,
 			);
 		},
-		save(kid, sessions) {
+		save(kid, pairedDevices) {
 			fs.mkdirSync(home, { recursive: true, mode: 0o700 });
 			const file = fileFor(kid);
-			const body = sessionFileSchema.parse({
+			const body = pairedDeviceFileSchema.parse({
 				v: 1,
 				keyId: kid,
-				sessions: sessions.map((session) =>
-					convert<number, string>(session as unknown as Record<string, unknown>, toIso),
+				sessions: pairedDevices.map((pairedDevice) =>
+					convert<number, string>(pairedDevice as unknown as Record<string, unknown>, toIso),
 				),
 			});
 			const temporary = `${file}.${randomUUID()}.tmp`;

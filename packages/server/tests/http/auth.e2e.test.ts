@@ -17,7 +17,7 @@ import type { AuthService } from "../../src/auth/service.js";
 import { parseAllowHost } from "../../src/host-check/allowlist.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { loopbackHostCheck, makeRequestContext } from "../helpers/http.js";
-import { memoryKeyStore, memorySessionStore, TEST_CLI_CREDENTIAL } from "../helpers/auth.js";
+import { memoryKeyStore, memoryPairedDeviceStore, TEST_CLI_CREDENTIAL } from "../helpers/auth.js";
 import { TEST_IDENTITY, testServerInfo } from "../helpers/server-info.js";
 import type { SigningKey } from "../../src/auth/jwt.js";
 import { createTRPCClient, httpLink } from "@trpc/client";
@@ -68,7 +68,7 @@ beforeAll(async () => {
 			keychain: memoryKeyStore({ failure: "none" }),
 			file: memoryKeyStore({ location: "/memory/auth-key" }),
 		},
-		sessions: memorySessionStore(),
+		pairedDevices: memoryPairedDeviceStore(),
 		cliCredentialHash: hashSecret(TEST_CLI_CREDENTIAL),
 	});
 	if (opened.kind !== "ok") throw new Error(opened.kind);
@@ -97,7 +97,7 @@ beforeAll(async () => {
 		auth: {
 			authenticate: (req, token) =>
 				auth.authenticate(readSocketCredential(req, token, names), { sameMachine: false }),
-			onSessionEnded: (listener) => auth.onSessionEnded(listener),
+			onPairedDeviceEnded: (listener) => auth.onPairedDeviceEnded(listener),
 		},
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

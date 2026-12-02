@@ -82,13 +82,23 @@ describe("reachableOrigins", () => {
 
 	it("has no LAN origin on loopback", () => {
 		expect(
-			reachableOrigins({ boundHost: "127.0.0.1", port: 4040, tailnetAddresses: [], interfaces: LAPTOP }),
+			reachableOrigins({
+				boundHost: "127.0.0.1",
+				port: 4040,
+				tailnetAddresses: [],
+				interfaces: LAPTOP,
+			}),
 		).toEqual([]);
 	});
 
 	it("brackets an IPv6 LAN address", () => {
 		expect(
-			reachableOrigins({ boundHost: "2001:db8::1", port: 80, tailnetAddresses: [], interfaces: {} }),
+			reachableOrigins({
+				boundHost: "2001:db8::1",
+				port: 80,
+				tailnetAddresses: [],
+				interfaces: {},
+			}),
 		).toEqual([{ url: "http://[2001:db8::1]:80", via: "lan" }]);
 	});
 

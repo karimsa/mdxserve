@@ -18,7 +18,7 @@ import type { AuthService, Caller, IssuedTokens } from "../auth/service.js";
 export interface SessionCookies {
 	/** The refresh token the browser sent in its refresh cookie, if any. */
 	refreshToken(): string | undefined;
-	/** Set both cookies for a session's tokens. */
+	/** Set both cookies for a paired device's tokens. */
 	set(tokens: IssuedTokens): void;
 	/** Clear both cookies. */
 	clear(): void;
@@ -60,17 +60,17 @@ export interface ApiContext {
 	cookies: SessionCookies;
 	/** The connection's remote address, recorded when a pairing is redeemed. */
 	remoteAddress?: string;
-	/** The request's `User-Agent`, which names a browser's session. */
+	/** The request's `User-Agent`, which names a paired browser. */
 	userAgent?: string;
 }
 
 /**
- * Who may call a procedure in auth mode `jwt`: `session` needs a paired device or the CLI,
+ * Who may call a procedure in auth mode `jwt`: `paired-device` needs a paired device or the CLI,
  * `open` needs nothing (it is authenticated by its input, or says nothing private), `cli`
  * needs a CLI credential on a same-machine connection.
  * @internal Exported for its tests.
  */
-export type ProcedureAccess = "session" | "open" | "cli";
+export type ProcedureAccess = "paired-device" | "open" | "cli";
 
 interface ProcedureMeta {
 	/** What this method is used for and by whom — shown in docs and tests. */
@@ -128,10 +128,10 @@ const rejectRestrictedMutations = trpc.middleware(({ ctx, type, next }) => {
 	return next();
 });
 
-// Auth mode jwt: a paired device's session, or a CLI verb on this machine.
-const requireSession = trpc.middleware(({ ctx, next }) => {
+// Auth mode jwt: a paired device, or a CLI verb on this machine.
+const requirePairedDevice = trpc.middleware(({ ctx, next }) => {
 	const { kind } = ctx.caller;
-	if (kind !== "unrestricted" && kind !== "session" && kind !== "cli") {
+	if (kind !== "unrestricted" && kind !== "paired-device" && kind !== "cli") {
 		throw new TRPCError({ code: "UNAUTHORIZED", message: PAIRING_REQUIRED_MESSAGE });
 	}
 	return next();
@@ -180,20 +180,20 @@ export const requireLoopback = trpc.middleware(({ ctx, next }) => {
 /** A procedure for a paired device (or the CLI). Every procedure that reads or changes documents. */
 export function procedure(description: string) {
 	return trpc.procedure
-		.meta({ description, access: "session" })
-		.use(requireSession)
+		.meta({ description, access: "paired-device" })
+		.use(requirePairedDevice)
 		.use(rejectRestrictedMutations)
 		.use(rejectCrossOriginMutations);
 }
 
 /**
- * A paired device's mutation of its own session, which a restricted (read-only) server allows
+ * A paired device's mutation of its own pairing, which a restricted (read-only) server allows
  * too: `endSession`.
  */
-export function sessionProcedure(description: string) {
+export function pairedDeviceProcedure(description: string) {
 	return trpc.procedure
-		.meta({ description, access: "session" })
-		.use(requireSession)
+		.meta({ description, access: "paired-device" })
+		.use(requirePairedDevice)
 		.use(rejectCrossOriginMutations);
 }
 

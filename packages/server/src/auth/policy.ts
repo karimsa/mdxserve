@@ -14,10 +14,10 @@ export const REFRESH_TOKEN_SECONDS = 30 * 86_400;
 export const PAIRING_WINDOW_SECONDS = 600;
 /**
  * How long the refresh token a refresh replaced is still accepted (two tabs refreshing at
- * once). Its use after that ends the session (R5).
+ * once). Its use after that ends the paired device (R5).
  */
 export const REFRESH_RETRY_GRACE_SECONDS = 60;
 /** The most paired devices one key has at once. */
-export const MAX_ACTIVE_SESSIONS = 32;
+export const MAX_PAIRED_DEVICES = 32;
 /** The most pairings waiting to be redeemed at once. */
 export const MAX_PENDING_PAIRINGS = 8;

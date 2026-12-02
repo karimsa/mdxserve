@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { array, assert, integer, nat, oneof, asyncProperty, record, constant } from "fast-check";
 import { testAuth } from "../helpers/auth.js";
 import {
-	MAX_ACTIVE_SESSIONS,
+	MAX_PAIRED_DEVICES,
 	MAX_PENDING_PAIRINGS,
 	REFRESH_RETRY_GRACE_SECONDS,
 } from "../../src/auth/policy.js";
@@ -25,22 +25,22 @@ const step = oneof(
 );
 
 interface Device {
-	sessionId: string;
+	pairedDeviceId: string;
 	authToken: string;
 	refreshToken: string;
 	/** Refresh tokens a refresh replaced, with when. */
 	replaced: Array<{ token: string; at: number }>;
 }
 
-it("a code redeems at most once and never after its window; a replaced refresh token never works outside its grace and ends the session; an ended session never authenticates again", async () => {
+it("a code redeems at most once and never after its window; a replaced refresh token never works outside its grace and ends the paired device; an ended paired device never authenticates again", async () => {
 	await assert(
 		asyncProperty(array(step, { maxLength: 60 }), async (steps) => {
 			const { auth, clock } = testAuth();
-			const codes: Array<{ code: string; sessionId: string; issuedAt: number }> = [];
+			const codes: Array<{ code: string; pairedDeviceId: string; issuedAt: number }> = [];
 			const redeemedCodes = new Set<string>();
 			const devices: Device[] = [];
 			const ended = new Set<string>();
-			auth.onSessionEnded((id) => ended.add(id));
+			auth.onPairedDeviceEnded((id) => ended.add(id));
 			for (const current of steps) {
 				if (current.kind === "create") {
 					const created = auth.createPairing();
@@ -58,7 +58,7 @@ it("a code redeems at most once and never after its window; a replaced refresh t
 					const device = devices[current.pick % devices.length];
 					const result = await auth.refresh(device.refreshToken);
 					if (result.kind === "ok") {
-						expect(ended.has(device.sessionId)).toBe(false);
+						expect(ended.has(device.pairedDeviceId)).toBe(false);
 						device.replaced.push({ token: device.refreshToken, at: clock.now() });
 						device.authToken = result.authToken;
 						device.refreshToken = result.refreshToken;
@@ -70,7 +70,7 @@ it("a code redeems at most once and never after its window; a replaced refresh t
 						const latest = old === device.replaced.at(-1);
 						const result = await auth.refresh(old.token);
 						if (!latest || clock.now() >= old.at + REFRESH_RETRY_GRACE_SECONDS) {
-							// Replaced and outside its grace: refused, and the session is over.
+							// Replaced and outside its grace: refused, and the paired device is over.
 							expect(result.kind).toBe("unauthorized");
 							const caller = await auth.authenticate(
 								{ token: device.authToken, via: "header" },
@@ -84,7 +84,7 @@ it("a code redeems at most once and never after its window; a replaced refresh t
 						}
 					}
 				} else if (current.kind === "end" && devices.length > 0) {
-					auth.end(devices[current.pick % devices.length].sessionId);
+					auth.end(devices[current.pick % devices.length].pairedDeviceId);
 				} else if (current.kind === "clock") {
 					clock.advance(current.seconds);
 				}
@@ -93,28 +93,29 @@ it("a code redeems at most once and never after its window; a replaced refresh t
 						{ token: device.authToken, via: "header" },
 						{ sameMachine: false },
 					);
-					if (ended.has(device.sessionId)) expect(caller.kind).toBe("anonymous");
+					if (ended.has(device.pairedDeviceId)) expect(caller.kind).toBe("anonymous");
 				}
 				const list = auth.list();
-				expect(list.filter((session) => session.state === "pending").length).toBeLessThanOrEqual(
-					MAX_PENDING_PAIRINGS,
-				);
-				expect(list.filter((session) => session.state === "active").length).toBeLessThanOrEqual(
-					MAX_ACTIVE_SESSIONS,
-				);
-				for (const session of list) expect(session.refreshExpiresAt).toBeGreaterThan(clock.now());
+				expect(
+					list.filter((pairedDevice) => pairedDevice.state === "pending").length,
+				).toBeLessThanOrEqual(MAX_PENDING_PAIRINGS);
+				expect(
+					list.filter((pairedDevice) => pairedDevice.state === "active").length,
+				).toBeLessThanOrEqual(MAX_PAIRED_DEVICES);
+				for (const pairedDevice of list)
+					expect(pairedDevice.refreshExpiresAt).toBeGreaterThan(clock.now());
 			}
 		}),
 		{ numRuns: 150 },
 	);
 });
 
-it("ends the session when the token a refresh replaced comes back after its grace (R5)", async () => {
+it("ends the paired device when the token a refresh replaced comes back after its grace (R5)", async () => {
 	await assert(
 		asyncProperty(integer({ min: REFRESH_RETRY_GRACE_SECONDS, max: 86_400 }), async (late) => {
 			const { auth, clock } = testAuth();
 			const ended: string[] = [];
-			auth.onSessionEnded((id) => ended.push(id));
+			auth.onPairedDeviceEnded((id) => ended.push(id));
 			const pairing = auth.createPairing();
 			if (pairing.kind !== "ok") throw new Error();
 			const first = await auth.redeem({ code: pairing.code, transport: "body" });
@@ -123,7 +124,7 @@ it("ends the session when the token a refresh replaced comes back after its grac
 			if (rotated.kind !== "ok") throw new Error();
 			clock.advance(late);
 			expect((await auth.refresh(first.refreshToken)).kind).toBe("unauthorized");
-			expect(ended).toEqual([first.sessionId]);
+			expect(ended).toEqual([first.pairedDeviceId]);
 			expect((await auth.refresh(rotated.refreshToken)).kind).toBe("unauthorized");
 			expect(auth.list()).toEqual([]);
 		}),

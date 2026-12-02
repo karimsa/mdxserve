@@ -43,7 +43,7 @@ import type { TailnetAddress } from "../tailscale/serve-config.js";
 import { openAuth, parseAuthMode, type AuthMode, type KeyStores } from "../auth/open.js";
 import { keychainStore } from "../auth/adapters/keychain.js";
 import { keyFileStore } from "../auth/adapters/key-file.js";
-import { sessionFileStore } from "../auth/session-file.js";
+import { pairedDeviceFileStore } from "../auth/paired-device-file.js";
 import { cliCredentialFile } from "../auth/adapters/cli-credential.js";
 import { hashSecret, newCliCredential } from "../auth/secrets.js";
 import type { AuthService } from "../auth/service.js";
@@ -73,7 +73,7 @@ export interface StartServerOptions {
 	keyStores?: KeyStores;
 }
 
-/** How often expired pairings and sessions are dropped from the list. */
+/** How often expired pairings and paired devices are dropped from the list. */
 const AUTH_PRUNE_MS = 60_000;
 
 /** What the banner says about auth mode `jwt`. */
@@ -239,7 +239,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			keychain: keychainStore(),
 			file: keyFileStore(mdxserveHome()),
 		},
-		sessions: sessionFileStore(mdxserveHome(), (line) => console.error(line)),
+		pairedDevices: pairedDeviceFileStore(mdxserveHome(), (line) => console.error(line)),
 		cliCredentialHash,
 	});
 	if (opened.kind === "error") {
@@ -382,7 +382,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			// never opens a socket.
 			authenticate: (req, handshakeToken) =>
 				auth.authenticate(readSocketCredential(req, handshakeToken, names), { sameMachine: false }),
-			onSessionEnded: (listener) => auth.onSessionEnded(listener),
+			onPairedDeviceEnded: (listener) => auth.onPairedDeviceEnded(listener),
 		},
 	});
 
