@@ -7,14 +7,14 @@ allowed-tools: Bash, Read, Grep, Glob
 # Writing Markdown for mdxserve
 
 mdxserve serves a folder of `.md` / `.mdx` files as a browsable site: a file listing,
-rendered pages with syntax highlighting, mermaid diagrams, and a small library of builtin
+rendered documents with syntax highlighting, mermaid diagrams, and a small library of builtin
 components. `.md` and `.mdx` are treated identically, so the builtin
 components work in either.
 
 To start, stop or reach the server, or to add the folder you are writing in, use the
 `mdxserve:run` skill.
 
-Markdown files have many readers besides mdxserve (GitHub, editors, other tools). The goal
+Markdown files have many consumers besides mdxserve (GitHub, editors, other tools). The goal
 is the **simplest Markdown that is still visual**: reach for richer features only when they
 add clarity, and prefer features that degrade gracefully everywhere else.
 
@@ -23,7 +23,7 @@ add clarity, and prefer features that degrade gracefully everywhere else.
 1. **Plain GitHub-flavored Markdown.** Headings, short paragraphs, lists, task lists, tables,
    links, bold for the one thing that matters. Works everywhere. Most content should stop here.
 2. **Fenced code with a language tag.** Always tag the language (`ts`, `bash`, `json`, …). Add
-   fence meta when it helps the reader: `title="path/to/file.ts"`, `showLineNumbers`,
+   fence meta when it helps the person reading: `title="path/to/file.ts"`, `showLineNumbers`,
    `{3-5}` to highlight lines. mdxserve renders these richly; other tools ignore the meta.
 3. **Mermaid diagrams** for flows, sequences, states, and architecture. mdxserve renders them as
    pan/zoomable diagrams (with a toggle to the source); GitHub renders them too; everywhere else
@@ -34,7 +34,7 @@ add clarity, and prefer features that degrade gracefully everywhere else.
    flow or a shape, not a dataset.
 4. **Builtin components** (`<Callout>`, `<Tabs>`, `<Badge>`, `<Tooltip>`, `<Diff>`, `<Card>`,
    `<Kbd>`, `<FileTree>`, `<DataTable>`, `<Chart>` (bar, line, area, histogram), `<Sparkline>`, `<Screenshot>`) only when they make
-   the content clearer: a warning the reader must not miss, per-OS or per-language variants of the
+   the content clearer: a warning a person must not miss, per-OS or per-language variants of the
    same instructions, a status label, a small dataset that's clearer as a shape than a table.
    Outside mdxserve these show as raw tags, so use them sparingly and never for decoration.
 5. **Screenshots as plain images.** An image alone in its paragraph whose path contains
@@ -60,7 +60,7 @@ A document is content, not code. mdxserve does not run anything a document write
   and its attributes (`align="center"`) are ignored. Prefer Markdown syntax over any of them.
 - Links use http, https, mailto, a relative path or an `#anchor`.
 
-`mdxserve validate` reports each break as an error, and the page renders without it.
+`mdxserve validate` reports each break as an error, and the document renders without it.
 
 MDX is stricter than Markdown: a bare `{`, `}` or an unclosed `<tag>` in prose is a syntax
 error, not literal text. The error replaces only its own `#` or `##` section, which the reader
@@ -94,7 +94,7 @@ A flow and a sequence:
 ```mermaid
 flowchart LR
   Browser -->|GET /docs/intro.md| Server
-  Server -->|document tree as JSON| Page[Rendered page]
+  Server -->|document tree as JSON| Page[Rendered document]
 ```
 ````
 
@@ -104,7 +104,7 @@ sequenceDiagram
   participant U as User
   participant S as Server
   U->>S: click file
-  S-->>U: rendered page
+  S-->>U: rendered document
 ```
 ````
 
@@ -156,7 +156,7 @@ Components contain ordinary Markdown: a `Tab` can hold lists, paragraphs, and co
 Leave a blank line between a component tag and a Markdown block inside it so the block is
 parsed as Markdown.
 
-`Tabs`, `DataTable`, `Diff`, `FileTree`, `Chart`, `Screenshot` and `<details>` keep reader
+`Tabs`, `DataTable`, `Diff`, `FileTree`, `Chart`, `Screenshot` and `<details>` keep the person's
 state, so each needs an `id`: short, descriptive, unique in the document, starting with a
 letter and using only letters, digits, `-` and `_` (`id="install-tabs"`). It must not equal a
 heading's anchor (the heading's slug, so not `id="install"` next to `## Install`). Keep the
@@ -168,7 +168,7 @@ of contents with the id of every entry.
 ## Tables: data versus facts
 
 Use **`DataTable` for datasets**: measurements, metrics, budgets, benchmarks, and records
-readers will compare, sort, or filter. Use **native Markdown tables for facts**: option
+people will compare, sort, or filter. Use **native Markdown tables for facts**: option
 references, prose comparisons, and key/value documentation. Native tables get the same
 bordered interface with conservative type detection; they do not automatically get bars.
 Native tables use heading context for generated IDs. Same-header tables within the same
@@ -195,7 +195,7 @@ Keep each row's key when you edit that row, and give a new row a key no other ro
 `validate` reports an error for a table with no `rowKey` (`missing-row-key`), a row with no
 value for it or a `rowKey` that names no field (`invalid-row-key`), and two rows with the same
 value (`duplicate-row-key`). Each message names the table and suggests a column whose values
-are all different when there is one. Readers see the table either way, but fix these.
+are all different when there is one. People see the table either way, but fix these.
 
 ```mdx
 <DataTable
@@ -217,12 +217,12 @@ are all different when there is one. Readers see the table either way, but fix t
 />
 ```
 
-- `text` uses strings; readers filter with a regular expression, case-insensitive.
-- `number` uses finite numbers; readers filter by inclusive minimum and maximum.
+- `text` uses strings; people filter with a regular expression, case-insensitive.
+- `number` uses finite numbers; people filter by inclusive minimum and maximum.
 - `percent` uses **fractions**: `0.15` displays **15%**. Filter inputs use displayed percentage
   points (`15` or `15%`), not fractions.
 - `time` uses numeric data and a required base `unit` accepted by `ms` (e.g. `ms`, `seconds`,
-  `hours`). One unit is chosen for the entire column; readers can override it. Filters accept
+  `hours`). One unit is chosen for the entire column; people can override it. Filters accept
   durations such as `500ms` or `2s`; bare numbers use the currently displayed unit.
 - `bytes` uses numeric data and a required base `unit` accepted by `bytes` (`B`, `KB`, `MB`,
   `GB`, `TB`, `PB`). Units are binary (1 KB = 1024 B). The whole column shares a display unit;
@@ -246,7 +246,7 @@ flow, never a chart). Skip components in plans unless the user views plans only 
 
 ## Comments
 
-Comments belong to the reader. A person opens the doc in mdxserve, highlights text, and leaves
+Comments belong to the person. They open the doc in mdxserve, highlight text, and leave
 a threaded comment on it; then they ask you to deal with the comments. Threads are stored in
 the doc's own leading YAML frontmatter under `comments`, not in the body.
 
@@ -256,7 +256,7 @@ the doc's own leading YAML frontmatter under `comments`, not in the body.
 this:
 
 1. **Read the whole file, frontmatter included.** The threads are in the `comments` list at
-   the top. They are not in the rendered page text, and a search of the body will not find
+   the top. They are not in the rendered document text, and a search of the body will not find
    them.
 2. **Take the open threads**: entries with `resolved: false` or no `resolved` key. Skip
    resolved ones.
@@ -341,7 +341,7 @@ comments:
   update `row.id`, `context` and the value in `block` and `quote`; when you repair a text
   anchor that sits in a table cell, you may convert it to this form. Never change a `cell`
   with a `version` other than 1.
-- **Keep the frontmatter valid YAML.** One YAML error hides the page metadata and every
+- **Keep the frontmatter valid YAML.** One YAML error hides the document metadata and every
   thread, and the server refuses to add comments until it is fixed. Leave other keys alone.
 
 ### What `mdxserve validate` checks
@@ -369,14 +369,14 @@ and the `DataTable` row key errors `missing-row-key`, `invalid-row-key` and `dup
 and any `unknown-prop` warning where a real prop was intended, then re-run until the first line is `OK` with only intended warnings. The
 exit code is 1 when any error was reported. A syntax error shows its whole `#`/`##` section as
 source instead of content, and the other errors silently drop what they name — invisible until
-a human opens the page — so this is not optional.
+a human opens the document — so this is not optional.
 
-`validate` parses the doc with the same parser that builds the page a reader sees, so a clean
-`OK` means the page shows everything you wrote. It never runs the document. `hint:` lines are advisory and never affect the result. When scripting, use
+`validate` parses the doc with the same parser that builds the document tree the reader draws, so a clean
+`OK` means the document shows everything you wrote. It never runs the document. `hint:` lines are advisory and never affect the result. When scripting, use
 `--json` and check the `ok` field.
 
-If `validate` says the file is outside every served directory, or `mdxserve search` /
-`mdxserve docs` report that no folders are served, run `mdxserve roots list`, then
+If `validate` says the file is outside every root, or `mdxserve search` /
+`mdxserve docs` report that no roots are served, run `mdxserve roots list`, then
 `mdxserve roots add <absolute dir>` with the doc's folder.
 
 If `mdxserve` is not installed, tell the user the file was not validated; don't skip this

@@ -82,7 +82,7 @@ export function TopBar({
 			{toc ? (
 				<IconButton
 					icon="table-of-contents"
-					label="On this page"
+					label="Table of contents"
 					size="sm"
 					className={toc.className}
 					onClick={toc.onOpen}
@@ -113,7 +113,7 @@ export function TopBar({
 			)}
 			<IconButton
 				icon={theme === "dark" ? "sun" : "moon"}
-				label={theme === "dark" ? "Light mode" : "Dark mode"}
+				label={theme === "dark" ? "Light theme" : "Dark theme"}
 				size="sm"
 				onClick={onToggleTheme}
 			/>

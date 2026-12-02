@@ -441,7 +441,9 @@ describe.each(["light", "dark"] as const)("comments on a document (%s)", (theme)
 		mockProbeAnswers.set(STUDIO_URL, { kind: "ok", info: info("restricted") });
 		await openDocument();
 		await waitFor(() => expect(mockGetDocComments).toHaveBeenCalled());
-		expect(headerItems().some((item) => item.accessibilityLabel === "Contents")).toBe(true);
+		expect(headerItems().some((item) => item.accessibilityLabel === "Table of contents")).toBe(
+			true,
+		);
 		expect(commentsItem()).toBeUndefined();
 	});
 

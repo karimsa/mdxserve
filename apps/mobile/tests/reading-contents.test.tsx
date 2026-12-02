@@ -260,7 +260,7 @@ async function setInsets(insets: EdgeInsets) {
 async function openContents(url: string) {
 	await renderRouter(APP_ROUTES, { initialUrl: url });
 	await screen.findByRole("heading", { name: "Guide" });
-	await act(async () => headerItem("guide.md", "Contents").onPress());
+	await act(async () => headerItem("guide.md", "Table of contents").onPress());
 	expect(screen).toHavePathname("/contents");
 	await screen.findByTestId("contents-list");
 }
@@ -316,7 +316,9 @@ describe.each(["light", "dark"] as const)("a document's Contents sheet (%s)", (t
 		await openContents(LIBRARY_URL);
 		const list = screen.getByTestId("contents-list");
 		expect(StyleSheet.flatten(list.props.style).backgroundColor).toBe(variables["--surface-page"]);
-		expect(headerTitled("Contents").props.backgroundColor).toBe(variables["--surface-page"]);
+		expect(headerTitled("Table of contents").props.backgroundColor).toBe(
+			variables["--surface-page"],
+		);
 	});
 
 	it("paints nothing over the system's glass, keeping its bar and title", async () => {
@@ -325,7 +327,7 @@ describe.each(["light", "dark"] as const)("a document's Contents sheet (%s)", (t
 		const list = screen.getByTestId("contents-list");
 		expect(StyleSheet.flatten(list.props.style).backgroundColor).toBeUndefined();
 		expect(StyleSheet.flatten(sheetScreen().style)?.backgroundColor).toBe("transparent");
-		const header = headerTitled("Contents");
+		const header = headerTitled("Table of contents");
 		expect(header.props.backgroundColor).toBe("transparent");
 		expect(header.props.translucent).toBe(false);
 		expect(header.props.hidden ?? false).toBe(false);
@@ -333,7 +335,7 @@ describe.each(["light", "dark"] as const)("a document's Contents sheet (%s)", (t
 
 	it("opens as a route under the system bar: its title, no bar item and no wordmark", async () => {
 		await openContents(LIBRARY_URL);
-		const header = headerTitled("Contents");
+		const header = headerTitled("Table of contents");
 		expect(header.props.translucent).toBe(false);
 		expect(allHosts(header, "RNSScreenStackHeaderSubview")).toEqual([]);
 		expect(screen.queryByTestId("header-background")).toBeNull();
@@ -411,7 +413,7 @@ describe.each(["light", "dark"] as const)("a document's Contents sheet (%s)", (t
 		await act(async () => {
 			for (const listener of [...mockDocListeners]) listener(DOC, "changed");
 		});
-		await act(async () => headerItem("guide.md", "Contents").onPress());
+		await act(async () => headerItem("guide.md", "Table of contents").onPress());
 		await screen.findByTestId("contents-list");
 		expect(screen.queryByRole("button", { name: "Added later, heading level 2" })).toBeNull();
 		await act(async () => release());

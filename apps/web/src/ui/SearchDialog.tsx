@@ -65,7 +65,7 @@ const SHEET_MEDIA = "(max-width: 767px)";
 const SHEET_FOCUS_DELAY_MS = 450;
 
 /**
- * ⌘K command palette: search the served folder without leaving the page. A
+ * ⌘K command palette: search the root without leaving the page. A
  * floating window on a wide screen, a bottom sheet on a phone.
  */
 export function SearchDialog({

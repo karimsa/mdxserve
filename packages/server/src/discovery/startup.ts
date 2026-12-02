@@ -28,7 +28,7 @@ export function discoveryReport(
 			"Anyone on this network can find this server. Reading it needs pairing; the connection is not encrypted.",
 		);
 	} else if (lan !== undefined && permissions === "full") {
-		lines.push("Anyone on this network can find this server and edit the mounted documents.");
+		lines.push("Anyone on this network can find this server and edit the documents it serves.");
 	}
 	return lines;
 }

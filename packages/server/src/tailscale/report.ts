@@ -61,7 +61,7 @@ export function tailscaleReport(detection: TailscaleDetection, context: ReportCo
 			const httpsPort = colon === -1 ? "443" : address.host.slice(colon + 1);
 			lines.push(
 				`mdxserve: warning: ${address.url.replace(/\/$/, "")} is public through Tailscale Funnel and this server has full permissions.`,
-				"  Anyone on the internet can read and edit the mounted documents. Either:",
+				"  Anyone on the internet can read and edit the documents it serves. Either:",
 				`    turn Funnel off:  ${cli} funnel --https=${httpsPort} off`,
 				"    or restart the server with --permissions restricted",
 			);
@@ -82,15 +82,15 @@ export function tailscaleReport(detection: TailscaleDetection, context: ReportCo
 			lines.push(`It will be at ${httpsUrl(detection.dnsName, httpsPort)} (tailnet only).`);
 		}
 		lines.push(
-			"Then restart this server to list the address here and announce it on the local network.",
+			"Then restart this server to list the address here and advertise it on the local network.",
 			// W3: the HTTPS address, never a plain HTTP one on the LAN.
 			"Open the https:// address from your other devices. Do not use --host for this.",
 		);
 		if (context.permissions === "full") {
 			lines.push(
 				context.auth === "jwt"
-					? "Every device you pair with mdxserve pair will be able to read and edit the mounted documents."
-					: "Every device on your tailnet will be able to read and edit the mounted documents.",
+					? "Every device you pair with mdxserve pair will be able to read and edit the documents it serves."
+					: "Every device on your tailnet will be able to read and edit the documents it serves.",
 			);
 			if (loopbackBindHost(context.boundHost) === undefined) {
 				lines.push(

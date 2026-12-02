@@ -290,7 +290,7 @@ describe.each(["light", "dark"] as const)("a document (%s)", (theme) => {
 			Record<string, any>
 		>;
 		expect(items[0]).toMatchObject({
-			accessibilityLabel: "Contents",
+			accessibilityLabel: "Table of contents",
 			icon: { name: "list.bullet" },
 		});
 		expect(screen.getByTestId("header-server-name")).toHaveTextContent("Studio");

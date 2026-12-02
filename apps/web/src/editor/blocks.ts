@@ -83,9 +83,9 @@ export const slashBlocks: SlashBlock[] = [
 		kind: "diagram",
 	},
 	component(
-		"Custom component",
-		"Editable MDX or JSX source",
-		'<Callout title="Custom component">\n  Edit this MDX source.\n</Callout>',
+		"Builtin",
+		"Editable MDX source of a builtin",
+		'<Callout title="Builtin">\n  Edit this MDX source.\n</Callout>',
 		["mdx", "jsx", "source", "component"],
 	),
 	component(

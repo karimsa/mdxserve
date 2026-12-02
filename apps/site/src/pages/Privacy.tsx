@@ -62,8 +62,8 @@ export function Privacy() {
 					Installing with npm or npx downloads the package from npm, under npm's privacy policy.
 				</p>
 				<p>
-					The server announces itself on your local network so the app can find it. The announcement
-					carries its name, port and version, never the names of your folders. Pass{" "}
+					The server advertises itself on your local network so the app can find it. The advert
+					carries its name, port and version, never the names of your roots. Pass{" "}
 					<InlineCode>--no-advertise</InlineCode> to turn it off.
 				</p>
 			</Section>

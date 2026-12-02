@@ -18,14 +18,14 @@ function watchLimitOf(error: unknown): "handles" | "watches" | undefined {
 
 const OUT_OF_HANDLES =
 	"mdxserve: the file watcher ran out of open file handles, so it has stopped. " +
-	"Live updates are off until the server restarts: pages still load and save, but open pages " +
-	"no longer refresh when files change on disk. Serve a smaller folder or raise the open file " +
+	"Live updates are off until the server restarts: documents still load and save, but open documents " +
+	"no longer refresh when files change on disk. Serve a smaller root or raise the open file " +
 	"limit (ulimit -n), then restart.";
 
 const OUT_OF_WATCHES =
 	"mdxserve: the file watcher reached the system limit on file watches. " +
-	"Live updates may be incomplete: some files will not refresh open pages when they change. " +
-	"Serve a smaller folder or raise fs.inotify.max_user_watches, then restart.";
+	"Live updates may be incomplete: some files will not refresh open documents when they change. " +
+	"Serve a smaller root or raise fs.inotify.max_user_watches, then restart.";
 
 /**
  * Handle the watcher's `error` events so running out of an operating system
