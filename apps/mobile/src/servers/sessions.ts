@@ -2,7 +2,7 @@ import { createApiClient } from "@mdxserve/client/api";
 import { createSession, type RefreshOutcome } from "@mdxserve/client/session";
 import { refreshSessionResultSchema } from "@mdxserve/shared/pairing";
 import { sessionStore, type PairedSession, type SessionStore } from "./session-store";
-import type { KnownServer } from "./store";
+import type { SavedServer } from "./store";
 import { trpcCode } from "./pair-with";
 
 /** A token with less than this left is refreshed before it is sent. */
@@ -40,7 +40,7 @@ const refreshOverHttp: Refresher = async (origin, refreshToken) => {
  * @internal Exported for its tests.
  */
 export function mayCarrySession(
-	server: KnownServer,
+	server: SavedServer,
 	origin: string,
 	session: PairedSession,
 ): boolean {
@@ -95,7 +95,7 @@ export function createServerSessions(
 		for (const listener of [...listeners]) listener(serverId);
 	}
 
-	function refresh(server: KnownServer, origin: string): Promise<RefreshOutcome> {
+	function refresh(server: SavedServer, origin: string): Promise<RefreshOutcome> {
 		let pending = refreshing.get(server.id);
 		if (!pending) {
 			pending = (async (): Promise<RefreshOutcome> => {
@@ -138,7 +138,7 @@ export function createServerSessions(
 	 * there is none.
 	 */
 	async function token(
-		server: KnownServer,
+		server: SavedServer,
 		origin: string,
 		validForMs = REFRESH_BELOW_MS,
 	): Promise<string | undefined> {
@@ -160,7 +160,7 @@ export function createServerSessions(
 	 * pairing made while it was out.
 	 */
 	async function end(
-		server: KnownServer,
+		server: SavedServer,
 		tellServer: (origin: string, authToken: string) => Promise<void>,
 	): Promise<void> {
 		const origin = server.addresses[0]?.url;
@@ -199,7 +199,7 @@ export function createServerSessions(
 		 * `fetch` for requests to `origin` of `server`, carrying its session. The refresh it does
 		 * on a 401 is the server's one refresh, shared with every other request waiting on it.
 		 */
-		fetchFor(server: KnownServer, origin: string): Fetch {
+		fetchFor(server: SavedServer, origin: string): Fetch {
 			return createSession({
 				authHeader: async () => {
 					const value = await token(server, origin);

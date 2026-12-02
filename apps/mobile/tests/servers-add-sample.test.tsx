@@ -8,7 +8,7 @@ import type { ServerInfo } from "@mdxserve/shared/server-info";
 import { SAMPLE_ORIGIN, SAMPLE_SERVER_ID } from "../src/sample-server/identity";
 import { sampleServerInfo } from "../src/sample-server/lifecycle";
 import { serverBlockPrefix } from "../src/document/table-storage";
-import { addServer, removeServer, SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { addServer, removeServer, SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 
 jest.mock("expo-constants", () => ({
@@ -23,9 +23,9 @@ const secureStore = jest.requireMock<{
 	deleteItemAsync: jest.Mock;
 }>("expo-secure-store");
 
-async function stored(): Promise<KnownServer[]> {
+async function stored(): Promise<SavedServer[]> {
 	const raw = await AsyncStorage.getItem(SERVERS_KEY);
-	return raw === null ? [] : (JSON.parse(raw) as { servers: KnownServer[] }).servers;
+	return raw === null ? [] : (JSON.parse(raw) as { servers: SavedServer[] }).servers;
 }
 
 /** Wait until `check` passes against storage, as the app writes it in the background. */
@@ -159,7 +159,7 @@ describe("the server list", () => {
 		const step = fc.constantFrom("add-sample", "remove-sample", "add-other", "remove-other");
 		fc.assert(
 			fc.property(fc.array(step, { maxLength: 12 }), (steps) => {
-				let servers: KnownServer[] = [];
+				let servers: SavedServer[] = [];
 				for (const action of steps) {
 					const now = new Date();
 					if (action === "add-sample")

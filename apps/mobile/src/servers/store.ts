@@ -37,7 +37,7 @@ const addressSchema = z.object({
 	lastOkAt: z.iso.datetime().optional(),
 });
 
-const knownServerSchema = z.object({
+const savedServerSchema = z.object({
 	id: serverInfoSchema.shape.id,
 	/** The server's own name (`serve --name`). */
 	name: serverInfoSchema.shape.name,
@@ -59,13 +59,13 @@ const knownServerSchema = z.object({
 	addresses: z.array(addressSchema),
 });
 
-const serverListSchema = z.object({ servers: z.array(knownServerSchema) });
+const serverListSchema = z.object({ servers: z.array(savedServerSchema) });
 
 export type ServerAddress = z.infer<typeof addressSchema>;
-export type KnownServer = z.infer<typeof knownServerSchema>;
+export type SavedServer = z.infer<typeof savedServerSchema>;
 
 /** What the reader sees a server called. */
-export function displayName(server: KnownServer): string {
+export function displayName(server: SavedServer): string {
 	return server.label ?? server.name;
 }
 
@@ -87,10 +87,10 @@ function reportedOrigins(info: ServerInfo): SourcedOrigin[] {
  * other server: an address belongs to one server only.
  */
 function withAddresses(
-	servers: readonly KnownServer[],
-	server: KnownServer,
+	servers: readonly SavedServer[],
+	server: SavedServer,
 	origins: readonly SourcedOrigin[],
-): KnownServer[] {
+): SavedServer[] {
 	const added: ServerAddress[] = [];
 	for (const origin of origins) {
 		const known = [...server.addresses, ...added].some((address) => address.url === origin.url);
@@ -118,13 +118,13 @@ function withAddresses(
  * Origins that did not answer are never saved.
  */
 export function addServer(
-	servers: readonly KnownServer[],
+	servers: readonly SavedServer[],
 	info: ServerInfo,
 	answered: readonly SourcedOrigin[],
 	now: Date,
-): KnownServer[] {
+): SavedServer[] {
 	const existing = servers.find((server) => server.id === info.id);
-	const base: KnownServer = {
+	const base: SavedServer = {
 		id: info.id,
 		name: info.name,
 		...(existing?.label === undefined ? {} : { label: existing.label }),
@@ -152,10 +152,10 @@ export function addServer(
 
 /** Give a server the reader's own name; an empty name goes back to the server's. */
 export function renameServer(
-	servers: readonly KnownServer[],
+	servers: readonly SavedServer[],
 	id: string,
 	label: string,
-): KnownServer[] {
+): SavedServer[] {
 	const trimmed = label.trim().slice(0, 63);
 	return servers.map((server) => {
 		if (server.id !== id) return server;
@@ -165,13 +165,13 @@ export function renameServer(
 }
 
 /** Note that this phone paired with the server `id` now. */
-export function markPaired(servers: readonly KnownServer[], id: string, now: Date): KnownServer[] {
+export function markPaired(servers: readonly SavedServer[], id: string, now: Date): SavedServer[] {
 	return servers.map((server) =>
 		server.id === id ? { ...server, pairedAt: now.toISOString() } : server,
 	);
 }
 
-export function removeServer(servers: readonly KnownServer[], id: string): KnownServer[] {
+export function removeServer(servers: readonly SavedServer[], id: string): SavedServer[] {
 	return servers.filter((server) => server.id !== id);
 }
 
@@ -181,14 +181,14 @@ export function removeServer(servers: readonly KnownServer[], id: string): Known
  * one over plain `http://` adds nothing, since anyone on the path could have written it.
  */
 export function recordReached(
-	servers: readonly KnownServer[],
+	servers: readonly SavedServer[],
 	info: ServerInfo,
 	url: string,
 	now: Date,
-): KnownServer[] {
+): SavedServer[] {
 	const server = servers.find((candidate) => candidate.id === info.id);
 	if (server === undefined) return [...servers];
-	const refreshed: KnownServer = {
+	const refreshed: SavedServer = {
 		...server,
 		name: info.name,
 		version: info.version,
@@ -219,13 +219,13 @@ export function byPriority<Address extends { url: string; lastOkAt?: string }>(
 }
 
 /** The order to try a server's addresses in (`byPriority`). */
-export function orderedAddresses(server: KnownServer): ServerAddress[] {
+export function orderedAddresses(server: SavedServer): ServerAddress[] {
 	return byPriority(server.addresses);
 }
 
 export type LoadResult =
-	| { kind: "ok"; servers: KnownServer[] }
-	| { kind: "corrupt"; servers: KnownServer[]; message: string };
+	| { kind: "ok"; servers: SavedServer[] }
+	| { kind: "corrupt"; servers: SavedServer[]; message: string };
 
 /**
  * Read the list. A value that fails the schema is reported and read as empty, and is left in
@@ -245,7 +245,7 @@ export async function loadServers(storage: KeyValueStorage): Promise<LoadResult>
 	if (!parsed.success) {
 		return { kind: "corrupt", servers: [], message: "The saved server list is not valid." };
 	}
-	const byId = new Map<string, KnownServer>();
+	const byId = new Map<string, SavedServer>();
 	for (const server of parsed.data.servers) {
 		const first = byId.get(server.id);
 		byId.set(
@@ -268,7 +268,7 @@ export async function loadServers(storage: KeyValueStorage): Promise<LoadResult>
 
 export async function saveServers(
 	storage: KeyValueStorage,
-	servers: readonly KnownServer[],
+	servers: readonly SavedServer[],
 ): Promise<void> {
 	await storage.setItem(SERVERS_KEY, JSON.stringify(serverListSchema.parse({ servers })));
 }

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useWindowDimensions } from "react-native";
 import { useServerQueryOptions } from "../servers/server-query";
-import type { KnownServer } from "../servers/store";
+import type { SavedServer } from "../servers/store";
 import { WIDE_WINDOW } from "../vertical-bar";
 import { pathSegments } from "./paths";
 import type { Root } from "./rows";
@@ -32,7 +32,7 @@ function rootContaining(roots: readonly Root[], path: string): Root | undefined 
  * so a screen inside a root adds no request of its own while the Library's answer is fresh.
  * Undefined outside a repository, from an older server, or before the roots are known.
  */
-export function useRootBranch(server: KnownServer | undefined, path: string) {
+export function useRootBranch(server: SavedServer | undefined, path: string) {
 	const serverQuery = useServerQueryOptions();
 	const roots = useQuery(
 		server

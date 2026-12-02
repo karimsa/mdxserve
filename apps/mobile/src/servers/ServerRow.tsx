@@ -3,7 +3,7 @@ import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { describeServer } from "./status";
-import { displayName, type KnownServer } from "./store";
+import { displayName, type SavedServer } from "./store";
 import { useConnection } from "./use-connection";
 import { useHasSession } from "./use-session";
 
@@ -16,7 +16,7 @@ const STATUS_DOTS = {
 } as const;
 
 /** One server in the server list: its name, and whether the app can reach it now. */
-export function ServerRow({ server, onPress }: { server: KnownServer; onPress: () => void }) {
+export function ServerRow({ server, onPress }: { server: SavedServer; onPress: () => void }) {
 	const connection = useConnection(server);
 	const hasSession = useHasSession(server);
 	const status = describeServer(server, connection.data, connection.isFetching, hasSession);

@@ -7,7 +7,7 @@ import { Uniwind } from "uniwind";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import type { ProbeResult } from "../src/servers/connection";
 import { searchSections, type SearchHit } from "../src/search/sections";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme, unusable } from "./stylesheet/analyze.js";
 import { classesInAppSource } from "./stylesheet/source-classes.js";
@@ -36,7 +36,7 @@ function info(id: string, name: string): ServerInfo {
 	};
 }
 
-function known(id: string, name: string, url: string): KnownServer {
+function known(id: string, name: string, url: string): SavedServer {
 	return {
 		id,
 		name,

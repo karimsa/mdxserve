@@ -22,7 +22,7 @@ import {
 	renameServer,
 	saveServers,
 	recordReached,
-	type KnownServer,
+	type SavedServer,
 	type SourcedOrigin,
 } from "../src/servers/store";
 import { createMemoryStorage } from "../src/servers/storage";
@@ -123,7 +123,7 @@ describe("addServer", () => {
 		]);
 	});
 
-	it("appends a second address of a known server to it, keeping its label (C5)", () => {
+	it("appends a second address of a saved server to it, keeping its label (C5)", () => {
 		const first = renameServer(
 			addServer([], info(IDS[0]), typed([ORIGINS[0]]), NOW),
 			IDS[0],
@@ -205,7 +205,7 @@ describe("renameServer and removeServer", () => {
 
 describe("orderedAddresses", () => {
 	it("tries HTTPS first, then the most recently reached", () => {
-		const server: KnownServer = {
+		const server: SavedServer = {
 			...addServer([], info(IDS[0]), typed([ORIGINS[2]]), NOW)[0],
 			addresses: [
 				{ url: ORIGINS[2], source: "manual", lastOkAt: "2026-11-27T12:00:00.000Z" },
@@ -270,7 +270,7 @@ const operation: Arbitrary<Step> = oneof(
 	),
 );
 
-function apply(servers: KnownServer[], step: Step): KnownServer[] {
+function apply(servers: SavedServer[], step: Step): SavedServer[] {
 	if (step[0] === "add") return addServer(servers, info(step[1]), typed(step[2]), NOW);
 	if (step[0] === "rename") return renameServer(servers, step[1], step[2]);
 	if (step[0] === "reach") {
@@ -283,7 +283,7 @@ describe("the server list (property)", () => {
 	it("holds one server per id and each address under one server, after any steps", () => {
 		assert(
 			property(array(operation, { maxLength: 30 }), (steps) => {
-				const servers = steps.reduce<KnownServer[]>((list, step) => apply(list, step), []);
+				const servers = steps.reduce<SavedServer[]>((list, step) => apply(list, step), []);
 				const ids = servers.map((server) => server.id);
 				expect(new Set(ids).size).toBe(ids.length);
 				const urls = servers.flatMap((server) => server.addresses.map((address) => address.url));
@@ -298,7 +298,7 @@ describe("the server list (property)", () => {
 			property(array(operation, { maxLength: 30 }), integer({ min: 0, max: 2 }), (steps, index) => {
 				const id = IDS[index];
 				const servers = [...steps, ["add", id, [ORIGINS[index]]] satisfies Step].reduce<
-					KnownServer[]
+					SavedServer[]
 				>((list, step) => apply(list, step), []);
 				expect(servers.filter((server) => server.id === id)).toHaveLength(1);
 			}),
@@ -314,9 +314,9 @@ describe("the server list (property)", () => {
 				constantFrom(...ORIGINS.filter((origin) => origin.startsWith("http://"))),
 				array(constantFrom(...ORIGINS), { maxLength: 4 }),
 				(steps, id, url, tailnetUrls) => {
-					const before = steps.reduce<KnownServer[]>((list, step) => apply(list, step), []);
+					const before = steps.reduce<SavedServer[]>((list, step) => apply(list, step), []);
 					const after = recordReached(before, info(id, { tailnetUrls }), url, NOW);
-					const urls = (list: KnownServer[]) =>
+					const urls = (list: SavedServer[]) =>
 						list.map((server) => server.addresses.map((address) => address.url));
 					expect(urls(after)).toEqual(urls(before));
 				},
@@ -345,7 +345,7 @@ describe("the server list (property)", () => {
 	it("loads what it saved", async () => {
 		await assert(
 			asyncProperty(array(operation, { maxLength: 20 }), async (steps) => {
-				const servers = steps.reduce<KnownServer[]>((list, step) => apply(list, step), []);
+				const servers = steps.reduce<SavedServer[]>((list, step) => apply(list, step), []);
 				const storage = createMemoryStorage();
 				await saveServers(storage, servers);
 				expect(await loadServers(storage)).toEqual({ kind: "ok", servers });

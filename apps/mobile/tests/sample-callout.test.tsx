@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import { Uniwind } from "uniwind";
 import { SAMPLE_ORIGIN, SAMPLE_SERVER_ID } from "../src/sample-server/identity";
-import { SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { APP_ROUTES } from "./app-routes";
 import { loadCompiledStylesheet, resolveTheme, unusable } from "./stylesheet/analyze.js";
 import { classesInAppSource } from "./stylesheet/source-classes.js";
@@ -15,7 +15,7 @@ jest.mock("expo-constants", () => ({
 
 const sheet = loadCompiledStylesheet();
 
-const SAMPLE: KnownServer = {
+const SAMPLE: SavedServer = {
 	id: SAMPLE_SERVER_ID,
 	name: "Sample server",
 	version: "0.6.0",
@@ -26,7 +26,7 @@ const SAMPLE: KnownServer = {
 	addresses: [{ url: SAMPLE_ORIGIN, source: "sample" }],
 };
 
-const STUDIO: KnownServer = {
+const STUDIO: SavedServer = {
 	id: "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e",
 	name: "Studio",
 	version: "0.7.0",

@@ -157,7 +157,7 @@ describe.each(["light", "dark"] as const)("the server screens (%s)", (theme) => 
 	});
 });
 
-describe("a known server", () => {
+describe("a saved server", () => {
 	async function seed(overrides: Record<string, unknown> = {}) {
 		await AsyncStorage.setItem(
 			SERVERS_KEY,

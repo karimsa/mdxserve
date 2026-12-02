@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { describeServer } from "../src/servers/status";
 import { isPlainHttp } from "../src/servers/plain-http";
-import type { KnownServer } from "../src/servers/store";
+import type { SavedServer } from "../src/servers/store";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 
 const INFO: ServerInfo = {
@@ -15,7 +15,7 @@ const INFO: ServerInfo = {
 	auth: "jwt",
 };
 
-function server(overrides: Partial<KnownServer> = {}): KnownServer {
+function server(overrides: Partial<SavedServer> = {}): SavedServer {
 	return {
 		id: INFO.id,
 		name: "box",
