@@ -39,45 +39,45 @@ and still issues tokens a person can revoke, gives them that without the pairing
 Users: the **owner** (the person who runs the server, at its computer) and the **reader** (a
 person using a browser or the app).
 
-| ID  | Requirement                                                                                                                                                        | Priority |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
-| U1  | A reader shall be able to read an `open` server from a browser that has never used it, without a pairing code.                                                     | P0       |
-| U2  | A reader shall be able to add an `open` server to the app, and read it, without a pairing code.                                                                    | P0       |
-| U3  | A reader shall see a screen naming the server while a first pairing completes.                                                                                     | P0       |
-| U4  | A reader whose first pairing completes shall arrive at the page they first asked for.                                                                              | P0       |
-| U5  | The owner shall be able to list every paired device of an `open` server.                                                                                           | P0       |
-| U6  | The owner shall be able to unpair any paired device of an `open` server.                                                                                           | P0       |
-| U7  | The owner shall be able to rotate the signing key of an `open` server.                                                                                             | P0       |
-| U8  | A reader whose device was paired before, and whose pairing ended, shall see a page saying the device is no longer paired.                                          | P0       |
-| U9  | A reader whose pairing ended shall be able to pair again with one click on that page.                                                                              | P0       |
-| U10 | A device whose pairing ended shall send no further request that pairs it again until a reader clicks.                                                              | P0       |
-| U11 | A device paired while a server ran in one auth mode shall not be able to read it after the server restarts in the other auth mode.                                 | P0       |
-| U12 | The owner shall be able to print, from `mdxserve devices pair`, a QR code of an `open` server's address.                                                           | P1       |
-| U13 | A reader on a `code` server shall pair exactly as today, with a pairing code.                                                                                      | P0       |
-| U14 | A reader using the version of the app released before this change shall see "Update the app" for an `open` or `code` server, not a broken document.               | P1       |
-| U15 | A reader using the app released with this change shall be able to read a server released before this change, in mode `none` or `jwt`.                              | P0       |
+| ID  | Requirement                                                                                                                                         | Priority |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| U1  | A reader shall be able to read an `open` server from a browser that has never used it, without a pairing code.                                      | P0       |
+| U2  | A reader shall be able to add an `open` server to the app, and read it, without a pairing code.                                                     | P0       |
+| U3  | A reader shall see a screen naming the server while a first pairing completes.                                                                      | P0       |
+| U4  | A reader whose first pairing completes shall arrive at the page they first asked for.                                                               | P0       |
+| U5  | The owner shall be able to list every paired device of an `open` server.                                                                            | P0       |
+| U6  | The owner shall be able to unpair any paired device of an `open` server.                                                                            | P0       |
+| U7  | The owner shall be able to rotate the signing key of an `open` server.                                                                              | P0       |
+| U8  | A reader whose device was paired before, and whose pairing ended, shall see a page saying the device is no longer paired.                           | P0       |
+| U9  | A reader whose pairing ended shall be able to pair again with one click on that page.                                                               | P0       |
+| U10 | A device whose pairing ended shall send no further request that pairs it again until a reader clicks.                                               | P0       |
+| U11 | A device paired while a server ran in one auth mode shall not be able to read it after the server restarts in the other auth mode.                  | P0       |
+| U12 | The owner shall be able to print, from `mdxserve devices pair`, a QR code of an `open` server's address.                                            | P1       |
+| U13 | A reader on a `code` server shall pair exactly as today, with a pairing code.                                                                       | P0       |
+| U14 | A reader using the version of the app released before this change shall see "Update the app" for an `open` or `code` server, not a broken document. | P1       |
+| U15 | A reader using the app released with this change shall be able to read a server released before this change, in mode `none` or `jwt`.               | P0       |
 
 ### System requirements
 
-| ID  | Requirement                                                                                                                                       | Priority |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| S1  | The server shall accept the auth modes `code` and `open`, and refuse to start with any other value.                                               | P0       |
-| S2  | The CLI shall start `serve` in auth mode `code` when neither `--auth` nor `defaultAuthMode` is given.                                             | P0       |
-| S3  | `startServer` shall run in auth mode `open` when it is called without `auth`.                                                                     | P0       |
-| S4  | The server shall answer a request from no one but a paired device or the CLI, in both auth modes.                                                 | P0       |
-| S5  | In auth mode `open`, `redeemPairing` shall pair a device that sends no pairing code.                                                              | P0       |
-| S6  | In auth mode `code`, `redeemPairing` shall refuse a request that sends no pairing code.                                                           | P0       |
-| S7  | In auth mode `open`, the server shall refuse a sixth codeless redeem from one remote address within 60 seconds.                                   | P0       |
-| S8  | The server shall refuse a new pairing while 32 devices are paired, in both auth modes.                                                            | P0       |
-| S9  | Each auth mode shall sign with its own key, kept under its own keychain account or key file.                                                      | P0       |
-| S10 | Rotating one auth mode's key shall leave the other auth mode's key and paired-device list unchanged.                                              | P1       |
-| S11 | The server shall write the CLI credential in both auth modes.                                                                                     | P0       |
-| S12 | `getServerInfo().auth` and the shell's `data-auth` shall be `code` or `open`.                                                                     | P0       |
-| S13 | The web client shall record, per server id, that the browser has been paired, in storage that outlives the tab.                                   | P0       |
-| S14 | The web client shall go to `/pair` on its own only for an `open` server it has no pairing record for.                                             | P0       |
-| S15 | The `/pair` page shall return the reader only to a path on the same origin.                                                                       | P0       |
-| S16 | The app shall treat `open` as open pairing, `code` and `jwt` as pairing with a code, and `none` or an absent mode as no pairing.                   | P0       |
-| S17 | The app shall pair with an `open` server on its own only when the saved server has never been paired.                                             | P0       |
+| ID  | Requirement                                                                                                                      | Priority |
+| --- | -------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| S1  | The server shall accept the auth modes `code` and `open`, and refuse to start with any other value.                              | P0       |
+| S2  | The CLI shall start `serve` in auth mode `code` when neither `--auth` nor `defaultAuthMode` is given.                            | P0       |
+| S3  | `startServer` shall run in auth mode `open` when it is called without `auth`.                                                    | P0       |
+| S4  | The server shall answer a request from no one but a paired device or the CLI, in both auth modes.                                | P0       |
+| S5  | In auth mode `open`, `redeemPairing` shall pair a device that sends no pairing code.                                             | P0       |
+| S6  | In auth mode `code`, `redeemPairing` shall refuse a request that sends no pairing code.                                          | P0       |
+| S7  | In auth mode `open`, the server shall refuse a sixth codeless redeem from one remote address within 60 seconds.                  | P0       |
+| S8  | The server shall refuse a new pairing while 32 devices are paired, in both auth modes.                                           | P0       |
+| S9  | Each auth mode shall sign with its own key, kept under its own keychain account or key file.                                     | P0       |
+| S10 | Rotating one auth mode's key shall leave the other auth mode's key and paired-device list unchanged.                             | P1       |
+| S11 | The server shall write the CLI credential in both auth modes.                                                                    | P0       |
+| S12 | `getServerInfo().auth` and the shell's `data-auth` shall be `code` or `open`.                                                    | P0       |
+| S13 | The web client shall record, per server id, that the browser has been paired, in storage that outlives the tab.                  | P0       |
+| S14 | The web client shall go to `/pair` on its own only for an `open` server it has no pairing record for.                            | P0       |
+| S15 | The `/pair` page shall return the reader only to a path on the same origin.                                                      | P0       |
+| S16 | The app shall treat `open` as open pairing, `code` and `jwt` as pairing with a code, and `none` or an absent mode as no pairing. | P0       |
+| S17 | The app shall pair with an `open` server on its own only when the saved server has never been paired.                            | P0       |
 
 ### Descoped
 
@@ -96,15 +96,15 @@ person using a browser or the app).
 
 Both modes run the same `AuthService`. The differences between them are:
 
-| Aspect                         | `code`                                          | `open`                                                    |
-| ------------------------------ | ----------------------------------------------- | --------------------------------------------------------- |
-| `redeemPairing` input          | pairing code required                           | no pairing code; one in the input is refused              |
-| Pending pairings               | created by `createPairing` (CLI)                | none: a redeem creates and redeems in one step            |
-| Rate limit                     | none (a code is the limit)                      | 5 codeless redeems per remote address per 60 s            |
-| Keychain account               | `<serverId>` (today's, so `jwt` pairings stay)  | `<serverId>-open`                                         |
-| Key file                       | `MDXSERVE_HOME/auth-key` (today's)              | `MDXSERVE_HOME/auth-key-open`                             |
-| `devices pair` prints          | a one-time pairing link and QR code             | the server's address and its QR code                      |
-| Ended-pairing page action      | "Pair again at your computer: `mdxserve devices pair`" | **Pair again** button                              |
+| Aspect                    | `code`                                                 | `open`                                         |
+| ------------------------- | ------------------------------------------------------ | ---------------------------------------------- |
+| `redeemPairing` input     | pairing code required                                  | no pairing code; one in the input is refused   |
+| Pending pairings          | created by `createPairing` (CLI)                       | none: a redeem creates and redeems in one step |
+| Rate limit                | none (a code is the limit)                             | 5 codeless redeems per remote address per 60 s |
+| Keychain account          | `<serverId>` (today's, so `jwt` pairings stay)         | `<serverId>-open`                              |
+| Key file                  | `MDXSERVE_HOME/auth-key` (today's)                     | `MDXSERVE_HOME/auth-key-open`                  |
+| `devices pair` prints     | a one-time pairing link and QR code                    | the server's address and its QR code           |
+| Ended-pairing page action | "Pair again at your computer: `mdxserve devices pair`" | **Pair again** button                          |
 
 Everything else is shared: auth token (1 h) and refresh token (30 days) lifetimes, cookies,
 `Bearer` header, the paired-device file (`auth-sessions-<kid>.json`, already keyed by key id),
@@ -143,10 +143,10 @@ erDiagram
 
 Client-side records:
 
-| Where                 | Record                                                       | Meaning                                         |
-| --------------------- | ------------------------------------------------------------ | ----------------------------------------------- |
-| Web, `localStorage`   | `mdxserve:paired:<serverId>` = ISO time of the last pairing   | this browser has been paired with this server   |
-| App, saved server     | `pairedAt` (exists today, set by `markPaired`)               | this app has been paired with this server       |
+| Where               | Record                                                      | Meaning                                       |
+| ------------------- | ----------------------------------------------------------- | --------------------------------------------- |
+| Web, `localStorage` | `mdxserve:paired:<serverId>` = ISO time of the last pairing | this browser has been paired with this server |
+| App, saved server   | `pairedAt` (exists today, set by `markPaired`)              | this app has been paired with this server     |
 
 The web record replaces the role of `SESSION_ENDED_KEY` (`sessionStorage`, per tab) for
 deciding between "pair on your own" and "show the ended page". `SESSION_ENDED_KEY` is deleted.
@@ -175,10 +175,10 @@ no server in this release sends them.
 
 - `auth/open.ts`: `AuthMode` comes from `@mdxserve/shared/auth-mode`. `parseAuthMode(undefined)`
   is `open`; `code` and `open` parse; anything else (including `none` and `jwt`) is an error:
-  ``unknown auth mode "<value>": use code or open``. The K9 hint ("start with --auth none") says
+  `unknown auth mode "<value>": use code or open`. The K9 hint ("start with --auth none") says
   `--auth open`.
 - `index.ts`: `--auth <mode>` help: `who may pair: code needs a pairing code from
-  'mdxserve devices pair'; open lets any browser or phone that reaches the server pair`. Default
+'mdxserve devices pair'; open lets any browser or phone that reaches the server pair`. Default
   `code`. If #207 merges first, its default chain becomes `--auth`, then `defaultAuthMode`, then
   `code`, and its schema enum becomes `["code", "open"]` with default `"code"`. A
   `config.json` holding `"none"` or `"jwt"` then stops the server at start, naming the key, as
@@ -222,7 +222,7 @@ no server in this release sends them.
   1. `rateLimit.take(remoteAddress, now)`; refused → `rate-limited` → `TOO_MANY_REQUESTS`,
      "Too many pairings from this address; try again in a minute".
   2. `transitions.addOpen(list, { id, label: cleanLabel(deviceName) ?? "New device", from,
-     transport, newJti, now })` adds an active paired device with no `codeHash`. It returns
+transport, newJti, now })` adds an active paired device with no `codeHash`. It returns
      `too-many` when 32 are active → `TOO_MANY_REQUESTS`, "This server has 32 paired devices.
      At its computer, unpair some: mdxserve devices unpair".
   3. Commit and `issue()`, as the code path does.
@@ -254,7 +254,7 @@ no server in this release sends them.
   with mdxserve devices list".
 - `discovery/startup.ts` and `tailscale/report.ts`: the `=== "jwt"` branches become `=== "code"`;
   `open` takes today's `none` wording, saying "pair and read" instead of "read". `tailscale
-  funnel` with `open` keeps today's `none` warning (a public address anyone can pair from).
+funnel` with `open` keeps today's `none` warning (a public address anyone can pair from).
 - `GET /pair` stays open in both modes.
 
 **CLI**
