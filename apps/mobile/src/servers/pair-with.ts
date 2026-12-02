@@ -76,9 +76,7 @@ export async function redeemCode(
 				...(code === undefined ? {} : { code }),
 				respondWith: "body",
 				...(deviceName === undefined ? {} : { deviceName }),
-				// The input type still requires `code` until the server accepts redeemPairing without
-				// one in auth mode `open` (`docs/designs/open-pairing.md`, "Server changes").
-			} as Parameters<ReturnType<typeof createApiClient>["redeemPairing"]["mutate"]>[0]),
+			}),
 		);
 		if (answer.tokens === null) {
 			return {

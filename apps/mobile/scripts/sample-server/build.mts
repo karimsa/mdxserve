@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { createCallerFactory, type ApiContext } from "@karimsa/mdxserve/src/api/trpc.js";
 import { appRouter } from "@karimsa/mdxserve/src/api/router.js";
+import { generateSigningKey } from "@karimsa/mdxserve/src/auth/jwt.js";
+import { AuthService } from "@karimsa/mdxserve/src/auth/service.js";
 import { assetUrl } from "@karimsa/mdxserve/src/assets/url.js";
 import { builtinRegistry } from "@karimsa/mdxserve/src/components/schema-registry.js";
 import { DocCache } from "@karimsa/mdxserve/src/docs/doc-cache.js";
@@ -167,11 +169,24 @@ async function recordRoots(tmp: string) {
 				version: serverVersion,
 				permissions: "full",
 				mermaidVersion,
-				auth: "none",
+				auth: "open",
 			},
 			undefined,
 		),
-		caller: { kind: "unrestricted" },
+		// The build reads every root as one paired device of a server that keeps no pairing on disk.
+		auth: new AuthService({
+			mode: "open",
+			key: generateSigningKey(),
+			pairedDevices: { load: () => [], save: () => {}, remove: () => {}, removeAll: () => {} },
+			persistKey: async () => ({ kind: "ok" }),
+		}),
+		caller: {
+			kind: "paired-device",
+			pairedDeviceId: "SampleBuild",
+			via: "header",
+			expiresAt: Number.MAX_SAFE_INTEGER,
+			pairedDeviceExpiresAt: Number.MAX_SAFE_INTEGER,
+		},
 		cookies: NO_COOKIES,
 	};
 	const api = createCallerFactory(appRouter)(context);
