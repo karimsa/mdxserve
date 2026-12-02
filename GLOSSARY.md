@@ -227,6 +227,24 @@ _Avoid_: Tailnet URL, tailnet host, Tailscale link
 A name the server accepts being addressed by; a request under any other name is refused.
 _Avoid_: Trusted host, whitelist
 
+### Settings
+
+**Setting**:
+One value a person chooses for how mdxserve behaves.
+_Avoid_: Preference, option, flag
+
+**Server setting**:
+A setting the server keeps, the same for every client of that server, such as the diagram agent.
+_Avoid_: Server preference, global setting
+
+**Client setting**:
+A setting one client keeps for itself, such as how its listing is sorted. It never reaches the server.
+_Avoid_: Preference, local setting, user setting
+
+**Config**:
+The server settings of one computer's mdxserve, as stored.
+_Avoid_: Preferences, configuration, options
+
 ### Project
 
 **Website**:
