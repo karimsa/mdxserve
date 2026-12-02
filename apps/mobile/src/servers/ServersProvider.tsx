@@ -1,3 +1,4 @@
+import { pairingKindOf } from "@mdxserve/shared/auth-mode";
 import type { ServerInfo } from "@mdxserve/shared/server-info";
 import {
 	createContext,
@@ -33,6 +34,11 @@ export type AddResult =
 	| { kind: "added"; server: SavedServer }
 	/** The address reached a server already in the list; it was added to that server. */
 	| { kind: "merged"; server: SavedServer }
+	/**
+	 * The server is in auth mode `open`: it is saved only once this phone paired with it, so
+	 * nothing was added; the caller opens `pair-open` with `check`.
+	 */
+	| { kind: "pair-open"; check: ConfirmedCandidate }
 	| { kind: "error"; message: string };
 
 interface ServersApi {
@@ -198,6 +204,8 @@ export function ServersProvider({
 				return { kind: "error", message: "The saved servers are still being read. Try again." };
 			}
 			const known = latest.current.some((server) => server.id === check.info.id);
+			// A server already saved only gains the address; a new one is saved once it is paired.
+			if (!known && pairingKindOf(check.info.auth) === "open") return { kind: "pair-open", check };
 			void change((current) => addServer(current, check.info, check.answered, new Date()));
 			const server = latest.current.find((candidate) => candidate.id === check.info.id);
 			if (!server) return { kind: "error", message: "The server was not added." };

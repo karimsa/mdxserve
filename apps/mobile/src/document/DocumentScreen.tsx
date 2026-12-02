@@ -79,7 +79,12 @@ import { isSampleServer } from "../sample-server/identity";
 import { serverBlockStorage } from "./table-storage";
 import { ServerName } from "../servers/ServerName";
 import { useBranchInBar, useRootBranch } from "../library/root-branch";
-import { UnreachableServerError, useServerQueryOptions } from "../servers/server-query";
+import { NeedsPairing } from "../servers/NeedsPairing";
+import {
+	NeedsPairingError,
+	UnreachableServerError,
+	useServerQueryOptions,
+} from "../servers/server-query";
 import { useImageToken } from "../servers/use-session";
 import { useServers } from "../servers/ServersProvider";
 import { displayName, type SavedServer } from "../servers/store";
@@ -97,6 +102,7 @@ import { resolveLink } from "./links";
 import { documentRows, rowType, type DocumentRow } from "./rows";
 import { createTabSelection, TabSelectionContext } from "./tab-selection";
 import { DocumentTaskBox, TaskTogglesProvider, useTaskToggles } from "./task-toggles";
+import { holdsSession } from "../servers/pairing-kind";
 import { tocLines, useContentsViews } from "./contents";
 
 /** The Library tab's route for a document; another tab's stack passes its own. */
@@ -611,6 +617,7 @@ function DocumentReader({
 	};
 
 	const sample = isSampleServer(server);
+	const pairs = holdsSession(server);
 	const environment = useMemo<DocumentEnvironment>(() => {
 		function openLink(href: string) {
 			const link = resolveLink(href, path);
@@ -647,7 +654,7 @@ function DocumentReader({
 						return;
 					}
 					// Safari holds no session, so a server that needs pairing would refuse it.
-					if (server.auth === "jwt") {
+					if (pairs) {
 						Alert.alert(
 							"Open this file on your computer",
 							"This server needs pairing, and the browser this file would open in is not paired with it.",
@@ -675,7 +682,7 @@ function DocumentReader({
 			renderTaskBox: (item) => <DocumentTaskBox item={item} />,
 			openLink,
 		};
-	}, [origin, path, router, documentRoute, server.id, server.auth, sample, imageToken]);
+	}, [origin, path, router, documentRoute, server.id, pairs, sample, imageToken]);
 	const docContext = useMemo(() => ({ path }), [path]);
 	// The tables' sort, filters and units, kept on this device per server (never in the document).
 	const tableStorage = useMemo(() => serverBlockStorage(deviceStorage, server.id), [server.id]);
@@ -745,6 +752,8 @@ function DocumentReader({
 							</Text>
 						</View>
 					</View>
+				) : error instanceof NeedsPairingError ? (
+					<NeedsPairing error={error} />
 				) : code === "NOT_FOUND" ? (
 					<Text paragraph={true}>
 						This document is not on the server, or the server will not show it.

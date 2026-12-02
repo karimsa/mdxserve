@@ -19,6 +19,8 @@ import {
 } from "../../../../../../src/library/paths";
 import { useMoveToTrash } from "../../../../../../src/library/trash";
 import { useServerQueryOptions } from "../../../../../../src/servers/server-query";
+import { NeedsPairing } from "../../../../../../src/servers/NeedsPairing";
+import { NeedsPairingError } from "../../../../../../src/servers/server-query";
 import { useServers } from "../../../../../../src/servers/ServersProvider";
 import { displayName, type SavedServer } from "../../../../../../src/servers/store";
 import { usePullToRefresh } from "../../../../../../src/pull-to-refresh";
@@ -123,7 +125,9 @@ function FolderListing({ server, dir }: { server: SavedServer; dir: string }) {
 					<ActivityIndicator size="small" />
 				</View>
 			) : null}
-			{listing.error ? (
+			{listing.error instanceof NeedsPairingError ? (
+				<NeedsPairing error={listing.error} />
+			) : listing.error ? (
 				<Text tone="body" paragraph={true}>
 					{listing.error.message}
 				</Text>

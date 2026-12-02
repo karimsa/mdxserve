@@ -17,8 +17,18 @@ export function trpcCode(error: unknown): string | undefined {
 }
 
 /** What the server's refusal of a code means, in words for the reader. */
-function refusal(error: unknown, host: string): { message: string; retry: boolean } {
+function refusal(
+	error: unknown,
+	host: string,
+	pairingCode: string | undefined,
+): { message: string; retry: boolean } {
 	const code = trpcCode(error);
+	if (code === undefined && pairingCode === undefined) {
+		return {
+			message: `No answer from ${host} while pairing, so nothing was added. Try again; if this phone is in mdxserve devices list on the computer, remove it with mdxserve devices unpair first.`,
+			retry: true,
+		};
+	}
 	if (code === undefined) {
 		// No answer: the code may or may not have been used. Trying again with it either pairs or
 		// says it was used, and a used code left a paired device the reader can remove.
@@ -27,10 +37,13 @@ function refusal(error: unknown, host: string): { message: string; retry: boolea
 			retry: true,
 		};
 	}
-	return { message: refusalWords(code, error), retry: false };
+	return { message: refusalWords(code, error, pairingCode === undefined), retry: false };
 }
 
-function refusalWords(code: string, error: unknown): string {
+function refusalWords(code: string, error: unknown, open: boolean): string {
+	if (open && code === "TOO_MANY_REQUESTS") {
+		return "This server has had too many pairings lately. Wait a minute, then try again.";
+	}
 	switch (code) {
 		case "CONFLICT":
 			return "This code was already used. If that was not you, run mdxserve devices unpair --all on the computer.";
@@ -51,7 +64,7 @@ function refusalWords(code: string, error: unknown): string {
 export async function redeemCode(
 	check: ConfirmedCandidate,
 	origin: string,
-	code: string,
+	code: string | undefined,
 	deviceName: string | undefined,
 	clientFor: (
 		origin: string,
@@ -60,10 +73,12 @@ export async function redeemCode(
 	try {
 		const answer = redeemPairingResultSchema.parse(
 			await clientFor(origin).redeemPairing.mutate({
-				code,
+				...(code === undefined ? {} : { code }),
 				respondWith: "body",
 				...(deviceName === undefined ? {} : { deviceName }),
-			}),
+				// The input type still requires `code` until the server accepts redeemPairing without
+				// one in auth mode `open` (`docs/designs/open-pairing.md`, "Server changes").
+			} as Parameters<ReturnType<typeof createApiClient>["redeemPairing"]["mutate"]>[0]),
 		);
 		if (answer.tokens === null) {
 			return {
@@ -76,6 +91,6 @@ export async function redeemCode(
 		if (answer.serverId !== check.info.id) return { kind: "different", answer: tokens };
 		return { kind: "paired", answer: tokens };
 	} catch (error) {
-		return { kind: "failed", ...refusal(error, new URL(origin).host) };
+		return { kind: "failed", ...refusal(error, new URL(origin).host, code) };
 	}
 }

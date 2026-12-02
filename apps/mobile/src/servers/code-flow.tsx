@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import * as Device from "expo-device";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
@@ -8,13 +7,10 @@ import { Text } from "@mdxserve/ui/primitives/Text";
 import { PillButton } from "../controls";
 import { ConfirmServer } from "./ConfirmServer";
 import type { ConfirmedCandidate } from "./candidate";
-import { endSessionAt } from "./end-session";
-import { redeemCode } from "./pair-with";
-import { closeLiveUpdates } from "./live-update";
+import { pairingSteps } from "./pairing-steps";
 import { checkScan, completePairing, type ServerCode } from "./scan-flow";
 import { useServers } from "./ServersProvider";
-import { useAddRoutes } from "./add-routes";
-import { serverSessions } from "./sessions";
+import { pairOpenFor, useAddRoutes } from "./add-routes";
 import { TREE_SCHEMA_VERSION } from "./tree-schema";
 
 /**
@@ -46,12 +42,6 @@ interface ServerShown {
 	permissions: Permissions;
 }
 
-/** What this phone calls itself in `mdxserve devices list`, at most 63 characters. */
-function deviceName(): string | undefined {
-	const name = Device.deviceName ?? Device.modelName ?? undefined;
-	return name === undefined || name.trim() === "" ? undefined : name.trim().slice(0, 63);
-}
-
 /**
  * Check a code's address, then Add or Pair (A3). The code lives only in this state, never in
  * navigation params, and is dropped with it.
@@ -59,6 +49,8 @@ function deviceName(): string | undefined {
 export function useCodeFlow() {
 	const { probe, addConfirmed, addPaired } = useServers();
 	const queryClient = useQueryClient();
+	const router = useRouter();
+	const routes = useAddRoutes();
 	const [stage, setStage] = useState<CodeStage | undefined>(undefined);
 
 	/**
@@ -86,18 +78,7 @@ export function useCodeFlow() {
 
 	async function pair(pairable: Extract<CodeStage, { kind: "pairable" }>) {
 		setStage({ ...pairable, pairing: true });
-		const outcome = await completePairing(pairable, {
-			redeem: (check, origin, code) => redeemCode(check, origin, code, deviceName()),
-			saveSession: async (serverId, answer, origin) => {
-				// The tokens go to the keychain before the server is saved with their address.
-				const undo = await serverSessions.save(serverId, answer, origin);
-				// A socket from an earlier pairing was closed for good by the server: start a new one.
-				closeLiveUpdates(serverId);
-				return undo;
-			},
-			addServer: addPaired,
-			endRemotely: endSessionAt,
-		});
+		const outcome = await completePairing(pairable, pairingSteps(addPaired));
 		const { info } = pairable.check;
 		if (outcome.kind === "failed") {
 			setStage({
@@ -117,9 +98,17 @@ export function useCodeFlow() {
 		});
 	}
 
-	/** Add an address code's server; true when it was added. */
+	/**
+	 * Add an address code's server; true when it was added. A server in auth mode `open` is paired
+	 * with, not added: `pair-open` opens and this returns false.
+	 */
 	function add(check: ConfirmedCandidate): boolean {
 		const result = addConfirmed(check);
+		if (result.kind === "pair-open") {
+			setStage(undefined);
+			router.push(pairOpenFor(routes, result.check));
+			return false;
+		}
 		if (result.kind === "error") {
 			setStage({ kind: "failed", message: result.message });
 			return false;

@@ -189,6 +189,19 @@ describe("foundRows", () => {
 		});
 	});
 
+	it.each([
+		["jwt", true],
+		["code", true],
+		["open", false],
+		["none", false],
+		[undefined, false],
+	])("offers Pair, not Add, only for a server that pairs with a code (auth %s)", (auth, pair) => {
+		const check = confirmed(network, ID);
+		if (check.kind !== "confirmed") throw new Error("expected a confirmed check");
+		const checks = new Map([[network.key, { ...check, info: { ...check.info, auth } }]]);
+		expect(foundRows([network], checks, new Set()).network[0]?.needsPairing).toBe(pair);
+	});
+
 	it("shows a server found both ways in each section, once per section", () => {
 		const checks = new Map([
 			[network.key, confirmed(network, ID)],

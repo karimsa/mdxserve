@@ -1,3 +1,4 @@
+import { pairingKindOf } from "@mdxserve/shared/auth-mode";
 import type { ScannedCode } from "@mdxserve/shared/pairing";
 import { checkCandidate, type ConfirmedCandidate } from "./candidate";
 import type { Probe } from "./connection";
@@ -67,7 +68,7 @@ export async function checkScan(scanned: ServerCode, probe: Probe): Promise<Scan
 		};
 	}
 	if (scanned.kind === "pair") return { kind: "pairable", check, origin, code: scanned.code };
-	if (check.info.auth === "jwt") {
+	if (pairingKindOf(check.info.auth) === "code") {
 		return {
 			kind: "failed",
 			message: `${check.info.name} needs pairing. On its computer run mdxserve pair, and scan the code it shows.`,
@@ -77,9 +78,23 @@ export async function checkScan(scanned: ServerCode, probe: Probe): Promise<Scan
 	return { kind: "addable", check };
 }
 
+/**
+ * A server to pair with: the pairing code for auth mode `code`, none for `open`, where the
+ * server pairs any phone that asks (`docs/designs/open-pairing.md`).
+ */
+export interface PairingTarget {
+	check: ConfirmedCandidate;
+	origin: string;
+	code: string | undefined;
+}
+
 /** What finishing a pairing needs from the app: each is the real one in the scanner. */
 export interface PairingSteps {
-	redeem: (check: ConfirmedCandidate, origin: string, code: string) => Promise<PairResult>;
+	redeem: (
+		check: ConfirmedCandidate,
+		origin: string,
+		code: string | undefined,
+	) => Promise<PairResult>;
 	/**
 	 * Keep the tokens in the keychain; throws when the keychain refuses. Resolves to an undo that
 	 * puts back the session they replaced (a working earlier pairing), or forgets them.
@@ -99,12 +114,12 @@ export type PairingOutcome =
 	{ kind: "paired"; name: string } | { kind: "failed"; message: string; retry: boolean };
 
 /**
- * Redeem the code, keep the tokens, then save the server: the server is saved only after both
+ * Redeem the code (none for auth mode `open`), keep the tokens, then save the server: the server is saved only after both
  * worked. When the code was redeemed but the phone cannot keep the pairing, the app ends it on
  * the server; when even that fails, the reader is told how to remove it there.
  */
 export async function completePairing(
-	pairable: Extract<ScanCheck, { kind: "pairable" }>,
+	pairable: PairingTarget,
 	steps: PairingSteps,
 ): Promise<PairingOutcome> {
 	const { check, origin, code } = pairable;

@@ -13,7 +13,7 @@ import {
 	type TailnetSection,
 } from "../../../src/discovery/use-found-servers";
 import { useSideInsets } from "../../../src/side-insets";
-import { useAddRoutes } from "../../../src/servers/add-routes";
+import { pairOpenFor, useAddRoutes } from "../../../src/servers/add-routes";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { isSampleServer } from "../../../src/sample-server/identity";
 import { SampleRow } from "../../../src/sample-server/SampleRow";
@@ -194,6 +194,8 @@ export default function AddServer() {
 	async function add(row: FoundRow) {
 		const result = await found.add(row);
 		setError(result.kind === "error" ? result.message : undefined);
+		// A server in auth mode `open` is added by pairing with it.
+		if (result.kind === "pair-open") router.push(pairOpenFor(routes, result.check));
 	}
 
 	// A server that needs pairing is added by pairing with it: say how, then scan its code.

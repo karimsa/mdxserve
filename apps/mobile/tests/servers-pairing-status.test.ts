@@ -60,3 +60,41 @@ describe("a saved server's status line", () => {
 		);
 	});
 });
+
+describe("a saved server's status by auth mode", () => {
+	it.each(["jwt", "code"])("treats %s as a server that pairs with a code", (auth) => {
+		expect(describeServer(server({ auth }), undefined, false, false).text).toBe("Needs pairing");
+		expect(
+			describeServer(
+				server({ auth, pairedAt: "2026-11-28T00:00:00.000Z" }),
+				undefined,
+				false,
+				false,
+			).text,
+		).toBe("Pair again at your computer");
+	});
+
+	it("says Needs pairing for an open server never paired, and Unpaired once its pairing ended", () => {
+		expect(describeServer(server({ auth: "open" }), undefined, false, false).text).toBe(
+			"Needs pairing",
+		);
+		expect(
+			describeServer(
+				server({ auth: "open", pairedAt: "2026-11-28T00:00:00.000Z" }),
+				undefined,
+				false,
+				false,
+			).text,
+		).toBe("Unpaired");
+		expect(
+			describeServer(server({ auth: "open" }), reachable("http://192.168.1.10:4040"), false, true)
+				.text,
+		).toBe("Reachable at 192.168.1.10:4040 · Not encrypted");
+	});
+
+	it("never asks for pairing when the server needs none", () => {
+		expect(describeServer(server({ auth: "none" }), undefined, false, false).text).toBe(
+			"Not checked yet",
+		);
+	});
+});

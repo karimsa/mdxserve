@@ -488,4 +488,10 @@ mdxserve sends no telemetry, so the checks are local:
 
 ## Changelog of implementation
 
-(none yet)
+- 2026-12-02: App half (release order step 1). `pairingKindOf` replaces every `jwt` check in
+  `apps/mobile/`; `code` and `jwt` behave alike, `open` pairs through the new `pair-open` route
+  (found card **Add**, typed address, scanned address QR, a saved server never paired with, and
+  **Pair again** after an unpairing), and `unknown` still says to update the app.
+  `addConfirmed` returns `pair-open` for a new `open` server instead of saving it;
+  `completePairing` and `redeemCode` take an optional code. `redeemCode` casts its input once,
+  because the router type still requires `code` until the server half lands.

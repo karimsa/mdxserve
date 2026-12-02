@@ -1,3 +1,4 @@
+import { pairingKindOf } from "@mdxserve/shared/auth-mode";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
@@ -8,6 +9,8 @@ import { PillButton, TextField } from "../../../src/controls";
 import { useSideInsets } from "../../../src/side-insets";
 import { NotEncryptedBadge } from "../../../src/servers/NotEncryptedBadge";
 import { isPlainHttp } from "../../../src/servers/plain-http";
+import { pairOpenForSaved, useAddRoutes } from "../../../src/servers/add-routes";
+import { holdsSession, unpairedWords } from "../../../src/servers/pairing-kind";
 import { useHasSession } from "../../../src/servers/use-session";
 import { isSampleServer } from "../../../src/sample-server/identity";
 import { resetSampleServer } from "../../../src/sample-server/lifecycle";
@@ -48,6 +51,8 @@ function ServerForm({ server }: { server: SavedServer }) {
 	const [label, setLabel] = useState(server.label ?? "");
 	const sideInsets = useSideInsets();
 	const hasSession = useHasSession(server);
+	const routes = useAddRoutes();
+	const open = pairingKindOf(server.auth) === "open";
 
 	const sample = isSampleServer(server);
 	const queryClient = useQueryClient();
@@ -134,23 +139,31 @@ function ServerForm({ server }: { server: SavedServer }) {
 				</Text>
 			)}
 			{sample ? <OnThisPhone /> : <Addresses server={server} />}
-			{server.auth === "jwt" ? (
+			{holdsSession(server) ? (
 				<View style={styles.pairing}>
 					<Text weight="semibold" className="mt-4">
 						Pairing
 					</Text>
 					<Text size="sm" tone="muted" paragraph={true}>
 						{hasSession === false
-							? server.pairedAt === undefined
-								? "Not paired. Pair at your computer: run mdxserve pair there and scan the code."
-								: "The pairing ended. Pair again at your computer: run mdxserve pair there and scan the code."
+							? open
+								? server.pairedAt === undefined
+									? "Not paired."
+									: `${unpairedWords(displayName(server))}.`
+								: server.pairedAt === undefined
+									? "Not paired. Pair at your computer: run mdxserve pair there and scan the code."
+									: "The pairing ended. Pair again at your computer: run mdxserve pair there and scan the code."
 							: "Paired. Every use of the app keeps the pairing for another 30 days."}
 					</Text>
 					{hasSession === false ? (
 						<PillButton
-							label="Pair"
+							label={open ? (server.pairedAt === undefined ? "Pair" : "Pair again") : "Pair"}
 							onPress={() =>
-								router.push({ pathname: "/servers/pair", params: { name: displayName(server) } })
+								router.push(
+									open
+										? pairOpenForSaved(routes, server)
+										: { pathname: "/servers/pair", params: { name: displayName(server) } },
+								)
 							}
 						/>
 					) : null}

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { serverSessions } from "./sessions";
+import { holdsSession } from "./pairing-kind";
 import type { SavedServer } from "./store";
 
 /** The query key of whether this phone holds a session with a server. */
@@ -9,7 +10,7 @@ function sessionKey(serverId: string) {
 }
 
 /**
- * Whether this phone holds a session with `server` (in auth mode jwt); undefined until known,
+ * Whether this phone holds a session with `server` (one that pairs); undefined until known,
  * and always true for a server that needs no pairing. It follows the session ending.
  */
 export function useHasSession(server: SavedServer): boolean | undefined {
@@ -24,9 +25,9 @@ export function useHasSession(server: SavedServer): boolean | undefined {
 	const query = useQuery({
 		queryKey: sessionKey(server.id),
 		queryFn: () => serverSessions.has(server.id),
-		enabled: server.auth === "jwt",
+		enabled: holdsSession(server),
 	});
-	return server.auth === "jwt" ? query.data : true;
+	return holdsSession(server) ? query.data : true;
 }
 
 /** How often the token images carry is read again: well inside its hour. */
@@ -58,7 +59,7 @@ export function useImageToken(server: SavedServer, origin: string | undefined): 
 				throw new Error("the session could not be refreshed");
 			return null;
 		},
-		enabled: server.auth === "jwt" && origin !== undefined,
+		enabled: holdsSession(server) && origin !== undefined,
 		staleTime: IMAGE_TOKEN_MS,
 		refetchInterval: IMAGE_TOKEN_MS,
 	});

@@ -30,7 +30,7 @@ describe("a pairing whose server cannot be saved", () => {
 	it("still ends the new pairing and says what to do when the keychain cannot be put back", async () => {
 		const ended: string[] = [];
 		const outcome = await completePairing(
-			{ kind: "pairable", check, origin: ORIGIN, code: "Abcdefghijklmnopqrstuv" },
+			{ check, origin: ORIGIN, code: "Abcdefghijklmnopqrstuv" },
 			{
 				redeem: async () => ({ kind: "paired", answer }),
 				saveSession: async () => async () => {
