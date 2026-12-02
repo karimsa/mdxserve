@@ -3,7 +3,7 @@ import { z } from "zod";
 import { readPackageVersion } from "../../infra/pkg.js";
 import { runProcess } from "../../infra/process-runner.js";
 import { isDiagramModel } from "../../preferences/service.js";
-import type { AgentModel, Provider } from "../types.js";
+import type { DiagramAgentModel, DiagramAgent } from "../types.js";
 import { environment } from "./environment.js";
 
 const modelName = z.string().refine(isDiagramModel);
@@ -24,16 +24,16 @@ const claudeCatalog = z.object({
 });
 const line = (value: unknown) => JSON.stringify(value) + "\n";
 /** Metadata only: no thread, prompt, generation or automatic model selection. */
-export async function listAgentModels(
-	provider: Provider,
+export async function listDiagramAgentModels(
+	diagramAgent: DiagramAgent,
 	signal = new AbortController().signal,
-): Promise<AgentModel[]> {
-	const models: AgentModel[] = [];
+): Promise<DiagramAgentModel[]> {
+	const models: DiagramAgentModel[] = [];
 	let finished = false;
 	let pages = 0;
 	let initialized = false;
 	const args =
-		provider === "codex"
+		diagramAgent === "codex"
 			? ["app-server", "--listen", "stdio://"]
 			: [
 					"-p",
@@ -58,14 +58,14 @@ export async function listAgentModels(
 					"dontAsk",
 				];
 	const initial =
-		provider === "codex"
+		diagramAgent === "codex"
 			? {
 					id: "init",
 					method: "initialize",
 					params: { clientInfo: { name: "mdxserve", version: readPackageVersion() } },
 				}
 			: { type: "control_request", request_id: "models", request: { subtype: "initialize" } };
-	const result = await runProcess(provider, args, {
+	const result = await runProcess(diagramAgent, args, {
 		cwd: os.tmpdir(),
 		signal,
 		timeoutMs: 15000,
@@ -73,7 +73,7 @@ export async function listAgentModels(
 		input: line(initial),
 		onLine(raw) {
 			const event = JSON.parse(raw);
-			if (provider === "codex") {
+			if (diagramAgent === "codex") {
 				if (event.id === "init") {
 					if (event.error || initialized) throw new Error("Initialization failed");
 					initialized = true;

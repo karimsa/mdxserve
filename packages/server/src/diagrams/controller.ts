@@ -1,22 +1,23 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { procedure, requireLoopback, type ApiContext } from "../api/trpc.js";
-import { DIAGRAM_AGENTS, isDiagramModel } from "../preferences/service.js";
+import { DIAGRAM_AGENT_SETTINGS, isDiagramModel } from "../preferences/service.js";
 import { draftSchema } from "./types.js";
 import type { Outcome } from "./service.js";
-const diagramAgentSchema = z.enum(DIAGRAM_AGENTS);
+const diagramAgentSettingSchema = z.enum(DIAGRAM_AGENT_SETTINGS);
 const diagramModelsSchema = z.object({
 	codex: z.string().refine(isDiagramModel),
 	claude: z.string().refine(isDiagramModel),
 });
 const diagramPreferencesSchema = z.object({
-	agent: diagramAgentSchema,
+	agent: diagramAgentSettingSchema,
 	configured: z.boolean(),
 	models: diagramModelsSchema,
 });
-const diagramSessionSchema = z.object({ session: z.uuid() });
+// `session` is the wire name of the dialog's id; the service calls it `dialog`.
+const diagramDialogSchema = z.object({ session: z.uuid() });
 /** @internal Exported for its tests. */
-export const convertDiagramInput = diagramSessionSchema.extend({
+export const convertDiagramInput = diagramDialogSchema.extend({
 	revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 	text: z.string().max(16000),
 	imageId: z.uuid().optional(),
@@ -60,7 +61,7 @@ export const diagramsController = {
 		),
 	discardDiagramImage: procedure("Discard a temporary image owned by this dialog.")
 		.use(requireLoopback)
-		.input(diagramSessionSchema.extend({ imageId: z.uuid() }))
+		.input(diagramDialogSchema.extend({ imageId: z.uuid() }))
 		.output(z.null())
 		.mutation(({ ctx, input }) =>
 			unwrap(service(ctx).discardUpload(input.session, input.imageId, ctx.isLoopback)),
@@ -85,7 +86,7 @@ export const diagramsController = {
 		"Set the default agent or disable diagram conversion, cancelling in-flight work.",
 	)
 		.use(requireLoopback)
-		.input(z.object({ agent: diagramAgentSchema, models: diagramModelsSchema.optional() }))
+		.input(z.object({ agent: diagramAgentSettingSchema, models: diagramModelsSchema.optional() }))
 		.output(diagramPreferencesSchema)
 		.mutation(({ ctx, input }) => {
 			const result = service(ctx).setPreferences(input.agent, ctx.isLoopback, input.models);
@@ -110,20 +111,38 @@ export const diagramsController = {
 				}),
 			),
 		)
-		.mutation(async ({ ctx }) => unwrap(await service(ctx).probe(ctx.isLoopback))),
+		.mutation(async ({ ctx }) =>
+			unwrap(await service(ctx).probe(ctx.isLoopback)).map((status) => ({
+				provider: status.diagramAgent,
+				state: status.state,
+			})),
+		),
 	convertDiagram: procedure(
-		"Convert diagram text or a session-owned uploaded image with a non-interactive local agent.",
+		"Convert diagram text or a dialog-owned uploaded image with a non-interactive local agent.",
 	)
 		.use(requireLoopback)
 		.input(convertDiagramInput)
 		.output(diagramDraftSchema)
-		.mutation(async ({ ctx, input }) => unwrap(await service(ctx).convert(input, ctx.isLoopback))),
+		.mutation(async ({ ctx, input }) => {
+			const { diagramAgent, ...draft } = unwrap(
+				await service(ctx).convert(
+					{
+						dialog: input.session,
+						revision: input.revision,
+						text: input.text,
+						imageId: input.imageId,
+					},
+					ctx.isLoopback,
+				),
+			);
+			return { ...draft, provider: diagramAgent };
+		}),
 	cancelDiagramConversion: procedure(
 		"Cancel this dialog revision and reject late requests for that revision.",
 	)
 		.use(requireLoopback)
 		.input(
-			diagramSessionSchema.extend({
+			diagramDialogSchema.extend({
 				revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 			}),
 		)
@@ -135,12 +154,12 @@ export const diagramsController = {
 		"Close a diagram dialog and release its images and active conversion.",
 	)
 		.use(requireLoopback)
-		.input(diagramSessionSchema)
+		.input(diagramDialogSchema)
 		.output(z.null())
 		.mutation(({ ctx, input }) => unwrap(service(ctx).release(input.session, ctx.isLoopback))),
 	beginDiagramImageUpload: procedure("Begin a bounded image upload owned by this diagram dialog.")
 		.use(requireLoopback)
-		.input(diagramSessionSchema)
+		.input(diagramDialogSchema)
 		.output(z.uuid())
 		.mutation(({ ctx, input }) => unwrap(service(ctx).beginUpload(input.session, ctx.isLoopback))),
 	appendDiagramImageChunk: procedure(
@@ -148,7 +167,7 @@ export const diagramsController = {
 	)
 		.use(requireLoopback)
 		.input(
-			diagramSessionSchema.extend({
+			diagramDialogSchema.extend({
 				imageId: z.uuid(),
 				sequence: z.number().int().nonnegative(),
 				data: z.string().max(175000),
@@ -170,7 +189,7 @@ export const diagramsController = {
 		"Decode, validate and normalize an uploaded PNG, JPEG or WebP before conversion.",
 	)
 		.use(requireLoopback)
-		.input(diagramSessionSchema.extend({ imageId: z.uuid() }))
+		.input(diagramDialogSchema.extend({ imageId: z.uuid() }))
 		.output(z.uuid())
 		.mutation(async ({ ctx, input }) =>
 			unwrap(await service(ctx).finishUpload(input.session, input.imageId, ctx.isLoopback)),

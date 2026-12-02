@@ -3,8 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { SetupService } from "../../src/setup/service.js";
-import { DIAGRAM_AGENTS, PreferencesService } from "../../src/preferences/service.js";
-import type { AgentStatus } from "../../src/diagrams/types.js";
+import { DIAGRAM_AGENT_SETTINGS, PreferencesService } from "../../src/preferences/service.js";
+import type { DiagramAgentStatus } from "../../src/diagrams/types.js";
 import { fakeRunner } from "./fake-runner.js";
 const folders: string[] = [];
 afterEach(() => {
@@ -21,7 +21,9 @@ function fixture() {
 	});
 	const agents = {
 		models: vi.fn(async () => []),
-		probe: vi.fn(async (): Promise<AgentStatus[]> => [{ provider: "claude", state: "ready" }]),
+		probe: vi.fn(async (): Promise<DiagramAgentStatus[]> => [
+			{ diagramAgent: "claude", state: "ready" },
+		]),
 		convert: vi.fn(),
 	};
 	return { file, preferences, service, agents };
@@ -43,7 +45,7 @@ it("automatically initializes missing preferences once, including overlapping ca
 	expect(agents.models).not.toHaveBeenCalled();
 	expect(agents.convert).not.toHaveBeenCalled();
 });
-it.each(DIAGRAM_AGENTS)(
+it.each(DIAGRAM_AGENT_SETTINGS)(
 	"preserves configured %s and model overrides without probing or writing",
 	async (agent) => {
 		const { preferences, service, agents } = fixture();
@@ -61,7 +63,7 @@ it.each(DIAGRAM_AGENTS)(
 );
 it("initializes Disabled when no agent is ready without repeating work on rerun", async () => {
 	const { preferences, service, agents } = fixture();
-	agents.probe.mockResolvedValue([{ provider: "codex", state: "signed-out" }]);
+	agents.probe.mockResolvedValue([{ diagramAgent: "codex", state: "signed-out" }]);
 	expect(await service.configureDiagrams(preferences, agents)).toMatchObject({
 		agent: "disabled",
 		configured: true,
@@ -73,7 +75,7 @@ it("preserves settings saved while detection was in progress", async () => {
 	const { preferences, service, agents } = fixture();
 	agents.probe.mockImplementation(async () => {
 		preferences.set("disabled");
-		return [{ provider: "claude", state: "ready" }];
+		return [{ diagramAgent: "claude", state: "ready" }];
 	});
 	expect(await service.configureDiagrams(preferences, agents)).toMatchObject({
 		agent: "disabled",

@@ -1,6 +1,6 @@
 import { DiagramsService } from "../diagrams/service.js";
 import { PreferencesService } from "../preferences/service.js";
-import { localAgentPort } from "../diagrams/adapters/agents.js";
+import { localDiagramAgentPort } from "../diagrams/adapters/agents.js";
 import { normalizeDiagramImage } from "../diagrams/adapters/image.js";
 import { validateDiagram } from "../diagrams/adapters/validate.js";
 import http from "node:http";
@@ -302,7 +302,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		? undefined
 		: new DiagramsService(
 				new PreferencesService(path.join(mdxserveHome(), "config.json")),
-				localAgentPort(),
+				localDiagramAgentPort(),
 				validateDiagram,
 				normalizeDiagramImage,
 			);

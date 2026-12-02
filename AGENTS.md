@@ -295,7 +295,7 @@ constructed per request, and two adapters constructing the same service is fine.
 genuinely per-process state is created once — in `startServer` (`src/http/start.ts`) or a
 CLI command — and carried through the request context: `DocCache`, `SearchService`,
 `DocsService` (it owns the per-file save lock), `RootsService` (it owns the mutable set of mounted roots and its change hook), `ServerLock`,
-`DiagramsService` (it owns conversion scheduling, sessions and temporary uploads),
+`DiagramsService` (it owns conversion scheduling, dialogs and temporary uploads),
 `TailnetHosts` (it owns the trusted tailnet `Host` set, the MagicDNS name and their
 refresh, at most once every 30 seconds), `HostCheckService` (it owns the cached allowlist and
 which refused hosts it has logged),

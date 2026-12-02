@@ -1,5 +1,5 @@
 import { AnimatePresence } from "framer-motion";
-import { sessionId } from "./session-id";
+import { dialogId } from "./dialog-id";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "../ui/Modal";
 import { trpcClient } from "../api";
@@ -38,7 +38,7 @@ export function MermaidDialog({
 	onInsert: (source: string) => void;
 }) {
 	const [shake, setShake] = useState(0);
-	const [session] = useState(sessionId);
+	const [dialog] = useState(dialogId);
 	const revision = useRef(0);
 	const [text, setText] = useState(initialSource ?? "");
 	const [image, setImage] = useState<{ id: string; url: string; name: string } | null>(null);
@@ -64,7 +64,7 @@ export function MermaidDialog({
 		if (gutter.current) gutter.current.style.transform = "translateY(0)";
 	}, [code]);
 	useEffect(() => {
-		const owner = session;
+		const owner = dialog;
 		mounted.current = true;
 		void trpcClient.getDiagramPreferences
 			.query({})
@@ -82,9 +82,9 @@ export function MermaidDialog({
 			mounted.current = false;
 			void trpcClient.releaseDiagramSession.mutate({ session: owner }).catch(() => {});
 		};
-	}, [session]);
+	}, [dialog]);
 	useEffect(() => {
-		const owner = session;
+		const owner = dialog;
 		return () => {
 			if (image) {
 				URL.revokeObjectURL(image.url);
@@ -93,7 +93,7 @@ export function MermaidDialog({
 					.catch(() => {});
 			}
 		};
-	}, [image, session]);
+	}, [image, dialog]);
 	useEffect(() => {
 		const changed = () => {
 			void trpcClient.getDiagramPreferences
@@ -117,7 +117,7 @@ export function MermaidDialog({
 		const cancel = () => {
 			obsolete = true;
 			void trpcClient.cancelDiagramConversion
-				.mutate({ session: session, revision: generation })
+				.mutate({ session: dialog, revision: generation })
 				.catch(() => {});
 		};
 		if (manual) {
@@ -174,7 +174,7 @@ export function MermaidDialog({
 				setStatus("Converting with your local agent…");
 
 				const result = await trpcClient.convertDiagram.mutate({
-					session: session,
+					session: dialog,
 					revision: attempt,
 					text,
 					imageId: image?.id,
@@ -209,7 +209,7 @@ export function MermaidDialog({
 		preferenceVersion,
 		settingsReady,
 		agentEnabled,
-		session,
+		dialog,
 		initialSource,
 		directSave,
 	]);
@@ -238,7 +238,7 @@ export function MermaidDialog({
 		let uploadedId: string | undefined;
 		let adopted = false;
 		try {
-			const owner = session;
+			const owner = dialog;
 			const imageId = await trpcClient.beginDiagramImageUpload.mutate({ session: owner });
 			uploadedId = imageId;
 			const bytes = new Uint8Array(await file.arrayBuffer());
@@ -265,7 +265,7 @@ export function MermaidDialog({
 		} finally {
 			if (uploadedId && !adopted)
 				void trpcClient.discardDiagramImage
-					.mutate({ session: session, imageId: uploadedId })
+					.mutate({ session: dialog, imageId: uploadedId })
 					.catch(() => {});
 			if (mounted.current && ticket === uploadRevision.current) setUploading(false);
 		}

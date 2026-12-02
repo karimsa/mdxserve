@@ -1,5 +1,5 @@
 import { z } from "zod";
-export type Provider = "codex" | "claude";
+export type DiagramAgent = "codex" | "claude";
 export const draftSchema = z
 	.object({
 		mermaid: z.string().min(1).max(65536),
@@ -8,16 +8,20 @@ export const draftSchema = z
 	})
 	.strict();
 export type DiagramDraft = z.infer<typeof draftSchema>;
-export type AgentStatus = {
-	provider: Provider;
+export type DiagramAgentStatus = {
+	diagramAgent: DiagramAgent;
 	state: "ready" | "missing" | "signed-out" | "unsupported" | "error";
 };
 type DiagramInput = { text: string; image?: Buffer; model: string };
-export type AgentModel = { id: string; label: string };
-export interface AgentPort {
-	models(provider: Provider, signal?: AbortSignal): Promise<AgentModel[]>;
-	probe(signal?: AbortSignal): Promise<AgentStatus[]>;
-	convert(provider: Provider, input: DiagramInput, signal: AbortSignal): Promise<DiagramDraft>;
+export type DiagramAgentModel = { id: string; label: string };
+export interface DiagramAgentPort {
+	models(diagramAgent: DiagramAgent, signal?: AbortSignal): Promise<DiagramAgentModel[]>;
+	probe(signal?: AbortSignal): Promise<DiagramAgentStatus[]>;
+	convert(
+		diagramAgent: DiagramAgent,
+		input: DiagramInput,
+		signal: AbortSignal,
+	): Promise<DiagramDraft>;
 }
 export type ValidationPort = (source: string, signal: AbortSignal) => Promise<string | null>;
 export type ImagePort = (bytes: Buffer) => Promise<Buffer>;
