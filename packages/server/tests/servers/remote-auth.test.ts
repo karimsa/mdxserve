@@ -9,7 +9,7 @@ import type { ServerRecord } from "../../src/servers/server-registry.js";
 import { cliCredentialFile } from "../../src/auth/adapters/cli-credential.js";
 import { makeRequestContext, startTestServer } from "../helpers/http.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
-import { TEST_CLI_SECRET, testAuth, testClock } from "../helpers/auth.js";
+import { TEST_CLI_CREDENTIAL, testAuth, testClock } from "../helpers/auth.js";
 import { testServerInfo } from "../helpers/server-info.js";
 
 let dir: string;
@@ -53,7 +53,7 @@ const record = (): ServerRecord => ({
 
 it("presents the CLI credential the server wrote to MDXSERVE_HOME, never touching a key store", async () => {
 	// What an agent over SSH or in a sandbox has: the user's files, no keychain.
-	expect(cliCredentialFile(home).write(TEST_CLI_SECRET)).toEqual({ kind: "ok" });
+	expect(cliCredentialFile(home).write(TEST_CLI_CREDENTIAL)).toEqual({ kind: "ok" });
 	const remote = new RemoteClient(record, { credentials: localCliCredentials() });
 	expect((await remote.listRoots()).kind).toBe("ok");
 	expect((await remote.searchDocs("gizmos")).kind).toBe("ok");
@@ -90,12 +90,12 @@ it("reports the server's refusal of a credential that is not the one it wrote", 
 
 it("refuses a credential file that other users can read", async () => {
 	const file = cliCredentialFile(home);
-	file.write(TEST_CLI_SECRET);
+	file.write(TEST_CLI_CREDENTIAL);
 	if (process.platform === "win32") return;
 	await fs.chmod(file.path, 0o644);
 	const read = file.read();
 	expect(read.kind).toBe("unavailable");
-	expect(JSON.stringify(read)).not.toContain(TEST_CLI_SECRET);
+	expect(JSON.stringify(read)).not.toContain(TEST_CLI_CREDENTIAL);
 	await fs.chmod(file.path, 0o600);
-	expect(file.read()).toEqual({ kind: "ok", secret: TEST_CLI_SECRET });
+	expect(file.read()).toEqual({ kind: "ok", secret: TEST_CLI_CREDENTIAL });
 });

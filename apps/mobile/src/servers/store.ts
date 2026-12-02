@@ -9,7 +9,7 @@ import type { KeyValueStorage } from "./storage";
 export const SERVERS_KEY = "mdxserve:servers:v1";
 
 /**
- * Where an address came from: typed (`manual`), scanned (`qr`), a tailnet peer, a tailnet URL the
+ * Where an address came from: typed (`manual`), scanned (`qr`), a tailnet peer, a tailnet address the
  * server itself reported in `tailnetUrls` (`reported`; stored as `manual` before there was a
  * word for it), a local network advert, or the app itself (`sample`, the sample server's one
  * address).
@@ -114,7 +114,7 @@ function withAddresses(
  * Add a server the reader confirmed: a new one, or the addresses appended to the server that
  * already has this id (one server however many addresses reach it). `answered` are the origins
  * that answered `getServerInfo` with `info.id`, with where each came from; they are marked as
- * just reached. Then the `https://` tailnet URLs of the answer are appended as `reported`.
+ * just reached. Then the `https://` tailnet addresses of the answer are appended as `reported`.
  * Origins that did not answer are never saved.
  */
 export function addServer(
@@ -177,7 +177,7 @@ export function removeServer(servers: readonly KnownServer[], id: string): Known
 
 /**
  * Note that `url` answered with the server's id, and refresh what the server said about itself.
- * An answer over `https://` also adds the server's new `https://` tailnet URLs as `reported`;
+ * An answer over `https://` also adds the server's new `https://` tailnet addresses as `reported`;
  * one over plain `http://` adds nothing, since anyone on the path could have written it.
  */
 export function recordReached(

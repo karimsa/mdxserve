@@ -104,11 +104,11 @@ function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boo
 			}
 			diagrams={
 				<section>
-					<h3>Diagram generation</h3>
+					<h3>Diagram conversion</h3>
 					<p>Turn descriptions and images into editable Mermaid.</p>
 					<label className="diagram-setting-row" htmlFor="diagram-agent">
 						<span>
-							<strong>Default agent</strong>
+							<strong>Default diagram agent</strong>
 							<small>Use an installed, signed-in CLI.</small>
 						</span>
 						<span className="diagram-agent-select">
@@ -211,8 +211,8 @@ function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boo
 						</button>
 					</div>
 					<p className="diagram-settings-disclosure">
-						Text and images are sent to the selected provider using your account. Disabled stops
-						conversion; existing diagrams still render.
+						Text and images are sent to the selected diagram agent using your account. Disabled
+						stops conversion; existing diagrams still render.
 					</p>
 				</section>
 			}

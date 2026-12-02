@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
-import type { PreferencesService, DiagramAgent, DiagramModels } from "../preferences/service.js";
+import type {
+	PreferencesService,
+	DiagramAgentSetting,
+	DiagramModels,
+} from "../preferences/service.js";
 import {
 	draftSchema,
-	type AgentPort,
-	type AgentModel,
-	type AgentStatus,
+	type DiagramAgentPort,
+	type DiagramAgentModel,
+	type DiagramAgentStatus,
 	type DiagramDraft,
 	type ImagePort,
-	type Provider,
+	type DiagramAgent,
 	type ValidationPort,
 } from "./types.js";
 import { diagramPolicyError } from "./policy.js";
@@ -16,13 +20,13 @@ export type Failure =
 	| { kind: "error"; message: string }
 	| { kind: "disabled" | "forbidden" | "cancelled" | "busy"; message: string };
 export type Outcome<Value> = { kind: "ok"; value: Value } | Failure;
-interface Session {
+interface Dialog {
 	revision: number;
 	abort?: AbortController;
 	touched: number;
 }
 interface Upload {
-	session: string;
+	dialog: string;
 	parts: Buffer[];
 	size: number;
 	next: number;
@@ -31,7 +35,7 @@ interface Upload {
 	touched: number;
 }
 export class DiagramsService {
-	private readonly sessions = new Map<string, Session>();
+	private readonly dialogs = new Map<string, Dialog>();
 	private readonly uploads = new Map<string, Upload>();
 	private tail: Promise<unknown> = Promise.resolve();
 	private readonly pending = new Set<AbortController>();
@@ -40,7 +44,7 @@ export class DiagramsService {
 	private discoveryAbort?: AbortController;
 	constructor(
 		private readonly preferences: PreferencesService,
-		private readonly agents: AgentPort,
+		private readonly agents: DiagramAgentPort,
 		private readonly validate: ValidationPort,
 		private readonly normalize: ImagePort,
 	) {}
@@ -61,14 +65,14 @@ export class DiagramsService {
 	}
 	private prune() {
 		const cutoff = Date.now() - 10 * 60 * 1000;
-		for (const [key, session] of this.sessions)
-			if (session.touched < cutoff && !session.abort) this.sessions.delete(key);
+		for (const [key, dialog] of this.dialogs)
+			if (dialog.touched < cutoff && !dialog.abort) this.dialogs.delete(key);
 		for (const [key, upload] of this.uploads) if (upload.touched < cutoff) this.uploads.delete(key);
 	}
-	private activeSessionCount() {
+	private activeDialogCount() {
 		let count = 0;
-		for (const session of this.sessions.values())
-			if (session.revision !== Number.MAX_SAFE_INTEGER) count++;
+		for (const dialog of this.dialogs.values())
+			if (dialog.revision !== Number.MAX_SAFE_INTEGER) count++;
 		return count;
 	}
 	/** Called on configuration change and shutdown, including external setup changes. */
@@ -82,28 +86,34 @@ export class DiagramsService {
 		this.stopConversions();
 	}
 	private stopConversions() {
-		for (const session of this.sessions.values()) session.abort?.abort();
+		for (const dialog of this.dialogs.values()) dialog.abort?.abort();
 		this.uploads.clear();
 	}
 	getPreferences(allowed: boolean) {
 		if (!allowed) return { kind: "forbidden" as const, message: "Local access required" };
 		return this.preferences.read();
 	}
-	setPreferences(agent: DiagramAgent, allowed: boolean, models?: DiagramModels) {
+	setPreferences(agent: DiagramAgentSetting, allowed: boolean, models?: DiagramModels) {
 		if (!allowed) return { kind: "forbidden" as const, message: "Local access required" };
 		const result = this.preferences.set(agent, models);
 		if (result.kind === "ok" && agent === "disabled") this.dispose();
 		return result;
 	}
-	async listModels(provider: Provider, allowed: boolean): Promise<Outcome<AgentModel[]>> {
+	async listModels(
+		diagramAgent: DiagramAgent,
+		allowed: boolean,
+	): Promise<Outcome<DiagramAgentModel[]>> {
 		if (!allowed) return { kind: "forbidden", message: "Local access required" };
-		if (provider !== "codex" && provider !== "claude")
+		if (diagramAgent !== "codex" && diagramAgent !== "claude")
 			return { kind: "error", message: "Unknown diagram agent" };
 		if (this.discovering) return { kind: "busy", message: "Agent discovery is already running" };
 		this.discovering = true;
 		this.discoveryAbort = new AbortController();
 		try {
-			return { kind: "ok", value: await this.agents.models(provider, this.discoveryAbort.signal) };
+			return {
+				kind: "ok",
+				value: await this.agents.models(diagramAgent, this.discoveryAbort.signal),
+			};
 		} catch {
 			return {
 				kind: "error",
@@ -115,7 +125,7 @@ export class DiagramsService {
 			this.discoveryAbort = undefined;
 		}
 	}
-	async probe(allowed: boolean): Promise<Outcome<AgentStatus[]>> {
+	async probe(allowed: boolean): Promise<Outcome<DiagramAgentStatus[]>> {
 		if (!allowed) return { kind: "forbidden", message: "Local access required" };
 		if (this.discovering) return { kind: "busy", message: "Agent discovery is already running" };
 		this.discovering = true;
@@ -129,44 +139,44 @@ export class DiagramsService {
 			this.discoveryAbort = undefined;
 		}
 	}
-	cancel(sessionId: string, revision: number, allowed: boolean): Outcome<null> {
+	cancel(dialogId: string, revision: number, allowed: boolean): Outcome<null> {
 		if (!allowed) return { kind: "forbidden", message: "Local access required" };
 		this.prune();
-		const previous = this.sessions.get(sessionId);
+		const previous = this.dialogs.get(dialogId);
 		if (previous && revision >= previous.revision) {
 			previous.abort?.abort();
 			previous.revision = revision;
 			previous.touched = Date.now();
-		} else if (!previous && this.activeSessionCount() < 100)
-			this.sessions.set(sessionId, { revision, touched: Date.now() });
+		} else if (!previous && this.activeDialogCount() < 100)
+			this.dialogs.set(dialogId, { revision, touched: Date.now() });
 		return { kind: "ok", value: null };
 	}
-	release(session: string, allowed: boolean): Outcome<null> {
+	release(dialog: string, allowed: boolean): Outcome<null> {
 		if (!allowed) return { kind: "forbidden", message: "Local access required" };
-		this.cancel(session, Number.MAX_SAFE_INTEGER, allowed);
+		this.cancel(dialog, Number.MAX_SAFE_INTEGER, allowed);
 		for (const [key, upload] of this.uploads)
-			if (upload.session === session) this.uploads.delete(key);
+			if (upload.dialog === dialog) this.uploads.delete(key);
 		return { kind: "ok", value: null };
 	}
-	discardUpload(session: string, key: string, allowed: boolean): Outcome<null> {
+	discardUpload(dialog: string, key: string, allowed: boolean): Outcome<null> {
 		if (!allowed) return { kind: "forbidden", message: "Local access required" };
-		if (this.uploads.get(key)?.session === session) this.uploads.delete(key);
+		if (this.uploads.get(key)?.dialog === dialog) this.uploads.delete(key);
 		return { kind: "ok", value: null };
 	}
-	beginUpload(session: string, allowed: boolean): Outcome<string> {
+	beginUpload(dialog: string, allowed: boolean): Outcome<string> {
 		const denied = this.access(allowed);
 		if (denied) return denied;
 		this.prune();
-		if (this.sessions.get(session)?.revision === Number.MAX_SAFE_INTEGER)
+		if (this.dialogs.get(dialog)?.revision === Number.MAX_SAFE_INTEGER)
 			return { kind: "cancelled", message: "Dialog closed" };
 		if (this.uploads.size >= 4)
 			return { kind: "busy", message: "Too many image uploads; close another diagram dialog" };
 		const key = randomUUID();
-		this.uploads.set(key, { session, parts: [], size: 0, next: 0, touched: Date.now() });
+		this.uploads.set(key, { dialog, parts: [], size: 0, next: 0, touched: Date.now() });
 		return { kind: "ok", value: key };
 	}
 	appendUpload(
-		session: string,
+		dialog: string,
 		key: string,
 		sequence: number,
 		data: string,
@@ -177,7 +187,7 @@ export class DiagramsService {
 		const upload = this.uploads.get(key);
 		if (
 			!upload ||
-			upload.session !== session ||
+			upload.dialog !== dialog ||
 			upload.ready ||
 			upload.normalizing ||
 			sequence !== upload.next
@@ -200,11 +210,11 @@ export class DiagramsService {
 		upload.touched = Date.now();
 		return { kind: "ok", value: upload.next };
 	}
-	async finishUpload(session: string, key: string, allowed: boolean): Promise<Outcome<string>> {
+	async finishUpload(dialog: string, key: string, allowed: boolean): Promise<Outcome<string>> {
 		const denied = this.access(allowed);
 		if (denied) return denied;
 		const upload = this.uploads.get(key);
-		if (!upload || upload.session !== session || !upload.size || upload.normalizing || upload.ready)
+		if (!upload || upload.dialog !== dialog || !upload.size || upload.normalizing || upload.ready)
 			return { kind: "error", message: "Image upload is missing" };
 		upload.normalizing = true;
 		try {
@@ -229,20 +239,20 @@ export class DiagramsService {
 	}
 	async convert(
 		input: {
-			session: string;
+			dialog: string;
 			revision: number;
 			text: string;
 			imageId?: string;
 		},
 		allowed: boolean,
-	): Promise<Outcome<DiagramDraft & { provider: Provider }>> {
+	): Promise<Outcome<DiagramDraft & { diagramAgent: DiagramAgent }>> {
 		const denied = this.access(allowed);
 		if (denied) return denied;
 		this.prune();
 		if (!input.text.trim() && !input.imageId)
 			return { kind: "error", message: "Add text or an image" };
 		if (input.text.length > 16000) return { kind: "error", message: "Diagram input is too long" };
-		const previous = this.sessions.get(input.session);
+		const previous = this.dialogs.get(input.dialog);
 		if (previous && input.revision <= previous.revision)
 			return { kind: "cancelled", message: "Superseded conversion" };
 		// Aborted queued revisions do not consume capacity. A new revision can
@@ -252,16 +262,16 @@ export class DiagramsService {
 				controller === this.running ||
 				(!controller.signal.aborted && controller !== previous?.abort),
 		).length;
-		if (pending >= 4 || (!previous && this.activeSessionCount() >= 100))
+		if (pending >= 4 || (!previous && this.activeDialogCount() >= 100))
 			return { kind: "busy", message: "Diagram conversion is busy; retry shortly" };
 		previous?.abort?.abort();
 		const abort = new AbortController();
 		let deadline: ReturnType<typeof setTimeout> | undefined;
-		const session: Session = { revision: input.revision, abort, touched: Date.now() };
-		this.sessions.set(input.session, session);
+		const dialog: Dialog = { revision: input.revision, abort, touched: Date.now() };
+		this.dialogs.set(input.dialog, dialog);
 		this.pending.add(abort);
 		const work = this.tail.then(
-			async (): Promise<Outcome<DiagramDraft & { provider: Provider }>> => {
+			async (): Promise<Outcome<DiagramDraft & { diagramAgent: DiagramAgent }>> => {
 				if (abort.signal.aborted) return { kind: "cancelled", message: "Conversion cancelled" };
 				this.running = abort;
 				const unavailable = this.access(allowed);
@@ -269,7 +279,7 @@ export class DiagramsService {
 				let image: Buffer | undefined;
 				if (input.imageId) {
 					const upload = this.uploads.get(input.imageId);
-					if (!upload?.ready || upload.session !== input.session)
+					if (!upload?.ready || upload.dialog !== input.dialog)
 						return { kind: "error", message: "Upload the image again" };
 					image = upload.ready;
 					upload.touched = Date.now();
@@ -279,18 +289,22 @@ export class DiagramsService {
 				if (settings.agent === "disabled")
 					return { kind: "disabled", message: "Diagram conversion disabled" };
 				deadline = setTimeout(() => abort.abort(), 95000);
-				const provider = settings.agent;
-				const model = settings.models[provider];
+				const diagramAgent = settings.agent;
+				const model = settings.models[diagramAgent];
 				try {
 					let draft = draftSchema.parse(
-						await this.agents.convert(provider, { text: input.text, image, model }, abort.signal),
+						await this.agents.convert(
+							diagramAgent,
+							{ text: input.text, image, model },
+							abort.signal,
+						),
 					);
 					let error =
 						diagramPolicyError(draft.mermaid) ?? (await this.validate(draft.mermaid, abort.signal));
 					if (error && !abort.signal.aborted) {
 						draft = draftSchema.parse(
 							await this.agents.convert(
-								provider,
+								diagramAgent,
 								{
 									text:
 										input.text +
@@ -318,7 +332,7 @@ export class DiagramsService {
 								"Could not produce valid Mermaid. Clarify the input and retry. " +
 								error.slice(0, 500),
 						};
-					return { kind: "ok", value: { ...draft, provider } };
+					return { kind: "ok", value: { ...draft, diagramAgent } };
 				} catch (error) {
 					return abort.signal.aborted
 						? { kind: "cancelled", message: "Conversion cancelled" }
@@ -336,9 +350,9 @@ export class DiagramsService {
 			clearTimeout(deadline);
 			this.pending.delete(abort);
 			if (this.running === abort) this.running = undefined;
-			if (this.sessions.get(input.session) === session) {
-				session.abort = undefined;
-				session.touched = Date.now();
+			if (this.dialogs.get(input.dialog) === dialog) {
+				dialog.abort = undefined;
+				dialog.touched = Date.now();
 			}
 		}
 	}

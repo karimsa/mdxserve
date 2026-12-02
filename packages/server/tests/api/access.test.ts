@@ -10,7 +10,7 @@ import type { Caller } from "../../src/auth/service.js";
 import { sign, generateSigningKey } from "../../src/auth/jwt.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { makeContext } from "../helpers/context.js";
-import { pairDevice, TEST_CLI_SECRET, testAuth } from "../helpers/auth.js";
+import { pairDevice, TEST_CLI_CREDENTIAL, testAuth } from "../helpers/auth.js";
 
 let dir: string;
 beforeAll(async () => {
@@ -49,7 +49,7 @@ it("opens exactly getServerInfo, redeemPairing and refreshSession, each saying w
 	expect(open).toEqual(["getServerInfo", "redeemPairing", "refreshSession"]);
 	for (const name of open)
 		expect(procedures[name]._def.meta?.openBecause?.length).toBeGreaterThan(20);
-	for (const name of names) expect(["open", "session", "cli"]).toContain(accessOf(name));
+	for (const name of names) expect(["open", "paired-device", "cli"]).toContain(accessOf(name));
 	expect(names.filter((name) => accessOf(name) === "cli").sort()).toEqual([
 		"createPairing",
 		"getPairingStatus",
@@ -66,27 +66,27 @@ it("refuses every other procedure to an anonymous caller with UNAUTHORIZED, befo
 	}
 });
 
-it("lets a paired session through to the session procedures, but not the CLI ones", async () => {
+it("lets a paired device through to the paired-device procedures, but not the CLI ones", async () => {
 	const { auth } = testAuth();
 	const { redeemed } = await pairDevice(auth);
-	const session = await auth.authenticate(
+	const pairedDevice = await auth.authenticate(
 		{ token: redeemed.authToken, via: "cookie" },
 		{ sameMachine: true },
 	);
 	for (const name of gated) {
-		const code = await call(session, name, auth);
+		const code = await call(pairedDevice, name, auth);
 		if (accessOf(name) === "cli") expect(code, name).toBe("FORBIDDEN");
 		else expect(code, name).not.toBe("UNAUTHORIZED");
 	}
 });
 
-it("no token that this service did not issue for an active session reaches a gated procedure", async () => {
+it("no token that this service did not issue for an active paired device reaches a gated procedure", async () => {
 	const { auth, key, clock } = testAuth();
 	const { pairing, redeemed } = await pairDevice(auth);
 	const other = generateSigningKey();
 	const expired = await sign(key, {
 		use: "a",
-		sid: redeemed.sessionId,
+		sid: redeemed.pairedDeviceId,
 		iat: clock.now() - 7200,
 		exp: clock.now() - 3600,
 	});
@@ -98,7 +98,7 @@ it("no token that this service did not issue for an active session reaches a gat
 			expired,
 			await sign(other, {
 				use: "a",
-				sid: redeemed.sessionId,
+				sid: redeemed.pairedDeviceId,
 				iat: clock.now(),
 				exp: clock.now() + 60,
 			}),
@@ -121,8 +121,8 @@ it("no token that this service did not issue for an active session reaches a gat
 				expect(caller.kind).toBe("anonymous");
 				expect(await call(caller, name, auth)).toBe("UNAUTHORIZED");
 				// The CLI credential, or anything in its place, counts only on a same-machine connection.
-				for (const cliSecret of [TEST_CLI_SECRET, token]) {
-					const fromAfar = await auth.authenticate({ cliSecret }, { sameMachine: false });
+				for (const cliCredential of [TEST_CLI_CREDENTIAL, token]) {
+					const fromAfar = await auth.authenticate({ cliCredential }, { sameMachine: false });
 					expect(await call(fromAfar, name, auth)).toBe("UNAUTHORIZED");
 				}
 			},

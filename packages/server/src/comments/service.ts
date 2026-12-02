@@ -56,8 +56,8 @@ const SERVER_EDITS: EditContext = {
 export class CommentsService {
 	constructor(private readonly docs: DocsService) {}
 
-	async list(path: string, publicOnly: boolean): Promise<ListCommentsResult> {
-		const read = await this.docs.readSource(path, publicOnly);
+	async list(path: string, restrictedPaths: boolean): Promise<ListCommentsResult> {
+		const read = await this.docs.readSource(path, restrictedPaths);
 		if (read.kind === "not-found") return read;
 		if (read.kind === "too-large") return { kind: "ok", threads: [], diagnostics: [] };
 		const { threads, diagnostics } = parseComments(read.source.text);

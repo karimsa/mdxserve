@@ -31,7 +31,7 @@ export async function handleGetAsset(
 	req: http.IncomingMessage,
 	res: http.ServerResponse,
 	query: URLSearchParams,
-	options: { roots: RootInfo[]; publicOnly: boolean },
+	options: { roots: RootInfo[]; restrictedPaths: boolean },
 ): Promise<void> {
 	if (req.method !== "GET" && req.method !== "HEAD") {
 		res.statusCode = 405;
@@ -58,14 +58,14 @@ export async function serveRootFile(
 	req: http.IncomingMessage,
 	res: http.ServerResponse,
 	abs: string,
-	options: { roots: RootInfo[]; publicOnly: boolean },
+	options: { roots: RootInfo[]; restrictedPaths: boolean },
 ): Promise<void> {
 	if (!isSameOrigin(req.headers.origin, req.headers.host)) {
 		res.statusCode = 403;
 		res.end("Cross-origin request rejected");
 		return;
 	}
-	const located = await new AssetsService(options.roots).locate(abs, options.publicOnly);
+	const located = await new AssetsService(options.roots).locate(abs, options.restrictedPaths);
 	if (located.kind !== "ok") {
 		notFound(res);
 		return;

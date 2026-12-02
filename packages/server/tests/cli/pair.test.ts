@@ -182,7 +182,7 @@ describe("mdxserve pair", () => {
 		expect((await run({}, setup({}, ["ended"]).deps)).stderr[0]).toContain("ended");
 	});
 
-	it("--json prints the URL, the session and the window, and does not wait", async () => {
+	it("--json prints the URL, the pairing id and the window, and does not wait", async () => {
 		const { deps, polls } = setup();
 		const outcome = await run({ json: true }, deps);
 		const printed = JSON.parse(outcome.stdout[0]);

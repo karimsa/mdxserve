@@ -1,10 +1,10 @@
 import { ensureConfig, readConfig, writeConfig } from "../infra/config.js";
-export const DIAGRAM_AGENTS = ["codex", "claude", "disabled"] as const;
+export const DIAGRAM_AGENT_SETTINGS = ["codex", "claude", "disabled"] as const;
 const DEFAULT_DIAGRAM_MODELS = { codex: "gpt-6-luna", claude: "haiku" };
 export type DiagramModels = typeof DEFAULT_DIAGRAM_MODELS;
-export type DiagramAgent = (typeof DIAGRAM_AGENTS)[number];
-function isDiagramAgent(value: unknown): value is DiagramAgent {
-	return DIAGRAM_AGENTS.some((agent) => agent === value);
+export type DiagramAgentSetting = (typeof DIAGRAM_AGENT_SETTINGS)[number];
+function isDiagramAgentSetting(value: unknown): value is DiagramAgentSetting {
+	return DIAGRAM_AGENT_SETTINGS.some((agent) => agent === value);
 }
 export function isDiagramModel(value: unknown): value is string {
 	return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/.test(value);
@@ -23,7 +23,7 @@ function modelsFrom(value: unknown): DiagramModels | null {
 	return { codex: value.codex, claude: value.claude };
 }
 export type PreferenceResult =
-	| { kind: "ok"; agent: DiagramAgent; configured: boolean; models: DiagramModels }
+	| { kind: "ok"; agent: DiagramAgentSetting; configured: boolean; models: DiagramModels }
 	| { kind: "error"; message: string };
 export class PreferencesService {
 	constructor(private readonly file: string) {}
@@ -42,7 +42,7 @@ export class PreferencesService {
 				!value ||
 				typeof value !== "object" ||
 				!("agent" in value) ||
-				(!isDiagramAgent(value.agent) && value.agent !== "auto")
+				(!isDiagramAgentSetting(value.agent) && value.agent !== "auto")
 			)
 				return { kind: "error", message: "Invalid diagrams.agent in mdxserve config" };
 			const models = modelsFrom("models" in value ? value.models : undefined);
@@ -58,8 +58,8 @@ export class PreferencesService {
 			return { kind: "error", message: "Could not read mdxserve preferences" };
 		}
 	}
-	set(agent: DiagramAgent, models?: DiagramModels): PreferenceResult {
-		if (!isDiagramAgent(agent)) return { kind: "error", message: "Unknown diagram agent" };
+	set(agent: DiagramAgentSetting, models?: DiagramModels): PreferenceResult {
+		if (!isDiagramAgentSetting(agent)) return { kind: "error", message: "Unknown diagram agent" };
 		if (!modelsFrom(models)) return { kind: "error", message: "Invalid diagram models" };
 		try {
 			ensureConfig(this.file);

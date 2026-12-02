@@ -140,12 +140,12 @@ export class SearchService {
 	private readonly indexed = new Map<string, TimedDoc>();
 
 	/** Bring the index up to date and return the docs in tree order. */
-	sync(roots: RootInfo[], publicOnly = false): TreeNode[] {
+	sync(roots: RootInfo[], restrictedPaths = false): TreeNode[] {
 		const allNodes: TreeNode[] = [];
 		const seen = new Set<string>();
 
 		for (const root of roots) {
-			const nodes = flatten(readTree(root.dir, 8, publicOnly ? root.dir : undefined));
+			const nodes = flatten(readTree(root.dir, 8, restrictedPaths ? root.dir : undefined));
 			for (const node of nodes) {
 				allNodes.push(node);
 				seen.add(node.path);
@@ -188,8 +188,12 @@ export class SearchService {
 	 * `rawQuery`, powered by MiniSearch (prefix + light fuzzy matching, titles boosted).
 	 * Purely data — no HTML.
 	 */
-	search(roots: RootInfo[], rawQuery: string, publicOnly = false): { results: SearchResult[] } {
-		const nodes = this.sync(roots, publicOnly);
+	search(
+		roots: RootInfo[],
+		rawQuery: string,
+		restrictedPaths = false,
+	): { results: SearchResult[] } {
+		const nodes = this.sync(roots, restrictedPaths);
 		const byPath = new Map(nodes.map((node) => [node.path, node]));
 		return {
 			results: searchCorpus({

@@ -1,6 +1,6 @@
 import { DiagramsService } from "../diagrams/service.js";
 import { PreferencesService } from "../preferences/service.js";
-import { localAgentPort } from "../diagrams/adapters/agents.js";
+import { localDiagramAgentPort } from "../diagrams/adapters/agents.js";
 import { normalizeDiagramImage } from "../diagrams/adapters/image.js";
 import { validateDiagram } from "../diagrams/adapters/validate.js";
 import http from "node:http";
@@ -43,9 +43,9 @@ import type { TailnetAddress } from "../tailscale/serve-config.js";
 import { openAuth, parseAuthMode, type AuthMode, type KeyStores } from "../auth/open.js";
 import { keychainStore } from "../auth/adapters/keychain.js";
 import { keyFileStore } from "../auth/adapters/key-file.js";
-import { sessionFileStore } from "../auth/session-file.js";
+import { pairedDeviceFileStore } from "../auth/paired-device-file.js";
 import { cliCredentialFile } from "../auth/adapters/cli-credential.js";
-import { hashSecret, newCliSecret } from "../auth/secrets.js";
+import { hashSecret, newCliCredential } from "../auth/secrets.js";
 import type { AuthService } from "../auth/service.js";
 import { cookieNames, readSocketCredential } from "./credentials.js";
 import { pairingNotice, plainHttpWarning } from "./warnings.js";
@@ -73,7 +73,7 @@ export interface StartServerOptions {
 	keyStores?: KeyStores;
 }
 
-/** How often expired pairings and sessions are dropped from the list. */
+/** How often expired pairings and paired devices are dropped from the list. */
 const AUTH_PRUNE_MS = 60_000;
 
 /** What the banner says about auth mode `jwt`. */
@@ -220,15 +220,15 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	// Auth mode jwt: the credential CLI verbs present (Q6 as decided), new at every start and
 	// deleted on a clean exit. The server keeps only its hash.
 	const cliCredential = authMode.mode === "jwt" ? cliCredentialFile(mdxserveHome()) : undefined;
-	let cliSecretHash: string | undefined;
+	let cliCredentialHash: string | undefined;
 	if (cliCredential) {
-		const secret = newCliSecret();
+		const secret = newCliCredential();
 		const written = cliCredential.write(secret);
 		if (written.kind !== "ok") {
 			lock.release();
 			return { kind: "error", message: written.message };
 		}
-		cliSecretHash = hashSecret(secret);
+		cliCredentialHash = hashSecret(secret);
 	}
 	const opened = await openAuth({
 		mode: authMode.mode,
@@ -239,8 +239,8 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			keychain: keychainStore(),
 			file: keyFileStore(mdxserveHome()),
 		},
-		sessions: sessionFileStore(mdxserveHome(), (line) => console.error(line)),
-		cliSecretHash,
+		pairedDevices: pairedDeviceFileStore(mdxserveHome(), (line) => console.error(line)),
+		cliCredentialHash,
 	});
 	if (opened.kind === "error") {
 		cliCredential?.remove();
@@ -302,7 +302,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		? undefined
 		: new DiagramsService(
 				new PreferencesService(path.join(mdxserveHome(), "config.json")),
-				localAgentPort(),
+				localDiagramAgentPort(),
 				validateDiagram,
 				normalizeDiagramImage,
 			);
@@ -378,11 +378,11 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 		permissions,
 		acceptsPeer: liveUpdatePeerCheck(hostCheck),
 		auth: auth && {
-			// The app sends its token in the handshake; a browser sends its cookie. A CLI token
+			// The app sends its token in the handshake; a browser sends its cookie. A CLI credential
 			// never opens a socket.
 			authenticate: (req, handshakeToken) =>
 				auth.authenticate(readSocketCredential(req, handshakeToken, names), { sameMachine: false }),
-			onSessionEnded: (listener) => auth.onSessionEnded(listener),
+			onPairedDeviceEnded: (listener) => auth.onPairedDeviceEnded(listener),
 		},
 	});
 
