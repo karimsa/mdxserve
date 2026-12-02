@@ -7,18 +7,18 @@ import {
 	resolveAnchor,
 	type Resolution,
 } from "../comments/anchor";
-import { marksOf, splitByMarks, type TextMark } from "../comments/marks";
+import { highlightsOf, splitByHighlights, type Highlight } from "../comments/highlights";
 import { collectTreeBlocks } from "../comments/tree-blocks";
 import { treeArbitrary } from "./comments-tree-arbitrary";
 
-const markList = fc.array(
+const highlightList = fc.array(
 	fc
 		.record({
 			start: fc.integer({ min: -2, max: 12 }),
 			end: fc.integer({ min: -2, max: 12 }),
 			threadId: fc.constantFrom("one", "two", "three"),
 		})
-		.map((mark): TextMark => mark),
+		.map((highlight): Highlight => highlight),
 	{ maxLength: 5 },
 );
 
@@ -26,21 +26,24 @@ function collapse(text: string): string {
 	return text.replace(/[ \t\n\r\f]+/g, " ");
 }
 
-describe("splitByMarks properties", () => {
-	it("cuts into ordered, disjoint pieces that cover the text, each with the marks over it", () => {
+describe("splitByHighlights properties", () => {
+	it("cuts into ordered, disjoint pieces that cover the text, each with the highlights over it", () => {
 		fc.assert(
-			fc.property(fc.integer({ min: 0, max: 10 }), markList, (length, marks) => {
-				const pieces = splitByMarks(length, marks);
+			fc.property(fc.integer({ min: 0, max: 10 }), highlightList, (length, highlights) => {
+				const pieces = splitByHighlights(length, highlights);
 				let cursor = 0;
 				for (const piece of pieces) {
 					expect(piece.start).toBe(cursor);
 					expect(piece.end).toBeGreaterThan(piece.start);
 					cursor = piece.end;
-					const expected = marks
+					const expected = highlights
 						.filter(
-							(mark) => mark.end > mark.start && mark.start <= piece.start && mark.end >= piece.end,
+							(highlight) =>
+								highlight.end > highlight.start &&
+								highlight.start <= piece.start &&
+								highlight.end >= piece.end,
 						)
-						.map((mark) => mark.threadId);
+						.map((highlight) => highlight.threadId);
 					expect([...piece.threadIds].sort()).toEqual(expected.sort());
 				}
 				expect(cursor).toBe(length);
@@ -49,7 +52,7 @@ describe("splitByMarks properties", () => {
 	});
 });
 
-describe("marksOf properties", () => {
+describe("highlightsOf properties", () => {
 	const scenario = fc.record({
 		tree: treeArbitrary,
 		blockSeed: fc.nat(),
@@ -89,10 +92,10 @@ describe("marksOf properties", () => {
 				const found = resolutionFor(seed);
 				fc.pre(found !== null);
 				if (!found) return;
-				const marks = marksOf(found.blocks, new Map([["thread", found.resolution]]));
-				for (const [source, list] of marks) {
+				const highlights = highlightsOf(found.blocks, new Map([["thread", found.resolution]]));
+				for (const [source, list] of highlights) {
 					const { value } = source as { value: string };
-					const pieces = splitByMarks(value.length, list);
+					const pieces = splitByHighlights(value.length, list);
 					expect(
 						pieces.map((piece) => collapse(value.slice(piece.start, piece.end))).join(""),
 					).toBe(collapse(value));
@@ -101,7 +104,7 @@ describe("marksOf properties", () => {
 		);
 	});
 
-	it("marks the quote's characters and no others when every string has a source", () => {
+	it("highlights the quote's characters and no others when every string has a source", () => {
 		fc.assert(
 			fc.property(scenario, (seed) => {
 				const found = resolutionFor({ ...seed, whole: false });
@@ -109,15 +112,15 @@ describe("marksOf properties", () => {
 				if (!found || found.resolution.state !== "exact") return;
 				const block = found.blocks.blocks[found.resolution.block];
 				fc.pre(block.sources.every((source) => source !== null));
-				const marks = marksOf(found.blocks, new Map([["thread", found.resolution]]));
-				let marked = "";
+				const highlights = highlightsOf(found.blocks, new Map([["thread", found.resolution]]));
+				let highlighted = "";
 				block.sources.forEach((source, position) => {
-					const list = marks.get(source as object) ?? [];
-					for (const piece of splitByMarks(block.nodes[position].length, list))
+					const list = highlights.get(source as object) ?? [];
+					for (const piece of splitByHighlights(block.nodes[position].length, list))
 						if (piece.threadIds.length > 0)
-							marked += block.nodes[position].slice(piece.start, piece.end);
+							highlighted += block.nodes[position].slice(piece.start, piece.end);
 				});
-				expect(normalizeText(marked)).toBe(found.anchor.quote);
+				expect(normalizeText(highlighted)).toBe(found.anchor.quote);
 			}),
 		);
 	});

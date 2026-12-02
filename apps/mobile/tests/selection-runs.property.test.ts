@@ -7,7 +7,7 @@ import {
 	resolveAnchor,
 	type Resolution,
 } from "@mdxserve/client/comments/anchor";
-import { marksOf } from "@mdxserve/client/comments/marks";
+import { highlightsOf } from "@mdxserve/client/comments/highlights";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { DocumentTree, InlineNode } from "@mdxserve/client/document/tree-types";
 import { textOf } from "@mdxserve/ui/document/text-runs";
@@ -25,7 +25,7 @@ import {
  */
 
 /** Characters that test the mapping: whitespace runs and soft breaks, emoji (surrogate pairs and
- * a skin tone), combining marks, right-to-left scripts, a no-break space. */
+ * a skin tone), combining highlights, right-to-left scripts, a no-break space. */
 const CHARACTERS = [
 	"a",
 	"b",
@@ -134,9 +134,9 @@ function setUp(children: InlineNode[], resolutions: ReadonlyMap<string, Resoluti
 	const tree = documentOf(children);
 	const blocks = collectTreeBlocks(tree);
 	const block = blocks.blocks[1];
-	const marks = marksOf(blocks, resolutions);
+	const highlights = highlightsOf(blocks, resolutions);
 	const text = blockRuns(block.key as InlineNode[], block, {
-		marksOf: (source) => marks.get(source),
+		highlightsOf: (source) => highlights.get(source),
 		activeThread: null,
 	}) as BlockText;
 	return { blocks, block, text };
@@ -181,7 +181,7 @@ describe("blockRuns over generated paragraphs", () => {
 		);
 	});
 
-	it("shows the same text with any open thread's marks on it (marks never cut a run of whitespace)", () => {
+	it("shows the same text with any open thread's highlights on it (highlights never cut a run of whitespace)", () => {
 		fc.assert(
 			fc.property(selected, ({ children, start, end }) => {
 				const plain = setUp(children);
@@ -193,9 +193,9 @@ describe("blockRuns over generated paragraphs", () => {
 					range && captureAnchor(plain.blocks.descriptions, { blockIndex: 1, ...range });
 				if (!anchor) return;
 				const resolution = resolveAnchor(anchor, plain.blocks.index);
-				const marked = setUp(children, new Map([["thread", resolution]]));
-				expect(marked.text.text).toBe(plain.text.text);
-				expect(marked.text.map).toEqual(plain.text.map);
+				const highlighted = setUp(children, new Map([["thread", resolution]]));
+				expect(highlighted.text.text).toBe(plain.text.text);
+				expect(highlighted.text.map).toEqual(plain.text.map);
 			}),
 			{ numRuns: 400 },
 		);

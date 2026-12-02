@@ -39,7 +39,11 @@ export function Avatar({ author }: { author: CommentMessage["author"] }) {
 export function QuoteText({ text, active }: { text: string; active: boolean }) {
 	return (
 		<span className="block truncate text-[12.5px] leading-[1.6] text-text-body">
-			<mark className={"text-inherit " + (active ? "bg-comment-mark-active" : "bg-comment-mark")}>
+			<mark
+				className={
+					"text-inherit " + (active ? "bg-comment-highlight-active" : "bg-comment-highlight")
+				}
+			>
 				{text}
 			</mark>
 		</span>

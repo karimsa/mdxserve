@@ -6,7 +6,7 @@ import {
 } from "@mdxserve/client/comments/anchor";
 import { cellLabel, cellUpgrade, resolveThread } from "@mdxserve/client/comments/cells";
 import { replyDraftOf, withReplyDraft, type ReplyDrafts } from "@mdxserve/client/comments/drafts";
-import { marksOf, type TextMark } from "@mdxserve/client/comments/marks";
+import { highlightsOf, type Highlight } from "@mdxserve/client/comments/highlights";
 import {
 	groupThreads,
 	type CommentThread,
@@ -15,11 +15,11 @@ import {
 import { collectTreeBlocks, type TreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { TabStep } from "@mdxserve/client/document/document-index";
 import type { DocumentTree } from "@mdxserve/client/document/tree-types";
-import type { CommentMarks } from "@mdxserve/ui/document/comment-marks";
+import type { CommentHighlights } from "@mdxserve/ui/document/comment-highlights";
 import type { DocumentRows } from "../document/rows";
 
-/** The marks and row markers the document's text reads, outside React state so a change redraws only what it touches. */
-export interface CommentsStore extends CommentMarks {
+/** The highlights and row markers the document's text reads, outside React state so a change redraws only what it touches. */
+export interface CommentsStore extends CommentHighlights {
 	/** The open threads placed in a list row, in document order. */
 	rowThreads(row: number): readonly string[] | undefined;
 	/** The reader tapped a row's comment marker. */
@@ -28,14 +28,14 @@ export interface CommentsStore extends CommentMarks {
 
 const EMPTY: readonly string[] = [];
 
-function sameMarks(left: readonly TextMark[], right: readonly TextMark[]): boolean {
+function sameHighlights(left: readonly Highlight[], right: readonly Highlight[]): boolean {
 	return (
 		left.length === right.length &&
 		left.every(
-			(mark, index) =>
-				mark.start === right[index].start &&
-				mark.end === right[index].end &&
-				mark.threadId === right[index].threadId,
+			(highlight, index) =>
+				highlight.start === right[index].start &&
+				highlight.end === right[index].end &&
+				highlight.threadId === right[index].threadId,
 		)
 	);
 }
@@ -50,10 +50,10 @@ function cellKey(table: string, row: number | null, column: number): string {
 }
 
 function createStore(handlers: {
-	current: { pressMark(ids: readonly string[]): void; pressRow(row: number): void };
+	current: { pressHighlight(ids: readonly string[]): void; pressRow(row: number): void };
 }) {
 	const listeners = new Set<() => void>();
-	let marks = new Map<object, readonly TextMark[]>();
+	let highlights = new Map<object, readonly Highlight[]>();
 	let rows = new Map<number, readonly string[]>();
 	let cells = new Map<string, readonly string[]>();
 	let active: string | null = null;
@@ -62,7 +62,7 @@ function createStore(handlers: {
 	};
 	const store: CommentsStore & {
 		update(
-			next: Map<object, TextMark[]>,
+			next: Map<object, Highlight[]>,
 			nextRows: Map<number, string[]>,
 			nextCells: Map<string, string[]>,
 		): void;
@@ -72,18 +72,18 @@ function createStore(handlers: {
 			listeners.add(listener);
 			return () => listeners.delete(listener);
 		},
-		marksOf: (source) => marks.get(source),
+		highlightsOf: (source) => highlights.get(source),
 		cellThreads: (table, row, column) => cells.get(cellKey(table, row, column)),
 		activeThread: () => active,
-		pressMark: (ids) => handlers.current.pressMark(ids),
+		pressHighlight: (ids) => handlers.current.pressHighlight(ids),
 		rowThreads: (row) => rows.get(row),
 		pressRow: (row) => handlers.current.pressRow(row),
 		update(next, nextRows, nextCells) {
 			// An unchanged node keeps its array, so its text does not redraw.
-			const kept = new Map<object, readonly TextMark[]>();
+			const kept = new Map<object, readonly Highlight[]>();
 			for (const [source, list] of next) {
-				const previous = marks.get(source);
-				kept.set(source, previous && sameMarks(previous, list) ? previous : list);
+				const previous = highlights.get(source);
+				kept.set(source, previous && sameHighlights(previous, list) ? previous : list);
 			}
 			const keptRows = new Map<number, readonly string[]>();
 			for (const [row, ids] of nextRows) {
@@ -95,7 +95,7 @@ function createStore(handlers: {
 				const previous = cells.get(cell);
 				keptCells.set(cell, previous && sameIds(previous, ids) ? previous : ids);
 			}
-			marks = kept;
+			highlights = kept;
 			rows = keptRows;
 			cells = keptCells;
 			notify();
@@ -303,10 +303,13 @@ export function useCommentsModel({
 		[threads, resolutions],
 	);
 
-	const handlers = useRef({ pressMark: (_: readonly string[]) => {}, pressRow: (_: number) => {} });
+	const handlers = useRef({
+		pressHighlight: (_: readonly string[]) => {},
+		pressRow: (_: number) => {},
+	});
 	const [store] = useState(() => createStore(handlers));
 
-	// Every open thread's marks, and the open threads each row holds, in document order.
+	// Every open thread's highlights, and the open threads each row holds, in document order.
 	useEffect(() => {
 		const rowThreads = new Map<number, string[]>();
 		const cellThreads = new Map<string, string[]>();
@@ -328,7 +331,7 @@ export function useCommentsModel({
 				if (list) list.push(thread.id);
 				else rowThreads.set(place.row, [thread.id]);
 			}
-		store.update(blocks ? marksOf(blocks, resolutions) : new Map(), rowThreads, cellThreads);
+		store.update(blocks ? highlightsOf(blocks, resolutions) : new Map(), rowThreads, cellThreads);
 	}, [store, blocks, rows, resolutions, grouped]);
 
 	useEffect(() => store.setActive(activeId), [store, activeId]);
@@ -390,7 +393,7 @@ export function useCommentsModel({
 		[resolutionOf, blocks],
 	);
 	handlers.current = {
-		pressMark: showOneOf,
+		pressHighlight: showOneOf,
 		pressRow: (row) => showOneOf(store.rowThreads(row) ?? EMPTY),
 	};
 

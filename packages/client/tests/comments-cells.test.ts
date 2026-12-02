@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { captureAnchor, resolveAnchor, type AnchorFields } from "../comments/anchor";
 import { cellAnchorFields, cellLabel, cellUpgrade, resolveThread } from "../comments/cells";
-import { marksOf } from "../comments/marks";
+import { highlightsOf } from "../comments/highlights";
 import { collectTreeBlocks } from "../comments/tree-blocks";
 import type { BlockNode, DocumentTree, InlineNode } from "../document/tree-types";
 
@@ -164,7 +164,7 @@ describe("resolveThread", () => {
 		expect(resolveThread(cell, collectTreeBlocks(tree()).index)).toEqual({ state: "detached" });
 	});
 
-	it("marks the whole cell a text anchor lands in, and leaves text elsewhere as it was", () => {
+	it("highlights the whole cell a text anchor lands in, and leaves text elsewhere as it was", () => {
 		const position = markdownTable.cells.get("0:0")!;
 		const inCell = captureAnchor(blocks.descriptions, {
 			blockIndex: position,
@@ -200,15 +200,18 @@ describe("resolveThread", () => {
 		expect(resolveThread(anchor, shown)).toMatchObject({ state: "cell", row: 0, column: 1 });
 	});
 
-	it("puts no text marks in table cells", () => {
+	it("puts no text highlights in table cells", () => {
 		const position = markdownTable.cells.get("1:0")!;
 		const anchor = captureAnchor(blocks.descriptions, {
 			blockIndex: position,
 			start: { node: 0, offset: 0 },
 			end: null,
 		})!;
-		const marks = marksOf(blocks, new Map([["thread", resolveThread(anchor, blocks.index)]]));
-		expect(marks.size).toBe(0);
+		const highlights = highlightsOf(
+			blocks,
+			new Map([["thread", resolveThread(anchor, blocks.index)]]),
+		);
+		expect(highlights.size).toBe(0);
 	});
 });
 

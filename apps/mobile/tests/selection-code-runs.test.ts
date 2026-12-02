@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import type { TextMark } from "@mdxserve/client/comments/marks";
+import type { Highlight } from "@mdxserve/client/comments/highlights";
 import { runActions } from "../src/selection/block-runs";
 import type { CodeRun } from "@mdxserve/client/document/code-runs";
 import { codeSelectionText, selectionCodeRuns } from "../src/selection/code-runs";
@@ -16,12 +16,16 @@ const TOKENS: CodeRun[] = [
 	{ text: " greeting;  \n", color: "plain" },
 ];
 
-const mark = (start: number, end: number, threadId: string): TextMark => ({ start, end, threadId });
+const highlight = (start: number, end: number, threadId: string): Highlight => ({
+	start,
+	end,
+	threadId,
+});
 
 const texts = (runs: { text: string }[]) => runs.map((run) => run.text);
 
 describe("selectionCodeRuns", () => {
-	it("is one plain run of the value when there are no tokens and no marks", () => {
+	it("is one plain run of the value when there are no tokens and no highlights", () => {
 		expect(selectionCodeRuns(VALUE, null, [], null)).toEqual([
 			{
 				text: VALUE,
@@ -43,13 +47,16 @@ describe("selectionCodeRuns", () => {
 		expect(runs[4]).toMatchObject({ color: "keyword", underline: true, bold: false });
 	});
 
-	it("cuts a token at a mark's edges; both halves keep the token's style", () => {
+	it("cuts a token at a highlight's edges; both halves keep the token's style", () => {
 		// "greeting" in the second token, and half of the string token.
 		const start = VALUE.indexOf("greeting");
 		const runs = selectionCodeRuns(
 			VALUE,
 			TOKENS,
-			[mark(start, start + 8, "one"), mark(VALUE.indexOf('"hi"') + 2, VALUE.indexOf(";"), "two")],
+			[
+				highlight(start, start + 8, "one"),
+				highlight(VALUE.indexOf('"hi"') + 2, VALUE.indexOf(";"), "two"),
+			],
 			"two",
 		);
 		expect(texts(runs)).toEqual([
@@ -65,8 +72,8 @@ describe("selectionCodeRuns", () => {
 		]);
 		expect(runs[2]).toMatchObject({
 			color: "plain",
-			background: "mark",
-			press: { kind: "mark", threadIds: ["one"] },
+			background: "highlight",
+			press: { kind: "highlight", threadIds: ["one"] },
 		});
 		expect(runs[4]).toMatchObject({
 			color: "string",
@@ -78,7 +85,7 @@ describe("selectionCodeRuns", () => {
 			color: "string",
 			italic: true,
 			background: "active",
-			press: { kind: "mark", threadIds: ["two"] },
+			press: { kind: "highlight", threadIds: ["two"] },
 		});
 	});
 
@@ -108,16 +115,18 @@ describe("selectionCodeRuns", () => {
 	});
 
 	it("gives no runs for an empty value", () => {
-		expect(selectionCodeRuns("", null, [mark(0, 3, "one")], null)).toEqual([]);
+		expect(selectionCodeRuns("", null, [highlight(0, 3, "one")], null)).toEqual([]);
 	});
 
 	it("passes carriage returns, tabs and blank lines through", () => {
 		const value = "a\r\n\r\n\tb  \n\n";
-		expect(texts(selectionCodeRuns(value, null, [mark(1, 4, "one")], null)).join("")).toBe(value);
+		expect(texts(selectionCodeRuns(value, null, [highlight(1, 4, "one")], null)).join("")).toBe(
+			value,
+		);
 	});
 
 	it("offers a highlight in code to VoiceOver", () => {
-		const runs = selectionCodeRuns(VALUE, null, [mark(6, 14, "one")], null);
+		const runs = selectionCodeRuns(VALUE, null, [highlight(6, 14, "one")], null);
 		expect(runActions({ runs })).toEqual([{ name: "Show comment on: greeting", index: 1 }]);
 	});
 });
@@ -145,13 +154,13 @@ describe("nativeCodeRuns", () => {
 		lineHeight: 20,
 		color: 1,
 		palette: { keyword: 2, string: 3 },
-		mark: 10,
-		markActive: 11,
+		highlight: 10,
+		highlightActive: 11,
 	};
 
-	it("draws each run in the code face, its token's colour and the mark's background", () => {
+	it("draws each run in the code face, its token's colour and the highlight's background", () => {
 		const runs = nativeCodeRuns(
-			selectionCodeRuns(VALUE, TOKENS, [mark(0, 5, "one")], "one"),
+			selectionCodeRuns(VALUE, TOKENS, [highlight(0, 5, "one")], "one"),
 			theme,
 		);
 		expect(runs[0]).toEqual({

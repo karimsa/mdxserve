@@ -3,10 +3,10 @@ import { Alert, ScrollView, useWindowDimensions, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type { CodeRun } from "@mdxserve/client/document/code-runs";
 import type { CodeNode } from "@mdxserve/client/document/tree-types";
-import { CommentMarksContext } from "@mdxserve/ui/document/comment-marks";
-import { MARK, MARK_ACTIVE } from "@mdxserve/ui/document/text-runs";
+import { CommentHighlightsContext } from "@mdxserve/ui/document/comment-highlights";
+import { HIGHLIGHT, HIGHLIGHT_ACTIVE } from "@mdxserve/ui/document/text-runs";
 import { SelectableTextView, type NativeTextRun } from "../../modules/selectable-text";
-import { useBlockMarks } from "./block-marks";
+import { useBlockHighlights } from "./block-highlights";
 import { anchorFromSelection, runActions } from "./block-runs";
 import { CODE_COLOR_CLASSES } from "../document/code-colors";
 import { codeSelectionText, selectionCodeRuns } from "./code-runs";
@@ -42,8 +42,8 @@ function useSyntaxColor(className: string | null): number | null {
 function useCodeTheme(): CodeTheme | null {
 	const base = useResolveClassNames(CODE_BLOCK_TEXT);
 	const bold = useResolveClassNames(BOLD);
-	const mark = useResolveClassNames(MARK);
-	const markActive = useResolveClassNames(MARK_ACTIVE);
+	const highlight = useResolveClassNames(HIGHLIGHT);
+	const highlightActive = useResolveClassNames(HIGHLIGHT_ACTIVE);
 	// One hook per colour, the classes `Text` draws the same tokens with, so the number of hooks
 	// never changes. `plain` is the block's own colour.
 	const comment = useSyntaxColor(CODE_COLOR_CLASSES.comment);
@@ -56,11 +56,11 @@ function useCodeTheme(): CodeTheme | null {
 	const attr = useSyntaxColor(CODE_COLOR_CLASSES.attr);
 	return useMemo(() => {
 		const color = colorOf(base.color);
-		const markColor = colorOf(mark.backgroundColor);
-		const markActiveColor = colorOf(markActive.backgroundColor);
+		const highlightColor = colorOf(highlight.backgroundColor);
+		const markActiveColor = colorOf(highlightActive.backgroundColor);
 		if (
 			color === null ||
-			markColor === null ||
+			highlightColor === null ||
 			markActiveColor === null ||
 			typeof base.fontFamily !== "string" ||
 			typeof base.fontSize !== "number" ||
@@ -79,10 +79,23 @@ function useCodeTheme(): CodeTheme | null {
 			lineHeight: base.lineHeight,
 			color,
 			palette,
-			mark: markColor,
-			markActive: markActiveColor,
+			highlight: highlightColor,
+			highlightActive: markActiveColor,
 		};
-	}, [base, bold, mark, markActive, comment, punct, keyword, string, number, call, tag, attr]);
+	}, [
+		base,
+		bold,
+		highlight,
+		highlightActive,
+		comment,
+		punct,
+		keyword,
+		string,
+		number,
+		call,
+		tag,
+		attr,
+	]);
 }
 
 interface SelectableCodeProps {
@@ -108,7 +121,7 @@ interface SelectableCodeProps {
  */
 function SelectableCode({ node, value, tokens, fallback }: SelectableCodeProps) {
 	const selection = useContext(DocumentSelectionContext);
-	const marks = useContext(CommentMarksContext);
+	const highlights = useContext(CommentHighlightsContext);
 	const { fontScale } = useWindowDimensions();
 	const theme = useCodeTheme();
 	const [viewport, setViewport] = useState(0);
@@ -121,12 +134,12 @@ function SelectableCode({ node, value, tokens, fallback }: SelectableCodeProps) 
 	const blocks = selection?.blocks ?? null;
 	const position = blocks?.positionOf(node);
 	const sources = useMemo(() => [node], [node]);
-	const blockMarks = useBlockMarks(marks, sources);
+	const blockMarks = useBlockHighlights(highlights, sources);
 	const drawable = value !== "" && value.length <= CODE_SELECTABLE_UNITS;
 	const codeRuns = useMemo(
 		() =>
 			drawable
-				? selectionCodeRuns(value, tokens, blockMarks.marks.get(node) ?? [], blockMarks.active)
+				? selectionCodeRuns(value, tokens, blockMarks.highlights.get(node) ?? [], blockMarks.active)
 				: [],
 		[drawable, value, tokens, node, blockMarks],
 	);
@@ -176,7 +189,7 @@ function SelectableCode({ node, value, tokens, fallback }: SelectableCodeProps) 
 					onRunsError={() => setUnreadable(runs)}
 					onPressRun={(event) => {
 						const press = codeRuns[event.nativeEvent.index]?.press;
-						if (press) marks?.pressMark(press.threadIds);
+						if (press) highlights?.pressHighlight(press.threadIds);
 					}}
 					onComment={(event) => {
 						if (!blocks || position === undefined || !startThread) return;

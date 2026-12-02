@@ -5,7 +5,7 @@ import {
 	FONT_UNDERLINE,
 	type CodeColor,
 } from "@mdxserve/shared/code-tokens";
-import { splitByMarks, type TextMark } from "../comments/marks";
+import { splitByHighlights, type Highlight } from "../comments/highlights";
 
 export type { CodeColor };
 
@@ -106,38 +106,41 @@ function decode(node: { value: string; tokens?: number[][] }): CodeRun[] | null 
 	return runs;
 }
 
-/** A stretch of one run under one set of comment marks; `start` and `end` are offsets into the value. */
+/** A stretch of one run under one set of comment highlights; `start` and `end` are offsets into the value. */
 export interface CodePiece {
 	start: number;
 	end: number;
 	text: string;
 	run: CodeRun;
-	/** The threads whose marks cover all of the piece; none for unmarked code. */
+	/** The threads whose highlights cover all of the piece; none for unhighlighted code. */
 	threadIds: readonly string[];
 }
 
 /**
- * Cuts a block's runs at every comment mark edge (marks in the value's offsets, as
- * `splitByMarks` takes them). The pieces are in order and their texts joined are the runs'.
+ * Cuts a block's runs at every comment highlight edge (highlights in the value's offsets, as
+ * `splitByHighlights` takes them). The pieces are in order and their texts joined are the runs'.
  */
-export function cutCodeRuns(runs: readonly CodeRun[], marks: readonly TextMark[]): CodePiece[] {
+export function cutCodeRuns(
+	runs: readonly CodeRun[],
+	highlights: readonly Highlight[],
+): CodePiece[] {
 	const length = runs.reduce((sum, run) => sum + run.text.length, 0);
-	const markPieces = splitByMarks(length, marks);
+	const highlightPieces = splitByHighlights(length, highlights);
 	const pieces: CodePiece[] = [];
 	let runStart = 0;
-	let markIndex = 0;
+	let highlightIndex = 0;
 	for (const run of runs) {
 		const runEnd = runStart + run.text.length;
 		let start = runStart;
 		while (start < runEnd) {
-			while (markPieces[markIndex].end <= start) markIndex++;
-			const end = Math.min(runEnd, markPieces[markIndex].end);
+			while (highlightPieces[highlightIndex].end <= start) highlightIndex++;
+			const end = Math.min(runEnd, highlightPieces[highlightIndex].end);
 			pieces.push({
 				start,
 				end,
 				text: run.text.slice(start - runStart, end - runStart),
 				run,
-				threadIds: markPieces[markIndex].threadIds,
+				threadIds: highlightPieces[highlightIndex].threadIds,
 			});
 			start = end;
 		}

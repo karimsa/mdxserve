@@ -9,10 +9,13 @@ import {
 	resolveAnchor,
 	type Resolution,
 } from "@mdxserve/client/comments/anchor";
-import { marksOf } from "@mdxserve/client/comments/marks";
+import { highlightsOf } from "@mdxserve/client/comments/highlights";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { DocumentTree, TreeNode } from "@mdxserve/client/document/tree-types";
-import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
+import {
+	CommentHighlightsContext,
+	type CommentHighlights,
+} from "@mdxserve/ui/document/comment-highlights";
 import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { appDocumentEnvironment } from "../src/document-environment";
@@ -84,32 +87,32 @@ function threadOn(tree: DocumentTree, quote: string): Resolution {
 	return resolveAnchor(anchor, blocks.index);
 }
 
-/** A fixed set of marks, as the document screen's store hands them to the text. */
-function marksFor(
+/** A fixed set of highlights, as the document screen's store hands them to the text. */
+function highlightsFor(
 	tree: DocumentTree,
 	threads: Record<string, string>,
 	active: string | null,
-	pressMark: (ids: readonly string[]) => void = () => {},
-): CommentMarks {
+	pressHighlight: (ids: readonly string[]) => void = () => {},
+): CommentHighlights {
 	const resolutions = new Map(
 		Object.entries(threads).map(([id, quote]) => [id, threadOn(tree, quote)] as const),
 	);
-	const marks = marksOf(collectTreeBlocks(tree), resolutions);
+	const highlights = highlightsOf(collectTreeBlocks(tree), resolutions);
 	return {
 		subscribe: () => () => {},
-		marksOf: (source) => marks.get(source),
+		highlightsOf: (source) => highlights.get(source),
 		cellThreads: () => undefined,
 		activeThread: () => active,
-		pressMark,
+		pressHighlight,
 	};
 }
 
-async function draw(tree: DocumentTree, marks: CommentMarks | null, openLink = () => {}) {
+async function draw(tree: DocumentTree, highlights: CommentHighlights | null, openLink = () => {}) {
 	return render(
 		<DocumentEnvironmentProvider value={{ ...appDocumentEnvironment, openLink }}>
-			<CommentMarksContext value={marks}>
+			<CommentHighlightsContext value={highlights}>
 				<NodeList nodes={tree.children as TreeNode[]} />
-			</CommentMarksContext>
+			</CommentHighlightsContext>
 		</DocumentEnvironmentProvider>,
 	);
 }
@@ -117,38 +120,40 @@ async function draw(tree: DocumentTree, marks: CommentMarks | null, openLink = (
 describe.each(["light", "dark"] as const)("comment highlights in the app (%s)", (theme) => {
 	const { variables } = resolveTheme(sheet, theme);
 
-	it("gives the quoted words the mark's background and leaves the text as it was", async () => {
+	it("gives the quoted words the highlight's background and leaves the text as it was", async () => {
 		Uniwind.setTheme(theme);
 		const tree = document();
 		const plain = shownText((await draw(tree, null)).toJSON());
 		await screen.unmount();
-		const { toJSON } = await draw(tree, marksFor(tree, { t1: "opens a document" }, null));
+		const { toJSON } = await draw(tree, highlightsFor(tree, { t1: "opens a document" }, null));
 		expect(shownText(toJSON())).toBe(plain);
 		expect(plain).toContain("The reader opens a document and bold words");
 		// The soft line break is a space, in the highlight as everywhere else.
-		const mark = screen.getByText("opens a document");
-		expect(flat(mark).backgroundColor).toBe(variables["--comment-mark"]);
-		expect(variables["--comment-mark"]).toBe(variables["--status-warn-bg"]);
+		const highlight = screen.getByText("opens a document");
+		expect(flat(highlight).backgroundColor).toBe(variables["--comment-highlight"]);
+		expect(variables["--comment-highlight"]).toBe(variables["--status-warn-bg"]);
 	});
 
 	it("gives the active thread's words the active colour", async () => {
 		Uniwind.setTheme(theme);
 		const tree = document();
-		await draw(tree, marksFor(tree, { t1: "bold words", t2: "the end" }, "t1"));
+		await draw(tree, highlightsFor(tree, { t1: "bold words", t2: "the end" }, "t1"));
 		expect(flat(screen.getByText("bold words")).backgroundColor).toBe(
-			variables["--comment-mark-active"],
+			variables["--comment-highlight-active"],
 		);
-		expect(flat(screen.getByText("the end")).backgroundColor).toBe(variables["--comment-mark"]);
-		expect(variables["--comment-mark-active"]).toMatch(/^#[0-9a-f]{6}$/);
+		expect(flat(screen.getByText("the end")).backgroundColor).toBe(
+			variables["--comment-highlight"],
+		);
+		expect(variables["--comment-highlight-active"]).toMatch(/^#[0-9a-f]{6}$/);
 	});
 
-	it("colours a code chip the quote covers, and long code's marked words", async () => {
+	it("colours a code chip the quote covers, and long code's highlighted words", async () => {
 		Uniwind.setTheme(theme);
 		const tree = document();
-		await draw(tree, marksFor(tree, { t1: "with chip and a long" }, null));
+		await draw(tree, highlightsFor(tree, { t1: "with chip and a long" }, null));
 		const chip = screen.getByText("chip");
-		expect(flat(chip.parent as never).backgroundColor).toBe(variables["--comment-mark"]);
-		expect(flat(screen.getByText("a long")).backgroundColor).toBe(variables["--comment-mark"]);
+		expect(flat(chip.parent as never).backgroundColor).toBe(variables["--comment-highlight"]);
+		expect(flat(screen.getByText("a long")).backgroundColor).toBe(variables["--comment-highlight"]);
 		// Inside the code's own run, so it keeps the code's font.
 		expect(flat(screen.getByText("a long").parent as never).fontFamily).toBe("JetBrains Mono");
 	});
@@ -156,27 +161,31 @@ describe.each(["light", "dark"] as const)("comment highlights in the app (%s)", 
 	it("keeps a thread on part of a chip that another thread covers whole", async () => {
 		Uniwind.setTheme(theme);
 		const tree = document();
-		const pressMark = jest.fn();
-		await draw(tree, marksFor(tree, { whole: "chip", part: "hi" }, "part", pressMark));
+		const pressHighlight = jest.fn();
+		await draw(tree, highlightsFor(tree, { whole: "chip", part: "hi" }, "part", pressHighlight));
 		const part = screen.getByText("hi");
-		expect(flat(part).backgroundColor).toBe(variables["--comment-mark-active"]);
+		expect(flat(part).backgroundColor).toBe(variables["--comment-highlight-active"]);
 		await fireEvent.press(part);
-		expect(pressMark).toHaveBeenCalledWith(["whole", "part"]);
+		expect(pressHighlight).toHaveBeenCalledWith(["whole", "part"]);
 		// The rest of the chip is the whole-chip thread's.
-		expect(flat(screen.getByText("p")).backgroundColor).toBe(variables["--comment-mark"]);
+		expect(flat(screen.getByText("p")).backgroundColor).toBe(variables["--comment-highlight"]);
 	});
 
 	it("opens a thread from its highlight, and leaves a link's press to the link", async () => {
 		Uniwind.setTheme(theme);
 		const tree = document();
-		const pressMark = jest.fn();
+		const pressHighlight = jest.fn();
 		const openLink = jest.fn();
-		await draw(tree, marksFor(tree, { t1: "bold words", t2: "a link" }, null, pressMark), openLink);
+		await draw(
+			tree,
+			highlightsFor(tree, { t1: "bold words", t2: "a link" }, null, pressHighlight),
+			openLink,
+		);
 		await fireEvent.press(screen.getByText("bold words"));
-		expect(pressMark).toHaveBeenCalledWith(["t1"]);
+		expect(pressHighlight).toHaveBeenCalledWith(["t1"]);
 		await fireEvent.press(screen.getByText("a link"));
 		expect(openLink).toHaveBeenCalledWith("https://example.com/");
-		expect(pressMark).toHaveBeenCalledTimes(1);
+		expect(pressHighlight).toHaveBeenCalledTimes(1);
 	});
 
 	it("never puts a string straight into a view", async () => {
@@ -184,7 +193,7 @@ describe.each(["light", "dark"] as const)("comment highlights in the app (%s)", 
 		const tree = document();
 		const { toJSON } = await draw(
 			tree,
-			marksFor(tree, { t1: "reader opens", t2: "opens a document and bold" }, "t2"),
+			highlightsFor(tree, { t1: "reader opens", t2: "opens a document and bold" }, "t2"),
 		);
 		for (const host of hosts(toJSON()))
 			if (host.type === "View")

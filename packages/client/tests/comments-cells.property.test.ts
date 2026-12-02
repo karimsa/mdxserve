@@ -7,7 +7,7 @@ import {
 	type Resolution,
 } from "../comments/anchor";
 import { cellAnchorFields, cellUpgrade, resolveThread } from "../comments/cells";
-import { marksOf } from "../comments/marks";
+import { highlightsOf } from "../comments/highlights";
 import { collectTreeBlocks } from "../comments/tree-blocks";
 import type { BlockNode, DocumentTree } from "../document/tree-types";
 import { treeArbitrary } from "./comments-tree-arbitrary";
@@ -85,7 +85,7 @@ describe("resolveThread properties", () => {
 		);
 	});
 
-	it("answers as resolveAnchor does, except that text in a table cell marks that whole cell", () => {
+	it("answers as resolveAnchor does, except that text in a table cell highlights that whole cell", () => {
 		fc.assert(
 			fc.property(documents, fc.nat(), fc.nat(), fc.nat(), (tree, blockSeed, aSeed, bSeed) => {
 				const blocks = collectTreeBlocks(tree);
@@ -144,7 +144,7 @@ describe("resolveThread properties", () => {
 		);
 	});
 
-	it("never puts a text mark on a table cell's text", () => {
+	it("never puts a text highlight on a table cell's text", () => {
 		fc.assert(
 			fc.property(documents, (tree) => {
 				const blocks = collectTreeBlocks(tree);
@@ -162,7 +162,7 @@ describe("resolveThread properties", () => {
 						[...table.cells.values()].flatMap((position) => blocks.blocks[position].sources),
 					),
 				);
-				for (const source of marksOf(blocks, resolutions).keys())
+				for (const source of highlightsOf(blocks, resolutions).keys())
 					expect(cellSources.has(source)).toBe(false);
 			}),
 		);

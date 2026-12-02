@@ -12,7 +12,7 @@ import { useResolveClassNames } from "uniwind";
 import type { AnchorFields } from "@mdxserve/client/comments/anchor";
 import type { TreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { InlineNode } from "@mdxserve/client/document/tree-types";
-import { CommentMarksContext } from "@mdxserve/ui/document/comment-marks";
+import { CommentHighlightsContext } from "@mdxserve/ui/document/comment-highlights";
 import { useDocumentEnvironment } from "@mdxserve/ui/document/environment";
 import {
 	CODE_BACKGROUND,
@@ -20,13 +20,13 @@ import {
 	CODE_TEXT,
 	FOOTNOTE,
 	LINK,
-	MARK,
-	MARK_ACTIVE,
+	HIGHLIGHT,
+	HIGHLIGHT_ACTIVE,
 	STRONG,
 	type SelectableBlockProps,
 } from "@mdxserve/ui/document/text-runs";
 import { SelectableTextView, type NativeTextRun } from "../../modules/selectable-text";
-import { useBlockMarks } from "./block-marks";
+import { useBlockHighlights } from "./block-highlights";
 import { anchorFromSelection, blockRuns, blockSelectionText, runActions } from "./block-runs";
 import { layoutStyle, nativeRuns, type RunTheme } from "./native-runs";
 
@@ -73,8 +73,8 @@ function useRunTheme(text: string): RunTheme | null {
 	const code = useResolveClassNames(`${CODE_TEXT} ${CODE_SIZE}`);
 	const codeBackground = useResolveClassNames(CODE_BACKGROUND);
 	const footnote = useResolveClassNames(FOOTNOTE);
-	const mark = useResolveClassNames(MARK);
-	const markActive = useResolveClassNames(MARK_ACTIVE);
+	const highlight = useResolveClassNames(HIGHLIGHT);
+	const highlightActive = useResolveClassNames(HIGHLIGHT_ACTIVE);
 	return useMemo(() => {
 		const colors = {
 			base: colorOf(base.color),
@@ -82,8 +82,8 @@ function useRunTheme(text: string): RunTheme | null {
 			link: colorOf(link.color),
 			code: colorOf(code.color),
 			codeBackground: colorOf(codeBackground.backgroundColor),
-			mark: colorOf(mark.backgroundColor),
-			markActive: colorOf(markActive.backgroundColor),
+			highlight: colorOf(highlight.backgroundColor),
+			highlightActive: colorOf(highlightActive.backgroundColor),
 		};
 		const fontSize = base.fontSize;
 		const lineHeight = base.lineHeight;
@@ -113,10 +113,10 @@ function useRunTheme(text: string): RunTheme | null {
 				background: colors.codeBackground as number,
 			},
 			footnoteSize: numberOf(footnote.fontSize, fontSize),
-			mark: colors.mark as number,
-			markActive: colors.markActive as number,
+			highlight: colors.highlight as number,
+			highlightActive: colors.highlightActive as number,
 		};
-	}, [base, strong, link, code, codeBackground, footnote, mark, markActive]);
+	}, [base, strong, link, code, codeBackground, footnote, highlight, highlightActive]);
 }
 
 /**
@@ -133,7 +133,7 @@ function useRunTheme(text: string): RunTheme | null {
  */
 function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 	const selection = useContext(DocumentSelectionContext);
-	const marks = useContext(CommentMarksContext);
+	const highlights = useContext(CommentHighlightsContext);
 	const { openLink } = useDocumentEnvironment();
 	const { fontScale } = useWindowDimensions();
 	const theme = useRunTheme(look.text);
@@ -152,11 +152,11 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 	const blocks = selection?.blocks ?? null;
 	const position = blocks?.positionOf(block);
 	const treeBlock = position === undefined ? undefined : blocks?.blocks[position];
-	const blockMarks = useBlockMarks(marks, treeBlock?.sources);
+	const blockMarks = useBlockHighlights(highlights, treeBlock?.sources);
 	const text = useMemo(() => {
 		if (!treeBlock || !Array.isArray(block)) return null;
 		return blockRuns(block as InlineNode[], treeBlock, {
-			marksOf: (source) => blockMarks.marks.get(source),
+			highlightsOf: (source) => blockMarks.highlights.get(source),
 			activeThread: blockMarks.active,
 		});
 	}, [block, treeBlock, blockMarks]);
@@ -231,7 +231,7 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 					const source = runs[event.nativeEvent.index]?.source;
 					const press = source === undefined ? null : text.runs[source]?.press;
 					if (!press) return;
-					if (press.kind === "mark") marks?.pressMark(press.threadIds);
+					if (press.kind === "highlight") highlights?.pressHighlight(press.threadIds);
 					else if (press.href === "") return;
 					else if (openLink) openLink(press.href);
 					else void Linking.openURL(press.href);

@@ -6,7 +6,7 @@ import {
 	normalizeText,
 	resolveAnchor,
 } from "@mdxserve/client/comments/anchor";
-import type { TextMark } from "@mdxserve/client/comments/marks";
+import type { Highlight } from "@mdxserve/client/comments/highlights";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { DocumentTree } from "@mdxserve/client/document/tree-types";
 import { anchorFromSelection } from "../src/selection/block-runs";
@@ -15,7 +15,7 @@ import { codeSelectionText, selectionCodeRuns } from "../src/selection/code-runs
 
 /*
  * Over generated code blocks: the runs show the value unit for unit whatever the tokens and
- * marks, and any selection becomes the anchor the web would make from the same characters of
+ * highlights, and any selection becomes the anchor the web would make from the same characters of
  * the `pre`, which resolves exactly.
  */
 
@@ -85,7 +85,7 @@ function tokensOf(source: string): fc.Arbitrary<CodeRun[] | null> {
 	return fc.option(tokens, { nil: null });
 }
 
-function marksOf(source: string): fc.Arbitrary<TextMark[]> {
+function highlightsOf(source: string): fc.Arbitrary<Highlight[]> {
 	return fc.array(
 		fc
 			.tuple(
@@ -106,7 +106,7 @@ const block = value.chain((source) =>
 	fc.record({
 		source: fc.constant(source),
 		tokens: tokensOf(source),
-		marks: marksOf(source),
+		highlights: highlightsOf(source),
 		active: fc.constantFrom("one", "two", null),
 		one: fc.nat({ max: source.length }),
 		two: fc.nat({ max: source.length }),
@@ -135,10 +135,10 @@ function documentOf(source: string, before: string): DocumentTree {
 }
 
 describe("selectionCodeRuns over generated blocks", () => {
-	it("shows the value unit for unit, whatever the tokens and marks", () => {
+	it("shows the value unit for unit, whatever the tokens and highlights", () => {
 		fc.assert(
-			fc.property(block, ({ source, tokens, marks, active }) => {
-				const runs = selectionCodeRuns(source, tokens, marks, active);
+			fc.property(block, ({ source, tokens, highlights, active }) => {
+				const runs = selectionCodeRuns(source, tokens, highlights, active);
 				expect(runs.map((run) => run.text).join("")).toBe(source);
 				for (const run of runs) expect(run.text).not.toBe("");
 			}),
@@ -148,9 +148,9 @@ describe("selectionCodeRuns over generated blocks", () => {
 
 	it("keeps each token's style on every unit it covers", () => {
 		fc.assert(
-			fc.property(block, ({ source, tokens, marks, active }) => {
+			fc.property(block, ({ source, tokens, highlights, active }) => {
 				fc.pre(tokens !== null);
-				const runs = selectionCodeRuns(source, tokens, marks, active);
+				const runs = selectionCodeRuns(source, tokens, highlights, active);
 				// The colour of every UTF-16 unit, from the tokens and from the runs.
 				const unitColors = (list: readonly { text: string; color: string }[]) =>
 					list.flatMap(({ text, color }) => Array.from({ length: text.length }, () => color));

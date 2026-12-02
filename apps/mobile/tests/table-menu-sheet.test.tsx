@@ -12,7 +12,10 @@ import type {
 import { createMemoryBlockStorage } from "@mdxserve/ui/block-state/storage";
 import { BlockStateStorageContext } from "@mdxserve/ui/block-state/useBlockState";
 import { CellMenuContext } from "@mdxserve/ui/data-table/cell-menu";
-import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
+import {
+	CommentHighlightsContext,
+	type CommentHighlights,
+} from "@mdxserve/ui/document/comment-highlights";
 import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { ClipboardContext } from "@mdxserve/ui/primitives/clipboard";
@@ -112,20 +115,20 @@ describe("a table cell's menu without the ContextMenu module", () => {
 			.spyOn(ActionSheetIOS, "showActionSheetWithOptions")
 			.mockImplementation(() => {});
 		const startThread = jest.fn();
-		const pressMark = jest.fn();
+		const pressHighlight = jest.fn();
 		const ids = ["thread"];
-		const marks: CommentMarks = {
+		const highlights: CommentHighlights = {
 			subscribe: () => () => {},
-			marksOf: () => undefined,
+			highlightsOf: () => undefined,
 			cellThreads: (table, row, column) =>
 				table === "sheet" && row === 0 && column === 2 ? ids : undefined,
 			activeThread: () => null,
-			pressMark,
+			pressHighlight,
 		};
 		await render(
 			<BlockStateStorageContext value={createMemoryBlockStorage()}>
 				<DocumentEnvironmentProvider value={appDocumentEnvironment}>
-					<CommentMarksContext value={marks}>
+					<CommentHighlightsContext value={highlights}>
 						<DocumentSelectionContext
 							value={{ blocks: collectTreeBlocks(TREE), startThread, cellAnchors: true }}
 						>
@@ -133,7 +136,7 @@ describe("a table cell's menu without the ContextMenu module", () => {
 								<NodeList nodes={TREE.children as TreeNode[]} />
 							</CellMenuContext>
 						</DocumentSelectionContext>
-					</CommentMarksContext>
+					</CommentHighlightsContext>
 				</DocumentEnvironmentProvider>
 			</BlockStateStorageContext>,
 		);
@@ -152,9 +155,9 @@ describe("a table cell's menu without the ContextMenu module", () => {
 			}),
 		);
 		await fireEvent.press(cells[2]);
-		expect(pressMark).toHaveBeenCalledWith(["thread"]);
+		expect(pressHighlight).toHaveBeenCalledWith(["thread"]);
 		await fireEvent.press(cells[1]);
-		expect(pressMark).toHaveBeenCalledTimes(1);
+		expect(pressHighlight).toHaveBeenCalledTimes(1);
 		sheet.mockRestore();
 	});
 });

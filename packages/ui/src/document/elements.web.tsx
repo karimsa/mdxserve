@@ -12,7 +12,7 @@ interface Children {
 	children?: ReactNode;
 }
 
-/** The block a text element draws, for the app's comment marks; the web ignores it. */
+/** The block a text element draws, for the app's comment highlights; the web ignores it. */
 interface Block {
 	block?: object;
 }

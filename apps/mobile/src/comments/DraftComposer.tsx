@@ -46,7 +46,7 @@ export function DraftComposer({
 			className={`gap-3 px-4 pt-3.5 pb-4 ${translucent ? "bg-surface-card/50" : "bg-surface-card"}`}
 		>
 			<Text size="sm" numberOfLines={3} className="text-text-heading">
-				<Text size="sm" className="bg-comment-mark-active">
+				<Text size="sm" className="bg-comment-highlight-active">
 					{draft.anchor.quote}
 				</Text>
 			</Text>

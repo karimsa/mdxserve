@@ -315,20 +315,20 @@ describe.each(["light", "dark"] as const)("comments on a document (%s)", (theme)
 		expect(screen.queryByTestId("thread-beta")).toBeNull();
 	});
 
-	it("draws the quoted words with the mark colour, and opens the thread when pressed (KA2, KA3)", async () => {
+	it("draws the quoted words with the highlight colour, and opens the thread when pressed (KA2, KA3)", async () => {
 		mockThreads = [BETA, SECOND];
 		await openDocument();
 		await waitFor(() =>
-			expect(background(inDocument("beta gamma"))).toBe(variables["--comment-mark"]),
+			expect(background(inDocument("beta gamma"))).toBe(variables["--comment-highlight"]),
 		);
-		expect(background(inDocument("paragraph"))).toBe(variables["--comment-mark"]);
+		expect(background(inDocument("paragraph"))).toBe(variables["--comment-highlight"]);
 		await fireEvent.press(inDocument("beta gamma"));
 		await screen.findByTestId("comments-panel");
 		await waitFor(() =>
-			expect(background(inDocument("beta gamma"))).toBe(variables["--comment-mark-active"]),
+			expect(background(inDocument("beta gamma"))).toBe(variables["--comment-highlight-active"]),
 		);
 		expect(background(within(screen.getByTestId("thread-beta")).getByText("beta gamma"))).toBe(
-			variables["--comment-mark-active"],
+			variables["--comment-highlight-active"],
 		);
 	});
 
@@ -464,7 +464,7 @@ describe.each(["light", "dark"] as const)("comments on a document (%s)", (theme)
 		expect(status().props.values[0]).toBe("Open · 2");
 	});
 
-	it("marks a row with its open threads, and opens the first when pressed (KA17)", async () => {
+	it("highlights a row with its open threads, and opens the first when pressed (KA17)", async () => {
 		mockThreads = [
 			BETA,
 			thread("delta", { heading: "Guide", block: "Alpha beta gamma delta", quote: "Alpha" }),

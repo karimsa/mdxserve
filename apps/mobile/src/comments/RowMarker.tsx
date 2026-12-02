@@ -26,7 +26,7 @@ export function RowMarker({ store, row }: { store: CommentsStore; row: number })
 			hitSlop={HIT_SLOP}
 			testID={`row-marker-${row}`}
 			style={{ position: "absolute", top: 4, right: -(SIZE - 6), minWidth: SIZE, height: SIZE }}
-			className="items-center justify-center rounded-full bg-comment-mark-active px-1"
+			className="items-center justify-center rounded-full bg-comment-highlight-active px-1"
 		>
 			{count > 1 ? (
 				<Text size="xs" weight="bold" tone="heading">

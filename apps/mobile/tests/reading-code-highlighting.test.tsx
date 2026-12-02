@@ -5,7 +5,10 @@ import { Uniwind } from "uniwind";
 import "../src/global.css";
 import { encodeStyle } from "@mdxserve/shared/code-tokens";
 import type { CodeNode, TreeNode } from "@mdxserve/client/document/tree-types";
-import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
+import {
+	CommentHighlightsContext,
+	type CommentHighlights,
+} from "@mdxserve/ui/document/comment-highlights";
 import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import { appDocumentEnvironment } from "../src/document-environment";
@@ -71,12 +74,12 @@ function blockText(tree: unknown, value: string): Host {
 	return found;
 }
 
-async function draw(node: CodeNode, marks: CommentMarks | null = null) {
+async function draw(node: CodeNode, highlights: CommentHighlights | null = null) {
 	return render(
 		<DocumentEnvironmentProvider value={appDocumentEnvironment}>
-			<CommentMarksContext value={marks}>
+			<CommentHighlightsContext value={highlights}>
 				<NodeList nodes={[node] as TreeNode[]} />
-			</CommentMarksContext>
+			</CommentHighlightsContext>
 		</DocumentEnvironmentProvider>,
 	);
 }
@@ -109,29 +112,29 @@ describe.each(["light", "dark"] as const)("a highlighted code block (%s)", (them
 		expect(blockText(second.toJSON(), broken.value).children).toEqual([broken.value]);
 	});
 
-	it("keeps a comment mark across runs, with the runs' colours and the mark's press", async () => {
+	it("keeps a comment highlight across runs, with the runs' colours and the highlight's press", async () => {
 		Uniwind.setTheme(theme);
 		const node = highlighted();
-		const pressMark = jest.fn();
+		const pressHighlight = jest.fn();
 		// The same array until it changes, as the document screen's store gives it.
-		const nodeMarks = [{ start: 2, end: 13, threadId: "t1" }];
-		const marks: CommentMarks = {
+		const nodeHighlights = [{ start: 2, end: 13, threadId: "t1" }];
+		const highlights: CommentHighlights = {
 			subscribe: () => () => {},
-			marksOf: (source) => (source === node ? nodeMarks : undefined),
+			highlightsOf: (source) => (source === node ? nodeHighlights : undefined),
 			cellThreads: () => undefined,
 			activeThread: () => null,
-			pressMark,
+			pressHighlight,
 		};
-		const { toJSON } = await draw(node, marks);
+		const { toJSON } = await draw(node, highlights);
 		expect(shownText(blockText(toJSON(), node.value))).toBe(node.value);
 		const keyword = screen.getByText("nst");
 		expect(flat(keyword).color).toBe(variables["--syntax-keyword"]);
-		expect(flat(keyword).backgroundColor).toBe(variables["--comment-mark"]);
+		expect(flat(keyword).backgroundColor).toBe(variables["--comment-highlight"]);
 		const plain = screen.getByText(" name ");
-		expect(flat(plain).backgroundColor).toBe(variables["--comment-mark"]);
+		expect(flat(plain).backgroundColor).toBe(variables["--comment-highlight"]);
 		expect(flat(screen.getByText("co")).backgroundColor).toBeUndefined();
 		await fireEvent.press(plain);
-		expect(pressMark).toHaveBeenCalledWith(["t1"]);
+		expect(pressHighlight).toHaveBeenCalledWith(["t1"]);
 	});
 });
 

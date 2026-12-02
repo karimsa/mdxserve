@@ -16,7 +16,10 @@ import type {
 	CellMenuProps,
 	CellPlace,
 } from "@mdxserve/ui/data-table/cell-menu";
-import { CommentMarksContext, type CommentMarks } from "@mdxserve/ui/document/comment-marks";
+import {
+	CommentHighlightsContext,
+	type CommentHighlights,
+} from "@mdxserve/ui/document/comment-highlights";
 import { useDocumentEnvironment } from "@mdxserve/ui/document/environment";
 import { contextMenuFormat, ContextMenuView, type MenuItemSpec } from "../../modules/context-menu";
 import { DocumentSelectionContext } from "../selection/SelectableBlock";
@@ -59,18 +62,18 @@ const sheetOption = (item: CellMenuItem) =>
 /** The rounding of a lifted cell, in points. */
 const CORNER_RADIUS = 8;
 
-const NO_SUBSCRIBE: CommentMarks["subscribe"] = () => () => {};
+const NO_SUBSCRIBE: CommentHighlights["subscribe"] = () => () => {};
 const NO_THREADS: readonly string[] = [];
 
 /** The open threads on a cell and whether the active thread is one, changing only when they do. */
-function useCellThreads(marks: CommentMarks | null, cell: CellPlace) {
+function useCellThreads(highlights: CommentHighlights | null, cell: CellPlace) {
 	const last = useRef<{ ids: readonly string[]; active: boolean }>({
 		ids: NO_THREADS,
 		active: false,
 	});
-	return useSyncExternalStore(marks?.subscribe ?? NO_SUBSCRIBE, () => {
-		const ids = marks?.cellThreads(cell.table, cell.row, cell.column) ?? NO_THREADS;
-		const current = marks?.activeThread() ?? null;
+	return useSyncExternalStore(highlights?.subscribe ?? NO_SUBSCRIBE, () => {
+		const ids = highlights?.cellThreads(cell.table, cell.row, cell.column) ?? NO_THREADS;
+		const current = highlights?.activeThread() ?? null;
 		const active = current !== null && ids.includes(current);
 		if (last.current.ids !== ids || last.current.active !== active) last.current = { ids, active };
 		return last.current;
@@ -81,7 +84,7 @@ function useCellThreads(marks: CommentMarks | null, cell: CellPlace) {
 function tinted(children: ReactNode, threads: { ids: readonly string[]; active: boolean }) {
 	if (threads.ids.length === 0 || !isValidElement<{ className?: string }>(children))
 		return children;
-	const tint = threads.active ? "bg-comment-mark-active" : "bg-comment-mark";
+	const tint = threads.active ? "bg-comment-highlight-active" : "bg-comment-highlight";
 	return cloneElement(children, { className: `${children.props.className ?? ""} ${tint}` });
 }
 
@@ -100,7 +103,7 @@ function tinted(children: ReactNode, threads: { ids: readonly string[]; active: 
  */
 export function CellMenu({ items, onAction, cell, header, children }: CellMenuProps) {
 	const selection = useContext(DocumentSelectionContext);
-	const marks = useContext(CommentMarksContext);
+	const highlights = useContext(CommentHighlightsContext);
 	const background = useResolveClassNames("bg-surface-card");
 	const [unreadable, setUnreadable] = useState(false);
 	const { openLink } = useDocumentEnvironment();
@@ -108,7 +111,7 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 	const blocks = selection?.blocks ?? null;
 	const startThread = selection?.startThread ?? null;
 	const cellAnchors = selection?.cellAnchors ?? false;
-	const threads = useCellThreads(marks, cell);
+	const threads = useCellThreads(highlights, cell);
 	const { table, row, column, written } = cell;
 	const anchor = useMemo(
 		() =>
@@ -133,7 +136,7 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 	const run = (action: CellMenuAction) => {
 		if (action.kind === "comment") {
 			if (anchor) startThread?.(anchor);
-		} else if (action.kind === "show-comment") marks?.pressMark(action.threadIds);
+		} else if (action.kind === "show-comment") highlights?.pressHighlight(action.threadIds);
 		else if (action.kind === "open") {
 			if (openLink) openLink(action.href);
 			else void Linking.openURL(action.href);
@@ -147,7 +150,7 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 	if (all.length === 0) return box;
 	/** A body cell with threads opens one on a tap; a header's tap sorts. */
 	const showThreads =
-		!header && threads.ids.length > 0 ? () => marks?.pressMark(threads.ids) : undefined;
+		!header && threads.ids.length > 0 ? () => highlights?.pressHighlight(threads.ids) : undefined;
 	// The cell is one element to VoiceOver, read as its text (a header: as its sort button, which
 	// activating still sorts), with the menu's items as its actions.
 	const accessibility = {
