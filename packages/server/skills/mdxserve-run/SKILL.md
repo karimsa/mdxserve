@@ -34,11 +34,11 @@ mdxserve serve -w <dir>
   says so; read the port it printed, or `mdxserve status`.
 - Pairing is on by default (`--auth jwt`): a browser or phone reads only after it is paired
   (section 6). The `mdxserve` verbs on this computer need nothing. `--auth none` turns pairing
-  off; use it only when the user asks for an open server or a public reader.
+  off; use it only when the user asks for an open server.
 - `--permissions full` (the default on loopback) lets the reader edit, comment and mount
   folders. `--permissions restricted` is read-only, serves exactly one `-w` folder, and needs
-  its own `MDXSERVE_HOME` when another server is running. A public reader anyone can open also
-  needs `--auth none`; without it every reader must pair, and startup says so.
+  its own `MDXSERVE_HOME` when another server is running. It still requires pairing, and
+  startup says so.
 - `--host <addr>` binds another interface. A non-loopback host defaults to restricted.
 - The server answers only requests whose `Host` is one of its own addresses (loopback, its LAN
   and tailnet addresses, `<hostname>.local`, its `tailscale serve` addresses). Anything else

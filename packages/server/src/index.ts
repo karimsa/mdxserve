@@ -81,7 +81,7 @@ program
 	)
 	.option(
 		"--auth <mode>",
-		"who may read: jwt requires pairing each browser and phone with `mdxserve pair`; none: anyone who can reach the server reads it, for a public reader",
+		"who may read: jwt requires pairing each browser and phone with `mdxserve pair`; none: anyone who can reach the server reads it",
 		"jwt",
 	)
 	.action(

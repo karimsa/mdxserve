@@ -9,8 +9,8 @@ directly is plain HTTP that anyone on the path can read and change.
 ## Pairing
 
 A server requires pairing by default (`--auth jwt`): every browser and phone pairs once before
-it can read or change anything. `--auth none` turns it off, which is right for a public
-read-only site and for a server only you can reach.
+it can read or change anything. `--auth none` turns it off, which is right for a
+server only you can reach.
 
 | Command                    | What it does                                                                                                  |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -45,13 +45,13 @@ loopback and `restricted` on other interfaces. Startup prints the effective mode
 and `::1` also default to full permissions. Other hostnames default to restricted,
 even if they currently resolve to loopback.
 
-For a public site, use [`--permissions restricted`](../README.md#hosting-a-public-reader).
+For a read-only server, use `--permissions restricted`.
 It requires one explicit root, ignores saved roots, and denies all HTTP mutations
 regardless of the peer address. Select it explicitly when a reverse proxy connects
 to a loopback listener:
 
 ```bash
-mdxserve serve --permissions restricted -w ./public --allow-host docs.example.com
+mdxserve serve --permissions restricted -w ./docs --allow-host docs.example.com
 ```
 
 ### Which names it answers
