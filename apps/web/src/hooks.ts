@@ -42,7 +42,7 @@ export function useCompactScreen(): boolean {
 
 /**
  * Whether content fills the available width. Phones always do, whatever the
- * saved preference says; the preference itself is left untouched so it
+ * saved setting says; the setting itself is left untouched so it
  * applies again on a larger screen.
  */
 export function useFullWidth(): boolean {

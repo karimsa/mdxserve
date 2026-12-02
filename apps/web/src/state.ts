@@ -100,7 +100,7 @@ export const openSectionAtom = atom<string | null>(null);
 
 export type ContentLayout = "flexible" | "full-width";
 
-/** Content layout preference; saved widths are retained when full width is active. */
+/** Content layout setting; saved widths are retained when full width is active. */
 export const contentLayoutAtom = atomWithStorage<ContentLayout>(
 	"mdxserve.content.layout",
 	"flexible",
@@ -125,7 +125,7 @@ function isTocMode(value: unknown): value is TocMode {
 	return TOC_MODES.includes(value as TocMode);
 }
 
-/** The boolean this preference used to be: `false` meant no table of contents. */
+/** The boolean this setting used to be: `false` meant no table of contents. */
 const LEGACY_TOC_VISIBLE_KEY = "mdxserve.toc.visible";
 
 const TOC_MODE_KEY = "mdxserve.toc.mode";

@@ -12,7 +12,7 @@ export function TopBar({
 	search,
 	theme,
 	onToggleTheme,
-	onDiagramPreferences,
+	onDiagramSettings,
 	comments,
 	toc,
 }: {
@@ -26,7 +26,7 @@ export function TopBar({
 	search?: { onOpen: () => void };
 	theme: Theme;
 	onToggleTheme: () => void;
-	onDiagramPreferences?: () => void;
+	onDiagramSettings?: () => void;
 	/** Brings out the table of contents where it is not on the page; omitted when undefined. */
 	toc?: { onOpen: () => void; className: string };
 	/** Comments panel toggle (doc pages); omitted when undefined. */
@@ -108,8 +108,8 @@ export function TopBar({
 					) : null}
 				</span>
 			) : null}
-			{onDiagramPreferences && (
-				<IconButton icon="settings" label="Settings" size="sm" onClick={onDiagramPreferences} />
+			{onDiagramSettings && (
+				<IconButton icon="settings" label="Settings" size="sm" onClick={onDiagramSettings} />
 			)}
 			<IconButton
 				icon={theme === "dark" ? "sun" : "moon"}

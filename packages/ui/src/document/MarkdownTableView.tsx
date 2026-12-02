@@ -10,7 +10,7 @@ import { useDocumentEnvironment } from "./environment";
  * A Markdown table from the document tree, shown through `DataTable` so it
  * sorts and filters like the builtin: each column's type is inferred from its
  * cells' text, and every cell except a converted unit cell keeps its own
- * rendered content. Preferences persist under the table's id unless the
+ * rendered content. Its settings persist under the table's id unless the
  * server marked that id ambiguous. The table is the environment's `DataTable` (the web client's
  * puts its column menus on the page body).
  */

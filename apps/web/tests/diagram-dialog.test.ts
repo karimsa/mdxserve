@@ -7,13 +7,13 @@ const rpc = vi.hoisted(() => ({
 	convert: vi.fn(),
 	cancel: vi.fn(),
 	release: vi.fn(),
-	preferences: vi.fn(),
+	settings: vi.fn(),
 	parse: vi.fn(),
 }));
 vi.mock("mermaid", () => ({ default: { initialize: vi.fn(), parse: rpc.parse } }));
 vi.mock("../src/api", () => ({
 	trpcClient: {
-		getDiagramSettings: { query: rpc.preferences },
+		getDiagramSettings: { query: rpc.settings },
 		convertDiagram: { mutate: rpc.convert },
 		cancelDiagramConversion: { mutate: rpc.cancel },
 		releaseDiagramSession: { mutate: rpc.release },
@@ -47,7 +47,7 @@ beforeEach(async () => {
 	vi.useFakeTimers();
 	vi.clearAllMocks();
 	rpc.parse.mockResolvedValue(false);
-	rpc.preferences.mockResolvedValue({
+	rpc.settings.mockResolvedValue({
 		agent: "codex",
 		models: { codex: "gpt-6-luna", claude: "haiku" },
 		configured: true,
@@ -294,7 +294,7 @@ it.each(["image/svg+xml", "image/png"])(
 	},
 );
 it("keeps valid source editable locally when the agent is disabled", async () => {
-	rpc.preferences.mockResolvedValue({ agent: "disabled" });
+	rpc.settings.mockResolvedValue({ agent: "disabled" });
 	rpc.parse.mockResolvedValue(true);
 	await act(async () =>
 		root.render(
@@ -317,7 +317,7 @@ it("keeps valid source editable locally when the agent is disabled", async () =>
 	).toBe(false);
 });
 it("never invokes an agent for rough text while disabled", async () => {
-	rpc.preferences.mockResolvedValue({ agent: "disabled" });
+	rpc.settings.mockResolvedValue({ agent: "disabled" });
 	await act(async () =>
 		root.render(
 			createElement(MermaidDialog, {

@@ -145,10 +145,10 @@ export default function MdSectionEditor({
 				});
 		};
 		refresh();
-		window.addEventListener("mdxserve-diagram-preferences", refresh);
+		window.addEventListener("mdxserve-diagram-settings", refresh);
 		return () => {
 			active = false;
-			window.removeEventListener("mdxserve-diagram-preferences", refresh);
+			window.removeEventListener("mdxserve-diagram-settings", refresh);
 		};
 	}, []);
 	// Drives the hints' entrance. Not framer's `initial`/`animate` on mount:

@@ -29,7 +29,7 @@ describe("saved table state reconciliation", () => {
 		).not.toHaveProperty("removed");
 	});
 
-	it("migrates legacy preferences by retaining only fields supported by each current type", () => {
+	it("migrates legacy settings by retaining only fields supported by each current type", () => {
 		const normalized = normalizeTableState(
 			{
 				filters: {
@@ -70,7 +70,7 @@ describe("saved table state reconciliation", () => {
 		expect(normalized.units).toEqual({});
 	});
 
-	it("resets preferences when a known column changes type while retaining a valid sort key", () => {
+	it("resets settings when a known column changes type while retaining a valid sort key", () => {
 		const saved = normalizeTableState(
 			{
 				sort: { key: "count", descending: true },

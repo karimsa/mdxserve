@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getDefaultStore } from "jotai";
 import { contentLayoutAtom, tocModeAtom } from "../src/state";
-import { DiagramPreferences } from "../src/diagrams/Preferences";
+import { DiagramSettings } from "../src/diagrams/Settings";
 import { useFullWidth } from "../src/hooks";
 import { COMPACT_MEDIA } from "../src/platform";
 
@@ -53,7 +53,7 @@ beforeEach(async () => {
 	host = document.createElement("div");
 	document.body.append(host);
 	root = createRoot(host);
-	await act(async () => root.render(createElement(DiagramPreferences, { onClose: vi.fn() })));
+	await act(async () => root.render(createElement(DiagramSettings, { onClose: vi.fn() })));
 });
 afterEach(async () => {
 	await act(async () => root.unmount());
@@ -146,7 +146,7 @@ it("applies layout changes immediately and keeps them across reopening, independ
 	expect(localStorage.getItem("mdxserve.content.layout")).toBe('"full-width"');
 	expect(rpc.save).not.toHaveBeenCalled();
 	await act(async () => root.render(null));
-	await act(async () => root.render(createElement(DiagramPreferences, { onClose: vi.fn() })));
+	await act(async () => root.render(createElement(DiagramSettings, { onClose: vi.fn() })));
 	await clickButton("Layout");
 	expect(document.querySelector<HTMLSelectElement>("#content-layout")!.value).toBe("full-width");
 });
@@ -162,7 +162,7 @@ it("hides the content layout choice on phones and fills the width without changi
 	await act(async () => root.render(null));
 	await act(async () =>
 		root.render([
-			createElement(DiagramPreferences, { key: "settings", onClose: vi.fn() }),
+			createElement(DiagramSettings, { key: "settings", onClose: vi.fn() }),
 			createElement(Probe, { key: "probe" }),
 		]),
 	);
@@ -181,7 +181,7 @@ it("defaults to an automatic table of contents and autosaves its placement indep
 	expect(localStorage.getItem("mdxserve.toc.mode")).toBe('"disabled"');
 	expect(rpc.save).not.toHaveBeenCalled();
 	await act(async () => root.render(null));
-	await act(async () => root.render(createElement(DiagramPreferences, { onClose: vi.fn() })));
+	await act(async () => root.render(createElement(DiagramSettings, { onClose: vi.fn() })));
 	await clickButton("Layout");
 	expect(document.querySelector<HTMLSelectElement>("#toc-mode")!.value).toBe("disabled");
 	await select("#toc-mode", "auto");
@@ -191,7 +191,7 @@ it("defaults to an automatic table of contents and autosaves its placement indep
 
 it("keeps the modal open through every dismissal path until an autosave failure is shown", async () => {
 	const onClose = vi.fn();
-	await act(async () => root.render(createElement(DiagramPreferences, { onClose })));
+	await act(async () => root.render(createElement(DiagramSettings, { onClose })));
 	let rejectSave!: (failure: Error) => void;
 	rpc.save.mockImplementationOnce(
 		() =>
@@ -219,11 +219,11 @@ it("keeps the modal open through every dismissal path until an autosave failure 
 	);
 	expect(onClose).toHaveBeenCalledOnce();
 });
-it("offers browser-local layout settings to remote viewers without accessing diagram preferences", async () => {
+it("offers browser-local layout settings to remote viewers without accessing diagram settings", async () => {
 	await act(async () => root.render(null));
 	vi.clearAllMocks();
 	await act(async () =>
-		root.render(createElement(DiagramPreferences, { onClose: vi.fn(), canEditDiagrams: false })),
+		root.render(createElement(DiagramSettings, { onClose: vi.fn(), canEditDiagrams: false })),
 	);
 	expect(document.querySelector("#content-layout")).not.toBeNull();
 	expect(document.querySelector("#diagram-agent")).toBeNull();

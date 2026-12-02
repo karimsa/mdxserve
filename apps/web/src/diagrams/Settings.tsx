@@ -3,7 +3,7 @@ import ChevronDown from "lucide-react/dist/esm/icons/chevron-down.mjs";
 import { Settings } from "../Settings";
 import { trpcClient } from "../api";
 type AgentChoice = "codex" | "claude" | "disabled";
-export function DiagramPreferences({
+export function DiagramSettings({
 	onClose,
 	canEditDiagrams = true,
 	nested = false,
@@ -14,13 +14,13 @@ export function DiagramPreferences({
 	nested?: boolean;
 }) {
 	return canEditDiagrams ? (
-		<DiagramSettings onClose={onClose} nested={nested} />
+		<DiagramAgentSettings onClose={onClose} nested={nested} />
 	) : (
 		<Settings onClose={onClose} nested={nested} />
 	);
 }
 
-function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boolean }) {
+function DiagramAgentSettings({ onClose, nested }: { onClose: () => void; nested: boolean }) {
 	const [agent, setAgent] = useState<AgentChoice>("disabled");
 	const [models, setModels] = useState({ codex: "", claude: "" });
 	const [catalog, setCatalog] = useState<{ id: string; label: string }[]>([]);
@@ -76,7 +76,7 @@ function DiagramSettings({ onClose, nested }: { onClose: () => void; nested: boo
 		setError("");
 		try {
 			await trpcClient.setDiagramSettings.mutate({ agent: nextAgent, models: nextModels });
-			window.dispatchEvent(new Event("mdxserve-diagram-preferences"));
+			window.dispatchEvent(new Event("mdxserve-diagram-settings"));
 		} catch {
 			setAgent(previousAgent);
 			setModels(previousModels);

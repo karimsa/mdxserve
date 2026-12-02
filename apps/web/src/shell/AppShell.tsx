@@ -1,4 +1,4 @@
-import { DiagramPreferences } from "../diagrams/Preferences";
+import { DiagramSettings } from "../diagrams/Settings";
 import { EditorActionBar } from "../EditorActionBar";
 import { AnimatePresence, motion, useSpring } from "framer-motion";
 import { useAtomValue } from "jotai";
@@ -150,7 +150,7 @@ function useListingMaxWidth(contentWidth: number, stored: number | null) {
 }
 
 export function AppShell({ route, navigate }: { route: Route; navigate: (path: string) => void }) {
-	const [diagramPreferences, setDiagramPreferences] = useState(false);
+	const [diagramSettings, setDiagramSettings] = useState(false);
 	const { theme, toggle } = useTheme();
 	const { roots } = useListing();
 
@@ -251,7 +251,7 @@ export function AppShell({ route, navigate }: { route: Route; navigate: (path: s
 	const handleToggleSidebar = useCallback(() => {
 		if (isDesktop) {
 			// A click here would otherwise silently flip (and persist) the
-			// preference for the next doc.
+			// setting for the next doc.
 			if (sidebarHidden) return;
 			setDesktopOpen((previous) => !previous);
 		} else {
@@ -328,15 +328,15 @@ export function AppShell({ route, navigate }: { route: Route; navigate: (path: s
 	return (
 		<div className="relative min-h-screen bg-surface-page">
 			<AnimatePresence>
-				{diagramPreferences && (
-					<DiagramPreferences
+				{diagramSettings && (
+					<DiagramSettings
 						canEditDiagrams={shellInfo.sameMachine && shellInfo.permissions !== "restricted"}
-						onClose={() => setDiagramPreferences(false)}
+						onClose={() => setDiagramSettings(false)}
 					/>
 				)}
 			</AnimatePresence>
 			<TopBar
-				onDiagramPreferences={() => setDiagramPreferences(true)}
+				onDiagramSettings={() => setDiagramSettings(true)}
 				homeHref="/"
 				hostLabel={location.host}
 				sidebar={{

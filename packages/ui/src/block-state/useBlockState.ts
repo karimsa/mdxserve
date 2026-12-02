@@ -112,7 +112,7 @@ export function useBlockState<State>(
 	useEffect(() => {
 		if (!current.loaded || latest.current.key !== key) return;
 
-		// Commit reconciliation so removed preferences cannot return on later schema edits.
+		// Commit reconciliation so removed settings cannot return on later schema edits.
 		setSnapshot((previous) => {
 			if (
 				previous.key !== key ||

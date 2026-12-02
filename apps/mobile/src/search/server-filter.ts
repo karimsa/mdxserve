@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { z } from "zod";
 import type { SavedServer } from "../servers/store";
 import type { KeyValueStorage } from "../servers/storage";
-import { useStoredChoice, type StoredChoice } from "../preferences/stored-choice";
+import { useStoredChoice, type StoredChoice } from "../settings/stored-choice";
 
 /** Where the servers left out of search are kept: their ids, as JSON. */
 const SEARCH_EXCLUDED_KEY = "mdxserve.search.excludedServers";

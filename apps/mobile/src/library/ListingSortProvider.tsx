@@ -5,7 +5,7 @@ import {
 	type ListingSortKey,
 } from "@mdxserve/client/listing-sort";
 import { createContext, use, useMemo, type ReactNode } from "react";
-import { useStoredChoice } from "../preferences/stored-choice";
+import { useStoredChoice } from "../settings/stored-choice";
 import type { KeyValueStorage } from "../servers/storage";
 
 interface ListingSortApi {

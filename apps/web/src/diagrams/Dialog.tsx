@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "../ui/Modal";
 import { trpcClient } from "../api";
 import { MermaidDiagram } from "../Mermaid";
-import { DiagramPreferences } from "./Preferences";
+import { DiagramSettings } from "./Settings";
 import Braces from "lucide-react/dist/esm/icons/braces.mjs";
 import Network from "lucide-react/dist/esm/icons/network.mjs";
 import Paperclip from "lucide-react/dist/esm/icons/paperclip.mjs";
@@ -51,8 +51,8 @@ export function MermaidDialog({
 	const [current, setCurrent] = useState(false);
 	const [rendered, setRendered] = useState("");
 	const [code, setCode] = useState(false);
-	const [preferences, setPreferences] = useState(false);
-	const [preferenceVersion, setPreferenceVersion] = useState(0);
+	const [settingsOpen, setSettingsOpen] = useState(false);
+	const [settingsVersion, setSettingsVersion] = useState(0);
 	const [uploading, setUploading] = useState(false);
 	const [manual, setManual] = useState(false);
 	const [composing, setComposing] = useState(false);
@@ -100,12 +100,12 @@ export function MermaidDialog({
 				.query({})
 				.then((result) => {
 					setAgentEnabled(result.agent !== "disabled");
-					setPreferenceVersion((value) => value + 1);
+					setSettingsVersion((value) => value + 1);
 				})
 				.catch(() => {});
 		};
-		window.addEventListener("mdxserve-diagram-preferences", changed);
-		return () => window.removeEventListener("mdxserve-diagram-preferences", changed);
+		window.addEventListener("mdxserve-diagram-settings", changed);
+		return () => window.removeEventListener("mdxserve-diagram-settings", changed);
 	}, [onClose]);
 	useEffect(() => {
 		if (!settingsReady) return;
@@ -208,7 +208,7 @@ export function MermaidDialog({
 		uploading,
 		composing,
 		manual,
-		preferenceVersion,
+		settingsVersion,
 		settingsReady,
 		agentEnabled,
 		dialog,
@@ -328,7 +328,7 @@ export function MermaidDialog({
 						className="diagram-icon-button"
 						aria-label="Settings"
 						title="Settings"
-						onClick={() => setPreferences(true)}
+						onClick={() => setSettingsOpen(true)}
 					>
 						<Settings size={17} />
 					</button>
@@ -572,7 +572,7 @@ export function MermaidDialog({
 			)}
 
 			<AnimatePresence>
-				{preferences && <DiagramPreferences nested onClose={() => setPreferences(false)} />}
+				{settingsOpen && <DiagramSettings nested onClose={() => setSettingsOpen(false)} />}
 			</AnimatePresence>
 		</Modal>
 	);
