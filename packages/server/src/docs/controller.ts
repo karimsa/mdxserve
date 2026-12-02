@@ -47,7 +47,7 @@ export const documentResultSchema = z.object({
 });
 
 const getDocument = procedure(
-	"Returns one .md/.mdx document parsed into its JSON document tree (schema version, metadata, table of contents, and block and inline nodes with stable ids) together with the version token of the bytes it was parsed from. With highlight: true, each code block that can be highlighted also carries syntax tokens that name colour tokens, never colours (an unknown language, or a block or document over the size limits, stays plain). Nothing in it is executable, so any caller may read it; restricted mode applies the same path rules as every other document read. Used by clients that render documents from JSON and by `mdxserve document`.",
+	"Returns one .md/.mdx document parsed into its JSON document tree (schema version, metadata, table of contents, and block and inline nodes with stable ids) together with the version token of the bytes it was parsed from. With highlight: true, each code block that can be highlighted also carries syntax tokens that name colour tokens, never colours (an unknown language, or a block or document over the size limits, stays plain). Nothing in it is executable, so any caller may read it; restricted mode applies the same path rules as every other document read. Used by clients that render documents from JSON.",
 )
 	.input(getDocumentInput)
 	.output(documentResultSchema)

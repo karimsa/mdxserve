@@ -66,8 +66,8 @@ kept under.
 | Content before the first heading                                          | `~preamble`                                                                                                                                        |
 
 A heading inside a tab is pathed from its tab (`os>macos>install`), so the same heading in
-two tabs is not a repeat. These ids are what the JSON document tree (`getDocument`,
-`mdxserve document`) carries, and they are what a link to the document addresses: a heading, and a tab
+two tabs is not a repeat. These ids are what the JSON document tree (`getDocument`) carries, and
+they are what a link to the document addresses: a heading, and a tab
 (`#os>macos` selects that tab and scrolls to it). A fragment that matches no id goes to the
 first heading whose id ends with `>` and the fragment, so `#examples` still
 reaches an "Examples" heading after a second one turned both ids into paths. Repeated headings
