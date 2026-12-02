@@ -7,7 +7,7 @@ import { resolveRoot } from "../roots/paths.js";
 import type { RootInfo } from "../roots/root-info.js";
 
 export interface MoveToTrashResult {
-	deleted: string[];
+	trashed: string[];
 	failed: { path: string; error: string }[];
 }
 
@@ -26,7 +26,7 @@ export class TrashService {
 
 	async moveToTrash(paths: string[]): Promise<MoveToTrashResult> {
 		const roots = this.rootInfos.map((rootInfo) => rootInfo.dir);
-		const deleted: string[] = [];
+		const trashed: string[] = [];
 		const failed: { path: string; error: string }[] = [];
 
 		// resolveRoot is string-level only; a directory symlink inside a root
@@ -53,10 +53,10 @@ export class TrashService {
 			}
 
 			// Same servability rule as the listing: dotfiles, node_modules,
-			// etc. are never surfaced in the UI, so they can't be deleted
+			// etc. are never surfaced in the UI, so they can't be trashed
 			// through its API either. Checked on the root-relative segments,
 			// not the whole absolute path — a root like ~/.config/... would
-			// otherwise be undeletable.
+			// otherwise be untrashable.
 			const rel = path.relative(hit.root, hit.abs);
 			if (!rel.split("/").filter(Boolean).every(isServable)) {
 				failed.push({ path: givenPath, error: "Invalid path" });
@@ -93,7 +93,7 @@ export class TrashService {
 				// glob: false — trash expands `*`/`[...]` metacharacters by default,
 				// which would let a literal filename like "notes[1].md" match others.
 				await this.trashFile(hit.abs);
-				deleted.push(givenPath);
+				trashed.push(givenPath);
 			} catch (error) {
 				failed.push({
 					path: givenPath,
@@ -102,6 +102,6 @@ export class TrashService {
 			}
 		}
 
-		return { deleted, failed };
+		return { trashed, failed };
 	}
 }

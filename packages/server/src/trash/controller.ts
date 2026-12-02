@@ -13,10 +13,14 @@ export const moveDocsToTrashResultSchema = z.object({
 });
 
 const moveDocsToTrash = procedure(
-	"Moves the given doc files (never directories) to the OS Trash, so they are recoverable. Used by the folder view's multi-select delete; returns which paths were trashed and which failed, with a reason each.",
+	"Moves the given doc files (never directories) to the OS Trash, so they are recoverable. Used by the folder view's multi-select Trash action; returns which paths were trashed and which failed, with a reason each.",
 )
 	.input(moveDocsToTrashInput)
 	.output(moveDocsToTrashResultSchema)
-	.mutation(({ ctx, input }) => new TrashService(ctx.rootInfos).moveToTrash(input.paths));
+	.mutation(async ({ ctx, input }) => {
+		const { trashed, failed } = await new TrashService(ctx.rootInfos).moveToTrash(input.paths);
+		// `deleted` is the name the wire has always used for the paths moved to the Trash.
+		return { deleted: trashed, failed };
+	});
 
 export const trashController = { moveDocsToTrash };

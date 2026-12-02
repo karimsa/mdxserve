@@ -48,7 +48,7 @@ function caller() {
 }
 
 describe("moveDocsToTrash", () => {
-	it("trashes the requested docs and reports them as deleted", async () => {
+	it("trashes the requested docs and reports them as deleted (the wire field)", async () => {
 		const first = path.join(fixtureDir, "one.md");
 		const second = path.join(fixtureDir, "two.md");
 		const result = await caller().moveDocsToTrash({ paths: [first, second] });
