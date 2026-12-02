@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assert, asyncProperty, constantFrom } from "fast-check";
 import { openAuth, parseAuthMode, rotateOffline } from "../../src/auth/open.js";
 import { encodeSecret, generateSigningKey } from "../../src/auth/jwt.js";
-import { memoryKeyStore, memorySessionStore, pairDevice } from "../helpers/auth.js";
+import { memoryKeyStore, memoryPairedDeviceStore, pairDevice } from "../helpers/auth.js";
 
 const ID = "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e";
 const FILE = "/home/me/.mdxserve/auth-key";
@@ -46,7 +46,7 @@ async function open(
 		platform,
 		env,
 		stores: setup.stores,
-		sessions: memorySessionStore(),
+		pairedDevices: memoryPairedDeviceStore(),
 	});
 	return { ...setup, result };
 }
@@ -120,7 +120,7 @@ describe("which store holds the key", () => {
 			platform: "darwin",
 			env: {},
 			stores: setup.stores,
-			sessions: memorySessionStore(),
+			pairedDevices: memoryPairedDeviceStore(),
 		});
 		if (result.kind !== "ok") throw new Error();
 		expect(result.location).toBe(FILE);
@@ -138,7 +138,7 @@ describe("which store holds the key", () => {
 			platform: "darwin",
 			env: {},
 			stores: setup.stores,
-			sessions: memorySessionStore(),
+			pairedDevices: memoryPairedDeviceStore(),
 		});
 		setup.stores.keychain.load = load;
 		expect(setup.stores.keychain.secrets.get(ID)).toBe("hidden");
@@ -177,7 +177,7 @@ describe("which store holds the key", () => {
 			platform: "linux",
 			env: {},
 			stores: setup.stores,
-			sessions: memorySessionStore(),
+			pairedDevices: memoryPairedDeviceStore(),
 		});
 		expect(result.kind).toBe("error");
 		expect(setup.stores.file.secrets.get(ID)).toBe("v1.garbage");
@@ -220,7 +220,7 @@ it("mode none opens nothing", async () => {
 			platform: "darwin",
 			env: {},
 			stores: used,
-			sessions: memorySessionStore(),
+			pairedDevices: memoryPairedDeviceStore(),
 		}),
 	).toEqual({ kind: "none" });
 	expect(used.keychain.saves + used.file.saves).toBe(0);
@@ -276,7 +276,7 @@ describe("rotation", () => {
 			platform: "linux",
 			env: {},
 			stores: setup.stores,
-			sessions: memorySessionStore(),
+			pairedDevices: memoryPairedDeviceStore(),
 		});
 		if (result.kind !== "ok") throw new Error();
 		const rotated = await result.auth.rotateKey();
@@ -284,20 +284,20 @@ describe("rotation", () => {
 		if (rotated.kind === "ok") expect(setup.stores.file.secrets.get(ID)).toContain(rotated.keyId);
 	});
 
-	it("rotates with no server: a new key, the old ones and every session list gone", async () => {
+	it("rotates with no server: a new key, the old ones and every paired device list gone", async () => {
 		const setup = stores("present", "present");
-		const sessions = memorySessionStore();
-		sessions.save("oldkid00", []);
+		const pairedDevices = memoryPairedDeviceStore();
+		pairedDevices.save("oldkid00", []);
 		const rotated = await rotateOffline({
 			serverId: ID,
 			platform: "darwin",
 			env: {},
 			stores: setup.stores,
-			sessions,
+			pairedDevices,
 		});
 		if (rotated.kind !== "ok") throw new Error();
 		expect(setup.stores.keychain.secrets.get(ID)).toContain(rotated.keyId);
 		expect(setup.stores.file.secrets.size).toBe(0);
-		expect(sessions.lists.size).toBe(0);
+		expect(pairedDevices.lists.size).toBe(0);
 	});
 });

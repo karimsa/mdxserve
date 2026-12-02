@@ -1,8 +1,8 @@
-/** The most characters a session label keeps. */
+/** The most characters a paired-device label keeps. */
 const LABEL_MAX = 63;
 const CONTROL_CHARACTERS = /\p{Cc}/gu;
 
-/** A label as the session list stores it: no control characters, trimmed, at most 63 characters. */
+/** A label as the paired-device list stores it: no control characters, trimmed, at most 63 characters. */
 export function cleanLabel(input: string | undefined): string | undefined {
 	if (input === undefined) return undefined;
 	const cleaned = [...input.replace(CONTROL_CHARACTERS, " ").trim()].slice(0, LABEL_MAX).join("");

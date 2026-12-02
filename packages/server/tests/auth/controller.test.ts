@@ -48,19 +48,19 @@ const CLI: Caller = { kind: "cli" };
 const ANON: Caller = { kind: "anonymous", reason: "missing" };
 
 describe("createPairing (P2)", () => {
-	it("answers the CLI and refuses an anonymous caller, a paired session and mode none", async () => {
+	it("answers the CLI and refuses an anonymous caller, a paired device and mode none", async () => {
 		const { auth } = testAuth();
 		const created = await api({ auth, caller: CLI }).createPairing({ label: "Phone" });
 		expect(created.expiresInSeconds).toBe(600);
 		expect(await codeOf(api({ auth, caller: ANON }).createPairing({}))).toBe("UNAUTHORIZED");
-		const session: Caller = {
-			kind: "session",
-			sessionId: created.sessionId,
+		const pairedDevice: Caller = {
+			kind: "paired-device",
+			pairedDeviceId: created.sessionId,
 			via: "cookie",
 			expiresAt: 0,
-			sessionExpiresAt: 0,
+			pairedDeviceExpiresAt: 0,
 		};
-		expect(await codeOf(api({ auth, caller: session }).createPairing({}))).toBe("FORBIDDEN");
+		expect(await codeOf(api({ auth, caller: pairedDevice }).createPairing({}))).toBe("FORBIDDEN");
 		expect(await codeOf(api({ caller: { kind: "unrestricted" } }).createPairing({}))).toBe(
 			"PRECONDITION_FAILED",
 		);
@@ -186,18 +186,20 @@ describe("refreshSession", () => {
 });
 
 describe("endSession", () => {
-	it("ends the caller's own session and clears its cookies; an anonymous caller is refused", async () => {
+	it("ends the caller's own pairing and clears its cookies; an anonymous caller is refused", async () => {
 		const { auth } = testAuth();
 		const { redeemed } = await pairDevice(auth);
-		const session: Caller = {
-			kind: "session",
-			sessionId: redeemed.sessionId,
+		const pairedDevice: Caller = {
+			kind: "paired-device",
+			pairedDeviceId: redeemed.pairedDeviceId,
 			via: "cookie",
 			expiresAt: 0,
-			sessionExpiresAt: 0,
+			pairedDeviceExpiresAt: 0,
 		};
 		const { cookies, record } = recordingCookies();
-		expect(await api({ auth, caller: session, cookies }).endSession()).toEqual({ ended: true });
+		expect(await api({ auth, caller: pairedDevice, cookies }).endSession()).toEqual({
+			ended: true,
+		});
 		expect(record.cleared).toBe(1);
 		expect(auth.list()).toEqual([]);
 		expect(await codeOf(api({ auth, caller: ANON }).endSession())).toBe("UNAUTHORIZED");
@@ -206,21 +208,23 @@ describe("endSession", () => {
 	it("works on a restricted server, where other mutations are refused", async () => {
 		const { auth } = testAuth();
 		const { redeemed } = await pairDevice(auth);
-		const session: Caller = {
-			kind: "session",
-			sessionId: redeemed.sessionId,
+		const pairedDevice: Caller = {
+			kind: "paired-device",
+			pairedDeviceId: redeemed.pairedDeviceId,
 			via: "cookie",
 			expiresAt: 0,
-			sessionExpiresAt: 0,
+			pairedDeviceExpiresAt: 0,
 		};
-		expect(await api({ auth, caller: session, permissions: "restricted" }).endSession()).toEqual({
+		expect(
+			await api({ auth, caller: pairedDevice, permissions: "restricted" }).endSession(),
+		).toEqual({
 			ended: true,
 		});
 	});
 });
 
 describe("devices", () => {
-	it("lists sessions without tokens, revokes by id and all, and reports pairing status", async () => {
+	it("lists paired devices without tokens, revokes by id and all, and reports pairing status", async () => {
 		const { auth } = testAuth();
 		const cli = api({ auth, caller: CLI });
 		const pairing = await cli.createPairing({ label: "Phone" });

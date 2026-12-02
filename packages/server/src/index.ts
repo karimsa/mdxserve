@@ -36,7 +36,7 @@ import { readServerId } from "./server-info/server-id.js";
 import { rotateOffline } from "./auth/open.js";
 import { keychainStore } from "./auth/adapters/keychain.js";
 import { keyFileStore } from "./auth/adapters/key-file.js";
-import { sessionFileStore } from "./auth/session-file.js";
+import { pairedDeviceFileStore } from "./auth/paired-device-file.js";
 
 const program = new Command();
 
@@ -369,7 +369,7 @@ auth
 						platform: process.platform,
 						env: process.env,
 						stores: { keychain: keychainStore(), file: keyFileStore(home) },
-						sessions: sessionFileStore(home, (line) => console.error(line)),
+						pairedDevices: pairedDeviceFileStore(home, (line) => console.error(line)),
 					});
 				},
 			}),

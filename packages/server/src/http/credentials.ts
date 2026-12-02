@@ -40,7 +40,7 @@ export function readCredential(req: http.IncomingMessage, names: CookieNames): C
 	const header = req.headers.authorization;
 	if (header !== undefined) {
 		const cli = CLI.exec(header.trim());
-		if (cli) return { cliSecret: cli[1] };
+		if (cli) return { cliCredential: cli[1] };
 		const match = BEARER.exec(header.trim());
 		return { token: match ? match[1] : "", via: "header" };
 	}

@@ -17,7 +17,7 @@ export const tokenStringSchema = z.string().min(100).max(512);
 /** A pairing link's one-time code: 128 random bits as 22 base64url characters. */
 export const pairingCodeSchema = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
 
-/** A session's pair of tokens, as `redeemPairing` and `refreshSession` return them to the app. */
+/** A paired device's pair of tokens, as `redeemPairing` and `refreshSession` return them to the app. */
 const tokensSchema = z.object({ authToken: tokenStringSchema, refreshToken: tokenStringSchema });
 
 /** The pairing link for `origin` (`https://box.example.ts.net`): `<origin>/pair?code=…`. No token. */
@@ -48,21 +48,21 @@ export function readPairQuery(search: string): string | undefined {
 	return parsed.success ? parsed.data : undefined;
 }
 
-/** How long each of a session's tokens has left, in seconds, so a wrong client clock does not matter. */
-const sessionTimesSchema = z.object({
+/** How long each of a paired device's tokens has left, in seconds, so a wrong client clock does not matter. */
+const pairedDeviceTimesSchema = z.object({
 	authTokenExpiresIn: z.number().int().positive(),
 	refreshTokenExpiresIn: z.number().int().nonnegative(),
 });
 
 /** `redeemPairing`'s answer. `tokens` is null when they were set as cookies. */
-export const redeemPairingResultSchema = sessionTimesSchema.extend({
+export const redeemPairingResultSchema = pairedDeviceTimesSchema.extend({
 	serverId: z.uuid(),
 	serverName: z.string().min(1),
 	tokens: tokensSchema.nullable(),
 });
 
 /** `refreshSession`'s answer. `tokens` is null when the refresh token came from a cookie. */
-export const refreshSessionResultSchema = sessionTimesSchema.extend({
+export const refreshSessionResultSchema = pairedDeviceTimesSchema.extend({
 	tokens: tokensSchema.nullable(),
 });
 

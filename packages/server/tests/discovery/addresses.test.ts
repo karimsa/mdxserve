@@ -70,7 +70,7 @@ describe("reachableOrigins", () => {
 			reachableOrigins({
 				boundHost: "0.0.0.0",
 				port: 4040,
-				tailnetUrls: ["https://box.tail1234.ts.net:4040", "https://box.tail1234.ts.net"],
+				tailnetAddresses: ["https://box.tail1234.ts.net:4040", "https://box.tail1234.ts.net"],
 				interfaces: LAPTOP,
 			}),
 		).toEqual([
@@ -82,22 +82,32 @@ describe("reachableOrigins", () => {
 
 	it("has no LAN origin on loopback", () => {
 		expect(
-			reachableOrigins({ boundHost: "127.0.0.1", port: 4040, tailnetUrls: [], interfaces: LAPTOP }),
+			reachableOrigins({
+				boundHost: "127.0.0.1",
+				port: 4040,
+				tailnetAddresses: [],
+				interfaces: LAPTOP,
+			}),
 		).toEqual([]);
 	});
 
 	it("brackets an IPv6 LAN address", () => {
 		expect(
-			reachableOrigins({ boundHost: "2001:db8::1", port: 80, tailnetUrls: [], interfaces: {} }),
+			reachableOrigins({
+				boundHost: "2001:db8::1",
+				port: 80,
+				tailnetAddresses: [],
+				interfaces: {},
+			}),
 		).toEqual([{ url: "http://[2001:db8::1]:80", via: "lan" }]);
 	});
 
-	it("drops a tailnet URL that is not https", () => {
+	it("drops a tailnet address that is not https", () => {
 		expect(
 			reachableOrigins({
 				boundHost: "127.0.0.1",
 				port: 4040,
-				tailnetUrls: ["http://box.ts.net", "not a url", "https://box.ts.net/"],
+				tailnetAddresses: ["http://box.ts.net", "not a url", "https://box.ts.net/"],
 				interfaces: {},
 			}),
 		).toEqual([{ url: "https://box.ts.net", via: "tailnet" }]);

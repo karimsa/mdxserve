@@ -17,7 +17,7 @@ import type { AuthService } from "../../src/auth/service.js";
 import { parseAllowHost } from "../../src/host-check/allowlist.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { loopbackHostCheck, makeRequestContext } from "../helpers/http.js";
-import { memoryKeyStore, memorySessionStore, TEST_CLI_SECRET } from "../helpers/auth.js";
+import { memoryKeyStore, memoryPairedDeviceStore, TEST_CLI_CREDENTIAL } from "../helpers/auth.js";
 import { TEST_IDENTITY, testServerInfo } from "../helpers/server-info.js";
 import type { SigningKey } from "../../src/auth/jwt.js";
 import { createTRPCClient, httpLink } from "@trpc/client";
@@ -68,8 +68,8 @@ beforeAll(async () => {
 			keychain: memoryKeyStore({ failure: "none" }),
 			file: memoryKeyStore({ location: "/memory/auth-key" }),
 		},
-		sessions: memorySessionStore(),
-		cliSecretHash: hashSecret(TEST_CLI_SECRET),
+		pairedDevices: memoryPairedDeviceStore(),
+		cliCredentialHash: hashSecret(TEST_CLI_CREDENTIAL),
 	});
 	if (opened.kind !== "ok") throw new Error(opened.kind);
 	auth = opened.auth;
@@ -97,7 +97,7 @@ beforeAll(async () => {
 		auth: {
 			authenticate: (req, token) =>
 				auth.authenticate(readSocketCredential(req, token, names), { sameMachine: false }),
-			onSessionEnded: (listener) => auth.onSessionEnded(listener),
+			onPairedDeviceEnded: (listener) => auth.onPairedDeviceEnded(listener),
 		},
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -143,7 +143,7 @@ function bearer(token: string) {
 }
 
 function cliHeader() {
-	return { authorization: `MdxserveCli ${TEST_CLI_SECRET}` };
+	return { authorization: `MdxserveCli ${TEST_CLI_CREDENTIAL}` };
 }
 
 function cookie(token: string) {
@@ -396,7 +396,7 @@ describe("pairing over HTTP", () => {
 		expect((await mutate("refreshSession", { refreshToken: replaced })).status).toBe(200);
 	});
 
-	it("refuses createPairing without a CLI token, with a session's token, and from a Host that is not this machine (P2)", async () => {
+	it("refuses createPairing without a CLI credential, with a session's token, and from a Host that is not this machine (P2)", async () => {
 		const { authCookie } = await pairBrowser();
 		expect((await mutate("createPairing", {})).status).toBe(401);
 		expect((await mutate("createPairing", {}, cookie(authCookie))).status).toBe(403);
@@ -439,7 +439,7 @@ describe("pairing over HTTP", () => {
 			expect(output).not.toContain(token.split(".")[2]);
 		}
 		expect(output).not.toContain(pairing.code);
-		expect(output).not.toContain(TEST_CLI_SECRET);
+		expect(output).not.toContain(TEST_CLI_CREDENTIAL);
 	});
 });
 

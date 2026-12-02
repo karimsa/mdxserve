@@ -140,9 +140,11 @@ export async function handleRequest(
 	if (ctx.auth) res.setHeader("Referrer-Policy", "no-referrer");
 	const nowSeconds = Math.floor(Date.now() / 1000);
 	const authSecondsLeft =
-		caller.kind === "session" ? Math.max(0, caller.expiresAt - nowSeconds) : undefined;
+		caller.kind === "paired-device" ? Math.max(0, caller.expiresAt - nowSeconds) : undefined;
 	const sessionSecondsLeft =
-		caller.kind === "session" ? Math.max(0, caller.sessionExpiresAt - nowSeconds) : undefined;
+		caller.kind === "paired-device"
+			? Math.max(0, caller.pairedDeviceExpiresAt - nowSeconds)
+			: undefined;
 
 	const shell = (route: Route, metadata?: DocumentMetadata) => {
 		// A page without a session says nothing about what is mounted.

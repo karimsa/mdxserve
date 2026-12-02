@@ -10,7 +10,7 @@ import { z } from "zod";
 export const SERVER_NAME_MAX_BYTES = 63;
 
 /** At most this many tailnet addresses are reported. */
-export const TAILNET_URLS_MAX = 8;
+export const TAILNET_ADDRESSES_MAX = 8;
 
 export const serverInfoSchema = z.object({
 	/** Written once to `MDXSERVE_HOME/config.json`; the same however the server is reached. */
@@ -25,7 +25,7 @@ export const serverInfoSchema = z.object({
 	/** The `schemaVersion` of the document trees `getDocument` returns. */
 	treeSchemaVersion: z.number().int(),
 	/** The `https://` origins `tailscale serve` publishes this server under. */
-	tailnetUrls: z.array(z.url()).max(TAILNET_URLS_MAX),
+	tailnetUrls: z.array(z.url()).max(TAILNET_ADDRESSES_MAX),
 	/**
 	 * `"jwt"`: every other procedure needs pairing. `"none"`: none does. Absent from older
 	 * servers, which is `"none"`. A string, not an enum, so a later mode does not make an older

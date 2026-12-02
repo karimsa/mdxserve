@@ -107,7 +107,7 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 	const origins = reachableOrigins({
 		boundHost: record.host,
 		port: record.port,
-		tailnetUrls: info.value.tailnetUrls,
+		tailnetAddresses: info.value.tailnetUrls,
 		interfaces: deps.interfaces,
 	});
 
