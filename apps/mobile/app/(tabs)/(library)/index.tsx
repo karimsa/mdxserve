@@ -11,6 +11,7 @@ import { pathSegments } from "../../../src/library/paths";
 import { AnimatedList, AnimatedRow } from "../../../src/library/ListMotion";
 import { firstAnswersIn, libraryRows, type Root, type RootsState } from "../../../src/library/rows";
 import type { SavedServer } from "../../../src/servers/store";
+import { usePairOnFirstContact } from "../../../src/servers/NeedsPairing";
 import { useServerQueryOptions } from "../../../src/servers/server-query";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { usePullToRefresh } from "../../../src/pull-to-refresh";
@@ -34,6 +35,8 @@ export default function Library() {
 			serverQuery(server, "listRoots", {}, (client) => client.listRoots.query()),
 		),
 	});
+	// A server in auth mode `open` this phone never paired with pairs on its own from here too.
+	usePairOnFirstContact(results.map((result) => result.error));
 	const states = results.map((result): RootsState => {
 		// An error first: a refetch that failed keeps the last roots in `data`, and they are stale.
 		if (result.error) return { kind: "failed", message: result.error.message };

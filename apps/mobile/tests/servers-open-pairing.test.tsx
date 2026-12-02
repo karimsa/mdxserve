@@ -92,8 +92,8 @@ async function savedServers(): Promise<Array<Record<string, unknown>>> {
 	return JSON.parse((await AsyncStorage.getItem(SERVERS_KEY)) ?? '{"servers":[]}').servers;
 }
 
-/** An `open` server saved by this phone, with no session in the keychain. */
-async function saveOpenServer(pairedAt: string | undefined) {
+/** A server saved by this phone (in auth mode `open` unless `auth` says), with no session in the keychain. */
+async function saveOpenServer(pairedAt: string | undefined, auth = "open") {
 	await AsyncStorage.setItem(
 		SERVERS_KEY,
 		JSON.stringify({
@@ -105,7 +105,7 @@ async function saveOpenServer(pairedAt: string | undefined) {
 					version: "0.8.1",
 					permissions: "full",
 					treeSchemaVersion: 1,
-					auth: "open",
+					auth,
 					addedAt: "2026-11-27T12:00:00.000Z",
 					...(pairedAt === undefined ? {} : { pairedAt }),
 					addresses: [{ url: LAN, source: "manual" }],
@@ -221,6 +221,29 @@ describe("a saved server in auth mode open with no session", () => {
 		await renderRouter(APP_ROUTES, { initialUrl: `/s/${ID}/browse/docs` });
 		await waitFor(() => expect(mockRedeem.asked).toHaveLength(1));
 		await waitFor(async () => expect((await savedServers())[0]?.pairedAt).toBeDefined());
+	});
+
+	it("pairs on its own from the Library home when this phone never paired with it", async () => {
+		await saveOpenServer(undefined);
+		mockAnswers.set(LAN, { kind: "ok", info: info() });
+		await renderRouter(APP_ROUTES, { initialUrl: "/" });
+		await waitFor(() => expect(mockRedeem.asked).toHaveLength(1));
+		await waitFor(async () => expect((await savedServers())[0]?.pairedAt).toBeDefined());
+	});
+
+	it("never pairs on its own from the Library home once its pairing ended", async () => {
+		await saveOpenServer("2026-11-27T12:00:00.000Z");
+		mockAnswers.set(LAN, { kind: "ok", info: info() });
+		await renderRouter(APP_ROUTES, { initialUrl: "/" });
+		expect(await screen.findByText(/This iPhone was unpaired from box/)).toBeOnTheScreen();
+		expect(mockRedeem.asked).toEqual([]);
+	});
+
+	it("pairs on its own with a server saved as none that now says open", async () => {
+		await saveOpenServer(undefined, "none");
+		mockAnswers.set(LAN, { kind: "ok", info: info() });
+		await renderRouter(APP_ROUTES, { initialUrl: `/s/${ID}/browse/docs` });
+		await waitFor(() => expect(mockRedeem.asked).toHaveLength(1));
 	});
 });
 

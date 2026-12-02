@@ -77,7 +77,11 @@ export function useServerClient() {
 				liveUpdatesFor(server, connection.origin, queryClient);
 				return clientFor(connection.origin);
 			}
-			if (!(await serverSessions.has(server.id))) throw new NeedsPairingError(server);
+			if (!(await serverSessions.has(server.id))) {
+				// The mode the server just reported, not the saved one: a server saved as `none`
+				// that now says `open` pairs on its own.
+				throw new NeedsPairingError({ ...server, auth: connection.info.auth });
+			}
 			liveUpdatesFor(server, connection.origin, queryClient);
 			// Every request carries the session's auth token, refreshed when it runs out.
 			return apiClientFor(connection.origin, {
