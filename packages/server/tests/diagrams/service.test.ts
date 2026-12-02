@@ -170,7 +170,7 @@ it("detects only on explicit request, including while disabled", async () => {
 	const test = fixture();
 	try {
 		test.choose("disabled");
-		test.service.getSettings(true);
+		await test.service.getSettings(true);
 		expect(test.port.probe).not.toHaveBeenCalled();
 		expect((await test.service.probe(true)).kind).toBe("ok");
 		expect(test.port.probe).toHaveBeenCalledTimes(1);
@@ -322,17 +322,37 @@ it.each([false, true])(
 );
 
 describe("detection", () => {
+	it("answers a settings read made while detection runs with what detection finds", async () => {
+		let finish: (statuses: { diagramAgent: "codex"; state: "ready" }[]) => void = () => {};
+		const test = fixture(
+			{
+				models: async () => [],
+				probe: () => new Promise((resolve) => (finish = resolve)),
+				convert: async () => draft,
+			},
+			{ choose: false },
+		);
+		try {
+			const detection = test.service.detect();
+			const settings = test.service.getSettings(true);
+			finish([{ diagramAgent: "codex", state: "ready" }]);
+			expect(await settings).toMatchObject({ kind: "ok", agent: "codex", configured: false });
+			await detection;
+		} finally {
+			test.cleanup();
+		}
+	});
 	it("uses the first signed-in agent once detection finishes, and never writes it", async () => {
 		const test = fixture(undefined, { choose: false });
 		try {
-			expect(test.service.getSettings(true)).toMatchObject({
+			expect(await test.service.getSettings(true)).toMatchObject({
 				kind: "ok",
 				agent: "disabled",
 				configured: false,
 			});
 			expect((await test.service.convert(input, true)).kind).toBe("disabled");
 			await test.service.detect();
-			expect(test.service.getSettings(true)).toMatchObject({
+			expect(await test.service.getSettings(true)).toMatchObject({
 				kind: "ok",
 				agent: "codex",
 				configured: false,
@@ -362,7 +382,10 @@ describe("detection", () => {
 		);
 		try {
 			await test.service.detect();
-			expect(test.service.getSettings(true)).toMatchObject({ agent: "claude", configured: false });
+			expect(await test.service.getSettings(true)).toMatchObject({
+				agent: "claude",
+				configured: false,
+			});
 		} finally {
 			test.cleanup();
 		}
@@ -380,7 +403,7 @@ describe("detection", () => {
 		);
 		try {
 			await test.service.detect();
-			expect(test.service.getSettings(true)).toMatchObject({ agent: "disabled" });
+			expect(await test.service.getSettings(true)).toMatchObject({ agent: "disabled" });
 		} finally {
 			test.cleanup();
 		}
@@ -393,9 +416,15 @@ describe("detection", () => {
 			expect(test.port.probe).not.toHaveBeenCalled();
 			test.config.update(() => ({}));
 			await test.service.detect();
-			expect(test.service.getSettings(true)).toMatchObject({ agent: "codex", configured: false });
+			expect(await test.service.getSettings(true)).toMatchObject({
+				agent: "codex",
+				configured: false,
+			});
 			test.choose("claude");
-			expect(test.service.getSettings(true)).toMatchObject({ agent: "claude", configured: true });
+			expect(await test.service.getSettings(true)).toMatchObject({
+				agent: "claude",
+				configured: true,
+			});
 		} finally {
 			test.cleanup();
 		}
@@ -406,7 +435,10 @@ describe("detection", () => {
 			fs.writeFileSync(test.file, JSON.stringify({ diagrams: { agent: "auto" } }));
 			expect(test.config.load().kind).toBe("ok");
 			await test.service.detect();
-			expect(test.service.getSettings(true)).toMatchObject({ agent: "codex", configured: false });
+			expect(await test.service.getSettings(true)).toMatchObject({
+				agent: "codex",
+				configured: false,
+			});
 		} finally {
 			test.cleanup();
 		}
@@ -464,11 +496,11 @@ describe("setSettings", () => {
 			test.cleanup();
 		}
 	});
-	it("refuses remote callers", () => {
+	it("refuses remote callers", async () => {
 		const test = fixture();
 		try {
 			expect(test.service.setSettings("disabled", false).kind).toBe("forbidden");
-			expect(test.service.getSettings(false).kind).toBe("forbidden");
+			expect((await test.service.getSettings(false)).kind).toBe("forbidden");
 		} finally {
 			test.cleanup();
 		}

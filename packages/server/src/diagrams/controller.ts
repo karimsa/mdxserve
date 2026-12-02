@@ -68,8 +68,8 @@ export const diagramsController = {
 		.use(requireLoopback)
 		.input(z.object({}))
 		.output(diagramSettingsSchema)
-		.query(({ ctx }) => {
-			const result = service(ctx).getSettings(ctx.isLoopback);
+		.query(async ({ ctx }) => {
+			const result = await service(ctx).getSettings(ctx.isLoopback);
 			if (result.kind !== "ok")
 				throw new TRPCError({ code: "BAD_REQUEST", message: result.message });
 			return {

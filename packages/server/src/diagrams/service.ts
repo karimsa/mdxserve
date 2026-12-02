@@ -52,6 +52,8 @@ export class DiagramsService {
 	/** The agent detection found; undefined until it has finished. Never written to the config. */
 	private detected?: DiagramAgentSetting;
 	private detection?: AbortController;
+	/** The detection that is running, so a reader of the settings can wait for its answer. */
+	private detecting?: Promise<void>;
 	constructor(
 		private readonly config: ConfigService,
 		private readonly agents: DiagramAgentPort,
@@ -72,8 +74,12 @@ export class DiagramsService {
 	 * the probe's order, or disabled. Writes nothing. Does nothing while an agent is chosen, or
 	 * once detection has run or while it runs.
 	 */
-	async detect(): Promise<void> {
-		if (this.settings().configured || this.detected !== undefined || this.detection) return;
+	detect(): Promise<void> {
+		if (this.settings().configured || this.detected !== undefined) return Promise.resolve();
+		this.detecting ??= this.runDetection();
+		return this.detecting;
+	}
+	private async runDetection(): Promise<void> {
 		this.detection = new AbortController();
 		try {
 			const statuses = await this.agents.probe(this.detection.signal);
@@ -83,6 +89,7 @@ export class DiagramsService {
 		} finally {
 			this.detected ??= "disabled";
 			this.detection = undefined;
+			this.detecting = undefined;
 		}
 	}
 	private access(allowed: boolean): Failure | null {
@@ -124,8 +131,13 @@ export class DiagramsService {
 		for (const dialog of this.dialogs.values()) dialog.abort?.abort();
 		this.uploads.clear();
 	}
-	getSettings(allowed: boolean): SettingsResult {
+	/**
+	 * Waits for a detection that is running, so a client that asks during startup is never told
+	 * disabled while the answer is still being found.
+	 */
+	async getSettings(allowed: boolean): Promise<SettingsResult> {
 		if (!allowed) return { kind: "forbidden", message: "Local access required" };
+		await this.detecting;
 		return { kind: "ok", ...this.settings() };
 	}
 	/**
@@ -158,7 +170,7 @@ export class DiagramsService {
 				message: `Could not save settings; check the config and retry (${result.message})`,
 			};
 		if (agent === "disabled") this.dispose();
-		return this.getSettings(allowed);
+		return { kind: "ok", ...this.settings() };
 	}
 	async listModels(
 		diagramAgent: DiagramAgent,

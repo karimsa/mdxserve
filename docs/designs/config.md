@@ -217,7 +217,7 @@ startServer
   new DiagramsService(config, localAgentPort(), ...)
   listen
   config.watch(logError)
-  diagrams.detect()                            # not awaited (S9)
+  diagrams.detect()                            # not awaited (S9); getDiagramSettings waits for it
 ```
 
 - **`RootsService`** takes a `ConfigService` where it took a path. It reads
