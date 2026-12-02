@@ -5,7 +5,7 @@ import type { CommentThread } from "@mdxserve/client/comments/threads";
 import type { CellAnchor } from "@mdxserve/shared/cell-anchor";
 import { createWriteQueue } from "@mdxserve/client/comments/write-queue";
 import { useServerClient, useServerQueryOptions } from "../servers/server-query";
-import type { KnownServer } from "../servers/store";
+import type { SavedServer } from "../servers/store";
 import { isNetworkError } from "../servers/lifecycle";
 import { connectionKey } from "../servers/use-connection";
 
@@ -25,7 +25,7 @@ export function commentsKey(serverId: string, path: string) {
  * arrives over the live update socket, which refetches them, so they never go stale on their
  * own. A restricted server answers too.
  */
-export function useDocThreads(server: KnownServer, path: string) {
+export function useDocThreads(server: SavedServer, path: string) {
 	const serverQuery = useServerQueryOptions();
 	const query = useQuery({
 		...serverQuery(server, "getDocComments", { path }, (client, input) =>
@@ -85,7 +85,7 @@ function codeOf(error: unknown): string | undefined {
  * checked again, which refreshes the permissions the write controls follow. A `NOT_FOUND` (the
  * thread or message went elsewhere) reads the threads again.
  */
-export function useCommentActions(server: KnownServer, path: string): CommentActions {
+export function useCommentActions(server: SavedServer, path: string): CommentActions {
 	const queryClient = useQueryClient();
 	const clientOf = useServerClient();
 	return useMemo(() => {

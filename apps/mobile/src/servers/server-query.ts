@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import type { Connection } from "./connection";
 import { realtimeFor } from "./realtime";
 import { useServers } from "./ServersProvider";
-import type { KnownServer } from "./store";
+import type { SavedServer } from "./store";
 import { connectionOptions } from "./use-connection";
 import { serverSessions } from "./sessions";
 import { apiClientFor } from "./transport";
@@ -28,7 +28,7 @@ function clientFor(origin: string): ApiClient {
  * paired, or its pairing ended.
  */
 class NeedsPairingError extends Error {
-	constructor(readonly server: KnownServer) {
+	constructor(readonly server: SavedServer) {
 		super(
 			server.pairedAt === undefined
 				? `Pair at your computer: on ${server.label ?? server.name}, run mdxserve pair and scan the code it shows.`
@@ -60,7 +60,7 @@ export function useServerClient() {
 	const queryClient = useQueryClient();
 	const { probe, recordReached } = useServers();
 	return useCallback(
-		async (server: KnownServer): Promise<ApiClient> => {
+		async (server: SavedServer): Promise<ApiClient> => {
 			const connection = await queryClient.fetchQuery(
 				connectionOptions(server, probe, recordReached),
 			);
@@ -90,7 +90,7 @@ export function useServerQueryOptions() {
 	const clientOf = useServerClient();
 	return useCallback(
 		<Input, Result>(
-			server: KnownServer,
+			server: SavedServer,
 			procedure: string,
 			input: Input,
 			call: (client: ApiClient, input: Input) => Promise<Result>,

@@ -1,7 +1,7 @@
 import { createRealtime, type RealtimeClient } from "@mdxserve/client/realtime";
 import type { QueryClient } from "@tanstack/react-query";
 import { serverSessions } from "./sessions";
-import type { KnownServer } from "./store";
+import type { SavedServer } from "./store";
 import { realtimeAllowed } from "./transport";
 
 interface LiveServer {
@@ -20,7 +20,7 @@ const live = new Map<string, LiveServer>();
  * document screen listens for its own document's signal. The sample server has no socket: null.
  */
 export function realtimeFor(
-	server: KnownServer,
+	server: SavedServer,
 	origin: string,
 	queryClient: QueryClient,
 ): RealtimeClient | null {

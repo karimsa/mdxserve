@@ -6,7 +6,7 @@ import type { DocumentTree } from "@mdxserve/client/document/tree-types";
 import { TaskBox } from "@mdxserve/ui/document/elements";
 import type { ListItemNode } from "@mdxserve/ui/document/environment";
 import { useServerClient } from "../servers/server-query";
-import type { KnownServer } from "../servers/store";
+import type { SavedServer } from "../servers/store";
 import { setTaskInSource, taskPlaces } from "./tasks";
 
 interface TaskBoxState {
@@ -55,7 +55,7 @@ export function useTaskToggles({
 	document,
 	version,
 }: {
-	server: KnownServer;
+	server: SavedServer;
 	path: string;
 	document: DocumentTree | undefined;
 	version: string | undefined;

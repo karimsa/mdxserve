@@ -1,4 +1,4 @@
-import { displayName, type KnownServer } from "../servers/store";
+import { displayName, type SavedServer } from "../servers/store";
 
 /** One hit of `searchDocs`, as far as the app uses it. */
 export interface SearchHit {
@@ -15,7 +15,7 @@ export type SearchState =
 	{ kind: "loading" } | { kind: "ok"; results: SearchHit[] } | { kind: "failed"; message: string };
 
 export type SearchRow =
-	| { kind: "result"; key: string; server: KnownServer; hit: SearchHit }
+	| { kind: "result"; key: string; server: SavedServer; hit: SearchHit }
 	| { kind: "loading"; key: string }
 	| { kind: "empty"; key: string }
 	| { kind: "unreachable"; key: string; message: string };
@@ -23,7 +23,7 @@ export type SearchRow =
 export interface SearchSection {
 	key: string;
 	title: string;
-	server: KnownServer;
+	server: SavedServer;
 	data: SearchRow[];
 }
 
@@ -34,7 +34,7 @@ export interface SearchSection {
  * with no match says that too, so every server is accounted for.
  */
 export function searchSections(
-	servers: readonly KnownServer[],
+	servers: readonly SavedServer[],
 	states: readonly SearchState[],
 ): SearchSection[] {
 	return servers.map((server, index) => {

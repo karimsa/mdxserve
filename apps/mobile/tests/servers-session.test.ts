@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createServerSessions, mayCarrySession, type TokenAnswer } from "../src/servers/sessions";
 import { sessionStore } from "../src/servers/session-store";
-import { saveServers, SERVERS_KEY, type KnownServer } from "../src/servers/store";
+import { saveServers, SERVERS_KEY, type SavedServer } from "../src/servers/store";
 import { deviceStorage } from "../src/servers/device-storage";
 
 const ID = "5b0c7a4e-2f1d-4c8b-9a3e-6d2f1b0c7a4e";
@@ -10,7 +10,7 @@ const TAILNET = "https://box.tail1.ts.net:4040";
 const LAN = "http://192.168.1.10:4040";
 const TOKEN = (name: string) => `${name}.${"x".repeat(120)}.sig`;
 
-function server(addresses: string[]): KnownServer {
+function server(addresses: string[]): SavedServer {
 	return {
 		id: ID,
 		name: "box",

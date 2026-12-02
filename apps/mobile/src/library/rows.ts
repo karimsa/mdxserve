@@ -1,5 +1,5 @@
 import type { GitBranch } from "@karimsa/mdxserve/src/roots/git-branch";
-import { displayName, type KnownServer } from "../servers/store";
+import { displayName, type SavedServer } from "../servers/store";
 
 /** A mounted folder, as `listRoots` returns it. */
 export interface Root {
@@ -14,9 +14,9 @@ export type RootsState =
 	{ kind: "loading" } | { kind: "ok"; roots: Root[] } | { kind: "failed"; message: string };
 
 export type LibraryRow =
-	| { kind: "root"; key: string; server: KnownServer; root: Root }
-	| { kind: "loading"; key: string; server: KnownServer }
-	| { kind: "unreachable"; key: string; server: KnownServer; message: string };
+	| { kind: "root"; key: string; server: SavedServer; root: Root }
+	| { kind: "loading"; key: string; server: SavedServer }
+	| { kind: "unreachable"; key: string; server: SavedServer; message: string };
 
 const byText = (left: string, right: string) =>
 	left.localeCompare(right, undefined, { sensitivity: "base" });
@@ -27,7 +27,7 @@ const byText = (left: string, right: string) =>
  * and a server still loading is one row too; both come after the roots, by server name (R5).
  */
 export function libraryRows(
-	servers: readonly KnownServer[],
+	servers: readonly SavedServer[],
 	states: readonly RootsState[],
 ): LibraryRow[] {
 	const roots: LibraryRow[] = [];
