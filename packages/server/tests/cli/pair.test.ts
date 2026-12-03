@@ -208,6 +208,13 @@ describe("mdxserve pair", () => {
 		});
 		await run({ open: true }, opened.deps);
 		expect(opened.opened).toEqual(["http://127.0.0.1:4040"]);
+		const onNetwork = setup(
+			{ serverInfo: async () => ({ kind: "ok", value: { ...INFO, auth: "open" } }) },
+			["paired"],
+			{ host: "0.0.0.0" },
+		);
+		await run({ open: true }, onNetwork.deps);
+		expect(onNetwork.opened).toEqual(["http://127.0.0.1:4040"]);
 		const proxied = setup({
 			serverInfo: async () => ({ kind: "ok", value: { ...INFO, auth: "open" } }),
 		});
