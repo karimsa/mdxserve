@@ -69,10 +69,11 @@ const TEXTKIT_VIEW_BOTTOM = {
  * is centred on the text's: half the difference of Manrope's x-height (0.54 em) at the text's
  * size and JetBrains Mono's (0.55 em) at the code's, never down. The chip is JetBrains Mono's
  * line (1.32 × 2 × 13 pt) rounded up to the pixel (jest's pixel ratio is 2), and the code's
- * baseline is its ascender (1.02 × 2 × 13 pt) below the chip's top.
+ * baseline is its ascender (1.02 × 2 × 13 pt) below the chip's top. A heading's code is the
+ * prose's ratio of code to prose (13 / 16.5) of the heading's size, passed as `codePoints`.
  */
-function onBaseline(viewBottom: number, textSize: number): number {
-	const codeSize = 2 * 13;
+function onBaseline(viewBottom: number, textSize: number, codePoints = 13): number {
+	const codeSize = 2 * codePoints;
 	const baselineAboveBottom = Math.ceil((codeSize * 1.32 + 0.01) * 2) / 2 - codeSize * 1.02;
 	const lift = Math.max(0, (2 * textSize * 0.54 - codeSize * 0.55) / 2);
 	return Math.round((baselineAboveBottom - viewBottom - lift) * 2) / 2;
@@ -156,12 +157,47 @@ describe.each(["light", "dark"] as const)("inline text in the app (%s)", (theme)
 			},
 		]);
 		const shift = (word: string) => flat(screen.getByText(word).parent as never).transform;
-		expect(shift("titleChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.h1, 32) }]);
-		expect(shift("headingChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.h2, 26) }]);
+		expect(shift("titleChip")).toEqual([
+			{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.h1, 32, (13 * 32) / 16.5) },
+		]);
+		expect(shift("headingChip")).toEqual([
+			{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.h2, 26, (13 * 26) / 16.5) },
+		]);
 		expect(shift("headChip")).toEqual([
 			{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.headCell, 12) },
 		]);
 		expect(shift("cellChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.cell, 13) }]);
+	});
+
+	it("sizes inline code in a heading by the heading, and leaves it at 13 in prose and cells", async () => {
+		Uniwind.setTheme(theme);
+		await draw([
+			{ type: "section", id: "a", level: 1, heading: [code("titleChip")], children: [] },
+			{ type: "section", id: "b", level: 2, heading: [code("headingChip")], children: [] },
+			{
+				type: "section",
+				id: "c",
+				level: 3,
+				heading: [code("a long inline code in a heading")],
+				children: [],
+			},
+			paragraph(code("proseChip")),
+			{
+				type: "table",
+				id: "size-table",
+				persist: false,
+				align: [null],
+				head: [[code("headChip")]],
+				rows: [[[code("cellChip")]]],
+			},
+		]);
+		const size = (word: string) => flat(screen.getByText(word)).fontSize;
+		expect(size("titleChip")).toBeCloseTo((13 * 32) / 16.5, 5);
+		expect(size("headingChip")).toBeCloseTo((13 * 26) / 16.5, 5);
+		expect(size("a long inline code in a heading")).toBeCloseTo((13 * 21) / 16.5, 5);
+		expect(size("proseChip")).toBe(13);
+		expect(size("headChip")).toBe(13);
+		expect(size("cellChip")).toBe(13);
 	});
 
 	it("draws long or spaced code as text that wraps, with no background slab", async () => {

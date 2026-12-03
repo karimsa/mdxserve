@@ -17,11 +17,13 @@ import { useDocumentEnvironment } from "@mdxserve/ui/document/environment";
 import {
 	CODE_BACKGROUND,
 	CODE_SIZE,
+	headingCodeSize,
 	CODE_TEXT,
 	FOOTNOTE,
 	LINK,
 	HIGHLIGHT,
 	HIGHLIGHT_ACTIVE,
+	PROSE,
 	STRONG,
 	type SelectableBlockProps,
 } from "@mdxserve/ui/document/text-runs";
@@ -66,8 +68,9 @@ export function numberOf(value: unknown, fallback: number): number {
 }
 
 /** The look of every kind of run in a block whose text is drawn in `text`'s classes, or null until the stylesheet answers. */
-function useRunTheme(text: string): RunTheme | null {
+function useRunTheme(text: string, heading: boolean): RunTheme | null {
 	const base = useResolveClassNames(text);
+	const prose = useResolveClassNames(PROSE);
 	const strong = useResolveClassNames(STRONG);
 	const link = useResolveClassNames(LINK);
 	const code = useResolveClassNames(`${CODE_TEXT} ${CODE_SIZE}`);
@@ -108,7 +111,14 @@ function useRunTheme(text: string): RunTheme | null {
 			code: {
 				fontFamily: code.fontFamily,
 				fontWeight: numberOf(code.fontWeight, 500),
-				fontSize: numberOf(code.fontSize, fontSize),
+				// In a heading the code grows with it, as `InlineCode` does (headingCodeSize).
+				fontSize: heading
+					? headingCodeSize(
+							numberOf(code.fontSize, fontSize),
+							fontSize,
+							numberOf(prose.fontSize, fontSize),
+						)
+					: numberOf(code.fontSize, fontSize),
 				color: colors.code as number,
 				background: colors.codeBackground as number,
 			},
@@ -116,7 +126,18 @@ function useRunTheme(text: string): RunTheme | null {
 			highlight: colors.highlight as number,
 			highlightActive: colors.highlightActive as number,
 		};
-	}, [base, strong, link, code, codeBackground, footnote, highlight, highlightActive]);
+	}, [
+		heading,
+		prose,
+		base,
+		strong,
+		link,
+		code,
+		codeBackground,
+		footnote,
+		highlight,
+		highlightActive,
+	]);
 }
 
 /**
@@ -136,7 +157,7 @@ function SelectableBlock({ block, look, fallback }: SelectableBlockProps) {
 	const highlights = useContext(CommentHighlightsContext);
 	const { openLink } = useDocumentEnvironment();
 	const { fontScale } = useWindowDimensions();
-	const theme = useRunTheme(look.text);
+	const theme = useRunTheme(look.text, look.heading !== undefined);
 	const [twin, setTwin] = useState({ width: 0, height: 0 });
 	// The native text's height, with the block's width when it was reported. The report comes
 	// after the layout, so when the block's width changes the last one is for the old width: it

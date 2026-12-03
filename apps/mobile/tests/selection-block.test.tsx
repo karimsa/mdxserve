@@ -202,6 +202,41 @@ describe.each(["light", "dark"] as const)("selectable text (%s)", (theme) => {
 		expect(StyleSheet.flatten(twin.parent?.props.style as never)).toMatchObject({ opacity: 0 });
 	});
 
+	it("draws inline code in a heading at the prose's code-to-prose ratio of the heading's size", async () => {
+		Uniwind.setTheme(theme);
+		await draw({
+			schemaVersion: 1,
+			metadata: { openGraph: [] },
+			toc: [],
+			children: [
+				{
+					type: "section",
+					id: "title",
+					level: 1,
+					heading: [
+						{ type: "inlineCode", value: "open" },
+						{ type: "text", value: " a document" },
+					],
+					children: [
+						{
+							type: "paragraph",
+							children: [
+								{ type: "inlineCode", value: "chip" },
+								{ type: "text", value: " here" },
+							],
+						},
+					],
+				},
+			],
+		} as unknown as DocumentTree);
+		const codeRun = (prefix: string) =>
+			(viewWith(prefix).props.runs as NativeTextRun[]).find(
+				(run) => run.fontFamily === "JetBrains Mono",
+			)!;
+		expect(codeRun("open").fontSize).toBeCloseTo((13 * 32) / 16.5, 5);
+		expect(codeRun("chip").fontSize).toBe(13);
+	});
+
 	it("draws highlights and the active one with the highlight tokens, and their taps open the thread", async () => {
 		Uniwind.setTheme(theme);
 		const tree = document();
