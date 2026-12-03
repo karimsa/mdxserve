@@ -70,6 +70,26 @@ jobs:
             *) npm publish --provenance --access public ;;
           esac
 
+      # A stable release also becomes "next" unless "next" already names a later version's
+      # candidate, so `npm install @karimsa/mdxserve@next` is never older than "latest".
+      # Trusted publishing moves a dist-tag only when the package's trusted publisher has
+      # "Allow npm dist-tag" selected on npmjs.com.
+      - name: Point "next" at a stable release
+        if: ${{ !contains(github.ref_name, '-') }}
+        working-directory: packages/server
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          current="$(npm view "$name" dist-tags.next)"
+          if [ "$(node ../../.github/scripts/next-dist-tag.cjs "$version" "$current")" = "true" ]; then
+            # The release is already published: a tag that cannot be moved is a warning, so the
+            # site is still promoted.
+            npm dist-tag add "$name@$version" next ||
+              echo "::warning::next was not moved to $version; select Allow npm dist-tag for this package's trusted publisher, or run: npm dist-tag add $name@$version next"
+          else
+            echo "next stays at $current, which is newer than $version"
+          fi
+
   promote-site:
     name: Promote site on Vercel
     needs: publish
