@@ -47,7 +47,8 @@ async function waitForServer(origin: string, server: ChildProcess): Promise<void
 	for (let attempt = 0; attempt < 150; attempt += 1) {
 		if (exited) throw new Error("the mdxserve server exited before it answered");
 		try {
-			if ((await fetch(origin)).ok) return;
+			// The one procedure an open server answers before a browser pairs.
+			if ((await fetch(`${origin}/__mdxserve/trpc/getServerInfo`)).ok) return;
 		} catch {
 			// not listening yet
 		}
