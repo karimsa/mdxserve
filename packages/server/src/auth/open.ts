@@ -266,7 +266,7 @@ async function otherPairingsExist(
  * its pairings back; the exception is the keychain off macOS, which holds no key. With no
  * record (the first start after an upgrade, or a fresh home) that is refused only on macOS and
  * only when a paired-device list exists for a key other than the current mode's: proof that
- * another mode ran. A record that cannot be written is a warning.
+ * another mode ran. A record that cannot be written stops the start.
  */
 export async function openAuth(options: {
 	mode: AuthMode;
@@ -320,14 +320,16 @@ export async function openAuth(options: {
 			persistKey: keyPersister(stores, account, forced.forced, options.platform),
 			cliCredentialHash: options.cliCredentialHash,
 		});
-		const warnings = [...picked.warnings];
+		// Without the record a later start in this mode would skip deleting the other mode's key,
+		// and a switch back would bring its pairings back: no record, no start.
 		const saved = options.authModeRecord.save(options.mode);
 		if (saved.kind !== "ok") {
-			warnings.push(
-				`mdxserve: warning: ${saved.message}; a later start in the other auth mode will check for an old key it cannot delete`,
-			);
+			return {
+				kind: "error",
+				message: `could not record the auth mode (${saved.message}), so the server did not start`,
+			};
 		}
-		return { kind: "ok", auth, location: picked.location, warnings };
+		return { kind: "ok", auth, location: picked.location, warnings: picked.warnings };
 	} catch (error) {
 		return {
 			kind: "error",

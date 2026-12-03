@@ -330,7 +330,7 @@ describe("only the current mode's key", () => {
 			expect(authModeRecord.saves).toBe(1);
 		});
 
-		it("does not write the mode when the start fails, and a failed write is a warning", async () => {
+		it("does not write the mode when the start fails, and a failed write stops the start", async () => {
 			const { stores: used } = stores("fails", "fails");
 			const authModeRecord = memoryAuthModeRecord();
 			expect((await startIn("code", used, memoryPairedDeviceStore(), authModeRecord)).kind).toBe(
@@ -344,8 +344,8 @@ describe("only the current mode's key", () => {
 				memoryPairedDeviceStore(),
 				memoryAuthModeRecord({ failure: "disk full" }),
 			);
-			if (result.kind !== "ok") throw new Error();
-			expect(result.warnings.join("\n")).toContain("disk full");
+			expect(result.kind).toBe("error");
+			if (result.kind === "error") expect(result.message).toContain("disk full");
 		});
 
 		it("a restart in the same mode never touches the other mode's locked keychain", async () => {
