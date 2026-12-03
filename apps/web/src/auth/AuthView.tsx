@@ -303,7 +303,7 @@ function markReload(): void {
 
 /** Where `/pair` should return this browser: the page it asked for. */
 function pairingPath(): string {
-	return `/pair?next=${encodeURIComponent(location.pathname + location.search)}`;
+	return `/pair?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
 }
 
 /** The server's id, which names this browser's pairing record; undefined when it did not answer. */

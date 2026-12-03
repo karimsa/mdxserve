@@ -354,17 +354,30 @@ describe("the locked page", () => {
 
 	it("sends a first visit to an open server to /pair with the page it asked for", async () => {
 		const replace = vi.fn();
-		vi.stubGlobal("location", { ...location, replace, pathname: "/docs/plan", search: "?a=1" });
+		vi.stubGlobal("location", {
+			...location,
+			replace,
+			pathname: "/docs/plan",
+			search: "?a=1",
+			hash: "#section",
+		});
 		refreshSession.mockRejectedValue(trpcError("UNAUTHORIZED", "This browser is not paired."));
 		await render("locked", "open");
-		expect(replace).toHaveBeenCalledWith("/pair?next=%2Fdocs%2Fplan%3Fa%3D1");
+		expect(replace).toHaveBeenCalledWith("/pair?next=%2Fdocs%2Fplan%3Fa%3D1%23section");
 	});
 
 	it("shows the unpaired page, with Pair again, to a browser that has paired before", async () => {
 		localStorage.setItem(RECORD, "2026-12-01T00:00:00.000Z");
 		const replace = vi.fn();
 		const assign = vi.fn();
-		vi.stubGlobal("location", { ...location, replace, assign, pathname: "/docs/plan", search: "" });
+		vi.stubGlobal("location", {
+			...location,
+			replace,
+			assign,
+			pathname: "/docs/plan",
+			search: "",
+			hash: "",
+		});
 		refreshSession.mockRejectedValue(
 			trpcError("UNAUTHORIZED", "This pairing has ended. Pair again from this device"),
 		);
