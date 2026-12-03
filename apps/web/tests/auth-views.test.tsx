@@ -158,18 +158,21 @@ describe("the pairing page on an open server", () => {
 		[undefined, "/"],
 	])("continues from next=%s to %s, only to a path on this origin", async (next, expected) => {
 		redeemPairing.mockResolvedValue(PAIRED);
+		// Replaced, not pushed: Back must not reach /pair again and pair a second time.
+		const replace = vi.fn();
 		const assign = vi.fn();
 		history.replaceState(
 			null,
 			"",
 			next === undefined ? "/pair" : `/pair?next=${encodeURIComponent(next)}`,
 		);
-		vi.stubGlobal("location", { ...location, assign });
+		vi.stubGlobal("location", { ...location, replace, assign });
 		await render("pair", "open");
 		await act(async () => {
 			await new Promise((resolve) => setTimeout(resolve, 1600));
 		});
-		expect(assign).toHaveBeenCalledWith(expected);
+		expect(replace).toHaveBeenCalledWith(expected);
+		expect(assign).not.toHaveBeenCalled();
 	});
 
 	it("says why a refusal happened, with Try again", async () => {

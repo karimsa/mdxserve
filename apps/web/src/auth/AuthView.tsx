@@ -210,7 +210,7 @@ function PairView({ api, auth, serverName }: { api: AuthApi; auth: AuthMode; ser
 	useEffect(() => {
 		if (state.kind !== "paired") return;
 		const { next } = state;
-		const timer = setTimeout(() => location.assign(next), CONTINUE_AFTER_MS);
+		const timer = setTimeout(() => location.replace(next), CONTINUE_AFTER_MS);
 		return () => clearTimeout(timer);
 	}, [state]);
 
@@ -262,7 +262,7 @@ function PairView({ api, auth, serverName }: { api: AuthApi; auth: AuthMode; ser
 		const { next } = state;
 		return (
 			<Frame title={`Paired with ${state.serverName}`}>
-				<ActionButton onClick={() => location.assign(next)}>Continue</ActionButton>
+				<ActionButton onClick={() => location.replace(next)}>Continue</ActionButton>
 			</Frame>
 		);
 	}
