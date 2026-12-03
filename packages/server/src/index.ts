@@ -32,7 +32,8 @@ import { localDiagramAgentPort } from "./diagrams/adapters/agents.js";
 import { runPair } from "./cli/pair.js";
 import { runDevices, runUnpair } from "./cli/devices.js";
 import { runRotateKey } from "./cli/rotate-key.js";
-import { defaultBrowserOpener } from "./cli/open-browser.js";
+import { defaultBrowserOpener, defaultDocumentOpener } from "./cli/open-browser.js";
+import { runOpen } from "./cli/open.js";
 import { mdxserveHome } from "./servers/server-registry.js";
 import { ServerLock } from "./servers/server-lock.js";
 import { readServerId } from "./server-info/server-id.js";
@@ -52,6 +53,7 @@ const HELP_EXAMPLES: Array<{ command: string; does: string }> = [
 	{ command: "mdxserve pair", does: "Show a QR code to pair a phone or another computer." },
 	{ command: "mdxserve validate docs/plan.md", does: "Check a document for errors." },
 	{ command: 'mdxserve search "rate limit"', does: "Search the documents under the roots." },
+	{ command: "mdxserve open docs/plan.md", does: "Show a document in this computer's browser." },
 	{ command: "mdxserve setup", does: "Install the agent skills and start the server." },
 ];
 
@@ -271,6 +273,25 @@ program
 	.option("--json", "print the results as JSON")
 	.action(async (query: string, opts: { json?: boolean }) => {
 		printOutcome(await runSearch(query, opts, { server: liveServerFrom(new ServerRegistry()) }));
+	});
+
+program
+	.command("open <path>")
+	.helpGroup(HELP_GROUPS.documents)
+	.description(
+		"Show a document on a paired device: the one paired device on this computer, or the one --device-id names",
+	)
+	.option("--device-id <id>", "the paired device to show it on (ids from `mdxserve devices list`)")
+	.option("--json", "print the outcome as JSON")
+	.action(async (target: string, opts: { deviceId?: string; json?: boolean }) => {
+		printOutcome(
+			await runOpen(target, opts, {
+				server: liveServerFrom(new ServerRegistry()),
+				cwd: process.cwd(),
+				home: os.homedir(),
+				open: defaultDocumentOpener(),
+			}),
+		);
 	});
 
 program

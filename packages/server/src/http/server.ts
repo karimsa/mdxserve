@@ -24,6 +24,7 @@ import type { PermissionMode } from "../servers/bind-host.js";
 import type { DocumentMetadata } from "../document/schema.js";
 import type { ServerInfoService } from "../server-info/service.js";
 import type { AuthService, Caller } from "../auth/service.js";
+import type { DeviceConnections } from "../open-request/service.js";
 import { pairingRequiredMessage } from "../api/trpc.js";
 import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import { PAIR_PATH } from "@mdxserve/shared/pairing";
@@ -73,6 +74,14 @@ export interface RequestContext {
 	auth: AuthService;
 	/** The `Host` values `tailscale serve` publishes the server under, which are HTTPS. */
 	tailnetHosts?: { current(): ReadonlySet<string> };
+	/** Per-process state, created once in startServer: the live update connections (`mdxserve open`). */
+	deviceConnections?: DeviceConnections;
+}
+
+/** The request's `X-Forwarded-For`, every copy of it joined; undefined when it has none. */
+function forwardedFor(req: http.IncomingMessage): string | undefined {
+	const header = req.headers["x-forwarded-for"];
+	return Array.isArray(header) ? header.join(", ") : header;
 }
 
 const NO_HOSTS: ReadonlySet<string> = new Set();
@@ -230,6 +239,8 @@ export async function handleRequest(
 				}),
 				remoteAddress: req.socket.remoteAddress,
 				userAgent: req.headers["user-agent"],
+				forwardedFor: forwardedFor(req),
+				deviceConnections: ctx.deviceConnections,
 			}),
 			onError: ({ error }) => {
 				if (error.code === "INTERNAL_SERVER_ERROR") console.error(error);

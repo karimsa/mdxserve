@@ -7,6 +7,7 @@ import { AppErrorBoundary } from "./AppErrorBoundary";
 import { queryClient, trpcClient } from "./api";
 import { ToastStack } from "./ui/Toast";
 import { shellInfo, type Route } from "./router";
+import { installFocusReporting } from "./live-update";
 import { installStaleBuildReload } from "./stale-build";
 import { isAuthRoute, type AuthRoute } from "./auth/page";
 import { startBrowserSession } from "./auth/session";
@@ -73,6 +74,7 @@ function main() {
 }
 
 installStaleBuildReload();
+installFocusReporting();
 main();
 
 if (import.meta.hot) import.meta.hot.accept();

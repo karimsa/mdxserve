@@ -74,6 +74,47 @@ describe("createPairing (P2)", () => {
 	});
 });
 
+describe("redeemPairing records whether it was on this computer (S5)", () => {
+	const CHROME_MAC =
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+	const HERE = {
+		remoteAddress: "127.0.0.1",
+		host: "localhost:4040",
+		origin: "http://localhost:4040",
+		userAgent: CHROME_MAC,
+	};
+
+	async function redeemWith(overrides: Partial<ApiContext>, mode: "code" | "open" = "code") {
+		const { auth } = testAuth({ mode });
+		const code =
+			mode === "code" ? (await api({ auth, caller: CLI }).createPairing({})).code : undefined;
+		await api({ auth, caller: ANON, ...overrides }).redeemPairing({ code, respondWith: "cookie" });
+		const [paired] = auth.list();
+		const listed = await api({ auth, caller: CLI }).listSessions();
+		return { paired, listed: listed.sessions[0] };
+	}
+
+	it("records a loopback peer at a loopback Host with no X-Forwarded-For, in both modes", async () => {
+		for (const mode of ["code", "open"] as const) {
+			const { paired, listed } = await redeemWith(HERE, mode);
+			expect(paired.thisComputer).toEqual({ origin: "http://localhost:4040", browser: "chrome" });
+			expect(listed.thisComputer).toBe(true);
+		}
+	});
+
+	it("does not record one through a proxy, at another Host or from another address", async () => {
+		for (const overrides of [
+			{ ...HERE, forwardedFor: "100.101.4.7" },
+			{ ...HERE, host: "mac.tail1234.ts.net", origin: "http://mac.tail1234.ts.net" },
+			{ ...HERE, remoteAddress: "192.168.1.20" },
+		]) {
+			const { paired, listed } = await redeemWith(overrides);
+			expect(paired.thisComputer).toBeUndefined();
+			expect(listed.thisComputer).toBe(false);
+		}
+	});
+});
+
 describe("redeemPairing", () => {
 	it("sets cookies and returns no tokens for a browser, and names the server", async () => {
 		const { auth } = testAuth();

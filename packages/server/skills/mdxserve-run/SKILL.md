@@ -143,8 +143,15 @@ print or copy that file, and never send its contents anywhere.
   server it prints the server's address and its QR code instead: opening it pairs the device.
 - Never paste a pairing link or code into a document, a commit, an issue or a message. It lets
   whoever has it pair.
-- `mdxserve devices list` lists paired devices; `mdxserve devices unpair <id>` (or `--all`) ends pairings.
-  Ask the user before unpairing anything.
+- `mdxserve devices list` lists paired devices, and its `THIS COMPUTER` column says which are
+  browsers on this computer; `mdxserve devices unpair <id>` (or `--all`) ends pairings. Ask the
+  user before unpairing anything.
+- `mdxserve open <path>` shows a document to the user: in the one browser paired on this
+  computer (opening the browser when that tab is closed), or on the device `--device-id <id>`
+  names (an id from `devices list`). Run it when the user asks to see a document you wrote. It
+  says whether the device opened it, asked the reader first (unsaved edits), did not answer, or
+  why it was refused; with no paired browser on this computer, pair one with
+  `mdxserve pair --open` first.
 - Startup prints `- Auth: code (N paired)` (or `open`) and `- Key:` with where the signing key is kept. On a
   Mac, a server started over SSH or before login keeps the key in a file and says why; devices
   paired under the keychain key do not work in that run. Start it from a logged-in session

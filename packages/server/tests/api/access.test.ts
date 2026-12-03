@@ -54,6 +54,7 @@ it("opens exactly getServerInfo, redeemPairing and refreshSession, each saying w
 		"createPairing",
 		"getPairingStatus",
 		"listSessions",
+		"openDocument",
 		"revokeSessions",
 		"rotateSigningKey",
 	]);

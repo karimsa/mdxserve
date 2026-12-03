@@ -232,7 +232,7 @@ which adapter is calling it. Paths in this section are relative to `packages/ser
 
 Each top-level folder in `src/` with a `service.ts` is a domain module: `roots/`, `docs/`,
 `listing/`, `search/`, `validation/`, `trash/`, `components/`, `setup/`, `diagrams/`,
-`document/`, `assets/`, `comments/`, `config/`, `server-info/`, `tailscale/`, `discovery/`, `host-check/`, and `auth/`. `setup/` is
+`document/`, `assets/`, `comments/`, `config/`, `server-info/`, `tailscale/`, `discovery/`, `host-check/`, `auth/`, and `open-request/`. `setup/` is
 CLI-only (no `controller.ts`), and its `runner.ts` delegates to `src/infra/process-runner.ts`, the only process-spawning
 adapter. Non-interactive diagram agents use that same bounded, cancellable adapter.
 `tailscale/` has no controller either: `TailscaleService.detect` asks the Tailscale CLI (through
@@ -276,6 +276,12 @@ CLI verbs present the credential each server start writes to `MDXSERVE_HOME/cli-
 (`auth/adapters/cli-credential.ts`, read by `src/servers/cli-credentials.ts`); they never read
 the signing key. Tests never touch a real keychain or
 `MDXSERVE_HOME`: they pass memory stores (`tests/helpers/auth.ts`).
+`open-request/` is `mdxserve open`: `OpenRequestService.open` checks the path (a root, a
+document, the permission mode), chooses the paired device (the one named, or the one paired on
+this computer, which `redeemPairing` records as `thisComputer` for a browser paired over loopback
+at a loopback `Host` with no `X-Forwarded-For`) and sends the open request through the
+`DeviceConnections` port, which the live update adapter implements. Its one procedure,
+`openDocument`, is CLI only and answers every refusal as an outcome kind, not a `TRPCError`.
 `assets/` has no controller: `AssetsService.locate` decides which non-document file in a root
 may be served, and its endpoint, `getAsset`, is a plain HTTP GET in `src/http/asset.ts`
 because its result is the file's bytes, not JSON. Its query is still a zod schema.
@@ -321,15 +327,15 @@ argument, not a constructor argument.
 
 Adapters contain no business logic:
 
-| Folder             | Role                                                                                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/api/`         | tRPC init, `ApiContext`, the `procedure()` factory, and the aggregate router (`router({ ...listingController, … })`)                                                                       |
-| `src/cli/`         | the commander verbs, one file per verb; they call the same services the tRPC procedures do, so a verb and a procedure cannot drift                                                         |
-| `src/http/`        | the node `http` request handler, `startServer` (which creates the chokidar file watcher), the shell filled into the built `index.html`, the prebuilt client's static files, and `getAsset` |
-| `src/live-update/` | the socket.io live update adapter (`attachLiveUpdates`): handshake check, `join`/`leave` rooms resolved through `DocsService`, and the three no-payload signals                            |
-| `src/servers/`     | the pid lockfile that keeps one server per user, the sqlite record of that server (pid, port, roots), and the tRPC client the CLI and stdio bridge use to reach it                         |
-| `src/infra/`       | package root and cache-dir helpers                                                                                                                                                         |
-| `src/index.ts`     | the commander CLI                                                                                                                                                                          |
+| Folder             | Role                                                                                                                                                                                                                                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/api/`         | tRPC init, `ApiContext`, the `procedure()` factory, and the aggregate router (`router({ ...listingController, … })`)                                                                                                                                                                                                    |
+| `src/cli/`         | the commander verbs, one file per verb; they call the same services the tRPC procedures do, so a verb and a procedure cannot drift                                                                                                                                                                                      |
+| `src/http/`        | the node `http` request handler, `startServer` (which creates the chokidar file watcher), the shell filled into the built `index.html`, the prebuilt client's static files, and `getAsset`                                                                                                                              |
+| `src/live-update/` | the socket.io live update adapter (`attachLiveUpdates`): handshake check, `join`/`leave` rooms resolved through `DocsService`, the three no-payload signals, and the `DeviceConnections` port: each connection's `openRequests` handshake capability and `focused` time, and the `open-document` event with its 5 s ack |
+| `src/servers/`     | the pid lockfile that keeps one server per user, the sqlite record of that server (pid, port, roots), and the tRPC client the CLI and stdio bridge use to reach it                                                                                                                                                      |
+| `src/infra/`       | package root and cache-dir helpers                                                                                                                                                                                                                                                                                      |
+| `src/index.ts`     | the commander CLI                                                                                                                                                                                                                                                                                                       |
 
 ### Dependency direction
 

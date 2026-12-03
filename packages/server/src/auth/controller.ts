@@ -9,6 +9,7 @@ import {
 import { cliProcedure, openProcedure, pairedDeviceProcedure } from "../api/trpc.js";
 import { notPairedMessage } from "./service.js";
 import { browserLabel } from "./label.js";
+import { thisComputerOf } from "./this-computer.js";
 
 const pairedDeviceIdSchema = z.string().regex(/^[A-Za-z0-9_-]{16}$/);
 const labelSchema = z.string().min(1).max(63);
@@ -41,6 +42,14 @@ const redeemPairing = openProcedure(
 				(input.respondWith === "cookie" ? browserLabel(ctx.userAgent) : undefined),
 			from: ctx.remoteAddress,
 			transport: input.respondWith,
+			thisComputer: thisComputerOf({
+				remoteAddress: ctx.remoteAddress,
+				host: ctx.host,
+				forwardedFor: ctx.forwardedFor,
+				origin: ctx.origin,
+				userAgent: ctx.userAgent,
+				transport: input.respondWith,
+			}),
 		});
 		switch (result.kind) {
 			case "invalid":
@@ -159,7 +168,7 @@ const getPairingStatus = cliProcedure(
 	});
 
 const listSessions = cliProcedure(
-	"Lists every paired device and waiting pairing: id, label, times and the address it was redeemed from. No token. CLI only (`mdxserve devices list`).",
+	"Lists every paired device and waiting pairing: id, label, times, the address it was redeemed from and whether it paired on this computer. No token. CLI only (`mdxserve devices list`).",
 )
 	.output(
 		z.object({
@@ -173,6 +182,7 @@ const listSessions = cliProcedure(
 					redeemedFrom: z.string().optional(),
 					lastRefreshAt: isoTime.optional(),
 					refreshExpiresAt: isoTime,
+					thisComputer: z.boolean(),
 				}),
 			),
 		}),
@@ -187,6 +197,7 @@ const listSessions = cliProcedure(
 			redeemedFrom: pairedDevice.redeemedFrom,
 			lastRefreshAt: iso(pairedDevice.lastRefreshAt),
 			refreshExpiresAt: iso(pairedDevice.refreshExpiresAt),
+			thisComputer: pairedDevice.thisComputer !== undefined,
 		})),
 	}));
 

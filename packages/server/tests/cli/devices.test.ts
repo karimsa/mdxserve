@@ -24,6 +24,15 @@ const SESSION = {
 	redeemedAt: "2026-11-28T10:01:00.000Z",
 	redeemedFrom: "100.101.4.7",
 	refreshExpiresAt: "2026-11-29T10:01:00.000Z",
+	thisComputer: false,
+};
+
+const HERE = {
+	...SESSION,
+	id: "CCCCCCCCCCCCCCCC",
+	label: "Chrome on Mac",
+	redeemedFrom: "127.0.0.1",
+	thisComputer: true,
 };
 
 describe("mdxserve devices list", () => {
@@ -33,13 +42,29 @@ describe("mdxserve devices list", () => {
 		});
 		const table = await runDevices({}, { server });
 		expect(table.stdout[0]).toMatch(
-			/^ID\s+DEVICE\s+STATE\s+PAIRED\s+LAST REFRESH\s+EXPIRES\s+FROM$/,
+			/^ID\s+DEVICE\s+STATE\s+THIS COMPUTER\s+PAIRED\s+LAST REFRESH\s+EXPIRES\s+FROM$/,
 		);
-		expect(table.stdout[1]).toContain("AAAAAAAAAAAAAAAA  Safari on iPhone  paired");
+		expect(table.stdout[1]).toMatch(/^AAAAAAAAAAAAAAAA {2}Safari on iPhone {2}paired {2}no /);
 		expect(table.stdout[1]).toContain("100.101.4.7");
 		expect(JSON.parse((await runDevices({ json: true }, { server })).stdout[0])).toEqual({
 			sessions: [SESSION],
 		});
+	});
+
+	it("says which paired devices are on this computer (S7)", async () => {
+		const server = fakeLiveServer({
+			remote: {
+				listSessions: async () => ({ kind: "ok", value: { sessions: [SESSION, HERE] } }),
+			},
+		});
+		const table = await runDevices({}, { server });
+		const column = table.stdout[0].indexOf("THIS COMPUTER");
+		expect(table.stdout[1].slice(column, column + 3)).toBe("no ");
+		expect(table.stdout[2].slice(column, column + 3)).toBe("yes");
+		const json = JSON.parse((await runDevices({ json: true }, { server })).stdout[0]);
+		expect(json.sessions.map((session: { thisComputer: boolean }) => session.thisComputer)).toEqual(
+			[false, true],
+		);
 	});
 
 	it("says when nothing is paired, and when none runs", async () => {

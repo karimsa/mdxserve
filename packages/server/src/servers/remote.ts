@@ -18,6 +18,8 @@ export type ServerInfoOutput = Outputs["getServerInfo"];
 export type CreatePairingOutput = Outputs["createPairing"];
 export type PairingStatusOutput = Outputs["getPairingStatus"];
 export type ListSessionsOutput = Outputs["listSessions"];
+export type OpenDocumentInput = Inputs["openDocument"];
+export type OpenDocumentOutput = Outputs["openDocument"];
 
 /**
  * The CLI's view of the server: proxies the CLI verbs to the single running `mdxserve serve`
@@ -40,6 +42,7 @@ export interface Remote {
 	listSessions(): Promise<RemoteOutcome<ListSessionsOutput>>;
 	revokeSessions(target: Inputs["revokeSessions"]): Promise<RemoteOutcome<{ ended: string[] }>>;
 	rotateSigningKey(): Promise<RemoteOutcome<{ keyId: string }>>;
+	openDocument(input: OpenDocumentInput): Promise<RemoteOutcome<OpenDocumentOutput>>;
 }
 
 /**
@@ -226,5 +229,9 @@ export class RemoteClient implements Remote {
 
 	rotateSigningKey(): Promise<RemoteOutcome<{ keyId: string }>> {
 		return this.call((client) => client.rotateSigningKey.mutate());
+	}
+
+	openDocument(input: OpenDocumentInput): Promise<RemoteOutcome<OpenDocumentOutput>> {
+		return this.call((client) => client.openDocument.mutate(input));
 	}
 }

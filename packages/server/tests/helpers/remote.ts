@@ -17,6 +17,7 @@ function unavailableRemote(): Remote {
 		listSessions: async () => ({ kind: "unavailable" }),
 		revokeSessions: async () => ({ kind: "unavailable" }),
 		rotateSigningKey: async () => ({ kind: "unavailable" }),
+		openDocument: async () => ({ kind: "unavailable" }),
 	};
 }
 

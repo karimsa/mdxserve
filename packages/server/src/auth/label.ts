@@ -1,3 +1,5 @@
+import type { BrowserKind } from "./paired-devices.js";
+
 /** The most characters a paired-device label keeps. */
 const LABEL_MAX = 63;
 const CONTROL_CHARACTERS = /\p{Cc}/gu;
@@ -9,11 +11,11 @@ export function cleanLabel(input: string | undefined): string | undefined {
 	return cleaned.trim().length > 0 ? cleaned.trim() : undefined;
 }
 
-const BROWSERS: ReadonlyArray<[RegExp, string]> = [
-	[/Edg\//, "Edge"],
-	[/Firefox\//, "Firefox"],
-	[/Chrome\//, "Chrome"],
-	[/Safari\//, "Safari"],
+const BROWSERS: ReadonlyArray<[RegExp, string, BrowserKind]> = [
+	[/Edg\//, "Edge", "edge"],
+	[/Firefox\//, "Firefox", "firefox"],
+	[/Chrome\//, "Chrome", "chrome"],
+	[/Safari\//, "Safari", "safari"],
 ];
 const SYSTEMS: ReadonlyArray<[RegExp, string]> = [
 	[/iPhone/, "iPhone"],
@@ -23,6 +25,12 @@ const SYSTEMS: ReadonlyArray<[RegExp, string]> = [
 	[/Windows/, "Windows"],
 	[/Linux/, "Linux"],
 ];
+
+/** Which browser a `User-Agent` names, the one `mdxserve open` would start; undefined when none is recognised. */
+export function browserKind(userAgent: string | undefined): BrowserKind | undefined {
+	const agent = userAgent ?? "";
+	return BROWSERS.find(([pattern]) => pattern.test(agent))?.[2];
+}
 
 /** "Safari on iPhone", from a browser's `User-Agent`; "Browser" when nothing is recognised. */
 export function browserLabel(userAgent: string | undefined): string {

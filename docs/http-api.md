@@ -129,6 +129,19 @@ malformed or when `getDocument` would refuse the same path for the same caller, 
 restricted-mode path rules. Both sides validate what they receive against the zod schemas in
 `packages/shared/live-update.ts`.
 
+### Open requests
+
+`mdxserve open` asks one paired device to show a document (`openDocument`, CLI only). Unlike a
+signal, an open request carries content:
+
+- A client that handles open requests says so in its handshake's `auth`: `openRequests: true`.
+  A connected device none of whose connections said so is refused as too old, without waiting.
+- A client sends `focused` (no payload, no ack) when its tab or the app comes to the front.
+- The server sends `open-document` with `{ path }`, in the form `getDocument` takes, to one
+  connection of the device: the one that sent `focused` last, or, when none did, the one that
+  connected last. The client acknowledges `{ result: "opened" | "asked" }` (`asked`: it has
+  unsaved edits and asked the reader). The server waits at most 5 seconds.
+
 Signals are best-effort. A client that reconnects rejoins its document and refetches the
 document, the listings and the roots, which repairs any signal it missed while disconnected.
 

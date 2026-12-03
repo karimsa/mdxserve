@@ -27,11 +27,12 @@ export async function runDevices(
 	if (pairedDevices.length === 0)
 		return ok(["No paired devices. Pair one with: mdxserve devices pair"]);
 	const rows = [
-		["ID", "DEVICE", "STATE", "PAIRED", "LAST REFRESH", "EXPIRES", "FROM"],
+		["ID", "DEVICE", "STATE", "THIS COMPUTER", "PAIRED", "LAST REFRESH", "EXPIRES", "FROM"],
 		...pairedDevices.map((pairedDevice) => [
 			pairedDevice.id,
 			pairedDevice.label,
 			pairedDevice.state === "active" ? "paired" : "waiting",
+			pairedDevice.thisComputer ? "yes" : "no",
 			shortTime(pairedDevice.redeemedAt),
 			shortTime(pairedDevice.lastRefreshAt),
 			shortTime(pairedDevice.refreshExpiresAt),

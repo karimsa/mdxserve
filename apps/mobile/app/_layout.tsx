@@ -16,6 +16,7 @@ import { deviceStorage } from "../src/servers/device-storage";
 import { CommentsLiftedContext, initialDetent } from "../src/comments/sheet";
 import { contentsInitialDetent } from "../src/document/contents";
 import { FULL_DETENT, glassSheetOptions } from "../src/glass-sheet";
+import { useOpenRequests } from "../src/servers/open-request";
 import { recheckOnNetworkError, wireQueryLifecycle } from "../src/servers/lifecycle";
 import { createProbe } from "../src/servers/probe";
 import { apiClientFor } from "../src/servers/transport";
@@ -58,6 +59,7 @@ export default function RootLayout() {
 	const [commentsDetent, setCommentsDetent] = useState<number | null>(null);
 	const fontsReady = useAppFonts();
 	useEffect(wireQueryLifecycle, []);
+	useOpenRequests();
 	if (!fontsReady) return null;
 	return (
 		<QueryClientProvider client={queryClient}>

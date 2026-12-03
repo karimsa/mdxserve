@@ -34,8 +34,8 @@ answer.
 - **Edit in place.** Double-click a section to change it. The edit is written back to the file on
   disk.
 - **Made for agents too.** `mdxserve setup` installs skills that teach your coding agent to
-  write documents that render well here, and `mdxserve validate` checks a file before you read
-  it.
+  write documents that render well here, `mdxserve validate` checks a file before you read
+  it, and `mdxserve open` puts it in front of you, in your browser or on your phone.
 
 ![Mermaid diagrams rendered in the dark theme](docs/screenshots/diagrams-dark.jpg)
 

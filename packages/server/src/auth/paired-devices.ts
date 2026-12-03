@@ -12,6 +12,17 @@ import {
  * Times are seconds since the epoch. It holds identifiers, times and the hash of a pairing code:
  * nothing in it can be used to make a token or to pair.
  */
+/** Where a browser on this computer paired: what `mdxserve open` needs to open a document in it. */
+export interface ThisComputer {
+	/** The origin the browser paired at, e.g. `http://localhost:4242`; its cookie is for that origin only. */
+	origin: string;
+	/** From the `User-Agent`: the app `open -a` starts. Absent when not recognised. */
+	browser?: BrowserKind;
+}
+
+/** The browsers `mdxserve open` knows how to start. */
+export type BrowserKind = "chrome" | "safari" | "edge" | "firefox";
+
 export interface PairedDevice {
 	id: string;
 	label: string;
@@ -33,6 +44,8 @@ export interface PairedDevice {
 	rotatedAt?: number;
 	refreshExpiresAt: number;
 	lastRefreshAt?: number;
+	/** Present when the pairing was redeemed on this computer (S5). Set at redeem, never changed. */
+	thisComputer?: ThisComputer;
 }
 
 export type PairedDeviceList = readonly PairedDevice[];
@@ -91,6 +104,7 @@ export function addOpen(
 		transport: "cookie" | "body";
 		newJti: string;
 		now: number;
+		thisComputer?: ThisComputer;
 	},
 ): AddOpenResult {
 	const live = prune(list, input.now);
@@ -107,6 +121,7 @@ export function addOpen(
 		transport: input.transport,
 		refreshJti: input.newJti,
 		refreshExpiresAt: input.now + REFRESH_TOKEN_SECONDS,
+		...(input.thisComputer ? { thisComputer: input.thisComputer } : {}),
 	};
 	return { kind: "ok", pairedDevice, list: [...live, pairedDevice] };
 }
@@ -129,6 +144,7 @@ export function redeem(
 		from?: string;
 		transport: "cookie" | "body";
 		label?: string;
+		thisComputer?: ThisComputer;
 	},
 ): RedeemTransition {
 	const pairedDevice = list.find((candidate) => candidate.id === input.id);
@@ -143,6 +159,7 @@ export function redeem(
 		transport: input.transport,
 		refreshJti: input.newJti,
 		refreshExpiresAt: input.now + REFRESH_TOKEN_SECONDS,
+		...(input.thisComputer ? { thisComputer: input.thisComputer } : {}),
 	};
 	return {
 		kind: "ok",

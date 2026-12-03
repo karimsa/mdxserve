@@ -21,8 +21,8 @@ export interface Harness {
 	docs: DocsService;
 	liveUpdates: LiveUpdates;
 	port: number;
-	/** Opens a websocket client; `headers` are sent with the handshake. */
-	client(headers?: Record<string, string>): Socket;
+	/** Opens a websocket client; `headers` and `auth` are sent with the handshake. */
+	client(headers?: Record<string, string>, auth?: Record<string, unknown>): Socket;
 	close(): Promise<void>;
 }
 
@@ -67,13 +67,14 @@ export async function startHarness(
 		docs,
 		liveUpdates,
 		port,
-		client(headers = {}) {
+		client(headers = {}, auth = {}) {
 			const socket = connect(`http://127.0.0.1:${port}`, {
 				path: LIVE_UPDATE_PATH,
 				transports: ["websocket"],
 				reconnection: false,
 				forceNew: true,
 				extraHeaders: headers,
+				auth,
 			});
 			clients.push(socket);
 			return socket;

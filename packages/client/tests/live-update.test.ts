@@ -28,9 +28,9 @@ class FakeSocket implements LiveUpdateSocket {
 		this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
 	}
 
-	emit(event: string, payload: unknown, ack: (result: unknown) => void): void {
+	emit(event: string, payload?: unknown, ack?: (result: unknown) => void): void {
 		this.emitted.push({ event, payload });
-		ack(this.ackWith);
+		ack?.(this.ackWith);
 	}
 
 	fire(event: string, ...args: unknown[]): void {
@@ -53,8 +53,8 @@ class FakeSocket implements LiveUpdateSocket {
 
 	/** Emits since the last call, as `event path` strings. */
 	takeEmitted(): string[] {
-		const taken = this.emitted.map(
-			({ event, payload }) => `${event} ${(payload as { path: string }).path}`,
+		const taken = this.emitted.map(({ event, payload }) =>
+			payload === undefined ? event : `${event} ${(payload as { path: string }).path}`,
 		);
 		this.emitted.length = 0;
 		return taken;
@@ -251,5 +251,96 @@ describe("a handshake refused for its token", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe("open requests", () => {
+	/** Fire an open request and resolve with what the client acknowledged, or "none". */
+	function request(socket: FakeSocket, payload: unknown): Promise<unknown> {
+		return new Promise((resolve) => {
+			socket.fire("open-document", payload, (reply: unknown) => resolve(reply));
+			setTimeout(() => resolve("none"), 50);
+		});
+	}
+
+	it("acknowledges with what the handler answered", async () => {
+		const socket = new FakeSocket();
+		const client = createLiveUpdateClient(socket);
+		socket.connect();
+		const opened: string[] = [];
+		client.onOpenRequest(async (path) => {
+			opened.push(path);
+			return path.endsWith("b.md") ? "asked" : "opened";
+		});
+		expect(await request(socket, { path: "/r/a.md" })).toEqual({ result: "opened" });
+		expect(await request(socket, { path: "/r/b.md" })).toEqual({ result: "asked" });
+		expect(opened).toEqual(["/r/a.md", "/r/b.md"]);
+	});
+
+	it("leaves a request unanswered with no handler, a removed one, or a malformed payload", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const socket = new FakeSocket();
+		const client = createLiveUpdateClient(socket);
+		socket.connect();
+		expect(await request(socket, { path: "/r/a.md" })).toBe("none");
+		const handler = vi.fn(async () => "opened" as const);
+		const remove = client.onOpenRequest(handler);
+		expect(await request(socket, { path: "" })).toBe("none");
+		expect(await request(socket, "nonsense")).toBe("none");
+		expect(handler).not.toHaveBeenCalled();
+		remove();
+		expect(await request(socket, { path: "/r/a.md" })).toBe("none");
+		expect(handler).not.toHaveBeenCalled();
+		warn.mockRestore();
+	});
+
+	it("uses the latest handler, and removing an older one keeps it", async () => {
+		const socket = new FakeSocket();
+		const client = createLiveUpdateClient(socket);
+		socket.connect();
+		const first = vi.fn(async () => "opened" as const);
+		const second = vi.fn(async () => "asked" as const);
+		const removeFirst = client.onOpenRequest(first);
+		client.onOpenRequest(second);
+		removeFirst();
+		expect(await request(socket, { path: "/r/a.md" })).toEqual({ result: "asked" });
+		expect(first).not.toHaveBeenCalled();
+	});
+
+	it("leaves a request unanswered when the handler fails", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const socket = new FakeSocket();
+		const client = createLiveUpdateClient(socket);
+		socket.connect();
+		client.onOpenRequest(async () => {
+			throw new Error("no route");
+		});
+		expect(await request(socket, { path: "/r/a.md" })).toBe("none");
+		expect(warn).toHaveBeenCalled();
+		warn.mockRestore();
+	});
+});
+
+describe("focus", () => {
+	it("reports focus only while connected", () => {
+		const socket = new FakeSocket();
+		const client = createLiveUpdateClient(socket);
+		client.reportFocus();
+		expect(socket.takeEmitted()).toEqual([]);
+		socket.connect();
+		client.reportFocus();
+		expect(socket.takeEmitted()).toEqual(["focused"]);
+	});
+
+	it("reports focus on every connect while in front, and not while behind", () => {
+		let inFront = true;
+		const socket = new FakeSocket();
+		createLiveUpdateClient(socket, { isFocused: () => inFront });
+		socket.connect();
+		expect(socket.takeEmitted()).toEqual(["focused"]);
+		socket.drop();
+		inFront = false;
+		socket.connect();
+		expect(socket.takeEmitted()).toEqual([]);
 	});
 });

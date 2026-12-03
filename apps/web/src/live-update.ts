@@ -14,6 +14,7 @@ function browserClient(): LiveUpdateClient {
 	const liveUpdateWindow = window as LiveUpdateWindow;
 	return (liveUpdateWindow.__mdxserveLiveUpdates ??= createLiveUpdates("", {
 		onUnauthorized: () => browserSession.refresh(),
+		isFocused: () => document.hasFocus() && document.visibilityState === "visible",
 	}));
 }
 
@@ -24,6 +25,8 @@ const offline: LiveUpdateClient = {
 	onDocChanged: () => () => {},
 	onListingChanged: () => () => {},
 	onRootsChanged: () => () => {},
+	onOpenRequest: () => () => {},
+	reportFocus() {},
 	close() {},
 };
 
@@ -32,3 +35,14 @@ const authPage = typeof window !== "undefined" && isAuthRoute({ kind: shellRoute
 
 export const liveUpdates: LiveUpdateClient =
 	typeof window === "undefined" || authPage ? offline : browserClient();
+
+/**
+ * Tells the server this tab is the one the reader is looking at, so an open request goes to it
+ * and not to another tab. Reported when the window gains focus or becomes visible.
+ */
+export function installFocusReporting(): void {
+	window.addEventListener("focus", () => liveUpdates.reportFocus());
+	document.addEventListener("visibilitychange", () => {
+		if (document.visibilityState === "visible") liveUpdates.reportFocus();
+	});
+}

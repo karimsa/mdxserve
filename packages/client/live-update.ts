@@ -1,8 +1,11 @@
 import { io } from "socket.io-client";
 import {
 	CLIENT_EVENTS,
+	FOCUSED_EVENT,
 	LIVE_UPDATE_PATH,
+	OPEN_REQUEST_EVENT,
 	SERVER_EVENTS,
+	openRequestSchema,
 	roomAckSchema,
 	roomRequestSchema,
 	serverEventArgsSchema,
@@ -21,6 +24,12 @@ type DocListener = (path: string, cause: DocChangeCause) => void;
 type Listener = () => void;
 
 /**
+ * What a client does with an open request: show the document (`opened`), or, with unsaved
+ * edits, ask the reader first (`asked`). It resolves as soon as it knows which.
+ */
+type OpenRequestHandler = (path: string) => Promise<"opened" | "asked">;
+
+/**
  * The part of a socket.io client socket this module uses, so tests can pass a fake.
  * @internal Exported for its tests.
  */
@@ -32,7 +41,7 @@ export interface LiveUpdateSocket {
 		reconnectionDelayMax(ms: number): unknown;
 	};
 	on(event: string, listener: (...args: unknown[]) => void): unknown;
-	emit(event: string, payload: unknown, ack: (result: unknown) => void): unknown;
+	emit(event: string, ...args: unknown[]): unknown;
 	/** Connect again; socket.io does not retry a handshake the server's middleware refused. */
 	connect(): unknown;
 	/** Disconnect for good: no more reconnection attempts. */
@@ -88,6 +97,12 @@ export interface LiveUpdateOptions {
 	auth?: () => Promise<string | undefined>;
 	/** Called when the server refuses the handshake's token: refresh the session. */
 	onUnauthorized?: () => Promise<RefreshOutcome>;
+	/**
+	 * Whether this tab (or the app) is in front now. Asked on every connect, so a connection
+	 * that starts in front tells the server, which sends an open request to the connection
+	 * that came to the front last.
+	 */
+	isFocused?: () => boolean;
 }
 
 export interface LiveUpdateClient {
@@ -98,6 +113,13 @@ export interface LiveUpdateClient {
 	onDocChanged(listener: DocListener): () => void;
 	onListingChanged(listener: Listener): () => void;
 	onRootsChanged(listener: Listener): () => void;
+	/**
+	 * Handle the server's open requests. One handler at a time: a second replaces the first.
+	 * Returns the function that removes it; with none, an open request goes unanswered.
+	 */
+	onOpenRequest(handler: OpenRequestHandler): () => void;
+	/** Tell the server this tab (or the app) came to the front. */
+	reportFocus(): void;
 	/** Disconnect and stop reconnecting (the app, when a server is reached at another address). */
 	close(): void;
 }
@@ -130,12 +152,13 @@ export function createLiveUpdateClient(
 	const joinedBefore = new Set<string>();
 	let connectedBefore = false;
 	let missedSignals = false;
+	let openRequestHandler: OpenRequestHandler | null = null;
 
 	function send(event: string, path: string): void {
 		if (!socket.connected) return;
 		const request = roomRequestSchema.safeParse({ path });
 		if (!request.success) return;
-		socket.emit(event, request.data, (result) => {
+		socket.emit(event, request.data, (result: unknown) => {
 			const ack = roomAckSchema.safeParse(result);
 			if (!ack.success || !ack.data.ok) {
 				console.warn(`mdxserve: the server refused to ${event} live updates for ${path}`);
@@ -191,6 +214,7 @@ export function createLiveUpdateClient(
 		const stale = connectedBefore || missedSignals;
 		connectedBefore = true;
 		missedSignals = false;
+		if (options.isFocused?.()) socket.emit(FOCUSED_EVENT);
 		if (openPath !== null) send(CLIENT_EVENTS.join, openPath);
 		if (!stale) return;
 		if (openPath !== null) notifyDoc(openPath, "stale");
@@ -206,6 +230,22 @@ export function createLiveUpdateClient(
 	});
 	onSignal(SERVER_EVENTS.rootsChanged, () => {
 		for (const listener of [...rootsListeners]) listener();
+	});
+
+	// An open request the client cannot handle, or that arrives malformed, goes unanswered:
+	// the server reports that the device did not answer.
+	socket.on(OPEN_REQUEST_EVENT, (payload: unknown, ack: unknown) => {
+		const request = openRequestSchema.safeParse(payload);
+		if (!request.success || typeof ack !== "function") {
+			console.warn("mdxserve: ignored a malformed open request");
+			return;
+		}
+		const handler = openRequestHandler;
+		if (handler === null) return;
+		handler(request.data.path).then(
+			(result) => (ack as (reply: { result: "opened" | "asked" }) => void)({ result }),
+			(error: unknown) => console.warn("mdxserve: could not open the requested document", error),
+		);
 	});
 
 	return {
@@ -225,6 +265,15 @@ export function createLiveUpdateClient(
 		onDocChanged: (listener) => subscribe(docListeners, listener),
 		onListingChanged: (listener) => subscribe(listingListeners, listener),
 		onRootsChanged: (listener) => subscribe(rootsListeners, listener),
+		onOpenRequest(handler) {
+			openRequestHandler = handler;
+			return () => {
+				if (openRequestHandler === handler) openRequestHandler = null;
+			};
+		},
+		reportFocus() {
+			if (socket.connected) socket.emit(FOCUSED_EVENT);
+		},
 		close() {
 			socket.close();
 		},
@@ -240,18 +289,18 @@ export function createLiveUpdates(
 	liveUpdateOptions: LiveUpdateOptions = {},
 ): LiveUpdateClient {
 	const { auth } = liveUpdateOptions;
+	// Every handshake says this client handles open requests.
+	const capabilities = { openRequests: true } as const;
 	const options = {
 		// socket.io calls it before every handshake, so a reconnect sends the current token.
-		...(auth
-			? {
-					auth: (callback: (data: object) => void) => {
-						void auth().then(
-							(token) => callback(token === undefined ? {} : { token }),
-							() => callback({}),
-						);
-					},
+		auth: auth
+			? (callback: (data: object) => void) => {
+					void auth().then(
+						(token) => callback(token === undefined ? capabilities : { ...capabilities, token }),
+						() => callback(capabilities),
+					);
 				}
-			: {}),
+			: capabilities,
 		path: LIVE_UPDATE_PATH,
 		reconnectionDelay: RETRY_DELAY_MS,
 		reconnectionDelayMax: RETRY_DELAY_MAX_MS,

@@ -25,6 +25,13 @@ export interface ToastInput {
 	icon?: string;
 	/** Pushes sharing a key collapse into one card: repeat push = same card, ×N counter, bounce, dismiss timer restarted. */
 	dedupeKey?: string;
+	/**
+	 * A real button after the text, and a Dismiss button beside it. Clicking it runs `onClick`
+	 * and dismisses the toast.
+	 */
+	action?: { label: string; onClick: () => void };
+	/** How long the toast stays, in milliseconds. Defaults to 4000; `Infinity` keeps it until dismissed. */
+	duration?: number;
 }
 
 const TONE_FG: Record<ToastTone, string> = {
@@ -88,7 +95,7 @@ function toneIcon(tone: ToastTone, iconName: string | undefined) {
 export function pushToast(input: ToastInput): string {
 	const id = input.dedupeKey;
 	const count = input.dedupeKey ? nextCount(liveIds, counts, input.dedupeKey) : 1;
-	const message =
+	const countedText =
 		count > 1 ? (
 			<>
 				{input.text}
@@ -99,6 +106,34 @@ export function pushToast(input: ToastInput): string {
 		) : (
 			input.text
 		);
+	const { action } = input;
+	// Read when a button is clicked, after `toast.custom` below has named the toast.
+	const dismiss = () => toast.dismiss(toastId);
+	const message = action ? (
+		<>
+			{countedText}
+			<button
+				type="button"
+				className="ml-3 rounded-sm border border-border-default bg-surface-sunken px-2 font-semibold text-text-heading"
+				onClick={() => {
+					dismiss();
+					action.onClick();
+				}}
+			>
+				{action.label}
+			</button>
+			<button
+				type="button"
+				aria-label="Dismiss"
+				className="ml-1 rounded-sm px-1 text-text-muted"
+				onClick={dismiss}
+			>
+				<Icon name="x" size="sm" />
+			</button>
+		</>
+	) : (
+		countedText
+	);
 	const toastId = toast.custom(
 		(liveToast: HotToast) => (
 			<Bump pulse={count - 1}>
@@ -107,7 +142,7 @@ export function pushToast(input: ToastInput): string {
 		),
 		{
 			id,
-			duration: 4000,
+			duration: input.duration ?? 4000,
 			// ToastBar picks its enter/exit direction from the toast, not the
 			// Toaster; without this it animates as if the stack were top-center.
 			position: "bottom-right",
