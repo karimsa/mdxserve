@@ -450,7 +450,9 @@ Adapters contain no business logic:
    (for example, `git tag -a v0.5.0 -m 'Release 0.5.0'`), then push that tag
    (`git push origin v0.5.0`). Create and push the release tag only after the PR merges.
 4. Verify the tag-triggered Release workflow succeeds. It publishes the package to
-   npm and then promotes the site deployment.
+   npm, points the `next` dist-tag at it too, so `next` is never older than `latest`,
+   and then promotes the site deployment. Moving `next` needs "Allow npm dist-tag" on the
+   package's trusted publisher on npmjs.com; without it the step warns and the release goes on.
 
 ### Release candidates
 
