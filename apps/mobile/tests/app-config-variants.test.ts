@@ -76,12 +76,14 @@ describe("the app config per EAS build profile", () => {
 		},
 	);
 
-	it("gives the app the published CLI's version, so the two are released together", () => {
+	it("gives the app the published CLI's version without a prerelease suffix, so the two are released together", () => {
 		const cli = JSON.parse(
 			readFileSync(path.join(mobileRoot, "../../packages/server/package.json"), "utf8"),
 		) as { version: string };
 		const { config } = introspect(profileEnv("production"));
-		expect(config.version).toBe(cli.version);
+		// Without a release candidate's suffix: the CLI's `0.9.0-rc.1` builds the app `0.9.0`.
+		expect(config.version).toBe(/^\d+\.\d+\.\d+/.exec(cli.version)?.[0]);
+		expect(config.version).toMatch(/^\d+\.\d+\.\d+$/);
 	});
 
 	it.each(RELEASE_PROFILES)("leaves the development client's URL scheme out of %s", (profile) => {

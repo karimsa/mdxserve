@@ -38,9 +38,11 @@ const config: ExpoConfig = {
 	slug: "mdxserve",
 	owner: "karimsa",
 	// The app is released with the CLI (`@karimsa/mdxserve`) and carries its version, which
-	// `npm version` in packages/server sets for each release (AGENTS.md, Releasing). The build
-	// number is EAS's own (`appVersionSource: "remote"`, `autoIncrement`).
-	version: cli.version,
+	// `npm version` in packages/server sets for each release (AGENTS.md, Releasing), without a
+	// release candidate's suffix: `0.9.0-rc.1` is an npm release only, and iOS takes three
+	// numbers and nothing else, so the app built from it is `0.9.0`. The build number is EAS's
+	// own (`appVersionSource: "remote"`, `autoIncrement`).
+	version: cli.version.split(/[-+]/)[0],
 	orientation: "portrait",
 	scheme: "mdxserve",
 	userInterfaceStyle: "automatic",
