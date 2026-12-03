@@ -568,4 +568,30 @@ describe("rotation", () => {
 		expect(rotated).toEqual({ kind: "ok", rotated: [] });
 		expect(setup.stores.keychain.secrets.size + setup.stores.file.secrets.size).toBe(0);
 	});
+
+	it("rotates nothing, and says so, when a store that may hold the key cannot be read", async () => {
+		const setup = stores("fails", "absent");
+		const rotated = await rotateOffline({
+			serverId: ID,
+			platform: "darwin",
+			env: {},
+			stores: () => setup.stores,
+			pairedDevices: memoryPairedDeviceStore(),
+		});
+		expect(rotated.kind).toBe("error");
+		if (rotated.kind === "error") expect(rotated.message).toContain("nothing was rotated");
+		expect(setup.stores.file.secrets.size).toBe(0);
+	});
+
+	it("skips the keychain off macOS, where it holds no key", async () => {
+		const setup = stores("fails", "absent");
+		const rotated = await rotateOffline({
+			serverId: ID,
+			platform: "linux",
+			env: {},
+			stores: () => setup.stores,
+			pairedDevices: memoryPairedDeviceStore(),
+		});
+		expect(rotated).toEqual({ kind: "ok", rotated: [] });
+	});
 });

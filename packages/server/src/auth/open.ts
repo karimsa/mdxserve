@@ -366,6 +366,14 @@ export async function rotateOffline(options: {
 			if (forced.forced !== undefined && forced.forced !== name) continue;
 			const loaded = await loadFrom(store, account);
 			if (loaded.kind === "ok") oldKeyIds.push(loaded.key.kid);
+			// A store that cannot answer may hold the key: rotating around it would report success
+			// and leave its pairings working. The keychain off macOS holds no key.
+			if (loaded.kind === "unavailable" && (name === "file" || options.platform === "darwin")) {
+				return {
+					kind: "error",
+					message: `could not read ${store.location} for the signing key of auth mode ${mode} (${loaded.message}), so nothing was rotated. Make it readable (for the keychain, run this from a logged-in session with the login keychain unlocked), then try again`,
+				};
+			}
 		}
 		if (oldKeyIds.length === 0) continue;
 		const key = generateSigningKey();
