@@ -153,8 +153,8 @@ describe.each(["light", "dark"] as const)("Settings (%s)", (theme) => {
 			"Table menu",
 		];
 		for (const label of expectedLabels) expect(about.getByText(label)).toBeOnTheScreen();
-		// The app carries the CLI's version (app.config.ts).
-		expect(about.getByText(cli.version)).toBeOnTheScreen();
+		// The app carries the CLI's version, without a release candidate's suffix (app.config.ts).
+		expect(about.getByText(cli.version.split(/[-+]/)[0])).toBeOnTheScreen();
 		expect(about.getByText("Expo Go 58.0.5")).toBeOnTheScreen();
 		expect(about.getByText("0123abcd4567")).toBeOnTheScreen();
 		expect(about.getByText("58.0.0")).toBeOnTheScreen();
