@@ -168,6 +168,23 @@ describe("adding a server in auth mode open pairs with it", () => {
 		expect(await savedServers()).toHaveLength(1);
 	});
 
+	it("says to unpair a device when the server has as many as it allows", async () => {
+		mockAnswers.set(LAN, { kind: "ok", info: info() });
+		mockRedeem.answer = async () => {
+			throw Object.assign(
+				new Error(
+					"This server has 32 paired devices. At its computer, unpair some: mdxserve devices unpair",
+				),
+				{ data: { code: "TOO_MANY_REQUESTS" } },
+			);
+		};
+		await renderRouter(APP_ROUTES, { initialUrl: "/servers/add-address" });
+		await fireEvent.changeText(await screen.findByLabelText("Server address"), LAN);
+		await fireEvent.press(screen.getByRole("button", { name: "Add" }));
+		expect(await screen.findByText(/unpair one with mdxserve devices unpair/)).toBeOnTheScreen();
+		expect(await savedServers()).toEqual([]);
+	});
+
 	it("refuses an answer that names another server", async () => {
 		mockAnswers.set(LAN, { kind: "ok", info: info() });
 		mockRedeem.answer = async () => ({
