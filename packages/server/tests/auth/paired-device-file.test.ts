@@ -52,11 +52,10 @@ it("discards a list that names another key, or does not parse", async () => {
 	expect(warnings).toHaveLength(2);
 });
 
-it("removeAll deletes every key's list and nothing else", async () => {
-	const store = pairedDeviceFileStore(home, () => {});
-	store.save("aaaaaaaa", []);
-	store.save("bbbbbbbb", []);
-	fs.writeFileSync(path.join(home, "config.json"), "{}");
-	store.removeAll();
-	expect(fs.readdirSync(home)).toEqual(["config.json"]);
+it("remove deletes only that key's list", () => {
+	const store = pairedDeviceFileStore(home, (line) => warnings.push(line));
+	store.save("keyidaaa", []);
+	store.save("keyidbbb", []);
+	store.remove("keyidaaa");
+	expect(fs.readdirSync(home)).toEqual(["auth-sessions-keyidbbb.json"]);
 });

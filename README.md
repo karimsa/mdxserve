@@ -85,8 +85,8 @@ server once before it can read. In another terminal, open a paired browser on th
 mdxserve pair --open
 ```
 
-A server only you can reach can skip pairing: `mdxserve config set defaultAuthMode none` makes
-every later `mdxserve serve` start without it (see
+A server only you can reach can skip the pairing code: `mdxserve config set defaultAuthMode open`
+makes every later `mdxserve serve` start with browsers pairing themselves (see
 [Pairing](docs/remote-access.md#pairing)).
 
 To serve more folders, repeat `-w`, or add one while the server runs:
@@ -107,7 +107,8 @@ and your Claude Code and Codex plans.
 ### Reading on another device
 
 `mdxserve pair` prints a QR code and a link for a phone or another computer. They work once, for
-ten minutes.
+ten minutes. Start the server with `--auth open` and any browser or phone that reaches it pairs
+itself with no code; `mdxserve pair` then prints the server's address and its QR code.
 
 By default the server listens only on this computer. The recommended way to reach it from your
 other devices is [Tailscale](https://tailscale.com): when Tailscale is running, the server

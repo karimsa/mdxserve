@@ -77,7 +77,7 @@ it("rejects invalid startup config and releases the server lock", async () => {
 });
 
 it("refuses to start on a config with a bad setting, naming the key, and releases the lock", async () => {
-	const content = '{"defaultAuthMode":"open"}';
+	const content = '{"defaultAuthMode":"none"}';
 	await fs.writeFile(path.join(tmpDir, "config.json"), content);
 	const outcome = await startServer({ roots: [], port: 0, host: "127.0.0.1" });
 	expect(outcome).toEqual({ kind: "error", message: expect.stringContaining("defaultAuthMode") });
@@ -210,12 +210,12 @@ it("refuses a serverId that is not a UUID, releases the lock and leaves the conf
 	expect(await fs.readFile(path.join(tmpDir, "config.json"), "utf8")).toBe(content);
 });
 
-describe("auth mode jwt", () => {
+describe("auth mode", () => {
 	it("rejects an unknown --auth before taking the lock", async () => {
 		const outcome = await startServer({ roots: [], port: 0, host: "127.0.0.1", auth: "basic" });
 		expect(outcome).toEqual({
 			kind: "error",
-			message: 'invalid auth mode "basic"; use jwt or none',
+			message: 'unknown auth mode "basic": use code or open',
 		});
 	});
 
@@ -226,20 +226,19 @@ describe("auth mode jwt", () => {
 			roots: [],
 			port: 0,
 			host: "127.0.0.1",
-			auth: "jwt",
-			keyStores: {
+			auth: "code",
+			keyStores: () => ({
 				keychain: memoryKeyStore({ failure: "User interaction is not allowed. (exit 36)" }),
 				file: memoryKeyStore({
 					location: "/x/auth-key",
 					failure: "could not write the signing key file /x/auth-key (EACCES)",
 				}),
-			},
+			}),
 		});
 		expect(Date.now() - started).toBeLessThan(10_000);
 		expect(outcome.kind).toBe("error");
 		if (outcome.kind === "error") {
 			expect(outcome.message).toContain("/x/auth-key (EACCES)");
-			expect(outcome.message).toContain("--auth none");
 		}
 		// The CLI credential it wrote before the key failed is gone too.
 		expect(await fs.readdir(tmpDir)).not.toContain("cli-credential");

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 /**
- * The two secrets auth mode jwt hands out that are not tokens: a pairing link's one-time code,
+ * The two secrets the auth modes hand out that are not tokens: a pairing link's one-time code,
  * and the CLI credential. The server keeps only their SHA-256 and compares in constant time.
  */
 

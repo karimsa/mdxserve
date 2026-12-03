@@ -146,7 +146,7 @@ const server = spawn(
 		"-w",
 		path.join(scratch, "docs"),
 		"--auth",
-		"none",
+		"open",
 		"--no-advertise",
 		"--no-tailscale",
 	],
@@ -179,6 +179,10 @@ try {
 				[THEME_KEY, options.theme],
 			);
 			const page = await context.newPage();
+			// An open server pairs a new browser on its first visit; do it before the shot.
+			await page.goto(`${origin}/pair`);
+			// Paired, it leaves /pair for /, which a server with one root redirects to that root.
+			await page.waitForURL((url) => url.pathname !== "/pair");
 			await page.clock.setFixedTime(SHOT_TIME);
 			await options.take(page, `${origin}${docsUrl}/${options.document}`, options.out);
 			await context.close();

@@ -1,10 +1,9 @@
 import { isTRPCClientError } from "@trpc/client";
 import { createApiClient } from "@mdxserve/client/api";
 import { createSession, type RefreshOutcome } from "@mdxserve/client/session";
-import { SESSION_ENDED_KEY } from "./page";
 
 /**
- * This page's session in auth mode jwt. The tokens are HttpOnly cookies, so the page only keeps
+ * This page's session. The tokens are HttpOnly cookies, so the page only keeps
  * time: it refreshes at 80% of the auth token's life, and when it comes back into view with
  * under 5 minutes left. Every API request goes through `browserSession.fetch`, which refreshes
  * and retries once on a 401. When a refresh is refused the pairing is over, and the page
@@ -47,13 +46,12 @@ async function refresh(): Promise<RefreshOutcome> {
 
 export const browserSession = createSession({ authHeader: async () => undefined, refresh });
 
-/** Start keeping the session fresh, with what the shell said about it. Auth mode jwt only. */
+/** Start keeping the session fresh, with what the shell said about it. */
 export function startBrowserSession(shell: {
 	authSecondsLeft: number | null;
 	sessionSecondsLeft: number | null;
 }): void {
-	if (shell.authSecondsLeft === null) return;
-	schedule(shell.authSecondsLeft);
+	if (shell.authSecondsLeft !== null) schedule(shell.authSecondsLeft);
 	if (shell.sessionSecondsLeft !== null) setSessionEnd(shell.sessionSecondsLeft);
 	document.addEventListener("visibilitychange", () => {
 		if (document.visibilityState !== "visible" || authExpiresAt === undefined) return;
@@ -62,11 +60,6 @@ export function startBrowserSession(shell: {
 	browserSession.subscribe((state) => {
 		if (state !== "needs-pairing") return;
 		clearTimeout(timer);
-		try {
-			sessionStorage.setItem(SESSION_ENDED_KEY, "1");
-		} catch {
-			// No storage: the page says "not paired" instead of "Pair again".
-		}
 		location.reload();
 	});
 }

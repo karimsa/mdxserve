@@ -4,10 +4,12 @@ import { buildAppPairUrl, readPairQuery } from "@mdxserve/shared/pairing";
 import type { TRPCClient } from "@trpc/client";
 // Type-only: see the comment in apps/web/src/api.ts.
 import type { AppRouter } from "@karimsa/mdxserve/src/api/router";
-import { SESSION_ENDED_KEY, type AuthRoute } from "./page";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
+import type { AuthRoute } from "./page";
+import { hasPairedRecord, safeNext, writePairedRecord } from "./paired-record";
 
-/** The two procedures these pages call. The entry hands over the app's client. */
-type AuthApi = Pick<TRPCClient<AppRouter>, "redeemPairing" | "refreshSession">;
+/** The procedures these pages call. The entry hands over the app's client. */
+type AuthApi = Pick<TRPCClient<AppRouter>, "redeemPairing" | "refreshSession" | "getServerInfo">;
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /** A second reload of the locked page this soon after the first means refreshing did not help. */
@@ -57,12 +59,11 @@ function NotEncrypted() {
 type PairState =
 	| { kind: "working" }
 	/** On a device with the app: the code waits, in memory only, for the reader to choose. */
-	| { kind: "choose"; code: string; app: "not-asked" | "opening" | "did-not-open" }
+	| { kind: "choose"; code: string; next: string; app: "not-asked" | "opening" | "did-not-open" }
 	/** The app opened with the code: it is the app's to spend, not this page's. */
 	| { kind: "in-app" }
-	| { kind: "paired"; serverName: string }
-	| { kind: "failed"; title: string; detail: ReactNode }
-	| { kind: "not-needed" };
+	| { kind: "paired"; serverName: string; next: string }
+	| { kind: "failed"; title: string; detail: ReactNode; retry?: () => Promise<PairState> };
 
 /** Read the link once, even if the effect runs twice: the query is gone after the first run. */
 let reading: Promise<PairState> | undefined;
@@ -78,6 +79,24 @@ function offersApp(): boolean {
 
 function failure(error: unknown): PairState {
 	const code = isTRPCClientError(error) ? error.data?.code : undefined;
+	if (code === "TOO_MANY_REQUESTS") {
+		const full = isTRPCClientError(error) && error.message.startsWith("This server has 32");
+		return full
+			? {
+					kind: "failed",
+					title: "This server has too many paired devices",
+					detail: (
+						<>
+							At its computer, unpair some with <Command>mdxserve devices unpair</Command>.
+						</>
+					),
+				}
+			: {
+					kind: "failed",
+					title: "Too many pairings from here",
+					detail: "Wait a minute, then try again.",
+				};
+	}
 	if (code === "CONFLICT") {
 		return {
 			kind: "failed",
@@ -95,7 +114,7 @@ function failure(error: unknown): PairState {
 			title: "This code has expired",
 			detail: (
 				<>
-					Run <Command>mdxserve pair</Command> again.
+					Run <Command>mdxserve devices pair</Command> again.
 				</>
 			),
 		};
@@ -106,7 +125,7 @@ function failure(error: unknown): PairState {
 			title: "This pairing code is not valid for this server",
 			detail: (
 				<>
-					Run <Command>mdxserve pair</Command> on the computer that runs it.
+					Run <Command>mdxserve devices pair</Command> on the computer that runs it.
 				</>
 			),
 		};
@@ -118,37 +137,51 @@ function failure(error: unknown): PairState {
 	};
 }
 
-function redeem(api: AuthApi, code: string): Promise<PairState> {
-	return api.redeemPairing
-		.mutate({ code, respondWith: "cookie" })
-		.then((answer): PairState => ({ kind: "paired", serverName: answer.serverName }), failure);
+/** Pair this browser, with the pairing code of a `code` server and none for an `open` one. */
+function redeem(api: AuthApi, code: string | undefined, next: string): Promise<PairState> {
+	return api.redeemPairing.mutate({ ...(code ? { code } : {}), respondWith: "cookie" }).then(
+		(answer): PairState => {
+			writePairedRecord(answer.serverId);
+			return { kind: "paired", serverName: answer.serverName, next };
+		},
+		(error: unknown): PairState => {
+			const failed = failure(error);
+			// An open server's refusals are worth another try; a spent or wrong code is not.
+			return failed.kind === "failed" && code === undefined
+				? { ...failed, retry: () => redeem(api, code, next) }
+				: failed;
+		},
+	);
 }
 
-function readLink(api: AuthApi, auth: "jwt" | "none"): Promise<PairState> {
-	if (auth !== "jwt") return Promise.resolve({ kind: "not-needed" });
+function readLink(api: AuthApi, auth: AuthMode): Promise<PairState> {
 	const code = readPairQuery(location.search);
+	const next = safeNext(location.search);
 	// Before any request: the code leaves the address bar and the history entry. It stays in
 	// memory only, so a reload finds no code.
 	history.replaceState(null, "", "/pair");
+	// An open server has no code to hand over, so there is nothing to choose: pair at once,
+	// whatever device this is. A code in the address is ignored.
+	if (auth === "open") return redeem(api, undefined, next);
 	if (!code) {
 		return Promise.resolve({
 			kind: "failed",
 			title: "This pairing link is incomplete",
 			detail: (
 				<>
-					Run <Command>mdxserve pair</Command> on the computer and open the new link.
+					Run <Command>mdxserve devices pair</Command> on the computer and open the new link.
 				</>
 			),
 		});
 	}
-	if (offersApp()) return Promise.resolve({ kind: "choose", code, app: "not-asked" });
-	return redeem(api, code);
+	if (offersApp()) return Promise.resolve({ kind: "choose", code, next, app: "not-asked" });
+	return redeem(api, code, next);
 }
 
 /** How long the page waits to go to the background once the app was asked to open. */
 const APP_OPENS_WITHIN_MS = 2000;
 
-function PairView({ api, auth }: { api: AuthApi; auth: "jwt" | "none" }) {
+function PairView({ api, auth, serverName }: { api: AuthApi; auth: AuthMode; serverName: string }) {
 	const [state, setState] = useState<PairState>({ kind: "working" });
 	useEffect(() => {
 		reading ??= readLink(api, auth);
@@ -176,13 +209,16 @@ function PairView({ api, auth }: { api: AuthApi; auth: "jwt" | "none" }) {
 	}, [opening]);
 	useEffect(() => {
 		if (state.kind !== "paired") return;
-		const timer = setTimeout(() => location.assign("/"), CONTINUE_AFTER_MS);
+		const { next } = state;
+		const timer = setTimeout(() => location.replace(next), CONTINUE_AFTER_MS);
 		return () => clearTimeout(timer);
 	}, [state]);
 
-	if (state.kind === "working") return <Frame title="Pairing…" />;
+	if (state.kind === "working") {
+		return <Frame title={auth === "open" ? `Pairing with ${serverName}…` : "Pairing…"} />;
+	}
 	if (state.kind === "choose") {
-		const { code } = state;
+		const { code, next } = state;
 		return (
 			<Frame title="Pair this phone">
 				<Line>Pair the mdxserve app, or this browser.</Line>
@@ -191,7 +227,7 @@ function PairView({ api, auth }: { api: AuthApi; auth: "jwt" | "none" }) {
 					type="button"
 					className="min-h-11 rounded-xl bg-surface-accent px-4 py-3 font-sans font-semibold text-[length:var(--size-md)] text-white"
 					onClick={() => {
-						setState({ kind: "choose", code, app: "opening" });
+						setState({ kind: "choose", code, next, app: "opening" });
 						// Only this page's own origin, never one read from a parameter.
 						location.assign(buildAppPairUrl(location.origin, code));
 					}}
@@ -204,7 +240,7 @@ function PairView({ api, auth }: { api: AuthApi; auth: "jwt" | "none" }) {
 					onClick={(event) => {
 						event.preventDefault();
 						setState({ kind: "working" });
-						void redeem(api, code).then(setState);
+						void redeem(api, code, next).then(setState);
 					}}
 				>
 					Continue on web
@@ -222,27 +258,28 @@ function PairView({ api, auth }: { api: AuthApi; auth: "jwt" | "none" }) {
 			</Frame>
 		);
 	}
-	if (state.kind === "not-needed") {
-		return (
-			<Frame title="This server needs no pairing">
-				<a className="text-text-accent underline" href="/">
-					Continue
-				</a>
-			</Frame>
-		);
-	}
 	if (state.kind === "paired") {
+		const { next } = state;
 		return (
 			<Frame title={`Paired with ${state.serverName}`}>
-				<a className="text-text-accent underline" href="/">
-					Continue
-				</a>
+				<ActionButton onClick={() => location.replace(next)}>Continue</ActionButton>
 			</Frame>
 		);
 	}
+	const { retry } = state;
 	return (
 		<Frame title={state.title}>
 			<Line>{state.detail}</Line>
+			{retry === undefined ? null : (
+				<ActionButton
+					onClick={() => {
+						setState({ kind: "working" });
+						void retry().then(setState);
+					}}
+				>
+					Try again
+				</ActionButton>
+			)}
 		</Frame>
 	);
 }
@@ -264,20 +301,48 @@ function markReload(): void {
 	}
 }
 
-/** Whether this tab's session ended before this load, forgetting it once read. */
-function takeSessionEnded(): boolean {
-	try {
-		const ended = sessionStorage.getItem(SESSION_ENDED_KEY) !== null;
-		sessionStorage.removeItem(SESSION_ENDED_KEY);
-		return ended;
-	} catch {
-		return false;
-	}
+/** Where `/pair` should return this browser: the page it asked for. */
+function pairingPath(): string {
+	return `/pair?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
 }
 
-type LockedState = { kind: "checking" } | { kind: "unpaired" } | { kind: "ended" };
+/** The server's id, which names this browser's pairing record; undefined when it did not answer. */
+function serverIdOf(api: AuthApi): Promise<string | undefined> {
+	return api.getServerInfo.query().then(
+		(info) => info.id,
+		() => undefined,
+	);
+}
 
-function LockedView({ api, serverName }: { api: AuthApi; serverName: string }) {
+type LockedState =
+	| { kind: "checking" }
+	/** A `code` server this browser never paired with. */
+	| { kind: "unpaired" }
+	/** This browser's pairing ended. */
+	| { kind: "ended" };
+
+/** The page's one button. */
+function ActionButton({ onClick, children }: { onClick: () => void; children: string }) {
+	return (
+		<button
+			type="button"
+			className="min-h-11 self-start rounded-xl bg-surface-accent px-4 py-3 font-sans font-semibold text-[length:var(--size-md)] text-white"
+			onClick={onClick}
+		>
+			{children}
+		</button>
+	);
+}
+
+function LockedView({
+	api,
+	auth,
+	serverName,
+}: {
+	api: AuthApi;
+	auth: AuthMode;
+	serverName: string;
+}) {
 	const [state, setState] = useState<LockedState>({ kind: "checking" });
 	useEffect(() => {
 		// The auth token may only have expired: one refresh from the refresh cookie, one reload.
@@ -290,18 +355,33 @@ function LockedView({ api, serverName }: { api: AuthApi; serverName: string }) {
 				markReload();
 				location.reload();
 			},
-			(error: unknown) => {
-				// A pairing ended in this tab (the page's session found it), or the server says the
-				// refresh token it was sent belongs to a pairing that ended.
-				const ended =
-					takeSessionEnded() ||
-					(isTRPCClientError(error) && error.message.startsWith("This pairing has ended"));
-				setState({ kind: ended ? "ended" : "unpaired" });
+			async (error: unknown) => {
+				// A pairing ended, whatever ended it: the server says the refresh token this browser
+				// sent belongs to one, or this browser has a record of pairing with this server.
+				const said = isTRPCClientError(error) && error.message.startsWith("This pairing has ended");
+				const serverId = await serverIdOf(api);
+				const paired = said || (serverId !== undefined && hasPairedRecord(serverId));
+				// First contact with an open server: pair on our own, once. A browser that has paired
+				// before never does (U10), and one that cannot tell which server this is waits too.
+				if (auth === "open" && !paired && serverId !== undefined) {
+					location.replace(pairingPath());
+					return;
+				}
+				setState({ kind: paired || auth === "open" ? "ended" : "unpaired" });
 			},
 		);
-	}, [api]);
+	}, [api, auth]);
 
 	if (state.kind === "checking") return <Frame title={`Opening ${serverName}…`} />;
+	if (auth === "open") {
+		return (
+			<Frame title={`This browser was unpaired from ${serverName}`}>
+				<Line>Its pairing ended. Pair again to keep reading.</Line>
+				<NotEncrypted />
+				<ActionButton onClick={() => location.assign(pairingPath())}>Pair again</ActionButton>
+			</Frame>
+		);
+	}
 	return (
 		<Frame
 			title={
@@ -311,15 +391,15 @@ function LockedView({ api, serverName }: { api: AuthApi; serverName: string }) {
 			}
 		>
 			<Line>
-				On that computer run <Command>mdxserve pair --open</Command> to pair its browser, or{" "}
-				<Command>mdxserve pair</Command> and open the link it prints on this device.
+				On that computer run <Command>mdxserve devices pair --open</Command> to pair its browser, or{" "}
+				<Command>mdxserve devices pair</Command> and open the link it prints on this device.
 			</Line>
 			<NotEncrypted />
 		</Frame>
 	);
 }
 
-/** The page for a shell route of auth mode jwt: the pairing page, or the "not paired" page. */
+/** The page for a shell route: the pairing page, or the "not paired" page. */
 export default function AuthView({
 	route,
 	api,
@@ -329,13 +409,13 @@ export default function AuthView({
 	route: AuthRoute;
 	api: AuthApi;
 	/** The shell's `data-auth`. */
-	auth: "jwt" | "none";
+	auth: AuthMode;
 	/** The shell's `data-server-name`. */
 	serverName: string;
 }) {
 	return route.kind === "pair" ? (
-		<PairView api={api} auth={auth} />
+		<PairView api={api} auth={auth} serverName={serverName} />
 	) : (
-		<LockedView api={api} serverName={serverName} />
+		<LockedView api={api} auth={auth} serverName={serverName} />
 	);
 }

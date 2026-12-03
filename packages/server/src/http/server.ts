@@ -24,7 +24,8 @@ import type { PermissionMode } from "../servers/bind-host.js";
 import type { DocumentMetadata } from "../document/schema.js";
 import type { ServerInfoService } from "../server-info/service.js";
 import type { AuthService, Caller } from "../auth/service.js";
-import { PAIRING_REQUIRED_MESSAGE } from "../api/trpc.js";
+import { pairingRequiredMessage } from "../api/trpc.js";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import { PAIR_PATH } from "@mdxserve/shared/pairing";
 import { cookieNames, isHttpsRequest, readCredential, sessionCookies } from "./credentials.js";
 
@@ -68,8 +69,8 @@ export interface RequestContext {
 	serverInfo: ServerInfoService;
 	/** Per-process state, created once in startServer: whether a `Host` names this server. */
 	hostCheck: Pick<HostCheckService, "check">;
-	/** Per-process state, created once in startServer: auth mode `jwt`. Absent in mode `none`. */
-	auth?: AuthService;
+	/** Per-process state, created once in startServer. */
+	auth: AuthService;
 	/** The `Host` values `tailscale serve` publishes the server under, which are HTTPS. */
 	tailnetHosts?: { current(): ReadonlySet<string> };
 }
@@ -77,11 +78,11 @@ export interface RequestContext {
 const NO_HOSTS: ReadonlySet<string> = new Set();
 
 /** A 401 that says how to pair, as plain text. */
-function sendUnauthorized(res: http.ServerResponse): void {
+function sendUnauthorized(res: http.ServerResponse, mode: AuthMode): void {
 	res.statusCode = 401;
 	res.setHeader("Content-Type", "text/plain; charset=utf-8");
 	res.setHeader("Cache-Control", "no-store");
-	res.end(PAIRING_REQUIRED_MESSAGE);
+	res.end(pairingRequiredMessage(mode));
 }
 
 export async function handleRequest(
@@ -130,14 +131,14 @@ export async function handleRequest(
 		isTrustedHost(req.headers.host, req.socket.localAddress);
 	const sameMachine = isLoopback && !restricted;
 
-	// Auth mode jwt: who the caller is, decided once, after the Host check and before routing.
+	// Who the caller is, decided once, after the Host check and before routing.
 	const identity = ctx.serverInfo.info().info;
 	const names = cookieNames(identity.id);
-	const caller: Caller = ctx.auth
-		? await ctx.auth.authenticate(readCredential(req, names), { sameMachine: isLoopback })
-		: { kind: "unrestricted" };
+	const caller: Caller = await ctx.auth.authenticate(readCredential(req, names), {
+		sameMachine: isLoopback,
+	});
 	const locked = caller.kind === "anonymous";
-	if (ctx.auth) res.setHeader("Referrer-Policy", "no-referrer");
+	res.setHeader("Referrer-Policy", "no-referrer");
 	const nowSeconds = Math.floor(Date.now() / 1000);
 	const authSecondsLeft =
 		caller.kind === "paired-device" ? Math.max(0, caller.expiresAt - nowSeconds) : undefined;
@@ -154,7 +155,7 @@ export async function handleRequest(
 			sameMachine,
 			permissions: ctx.permissions,
 			metadata,
-			auth: ctx.auth ? "jwt" : "none",
+			auth: ctx.auth.mode,
 			serverName: identity.name,
 			authSecondsLeft,
 			sessionSecondsLeft,
@@ -237,7 +238,7 @@ export async function handleRequest(
 		return;
 	}
 
-	// Auth mode jwt without a valid auth token: nothing past this line. A navigation gets the
+	// Without a valid auth token: nothing past this line. A navigation gets the
 	// same data-free page for every path, so it does not say which paths exist.
 	if (locked) {
 		if (pathname !== GET_ASSET_PATH && wantsHtml(req)) {
@@ -247,7 +248,7 @@ export async function handleRequest(
 			res.end(shell({ kind: "locked" }));
 			return;
 		}
-		sendUnauthorized(res);
+		sendUnauthorized(res, ctx.auth.mode);
 		return;
 	}
 

@@ -1,7 +1,11 @@
 /**
- * How a client pairs with a server from the mode
+ * The auth modes a server runs in, and how a client pairs with a server from the mode
  * `getServerInfo` reports. Design: `docs/designs/open-pairing.md`.
  */
+
+/** `code`: pairing needs a pairing code. `open`: any browser or phone may pair. */
+export const AUTH_MODES = ["code", "open"] as const;
+export type AuthMode = (typeof AUTH_MODES)[number];
 
 /**
  * How a client pairs with a server, read from `getServerInfo().auth`:

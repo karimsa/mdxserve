@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { trpcClient } from "../api";
 import { watchSessionEnd } from "./session";
 
-/** "This browser is paired until …" and "Unpair this browser", in Settings in auth mode jwt. */
+/** "This browser is paired until …" and "Unpair this browser", in Settings. */
 export function SessionRow() {
 	const [endsAt, setEndsAt] = useState<number | undefined>(undefined);
 	const [unpairing, setUnpairing] = useState(false);

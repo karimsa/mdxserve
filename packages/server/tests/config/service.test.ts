@@ -45,7 +45,7 @@ describe("load", () => {
 		expect(config.current()).toMatchObject({
 			roots: ["/docs", "~/notes"],
 			serverId: "6f1f1d4e-8a2b-4c3d-9e8f-0a1b2c3d4e5f",
-			defaultAuthMode: "jwt",
+			defaultAuthMode: "code",
 			updateNotifier: { enabled: true },
 			diagrams: { agent: "claude", models: { codex: "gpt-6-luna", claude: "sonnet" } },
 		});
@@ -57,19 +57,19 @@ describe("load", () => {
 		["[]", "expected a JSON object"],
 		['{"roots":42}', "roots"],
 		['{"serverId":"box"}', "serverId"],
-		['{"defaultAuthMode":"open"}', "defaultAuthMode"],
+		['{"defaultAuthMode":"none"}', "defaultAuthMode"],
 		['{"updateNotifier":{"enabled":"no"}}', "updateNotifier.enabled"],
 		['{"diagrams":{"agent":"gemini"}}', "diagrams.agent"],
 		['{"diagrams":{"models":{"codex":"--bad"}}}', "diagrams.models.codex"],
 	])("refuses %s, naming the problem, and keeps the last valid config", (content, named) => {
 		const config = new ConfigService(file);
-		write({ defaultAuthMode: "none" });
+		write({ defaultAuthMode: "open" });
 		expect(config.load()).toEqual({ kind: "ok" });
 		write(content);
 		const loaded = config.load();
 		expect(loaded).toEqual({ kind: "error", message: expect.stringContaining(file) });
 		expect(loaded.kind === "error" && loaded.message).toContain(named);
-		expect(config.current().defaultAuthMode).toBe("none");
+		expect(config.current().defaultAuthMode).toBe("open");
 	});
 
 	it("reports a file deleted after it was read as an error, not an empty config", () => {
@@ -99,25 +99,25 @@ describe("update", () => {
 	it("creates the file, mode 0600, with only what was changed", () => {
 		const config = new ConfigService(file);
 		config.load();
-		expect(config.update((raw) => ({ ...raw, defaultAuthMode: "none" }))).toEqual({ kind: "ok" });
-		expect(stored()).toEqual({ defaultAuthMode: "none" });
+		expect(config.update((raw) => ({ ...raw, defaultAuthMode: "open" }))).toEqual({ kind: "ok" });
+		expect(stored()).toEqual({ defaultAuthMode: "open" });
 		expect(fs.statSync(file).mode & 0o777).toBe(0o600);
-		expect(config.current().defaultAuthMode).toBe("none");
+		expect(config.current().defaultAuthMode).toBe("open");
 	});
 
 	it("keeps unknown keys, and never writes a value that does not validate", () => {
 		write({ roots: [], appearance: { theme: "dark" }, diagrams: { extra: 1 } });
 		const config = new ConfigService(file);
 		config.load();
-		config.update((raw) => ({ ...raw, defaultAuthMode: "none" }));
+		config.update((raw) => ({ ...raw, defaultAuthMode: "open" }));
 		expect(stored()).toEqual({
 			roots: [],
 			appearance: { theme: "dark" },
 			diagrams: { extra: 1 },
-			defaultAuthMode: "none",
+			defaultAuthMode: "open",
 		});
 		const before = fs.readFileSync(file, "utf8");
-		expect(config.update((raw) => ({ ...raw, defaultAuthMode: "open" }))).toEqual({
+		expect(config.update((raw) => ({ ...raw, defaultAuthMode: "none" }))).toEqual({
 			kind: "invalid",
 			message: expect.stringContaining("defaultAuthMode"),
 		});
@@ -128,14 +128,14 @@ describe("update", () => {
 		const config = new ConfigService(file);
 		config.load();
 		write({ roots: ["/edited"] });
-		config.update((raw) => ({ ...raw, defaultAuthMode: "none" }));
-		expect(stored()).toEqual({ roots: ["/edited"], defaultAuthMode: "none" });
+		config.update((raw) => ({ ...raw, defaultAuthMode: "open" }));
+		expect(stored()).toEqual({ roots: ["/edited"], defaultAuthMode: "open" });
 	});
 
 	it("refuses to overwrite a file that is not valid", () => {
 		const content = write("bad");
 		const config = new ConfigService(file);
-		expect(config.update((raw) => ({ ...raw, defaultAuthMode: "none" })).kind).toBe("error");
+		expect(config.update((raw) => ({ ...raw, defaultAuthMode: "open" })).kind).toBe("error");
 		expect(fs.readFileSync(file, "utf8")).toBe(content);
 	});
 
@@ -150,17 +150,17 @@ describe("update", () => {
 			config.update((raw) => {
 				calls++;
 				if (calls === 1) write({ roots: ["/edited"] });
-				return { ...raw, defaultAuthMode: "none" };
+				return { ...raw, defaultAuthMode: "open" };
 			}),
 		).toEqual({ kind: "ok" });
 		expect(calls).toBe(2);
-		expect(stored()).toEqual({ roots: ["/edited"], defaultAuthMode: "none" });
+		expect(stored()).toEqual({ roots: ["/edited"], defaultAuthMode: "open" });
 
 		let edits = 0;
 		expect(
 			config.update((raw) => {
 				write({ roots: [`/edit-${++edits}`] });
-				return { ...raw, defaultAuthMode: "jwt" };
+				return { ...raw, defaultAuthMode: "code" };
 			}),
 		).toMatchObject({ kind: "error" });
 		expect(edits).toBe(2);
@@ -221,7 +221,7 @@ describe("watch", () => {
 		expect(onError).toHaveBeenCalledTimes(1);
 		expect(config.current().roots).toEqual(["/one"]);
 
-		write({ roots: ["/two"], defaultAuthMode: "none" });
+		write({ roots: ["/two"], defaultAuthMode: "open" });
 		await vi.waitFor(() => expect(config.current().roots).toEqual(["/two"]), { timeout: 3000 });
 		expect(listener).toHaveBeenCalledTimes(3);
 		unsubscribe();

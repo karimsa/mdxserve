@@ -13,6 +13,7 @@ import { SearchService } from "../../src/search/service.js";
 import { DocsService } from "../../src/docs/service.js";
 import { RootsService } from "../../src/roots/service.js";
 import { testServerInfo } from "./server-info.js";
+import { TEST_PAIRED_CALLER, trustingAuth } from "./auth.js";
 
 /**
  * Build an `ApiContext` for tests, with a fresh `DocCache`, `SearchService`,
@@ -38,7 +39,8 @@ export function makeContext(
 		search: new SearchService(docCache),
 		docs: new DocsService(roots, registry),
 		serverInfo: testServerInfo(),
-		caller: { kind: "unrestricted" },
+		caller: TEST_PAIRED_CALLER,
+		auth: trustingAuth(),
 		cookies: NO_COOKIES,
 		...overrides,
 	};

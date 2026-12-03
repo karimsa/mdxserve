@@ -2,7 +2,7 @@ import { CELL_ANCHOR_VERSION } from "@mdxserve/shared/cell-anchor";
 import { TAILNET_ADDRESSES_MAX, type ServerInfo } from "@mdxserve/shared/server-info";
 import { DOCUMENT_SCHEMA_VERSION } from "../document/schema.js";
 import type { PermissionMode } from "../servers/bind-host.js";
-import type { AuthMode } from "../auth/open.js";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
 
 /** What a server is, fixed for the life of the process. */
 export interface ServerIdentity {

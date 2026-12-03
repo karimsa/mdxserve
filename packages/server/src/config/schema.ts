@@ -1,6 +1,6 @@
+import { AUTH_MODES } from "@mdxserve/shared/auth-mode";
 import { z } from "zod";
 
-export const AUTH_MODES = ["jwt", "none"] as const;
 export const DIAGRAM_AGENT_SETTINGS = ["codex", "claude", "disabled"] as const;
 export type DiagramAgentSetting = (typeof DIAGRAM_AGENT_SETTINGS)[number];
 
@@ -16,7 +16,7 @@ export const configSchema = z.looseObject({
 	roots: z.array(z.string().min(1)).default([]),
 	/** Identity the server creates on its first start, not a setting: it has no default. */
 	serverId: z.uuid().optional(),
-	defaultAuthMode: z.enum(AUTH_MODES).default("jwt"),
+	defaultAuthMode: z.enum(AUTH_MODES).default("code"),
 	updateNotifier: z.looseObject({ enabled: z.boolean().default(true) }).prefault({}),
 	diagrams: z
 		.looseObject({

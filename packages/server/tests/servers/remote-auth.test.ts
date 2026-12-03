@@ -27,7 +27,7 @@ beforeAll(async () => {
 	const started = await startTestServer(
 		makeRequestContext(path.join(dir, "docs"), registry, {
 			auth: service.auth,
-			serverInfo: testServerInfo({ auth: "jwt" }),
+			serverInfo: testServerInfo({ auth: "code" }),
 		}),
 	);
 	server = started.server;
@@ -84,7 +84,7 @@ it("reports the server's refusal of a credential that is not the one it wrote", 
 	});
 	expect(await remote.listRoots()).toEqual({
 		kind: "error",
-		message: "This server requires pairing. On its computer run: mdxserve pair",
+		message: "This server requires pairing. On its computer run: mdxserve devices pair",
 	});
 });
 

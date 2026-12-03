@@ -1,9 +1,7 @@
 /**
- * The two pages auth mode jwt adds to the shell's routes. Both carry no data, and neither
+ * The two pages the auth modes add to the shell's routes. Both carry no data, and neither
  * opens the live update socket.
  */
-/** Set by a tab whose pairing ended, so the "not paired" page says "Pair again". */
-export const SESSION_ENDED_KEY = "mdxserve:session-ended";
 
 export type AuthRoute = { kind: "pair" } | { kind: "locked" };
 

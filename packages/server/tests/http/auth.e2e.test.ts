@@ -17,7 +17,12 @@ import type { AuthService } from "../../src/auth/service.js";
 import { parseAllowHost } from "../../src/host-check/allowlist.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { loopbackHostCheck, makeRequestContext } from "../helpers/http.js";
-import { memoryKeyStore, memoryPairedDeviceStore, TEST_CLI_CREDENTIAL } from "../helpers/auth.js";
+import {
+	memoryAuthModeRecord,
+	memoryKeyStore,
+	memoryPairedDeviceStore,
+	TEST_CLI_CREDENTIAL,
+} from "../helpers/auth.js";
 import { TEST_IDENTITY, testServerInfo } from "../helpers/server-info.js";
 import type { SigningKey } from "../../src/auth/jwt.js";
 import { createTRPCClient, httpLink } from "@trpc/client";
@@ -60,15 +65,16 @@ beforeAll(async () => {
 	);
 
 	const opened = await openAuth({
-		mode: "jwt",
+		mode: "code",
 		serverId: TEST_IDENTITY.id,
 		platform: "linux",
 		env: {},
-		stores: {
+		stores: () => ({
 			keychain: memoryKeyStore({ failure: "none" }),
 			file: memoryKeyStore({ location: "/memory/auth-key" }),
-		},
+		}),
 		pairedDevices: memoryPairedDeviceStore(),
+		authModeRecord: memoryAuthModeRecord(),
 		cliCredentialHash: hashSecret(TEST_CLI_CREDENTIAL),
 	});
 	if (opened.kind !== "ok") throw new Error(opened.kind);
@@ -82,7 +88,7 @@ beforeAll(async () => {
 	const ctx: RequestContext = makeRequestContext(root, registry, {
 		auth,
 		hostCheck,
-		serverInfo: testServerInfo({ auth: "jwt" }),
+		serverInfo: testServerInfo({ auth: "code" }),
 	});
 	server = http.createServer((req, res) => {
 		handleRequest(req, res, ctx).catch((error) => {
@@ -193,7 +199,7 @@ describe("open without a token", () => {
 		});
 		expect(answer.status).toBe(200);
 		expect(answer.body).toContain('{"kind":"pair"}');
-		expect(answer.body).toContain('data-auth="jwt"');
+		expect(answer.body).toContain('data-auth="code"');
 		expect(answer.body).toContain(`data-server-name="${TEST_IDENTITY.name}"`);
 		expect(answer.body).toContain('data-root-count="0"');
 		expect(answer.headers.get("cache-control")).toBe("no-store");
@@ -204,7 +210,7 @@ describe("open without a token", () => {
 	it("answers getServerInfo with the auth mode", async () => {
 		const answer = await request(query("getServerInfo"));
 		expect(answer.status).toBe(200);
-		expect(JSON.parse(answer.body).result.data.auth).toBe("jwt");
+		expect(JSON.parse(answer.body).result.data.auth).toBe("code");
 		expectNoFixtureNames(answer);
 	});
 });
@@ -281,7 +287,9 @@ describe("refused without a valid auth token (L1, L5, L6)", () => {
 		}
 		expect(new Set(pages.map((page) => page.body)).size).toBe(1);
 		const plain = await request(encodeURI(imagePath()));
-		expect(plain.body).toBe("This server requires pairing. On its computer run: mdxserve pair");
+		expect(plain.body).toBe(
+			"This server requires pairing. On its computer run: mdxserve devices pair",
+		);
 	});
 
 	it("refuses a bad Host with 403 before authentication", async () => {
@@ -489,5 +497,157 @@ describe("the live update socket", () => {
 		const sessions = auth.list().filter((session) => session.label === "E2E browser");
 		auth.revoke(new Set(sessions.map((session) => session.id)));
 		expect(await disconnected).toBe("io server disconnect");
+	});
+});
+
+describe("auth mode open", () => {
+	let openServer: http.Server;
+	let openBase: string;
+	let openAuthService: AuthService;
+	const stores = {
+		keychain: memoryKeyStore({ failure: "none" }),
+		file: memoryKeyStore({ location: "/memory/auth-key-open" }),
+	};
+	const pairedDevices = memoryPairedDeviceStore();
+	const authModeRecord = memoryAuthModeRecord();
+
+	async function start(mode: "code" | "open") {
+		const opened = await openAuth({
+			mode,
+			serverId: TEST_IDENTITY.id,
+			platform: "linux",
+			env: {},
+			stores: () => stores,
+			pairedDevices,
+			authModeRecord,
+			cliCredentialHash: hashSecret(TEST_CLI_CREDENTIAL),
+		});
+		if (opened.kind !== "ok") throw new Error(opened.kind);
+		const ctx = makeRequestContext(root, registry, {
+			auth: opened.auth,
+			serverInfo: testServerInfo({ auth: mode }),
+		});
+		const started = http.createServer((req, res) => {
+			handleRequest(req, res, ctx).catch((error) => {
+				res.statusCode = 500;
+				res.end(String(error));
+			});
+		});
+		await new Promise<void>((resolve) => started.listen(0, "127.0.0.1", resolve));
+		return {
+			server: started,
+			auth: opened.auth,
+			base: `http://127.0.0.1:${(started.address() as AddressInfo).port}`,
+		};
+	}
+
+	async function send(target: string, pathname: string, init: RequestInit = {}) {
+		const response = await fetch(`${target}${pathname}`, { redirect: "manual", ...init });
+		return { status: response.status, headers: response.headers, body: await response.text() };
+	}
+
+	const post = (
+		target: string,
+		name: string,
+		input: unknown,
+		headers: Record<string, string> = {},
+	) =>
+		send(target, `/__mdxserve/trpc/${name}`, {
+			method: "POST",
+			headers: { "content-type": "application/json", ...headers },
+			body: JSON.stringify(input),
+		});
+
+	beforeAll(async () => {
+		const started = await start("open");
+		openServer = started.server;
+		openBase = started.base;
+		openAuthService = started.auth;
+	});
+
+	afterAll(async () => {
+		await new Promise<void>((resolve) => openServer.close(() => resolve()));
+	});
+
+	it("answers 401 to a request with no credential, and says how an open server pairs", async () => {
+		const page = await send(openBase, encodeURI(docPath()), { headers: { accept: "text/html" } });
+		expect(page.status).toBe(401);
+		expect(page.body).toContain('data-auth="open"');
+		const plain = await send(openBase, encodeURI(imagePath()));
+		expect(plain.status).toBe(401);
+		expect(plain.body).toBe(
+			"This server needs this device to pair. Open it in a browser, or add it in the app",
+		);
+		const info = await send(openBase, query("getServerInfo"));
+		expect(JSON.parse(info.body).result.data.auth).toBe("open");
+	});
+
+	it("pairs with a codeless redeem, answers the paired device, and refuses it after revokeSessions", async () => {
+		const redeemed = await post(openBase, "redeemPairing", { respondWith: "cookie" });
+		expect(redeemed.status).toBe(200);
+		const setCookies = redeemed.headers.getSetCookie();
+		const authCookie =
+			setCookies
+				.find((line) => line.startsWith(`${names.auth}=`))
+				?.split(";")[0]
+				.split("=")[1] ?? "";
+		const tree = await send(openBase, query("getDocTree", {}), { headers: cookie(authCookie) });
+		expect(tree.status).toBe(200);
+		expect(openAuthService.activeCount()).toBe(1);
+
+		const revoked = await post(openBase, "revokeSessions", { all: true }, cliHeader());
+		expect(revoked.status).toBe(200);
+		const after = await send(openBase, query("getDocTree", {}), { headers: cookie(authCookie) });
+		expect(after.status).toBe(401);
+	});
+
+	it("refuses a code sent to an open server and createPairing, and a sixth redeem in a minute", async () => {
+		const coded = await post(openBase, "redeemPairing", {
+			code: "A".repeat(22),
+			respondWith: "cookie",
+		});
+		expect(coded.status).toBe(400);
+		const created = await post(openBase, "createPairing", {}, cliHeader());
+		expect(created.status).toBe(412);
+		let last = 200;
+		for (let index = 0; index < 6; index += 1)
+			last = (await post(openBase, "redeemPairing", { respondWith: "body" })).status;
+		expect(last).toBe(429);
+	});
+
+	it("refuses a code-mode token after a restart in open, and after open and code again (U11)", async () => {
+		const code = await start("code");
+		let token: string;
+		try {
+			const created = await post(code.base, "createPairing", {}, cliHeader());
+			const pairing = JSON.parse(created.body).result.data;
+			const redeemed = await post(code.base, "redeemPairing", {
+				code: pairing.code,
+				respondWith: "body",
+			});
+			token = JSON.parse(redeemed.body).result.data.tokens.authToken;
+			expect(
+				(await send(code.base, query("getDocTree", {}), { headers: bearer(token) })).status,
+			).toBe(200);
+		} finally {
+			await new Promise<void>((resolve) => code.server.close(() => resolve()));
+		}
+		const reopened = await start("open");
+		try {
+			expect(
+				(await send(reopened.base, query("getDocTree", {}), { headers: bearer(token) })).status,
+			).toBe(401);
+		} finally {
+			await new Promise<void>((resolve) => reopened.server.close(() => resolve()));
+		}
+		// Only the current mode's key is kept, so code again is a new key: the old pairing stays dead.
+		const again = await start("code");
+		try {
+			expect(
+				(await send(again.base, query("getDocTree", {}), { headers: bearer(token) })).status,
+			).toBe(401);
+		} finally {
+			await new Promise<void>((resolve) => again.server.close(() => resolve()));
+		}
 	});
 });

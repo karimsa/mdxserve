@@ -1,3 +1,4 @@
+import { pairingKindOf } from "@mdxserve/shared/auth-mode";
 import { buildAddressUrl, buildPairUrl } from "@mdxserve/shared/pairing";
 import type { LiveServer } from "../servers/mounted-roots.js";
 import type { ServerRecord } from "../servers/server-registry.js";
@@ -86,7 +87,7 @@ function parseOrigin(value: string): string | undefined {
 }
 
 /**
- * `mdxserve pair`: ask the running server for a pairing, print its link (or open it in this
+ * `mdxserve devices pair`: ask the running server for a pairing, print its link (or open it in this
  * computer's browser with `--open`), and wait until a device redeems it or its 10 minutes pass.
  */
 export async function runPair(options: PairOptions, deps: PairDeps): Promise<CommandOutcome> {
@@ -111,21 +112,32 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 		interfaces: deps.interfaces,
 	});
 
-	if ((info.value.auth ?? "none") !== "jwt") {
-		// Mode none: the plain address, with the server id, for the app to add (no secret in it).
-		const chosen = shareOrigin(origins, { preferLan: options.lan === true });
-		if (chosen.kind === "no-lan") return fail(NO_LAN_MESSAGE);
-		const address = chosen.kind === "ok" ? chosen.origin.url : localUrl;
+	const kind = pairingKindOf(info.value.auth);
+	if (kind !== "code") {
+		// Mode `open` (or `none`, from a server before it): the plain address, with the server id,
+		// for the app to add (no secret in it). Opening it pairs the browser. Never `createPairing`.
+		const heading =
+			kind === "open"
+				? `Any browser or phone that opens this address pairs with ${info.value.name}`
+				: "This server needs no pairing.";
+		const chosen =
+			explicitOrigin === undefined
+				? shareOrigin(origins, { preferLan: options.lan === true })
+				: undefined;
+		if (chosen?.kind === "no-lan") return fail(NO_LAN_MESSAGE);
+		// `--origin` names the address the code carries, as for a pairing link.
+		const address = explicitOrigin ?? (chosen?.kind === "ok" ? chosen.origin.url : localUrl);
 		const code = buildAddressUrl({ origin: address, serverId: info.value.id });
-		if (options.json || options.open)
-			return ok(["This server needs no pairing.", `Open ${address}`]);
-		const lines = (color: boolean) => [
-			"This server needs no pairing.",
-			"",
-			...drawQr(code, color),
-			"",
-			`Open ${address}`,
-		];
+		if (options.json) return ok([JSON.stringify({ url: address })]);
+		if (options.open) {
+			const opened = await deps.open(address);
+			if (opened.kind !== "ok") {
+				deps.write(address);
+				return fail(opened.message);
+			}
+			return ok([`Opened ${address} in this computer's browser.`]);
+		}
+		const lines = (color: boolean) => [heading, "", ...drawQr(code, color), "", `Open ${address}`];
 		// Measured without colour: the escape codes take no room on screen.
 		const tooSmall =
 			deps.terminal && !options.force ? sizeProblem(code, lines(false), deps.terminal) : undefined;
@@ -194,7 +206,7 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 		if (state === "ended") return fail("The pairing was ended before it was used.");
 		if (state === "expired") break;
 	}
-	return fail("Nobody used the code. Run `mdxserve pair` again.");
+	return fail("Nobody used the code. Run `mdxserve devices pair` again.");
 }
 
 /**

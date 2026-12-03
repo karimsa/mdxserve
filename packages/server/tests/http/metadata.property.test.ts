@@ -13,7 +13,7 @@ const route = { kind: "doc", path: "/docs/a.md", rootName: "docs", rootDir: "/do
 
 /** How many elements the template's head and body hold before any metadata. */
 function baseline(): { head: number; body: number } {
-	const page = new JSDOM(renderShell(shellTemplate(), route));
+	const page = new JSDOM(renderShell(shellTemplate(), route, { auth: "open" }));
 	try {
 		const { document } = page.window;
 		return { head: document.head.children.length, body: document.body.children.length };
@@ -32,6 +32,7 @@ describe("metadata HTML serialization", () => {
 				fc.array(textValue, { maxLength: 8 }),
 				(title, description, values) => {
 					const html = renderShell(shellTemplate(), route, {
+						auth: "open",
 						metadata: {
 							title,
 							description,

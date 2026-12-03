@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+	array,
 	assert,
 	constantFrom,
 	integer,
@@ -100,4 +101,53 @@ it("no result or message contains the private key", async () => {
 	const text = JSON.stringify(results);
 	expect(text).not.toContain(der);
 	expect(text).not.toContain(der.slice(20, 60));
+});
+
+it("in mode open, any sequence of redeems, unpairs and refreshes keeps at most 32 active devices and refuses an unpaired device's tokens", async () => {
+	await assert(
+		asyncProperty(
+			array(constantFrom("redeem", "unpair", "refresh"), { maxLength: 80 }),
+			async (steps) => {
+				const { auth } = testAuth({ mode: "open" });
+				const live: { id: string; authToken: string; refreshToken: string }[] = [];
+				const gone: { id: string; authToken: string; refreshToken: string }[] = [];
+				let address = 0;
+				for (const step of steps) {
+					if (step === "redeem") {
+						address += 1;
+						const result = await auth.redeem({ from: `10.0.0.${address}`, transport: "body" });
+						if (result.kind === "ok")
+							live.push({
+								id: result.pairedDeviceId,
+								authToken: result.authToken,
+								refreshToken: result.refreshToken,
+							});
+					} else if (step === "unpair" && live.length > 0) {
+						const device = live.shift()!;
+						auth.end(device.id);
+						gone.push(device);
+					} else if (step === "refresh" && live.length > 0) {
+						const refreshed = await auth.refresh(live[0].refreshToken);
+						if (refreshed.kind === "ok") {
+							live[0] = {
+								...live[0],
+								authToken: refreshed.authToken,
+								refreshToken: refreshed.refreshToken,
+							};
+						}
+					}
+					expect(auth.activeCount()).toBeLessThanOrEqual(32);
+				}
+				for (const device of gone) {
+					const caller = await auth.authenticate(
+						{ token: device.authToken, via: "header" },
+						{ sameMachine: false },
+					);
+					expect(caller.kind).toBe("anonymous");
+					expect((await auth.refresh(device.refreshToken)).kind).toBe("unauthorized");
+				}
+			},
+		),
+		{ numRuns: 20 },
+	);
 });

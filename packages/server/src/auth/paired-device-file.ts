@@ -9,8 +9,10 @@ export interface PairedDeviceStore {
 	/** The paired devices saved for key `kid`; none when there is no list or it belongs to another key. */
 	load(kid: string): PairedDevice[];
 	save(kid: string, pairedDevices: readonly PairedDevice[]): void;
-	/** Delete every key's list (key rotation). */
-	removeAll(): void;
+	/** Delete key `kid`'s list (key rotation), and no other key's. */
+	remove(kid: string): void;
+	/** The key ids that have a list saved, whichever key is current. */
+	kids(): string[];
 }
 
 const time = z.iso.datetime();
@@ -39,7 +41,6 @@ const pairedDeviceFileSchema = z.strictObject({
 	sessions: z.array(pairedDeviceSchema).max(64),
 });
 
-const FILE_PATTERN = /^auth-sessions-[A-Za-z0-9_-]{8}\.json$/;
 const TIME_FIELDS = [
 	"createdAt",
 	"pairingExpiresAt",
@@ -129,15 +130,16 @@ export function pairedDeviceFileStore(
 				fs.rmSync(temporary, { force: true });
 			}
 		},
-		removeAll() {
-			let names: string[];
+		remove(kid) {
+			fs.rmSync(fileFor(kid), { force: true });
+		},
+		kids() {
 			try {
-				names = fs.readdirSync(home);
+				return fs
+					.readdirSync(home)
+					.flatMap((name) => /^auth-sessions-(.+)\.json$/.exec(name)?.[1] ?? []);
 			} catch {
-				return;
-			}
-			for (const name of names) {
-				if (FILE_PATTERN.test(name)) fs.rmSync(path.join(home, name), { force: true });
+				return [];
 			}
 		},
 	};

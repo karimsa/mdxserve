@@ -42,6 +42,10 @@ function refusal(
 
 function refusalWords(code: string, error: unknown, open: boolean): string {
 	if (open && code === "TOO_MANY_REQUESTS") {
+		// The device cap does not pass with time: the owner has to unpair a device.
+		if (error instanceof Error && /paired devices/.test(error.message)) {
+			return "This server has as many paired devices as it allows. On its computer, unpair one with mdxserve devices unpair, then try again.";
+		}
 		return "This server has had too many pairings lately. Wait a minute, then try again.";
 	}
 	switch (code) {
@@ -76,9 +80,7 @@ export async function redeemCode(
 				...(code === undefined ? {} : { code }),
 				respondWith: "body",
 				...(deviceName === undefined ? {} : { deviceName }),
-				// The input type still requires `code` until the server accepts redeemPairing without
-				// one in auth mode `open` (`docs/designs/open-pairing.md`, "Server changes").
-			} as Parameters<ReturnType<typeof createApiClient>["redeemPairing"]["mutate"]>[0]),
+			}),
 		);
 		if (answer.tokens === null) {
 			return {

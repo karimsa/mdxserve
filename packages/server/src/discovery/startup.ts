@@ -1,5 +1,5 @@
 import { BONJOUR_TYPE } from "@mdxserve/shared/discovery";
-import type { AuthMode } from "../auth/open.js";
+import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import type { PermissionMode } from "../servers/bind-host.js";
 import type { SyncResult } from "./service.js";
 
@@ -23,12 +23,14 @@ export function discoveryReport(
 	const lines = [
 		`Advertising on the local network as "${result.instanceName}" (${BONJOUR_TYPE}): ${lan ?? "tailnet address only"}. Turn off with --no-advertise.`,
 	];
-	if (lan !== undefined && auth === "jwt") {
+	if (lan !== undefined && auth === "code") {
 		lines.push(
 			"Anyone on this network can find this server. Reading it needs pairing; the connection is not encrypted.",
 		);
 	} else if (lan !== undefined && permissions === "full") {
-		lines.push("Anyone on this network can find this server and edit the documents it serves.");
+		lines.push(
+			"Anyone on this network can find this server, pair with it and edit the documents it serves.",
+		);
 	}
 	return lines;
 }

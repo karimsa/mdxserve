@@ -96,10 +96,14 @@ describe("the shell", () => {
 	});
 
 	it("keeps a file name with $ patterns and comment markers inside its blocks", () => {
-		const html = renderShell(shellTemplate(), {
-			kind: "notfound",
-			path: "/docs/$&$1<!--/mdxserve:body--></script>.md",
-		});
+		const html = renderShell(
+			shellTemplate(),
+			{
+				kind: "notfound",
+				path: "/docs/$&$1<!--/mdxserve:body--></script>.md",
+			},
+			{ auth: "open" },
+		);
 		const body = /<!--mdxserve:body-->([\s\S]*?)<!--\/mdxserve:body-->/.exec(html)?.[1] ?? "";
 		expect(body).toContain("$&$1");
 		expect(body).toContain("<\\!--/mdxserve:body--><\\/script>");

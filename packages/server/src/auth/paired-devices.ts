@@ -75,6 +75,42 @@ export function addPending(
 	};
 }
 
+export type AddOpenResult =
+	{ kind: "ok"; list: PairedDevice[]; pairedDevice: PairedDevice } | { kind: "too-many" };
+
+/**
+ * Auth mode `open`: pair a device in one step. It is active at once, with a 30 day refresh token
+ * and no `codeHash`, unless `MAX_PAIRED_DEVICES` are already active.
+ */
+export function addOpen(
+	list: PairedDeviceList,
+	input: {
+		id: string;
+		label: string;
+		from?: string;
+		transport: "cookie" | "body";
+		newJti: string;
+		now: number;
+	},
+): AddOpenResult {
+	const live = prune(list, input.now);
+	const active = live.filter((pairedDevice) => pairedDevice.state === "active").length;
+	if (active >= MAX_PAIRED_DEVICES) return { kind: "too-many" };
+	const pairedDevice: PairedDevice = {
+		id: input.id,
+		label: input.label,
+		state: "active",
+		createdAt: input.now,
+		pairingExpiresAt: input.now,
+		redeemedAt: input.now,
+		redeemedFrom: input.from,
+		transport: input.transport,
+		refreshJti: input.newJti,
+		refreshExpiresAt: input.now + REFRESH_TOKEN_SECONDS,
+	};
+	return { kind: "ok", pairedDevice, list: [...live, pairedDevice] };
+}
+
 export type RedeemTransition =
 	| { kind: "ok"; list: PairedDevice[]; pairedDevice: PairedDevice }
 	| { kind: "used" }

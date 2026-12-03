@@ -7,7 +7,7 @@ const loopbackFull: ReportContext = {
 	port: 4040,
 	boundHost: "127.0.0.1",
 	permissions: "full",
-	auth: "none",
+	auth: "open",
 	debug: false,
 };
 
@@ -44,7 +44,7 @@ describe("tailscaleReport", () => {
 			`It will be at https://${NAME}:4040 (tailnet only).`,
 			"Then restart this server to list the address here and advertise it on the local network.",
 			"Open the https:// address from your other devices. Do not use --host for this.",
-			"Every device on your tailnet will be able to read and edit the documents it serves.",
+			"Every device on your tailnet will be able to pair, then read and edit the documents it serves.",
 		]);
 	});
 
@@ -107,7 +107,7 @@ describe("tailscaleReport", () => {
 		expect(tailscaleReport(detection, loopbackFull)).toEqual([
 			`  - Tailnet:  https://${NAME}:8443 (public through Tailscale Funnel)`,
 			`mdxserve: warning: https://${NAME}:8443 is public through Tailscale Funnel and this server has full permissions.`,
-			"  Anyone on the internet can read and edit the documents it serves. Either:",
+			"  Anyone on the internet can pair with it, then read and edit the documents it serves. Either:",
 			"    turn Funnel off:  tailscale funnel --https=8443 off",
 			"    or restart the server with --permissions restricted",
 		]);
@@ -116,17 +116,17 @@ describe("tailscaleReport", () => {
 		]);
 	});
 
-	it("W3, mode jwt: says only paired devices can read, on the tailnet and through Funnel", () => {
-		const jwt = { ...loopbackFull, auth: "jwt" as const };
-		expect(tailscaleReport(running(), jwt).at(-1)).toBe(
-			"Every device you pair with mdxserve pair will be able to read and edit the documents it serves.",
+	it("W3, mode code: says only paired devices can read, on the tailnet and through Funnel", () => {
+		const code = { ...loopbackFull, auth: "code" as const };
+		expect(tailscaleReport(running(), code).at(-1)).toBe(
+			"Every device you pair with mdxserve devices pair will be able to read and edit the documents it serves.",
 		);
 		const funnel = running({
 			addresses: [{ host: `${NAME}:8443`, url: `https://${NAME}:8443/`, funnel: true }],
 		});
-		expect(tailscaleReport(funnel, jwt)).toEqual([
+		expect(tailscaleReport(funnel, code)).toEqual([
 			`  - Tailnet:  https://${NAME}:8443 (public through Tailscale Funnel)`,
-			`mdxserve: https://${NAME}:8443 is public through Tailscale Funnel: anyone on the internet can open it, and pairing is what protects it. Only devices paired with mdxserve pair can read the documents.`,
+			`mdxserve: https://${NAME}:8443 is public through Tailscale Funnel: anyone on the internet can open it, and pairing is what protects it. Only devices paired with mdxserve devices pair can read the documents.`,
 		]);
 	});
 

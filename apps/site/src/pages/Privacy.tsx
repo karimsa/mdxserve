@@ -62,6 +62,13 @@ export function Privacy() {
 					Installing with npm or npx downloads the package from npm, under npm's privacy policy.
 				</p>
 				<p>
+					The pages the server serves store two things in your browser, which never leave it: the
+					reader's own settings, and a record, named{" "}
+					<InlineCode>mdxserve:paired:&lt;server id&gt;</InlineCode>, of when this browser last
+					paired with that server, so the page can tell a browser that was unpaired from one that is
+					new. They set no cookies of their own besides the pairing credentials the server issues.
+				</p>
+				<p>
 					The server advertises itself on your local network so the app can find it. The advert
 					carries its name, port and version, never the names of your roots. Pass{" "}
 					<InlineCode>--no-advertise</InlineCode> to turn it off.

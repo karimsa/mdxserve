@@ -2,7 +2,6 @@ import type { LiveServer } from "../servers/mounted-roots.js";
 import { NO_SERVER_MESSAGE } from "./format.js";
 import { fail, ok, type CommandOutcome } from "./outcome.js";
 
-const NOT_PAIRING = "this server runs with --auth none";
 const DEVICE_ID = /^[A-Za-z0-9_-]{16}$/;
 
 /** A time as the table shows it: local date and time to the minute. */
@@ -22,13 +21,11 @@ export async function runDevices(
 	const outcome = await deps.server.remote.listSessions();
 	if (outcome.kind === "unavailable")
 		return fail("the running server could not be asked; see the line above");
-	if (outcome.kind === "error")
-		return fail(
-			outcome.message === NOT_PAIRING ? `${NOT_PAIRING}, so nothing is paired` : outcome.message,
-		);
+	if (outcome.kind === "error") return fail(outcome.message);
 	const { sessions: pairedDevices } = outcome.value;
 	if (options.json) return ok([JSON.stringify(outcome.value, null, 2)]);
-	if (pairedDevices.length === 0) return ok(["No paired devices. Pair one with: mdxserve pair"]);
+	if (pairedDevices.length === 0)
+		return ok(["No paired devices. Pair one with: mdxserve devices pair"]);
 	const rows = [
 		["ID", "DEVICE", "STATE", "PAIRED", "LAST REFRESH", "EXPIRES", "FROM"],
 		...pairedDevices.map((pairedDevice) => [

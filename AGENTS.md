@@ -128,7 +128,7 @@ React single-page app that Vercel builds with `yarn workspace @mdxserve/site bui
 - Whatever needs the whole reader (its chrome and comment threads) is a real screenshot:
   `yarn site capture` builds the server and web client (`--skip-build` reuses the last build),
   serves `apps/site/fixtures/upload-benchmark.md` and a copy of the example plan from a temporary
-  folder named `docs` (`--auth none`, `--no-advertise`, its own `MDXSERVE_HOME`) and drives it with
+  folder named `docs` (`--auth open`, `--no-advertise`, its own `MDXSERVE_HOME`) and drives it with
   Playwright, writing `src/shots/<shot>-<theme>.png` and `public/og-image.png`. Commit them. It runs
   locally only, never in CI or on Vercel. Re-run it whenever the reader's comment threads, table or
   chrome change visibly, or when `01-example-plan.mdx` or the fixture changes. A shot must show no
@@ -258,18 +258,20 @@ refuses to start on an invalid one and keeps the last valid config when it turns
 `RootsService`, the server id, `DiagramsService`, `serve`'s default auth mode, the update check
 and `mdxserve config` all read it through `ConfigService`; no procedure writes the auth mode or
 the update check.
-`auth/` is auth mode `jwt` (`serve --auth jwt`, or `defaultAuthMode` in the config; `startServer`
-without one is `none`): `AuthService` decides who a
-request is (`authenticate`, from a `Bearer` header or the auth cookie, read by
+`auth/` is auth mode `code` or `open` (`serve --auth code|open`, or `defaultAuthMode` in the config, `code`
+unless changed; a server `startServer` starts without `auth` is `open`; `jwt` and `none` are gone).
+`AuthService` is built in both modes and decides who a request is (`authenticate`, from a `Bearer`
+header or the auth cookie, read by
 `src/http/credentials.ts`), and owns pairing, refresh and the paired-device list
 (`auth-sessions-<kid>.json` in `MDXSERVE_HOME`, no secret in it). `openAuth` (`auth/open.ts`)
 picks where the Ed25519 signing key is kept: the macOS keychain through `/usr/bin/security`
 (`auth/adapters/keychain.ts`, secrets on stdin through the process runner), else the key file
-`MDXSERVE_HOME/auth-key` (`auth/adapters/key-file.ts`, 0600 in a 0700 directory);
+`MDXSERVE_HOME/auth-key` (`auth/adapters/key-file.ts`, 0600 in a 0700 directory); mode `open` has its
+own key, in keychain account `<serverId>-open` or `auth-key-open`, so a mode change ends every pairing;
 `MDXSERVE_KEY_STORE=keychain|file` forces one. `handleRequest` authenticates after the `Host`
 check and before routing; every procedure says who may call it (`procedure`, `pairedDeviceProcedure`,
 `openProcedure`, `cliProcedure` in `src/api/trpc.ts`). A pairing link carries a one-time code
-(`/pair?code=`), never a token; refresh tokens last 30 days and every refresh replaces them.
+(`/pair?code=`), never a token; refresh tokens last 30 days and every refresh replaces them. In mode `open`, `redeemPairing` takes no code and pairs the caller at once (at most 5 per remote address per minute, `auth/rate-limit.ts`; at most 32 paired devices).
 CLI verbs present the credential each server start writes to `MDXSERVE_HOME/cli-credential`
 (`auth/adapters/cli-credential.ts`, read by `src/servers/cli-credentials.ts`); they never read
 the signing key. Tests never touch a real keychain or
@@ -311,7 +313,7 @@ refresh, at most once every 30 seconds), `HostCheckService` (it owns the cached 
 which refused hosts it has logged),
 `ServerInfoService` (the server's id, name, version and permissions, and its `TailnetHosts`;
 the id is written once to `MDXSERVE_HOME/config.json` by `server-info/server-id.ts`),
-`DiscoveryService` (whether the advert is out; absent with `--no-advertise`), `AuthService` (the signing key, the paired-device list and its listeners; absent in auth mode `none`), and `ServerRegistry`. Anything that is per-request rather than per-process — whether the caller
+`DiscoveryService` (whether the advert is out; absent with `--no-advertise`), `AuthService` (the signing key, the paired-device list, the open-mode rate limit and its listeners), and `ServerRegistry`. Anything that is per-request rather than per-process — whether the caller
 is on loopback, and so whether a root mutation may run (`allowMutation`) — is a method
 argument, not a constructor argument.
 

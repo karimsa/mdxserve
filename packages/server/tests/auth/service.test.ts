@@ -165,6 +165,7 @@ describe("authenticate", () => {
 			"anonymous",
 		);
 		const noCredential = new AuthService({
+			mode: "code",
 			key: generateSigningKey(),
 			pairedDevices: memoryPairedDeviceStore(),
 			persistKey: async () => ({ kind: "ok" }),
@@ -317,6 +318,7 @@ describe("ending pairedDevices", () => {
 		).toBe("anonymous");
 
 		const failing = new AuthService({
+			mode: "code",
 			key: generateSigningKey(),
 			pairedDevices: memoryPairedDeviceStore(),
 			persistKey: async () => ({ kind: "unavailable", message: "keychain locked" }),
@@ -379,5 +381,83 @@ describe("the paired device list", () => {
 		expect(auth.activeCount()).toBe(1);
 		clock.advance(DAYS_30);
 		expect(auth.list()).toEqual([]);
+	});
+});
+
+describe("auth mode open", () => {
+	const redeemOpen = (auth: AuthService, from = "10.0.0.5") =>
+		auth.redeem({ from, transport: "body", deviceName: "Phone" });
+
+	it("pairs a device that sends no code, with no code hash saved", async () => {
+		const pairedDevices = memoryPairedDeviceStore();
+		const { auth, key } = testAuth({ mode: "open", pairedDevices });
+		const redeemed = await redeemOpen(auth);
+		if (redeemed.kind !== "ok") throw new Error(redeemed.kind);
+		expect(auth.list()).toEqual([
+			expect.objectContaining({ label: "Phone", state: "active", redeemedFrom: "10.0.0.5" }),
+		]);
+		expect(pairedDevices.lists.get(key.kid)![0].codeHash).toBeUndefined();
+		const caller = await auth.authenticate(
+			{ token: redeemed.authToken, via: "header" },
+			{ sameMachine: false },
+		);
+		expect(caller.kind).toBe("paired-device");
+	});
+
+	it("says wrong-mode to a code sent to open, and to no code sent to code", async () => {
+		const { auth: open } = testAuth({ mode: "open" });
+		const withCode = await open.redeem({ code: "A".repeat(22), transport: "body" });
+		expect(withCode).toMatchObject({ kind: "wrong-mode" });
+		const { auth: code } = testAuth({ mode: "code" });
+		expect(await code.redeem({ transport: "body" })).toMatchObject({ kind: "wrong-mode" });
+		expect(open.list()).toEqual([]);
+	});
+
+	it("refuses a sixth codeless redeem from one address in 60 seconds, and the first after the window", async () => {
+		const { auth, clock } = testAuth({ mode: "open" });
+		for (let index = 0; index < 5; index += 1) expect((await redeemOpen(auth)).kind).toBe("ok");
+		expect((await redeemOpen(auth)).kind).toBe("rate-limited");
+		expect((await redeemOpen(auth, "10.0.0.6")).kind).toBe("ok");
+		clock.advance(60);
+		expect((await redeemOpen(auth)).kind).toBe("ok");
+	});
+
+	it("refuses the 33rd paired device with too-many", async () => {
+		const { auth } = testAuth({ mode: "open" });
+		for (let index = 0; index < 32; index += 1)
+			expect((await redeemOpen(auth, `10.0.1.${index}`)).kind).toBe("ok");
+		expect(await redeemOpen(auth, "10.0.2.1")).toMatchObject({ kind: "too-many" });
+		expect(auth.activeCount()).toBe(32);
+	});
+
+	it("refuses createPairing and pairingStatus, which need a pairing code", () => {
+		const { auth } = testAuth({ mode: "open" });
+		expect(auth.createPairing("Phone")).toMatchObject({ kind: "wrong-mode" });
+		expect(auth.pairingStatus("A".repeat(16))).toMatchObject({ state: "wrong-mode" });
+	});
+
+	it("logs a refused redeem once a minute per address", async () => {
+		const lines: string[] = [];
+		const { auth, clock } = testAuth({ mode: "open", log: (line) => lines.push(line) });
+		for (let index = 0; index < 8; index += 1) await redeemOpen(auth);
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toContain("10.0.0.5");
+		expect(lines[0]).toContain("rate-limited");
+		clock.advance(30);
+		await redeemOpen(auth);
+		expect(lines).toHaveLength(1);
+		clock.advance(31);
+		for (let index = 0; index < 8; index += 1) await redeemOpen(auth);
+		expect(lines).toHaveLength(2);
+	});
+
+	it("words an ended pairing for the mode, both starting with the prefix the web client matches", async () => {
+		for (const mode of ["code", "open"] as const) {
+			const { auth } = testAuth({ mode });
+			const refreshed = await auth.refresh("not-a-token");
+			if (refreshed.kind !== "unauthorized") throw new Error();
+			expect(refreshed.message.startsWith("This pairing has ended")).toBe(true);
+			expect(refreshed.message.includes("mdxserve devices pair")).toBe(mode === "code");
+		}
 	});
 });

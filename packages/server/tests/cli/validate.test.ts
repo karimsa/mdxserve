@@ -9,6 +9,7 @@ import { RemoteClient } from "../../src/servers/remote.js";
 import type { ValidationResult } from "../../src/validation/validate.js";
 import { fixtureRegistry as registry } from "../fixtures/registry.js";
 import { builtinRegistry } from "../helpers/components.js";
+import { testCliCredentials } from "../helpers/auth.js";
 import { makeRequestContext, startTestServer } from "../helpers/http.js";
 import { fakeLiveServer } from "../helpers/remote.js";
 
@@ -233,7 +234,7 @@ describe("runValidate over a real server", () => {
 		const server = {
 			serverRunning: () => true,
 			snapshotRoots: () => [{ name: path.basename(fixtureDir), dir: fixtureDir }],
-			remote: new RemoteClient(() => record),
+			remote: new RemoteClient(() => record, { credentials: testCliCredentials() }),
 		};
 		const good = await runValidate([path.join(fixtureDir, "good.md")], {}, deps({ server }));
 		expect(good.exitCode).toBe(0);

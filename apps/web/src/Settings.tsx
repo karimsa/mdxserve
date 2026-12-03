@@ -10,7 +10,6 @@ import { useCompactScreen, useMediaQuery } from "./hooks";
 import { contentLayoutAtom, tocModeAtom, type ContentLayout, type TocMode } from "./state";
 import { BottomSheet } from "./ui/BottomSheet";
 import { Modal } from "./ui/Modal";
-import { shellInfo } from "./router";
 import { SessionRow } from "./auth/SessionRow";
 
 // The Tables section is its own chunk: it loads when a reader opens it.
@@ -134,7 +133,7 @@ export function Settings({
 						<ChevronDown size={14} aria-hidden="true" />
 					</span>
 				</label>
-				{shellInfo.auth === "jwt" && <SessionRow />}
+				<SessionRow />
 			</section>
 		) : category === "tables" ? (
 			<Suspense fallback={null}>

@@ -36,7 +36,7 @@ import { defaultBrowserOpener } from "./cli/open-browser.js";
 import { mdxserveHome } from "./servers/server-registry.js";
 import { ServerLock } from "./servers/server-lock.js";
 import { readServerId } from "./server-info/server-id.js";
-import { rotateOffline } from "./auth/open.js";
+import { keyFileName, rotateOffline } from "./auth/open.js";
 import { keychainStore } from "./auth/adapters/keychain.js";
 import { keyFileStore } from "./auth/adapters/key-file.js";
 import { pairedDeviceFileStore } from "./auth/paired-device-file.js";
@@ -119,7 +119,7 @@ program
 	)
 	.option(
 		"--auth <mode>",
-		"who may read: jwt requires pairing each browser and phone with `mdxserve pair`; none: anyone who can reach the server reads it (default: defaultAuthMode in the config, jwt unless changed)",
+		"who may pair: code needs a pairing code from `mdxserve devices pair`; open lets any browser or phone that reaches the server pair (default: defaultAuthMode in the config, code unless changed)",
 	)
 	.action(
 		async (opts: {
@@ -416,7 +416,10 @@ devices
 						serverId,
 						platform: process.platform,
 						env: process.env,
-						stores: { keychain: keychainStore(), file: keyFileStore(home) },
+						stores: (mode) => ({
+							keychain: keychainStore(),
+							file: keyFileStore(home, keyFileName(mode)),
+						}),
 						pairedDevices: pairedDeviceFileStore(home, (line) => console.error(line)),
 					});
 				},

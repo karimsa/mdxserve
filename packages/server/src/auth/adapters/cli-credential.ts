@@ -5,7 +5,7 @@ const CLI_CREDENTIAL_NAME = "cli-credential";
 const SECRET_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 /**
- * The CLI credential (Q6 as decided): a random secret a server start in auth mode jwt writes to
+ * The CLI credential (Q6 as decided): a random secret a server start, in either auth mode, writes to
  * `MDXSERVE_HOME/cli-credential` and deletes on a clean exit, with the signing key file's rules.
  * A CLI verb reads it and presents it on a same-machine connection.
  */

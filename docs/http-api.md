@@ -83,13 +83,21 @@ A successful response sets these headers:
 
 ## Who may call what
 
-In auth mode `jwt` (the default), every method needs a credential except `getServerInfo` and
-the pairing methods (`redeemPairing`, `refreshSession`): a paired browser's cookies, a device's
-`Authorization: Bearer <token>`, or, from the same computer, the CLI's
-`Authorization: MdxserveCli <credential>` from `~/.mdxserve/cli-credential`. Without one the
-answer is `401` with the message `This server requires pairing. On its computer run: mdxserve
-pair`; `getAsset` and the live update socket are refused the same way. In auth mode `none`
-there is no credential and everything below applies to every caller.
+In both auth modes (`code`, the CLI's default, and `open`), every method needs a credential
+except `getServerInfo` and the pairing methods (`redeemPairing`, `refreshSession`): a paired
+browser's cookies, a device's `Authorization: Bearer <token>`, or, from the same computer, the
+CLI's `Authorization: MdxserveCli <credential>` from `~/.mdxserve/cli-credential`. Without one
+the answer is `401` with the message `This server requires pairing. On its computer run:
+mdxserve devices pair` (`code`) or `This server needs this device to pair. Open it in a
+browser, or add it in the app` (`open`); `getAsset` and the live update socket are refused the
+same way.
+
+`redeemPairing` takes a `code` in mode `code` and none in mode `open`, where it pairs the caller
+at once: a code sent to an `open` server, or none to a `code` server, is `BAD_REQUEST`; a sixth
+codeless redeem from one address within 60 seconds, or a 33rd paired device, is
+`TOO_MANY_REQUESTS`. `createPairing` and `getPairingStatus` answer `PRECONDITION_FAILED` in mode
+`open`. `getServerInfo().auth` is `code` or `open`; servers before this change sent `jwt` or
+`none`.
 
 `addRoots` and `removeRoots` are loopback-only: a caller elsewhere on the LAN gets `FORBIDDEN`.
 
