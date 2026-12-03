@@ -583,6 +583,24 @@ describe("rotation", () => {
 		expect(setup.stores.file.secrets.size).toBe(0);
 	});
 
+	it("rotates a key held only by the store the override does not pick", async () => {
+		const setup = stores("present", "absent");
+		const pairedDevices = memoryPairedDeviceStore();
+		pairedDevices.save(setup.keychainKey.kid, []);
+		const rotated = await rotateOffline({
+			serverId: ID,
+			platform: "darwin",
+			env: { MDXSERVE_KEY_STORE: "file" },
+			stores: () => setup.stores,
+			pairedDevices,
+		});
+		if (rotated.kind !== "ok") throw new Error(rotated.message);
+		expect(rotated.rotated.map((entry) => entry.mode)).toEqual(["code"]);
+		expect(setup.stores.keychain.secrets.has(ID)).toBe(false);
+		expect(setup.stores.file.secrets.has(ID)).toBe(true);
+		expect(pairedDevices.kids()).not.toContain(setup.keychainKey.kid);
+	});
+
 	it("skips the keychain off macOS, where it holds no key", async () => {
 		const setup = stores("fails", "absent");
 		const rotated = await rotateOffline({

@@ -363,7 +363,7 @@ export async function rotateOffline(options: {
 			["keychain", stores.keychain],
 			["file", stores.file],
 		] as const) {
-			if (forced.forced !== undefined && forced.forced !== name) continue;
+			// Both stores, whichever is forced: a key in the other one would come back without the override.
 			const loaded = await loadFrom(store, account);
 			if (loaded.kind === "ok") oldKeyIds.push(loaded.key.kid);
 			// A store that cannot answer may hold the key: rotating around it would report success
