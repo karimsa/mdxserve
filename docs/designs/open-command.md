@@ -61,7 +61,7 @@ Users: the **operator** (the person or agent running `mdxserve` on the server's 
 | S15 | The server shall wait at most 5 seconds for the device's answer.                                                                                                                                                    | U8        |
 | S16 | The device shall answer `opened` when it showed the document and `asked` when it asked the reader.                                                                                                                  | U8, U10   |
 | S17 | When the chosen device is on this computer and not connected, the CLI shall open its recorded origin's URL for the document in its recorded browser, and in the default browser when that browser is not installed. | U12       |
-| S18 | When the chosen device is not on this computer and not connected, the CLI shall exit 1 with "<label> is not connected".                                                                                             | U7        |
+| S18 | When the chosen device is not on this computer and not connected, the CLI shall exit 1 with `<label> is not connected`.                                                                                             | U7        |
 | S19 | Every refusal shall exit 1. `--json` shall print the outcome as one JSON object.                                                                                                                                    | U8        |
 
 ### Descoped
