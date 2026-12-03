@@ -17,6 +17,13 @@ export const LINK = "text-text-link";
 /** Inline code's face and colour, and its size. */
 export const CODE_TEXT = "font-mono font-medium text-text-accent";
 export const CODE_SIZE = "text-[length:var(--size-sm)]";
+/**
+ * The size of inline code in a heading: the ratio of code to prose in a paragraph (`code` over
+ * `prose`), applied to the heading's own size (`around`). Everywhere else inline code is `code`.
+ */
+export function headingCodeSize(code: number, around: number, prose: number): number {
+	return (code * around) / prose;
+}
 /** The background of inline code short enough to be a chip. */
 export const CODE_BACKGROUND = "bg-code-bg-inline";
 /** A footnote reference, `[1]`. */

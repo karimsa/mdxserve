@@ -33,6 +33,7 @@ import {
 	CODE_SIZE,
 	CODE_TEXT,
 	FOOTNOTE,
+	headingCodeSize,
 	isChip,
 	HIGHLIGHT,
 	HIGHLIGHT_ACTIVE,
@@ -256,7 +257,9 @@ export function CellText({ header, children }: Children & Block & { header: bool
 			style={TABULAR}
 			className={`shrink ${ALIGN[align]} ${type} ${header ? "font-semibold text-text-muted" : "text-text-body"}`}
 		>
-			<SurroundingTextContext value={type}>{children}</SurroundingTextContext>
+			<SurroundingTextContext value={{ classes: type, heading: false }}>
+				{children}
+			</SurroundingTextContext>
 		</Text>
 	);
 }
@@ -410,9 +413,10 @@ const DEFAULT_FONT_DESCENT = 2.76;
 
 /**
  * The classes of the text an inline code chip sits in, for its size and line height: the
- * prose's, unless a heading or a table cell says otherwise.
+ * prose's, unless a heading or a table cell says otherwise. Inline code in a heading is sized
+ * to it (`headingCodeSize`); anywhere else it keeps `CODE_SIZE`.
  */
-const SurroundingTextContext = createContext(PROSE);
+const SurroundingTextContext = createContext({ classes: PROSE, heading: false });
 
 /**
  * How far to move a chip down so its code's baseline is the surrounding text's, raised by
@@ -464,20 +468,31 @@ function chipLift(code: number, size: number): number {
  */
 export function InlineCode({ value, source }: { value: string; source?: object }) {
 	const { fontSize } = useResolveClassNames(CODE_SIZE);
-	const size = typeof fontSize === "number" ? fontSize : FALLBACK_CODE_SIZE;
-	const around = useResolveClassNames(useContext(SurroundingTextContext));
+	const codeSize = typeof fontSize === "number" ? fontSize : FALLBACK_CODE_SIZE;
+	const surrounding = useContext(SurroundingTextContext);
+	const around = useResolveClassNames(surrounding.classes);
+	const prose = useResolveClassNames(PROSE);
+	const aroundSize = typeof around.fontSize === "number" ? around.fontSize : FALLBACK_PROSE_SIZE;
+	const size = surrounding.heading
+		? headingCodeSize(
+				codeSize,
+				aroundSize,
+				typeof prose.fontSize === "number" ? prose.fontSize : FALLBACK_PROSE_SIZE,
+			)
+		: codeSize;
+	const sizeStyle = surrounding.heading ? { fontSize: size } : undefined;
 	// React Native scales a `Text`'s size and line height by the reader's text size.
 	const { fontScale } = useWindowDimensions();
 	const shift = chipShift(
 		size * fontScale,
-		(typeof around.fontSize === "number" ? around.fontSize : FALLBACK_PROSE_SIZE) * fontScale,
+		aroundSize * fontScale,
 		typeof around.lineHeight === "number" ? around.lineHeight * fontScale : undefined,
 		PixelRatio.get(),
 	);
 	const { highlights, active, press } = useHighlights(source);
 	if (!isChip(value)) {
 		return (
-			<Text className={`${CODE_TEXT} ${CODE_SIZE}`}>
+			<Text className={`${CODE_TEXT} ${CODE_SIZE}`} style={sizeStyle}>
 				{source ? <MarkedText source={source} value={value} code={true} /> : value}
 			</Text>
 		);
@@ -497,6 +512,7 @@ export function InlineCode({ value, source }: { value: string; source?: object }
 		>
 			<Text
 				className={`${CODE_TEXT} ${CODE_SIZE}`}
+				style={sizeStyle}
 				onPress={highlightClass && !runs && press ? () => press(threadIds) : undefined}
 			>
 				{runs ? <MarkedText source={source} value={value} code={true} /> : value}
@@ -562,7 +578,9 @@ export function SectionHeading({
 			}}
 			fallback={
 				<Heading level={level} nativeID={id} className={`mt-6 mb-2 ${className}`}>
-					<SurroundingTextContext value={headingClasses(level)}>{children}</SurroundingTextContext>
+					<SurroundingTextContext value={{ classes: headingClasses(level), heading: true }}>
+						{children}
+					</SurroundingTextContext>
 				</Heading>
 			}
 		/>
