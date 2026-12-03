@@ -209,6 +209,8 @@ jest.mock("@mdxserve/client/live-update", () => ({
 		},
 		onListingChanged: () => () => {},
 		onRootsChanged: () => () => {},
+		onOpenRequest: () => () => {},
+		reportFocus() {},
 		close() {},
 	}),
 }));

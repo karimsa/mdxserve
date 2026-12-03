@@ -4,6 +4,7 @@ import { isTRPCClientError } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
 import { queryClient, trpc } from "./api";
 import { liveUpdates } from "./live-update";
+import { handleOpenRequest } from "./open-request";
 // Type-only: see the comment in apps/web/src/api.ts — no server code enters the client bundle.
 import type { AppRouter } from "@karimsa/mdxserve/src/api/router";
 import type { AuthMode } from "@mdxserve/shared/auth-mode";
@@ -307,6 +308,12 @@ export function useRouter(initialRoute: Route) {
 			});
 		},
 		[loadRoute],
+	);
+
+	// `mdxserve open` asks this tab to show a document.
+	useEffect(
+		() => liveUpdates.onOpenRequest((path) => handleOpenRequest(path, navigate, document)),
+		[navigate],
 	);
 
 	useEffect(() => {

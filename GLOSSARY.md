@@ -139,6 +139,10 @@ _Avoid_: Realtime, hot reload, sync
 The server's notice that something changed, carrying no content: a document, a listing or the set of roots.
 _Avoid_: Event, push, notification
 
+**Open request**:
+The mdxserve command asking one paired device to show a document. Unlike a signal, it carries content: the document to show.
+_Avoid_: Push, remote open, notification
+
 ### Review
 
 **Thread**:
@@ -210,6 +214,14 @@ _Avoid_: Invite link, magic link
 **Paired device**:
 A browser or phone that has been paired with a server, until it is unpaired or its pairing lapses.
 _Avoid_: Session, pairing (for the record), client
+
+**Connected**:
+Said of a paired device that holds a live update connection to the server right now.
+_Avoid_: Online, present, active
+
+**This computer**:
+The server's own computer. A paired device is on this computer when it was paired from a browser there, not through another address that leads back to it.
+_Avoid_: Local device, localhost, same machine
 
 **CLI credential**:
 The secret that lets the mdxserve command, on the server's own computer, talk to the running server.

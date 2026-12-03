@@ -70,6 +70,7 @@ const procedureKeys: Array<keyof AppRouter["_def"]["procedures"]> = [
 	"createPairing",
 	"getPairingStatus",
 	"listSessions",
+	"openDocument",
 	"revokeSessions",
 	"rotateSigningKey",
 ];

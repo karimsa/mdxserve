@@ -34,6 +34,12 @@ const pairedDeviceSchema = z.strictObject({
 	rotatedAt: time.optional(),
 	refreshExpiresAt: time,
 	lastRefreshAt: time.optional(),
+	thisComputer: z
+		.strictObject({
+			origin: z.string().max(512),
+			browser: z.enum(["chrome", "safari", "edge", "firefox"]).optional(),
+		})
+		.optional(),
 });
 const pairedDeviceFileSchema = z.strictObject({
 	v: z.literal(1),

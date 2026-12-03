@@ -3,7 +3,7 @@ import type { SigningKey, TokenClaims } from "./jwt.js";
 import { AUTH_TOKEN_SECONDS, PAIRING_WINDOW_SECONDS } from "./policy.js";
 import { hashSecret, newPairingCode, sameHash } from "./secrets.js";
 import * as transitions from "./paired-devices.js";
-import type { PairedDevice } from "./paired-devices.js";
+import type { PairedDevice, ThisComputer } from "./paired-devices.js";
 import type { PairedDeviceStore } from "./paired-device-file.js";
 import { cleanLabel } from "./label.js";
 import { RateLimit } from "./rate-limit.js";
@@ -92,6 +92,8 @@ export interface PairedDeviceSummary {
 	redeemedFrom?: string;
 	lastRefreshAt?: number;
 	refreshExpiresAt: number;
+	/** Where it paired, when it paired on this computer. */
+	thisComputer?: ThisComputer;
 }
 
 export interface AuthServiceOptions {
@@ -275,6 +277,8 @@ export class AuthService {
 		deviceName?: string;
 		from?: string;
 		transport: "cookie" | "body";
+		/** Set when the caller is a browser on this computer (S5, S6); the adapter decides. */
+		thisComputer?: ThisComputer;
 	}): Promise<RedeemResult> {
 		if (this.mode === "open") return this.redeemOpen(input);
 		if (input.code === undefined) return { kind: "wrong-mode", message: NEEDS_CODE_MESSAGE };
@@ -295,6 +299,7 @@ export class AuthService {
 			from: input.from?.slice(0, 64),
 			transport: input.transport,
 			label: match.label === "New device" ? cleanLabel(input.deviceName) : undefined,
+			thisComputer: input.thisComputer,
 		});
 		if (transition.kind === "used") return { kind: "used", message: USED_MESSAGE };
 		if (transition.kind === "expired") return { kind: "expired", message: EXPIRED_MESSAGE };
@@ -311,6 +316,7 @@ export class AuthService {
 		deviceName?: string;
 		from?: string;
 		transport: "cookie" | "body";
+		thisComputer?: ThisComputer;
 	}): Promise<RedeemResult> {
 		if (input.code !== undefined) return { kind: "wrong-mode", message: NEEDS_NO_CODE_MESSAGE };
 		const now = this.now();
@@ -326,6 +332,7 @@ export class AuthService {
 			transport: input.transport,
 			newJti: this.newId(),
 			now,
+			thisComputer: input.thisComputer,
 		});
 		if (added.kind === "too-many") {
 			this.logRefusal(address, "too-many", now);
@@ -406,6 +413,7 @@ export class AuthService {
 			redeemedFrom: pairedDevice.redeemedFrom,
 			lastRefreshAt: pairedDevice.lastRefreshAt,
 			refreshExpiresAt: pairedDevice.refreshExpiresAt,
+			thisComputer: pairedDevice.thisComputer,
 		}));
 	}
 

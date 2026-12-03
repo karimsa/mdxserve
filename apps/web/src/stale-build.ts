@@ -35,9 +35,8 @@ function readReloadedAt(): number | null {
 
 /**
  * Whether the page holds text a reload would lose: an open section editor, an open dialog
- * (the diagram editor), or a text field with something typed in it (a comment draft).
- *
- * @internal Exported for its tests.
+ * (the diagram editor), or a text field with something typed in it (a comment draft). An open
+ * request asks the reader first when it is true (`open-request.ts`).
  */
 export function hasUnsavedInput(root: ParentNode): boolean {
 	if (root.querySelector(".ProseMirror, [contenteditable='true'], dialog[open]")) return true;

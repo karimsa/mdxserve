@@ -59,3 +59,24 @@ it("remove deletes only that key's list", () => {
 	store.remove("keyidaaa");
 	expect(fs.readdirSync(home)).toEqual(["auth-sessions-keyidbbb.json"]);
 });
+
+it("keeps where a browser on this computer paired, and reads a list from before it", async () => {
+	const store = pairedDeviceFileStore(home, (line) => warnings.push(line));
+	const key = generateSigningKey();
+	const { auth } = testAuth({ key, pairedDevices: store });
+	const pairing = auth.createPairing("Chrome on Mac");
+	if (pairing.kind !== "ok") throw new Error("pairing refused");
+	await auth.redeem({
+		code: pairing.code,
+		from: "127.0.0.1",
+		transport: "cookie",
+		thisComputer: { origin: "http://localhost:4040", browser: "chrome" },
+	});
+	await pairDevice(auth);
+	const loaded = store.load(key.kid);
+	expect(loaded.map((pairedDevice) => pairedDevice.thisComputer)).toEqual([
+		{ origin: "http://localhost:4040", browser: "chrome" },
+		undefined,
+	]);
+	expect(warnings).toEqual([]);
+});

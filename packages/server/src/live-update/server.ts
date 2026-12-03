@@ -2,8 +2,12 @@ import type http from "node:http";
 import { Server, type Socket } from "socket.io";
 import {
 	CLIENT_EVENTS,
+	FOCUSED_EVENT,
 	LIVE_UPDATE_PATH,
+	OPEN_REQUEST_EVENT,
 	SERVER_EVENTS,
+	openRequestAckSchema,
+	openRequestsHandshakeSchema,
 	roomRequestSchema,
 	type ClientToServerEvents,
 	type RoomAck,
@@ -13,6 +17,10 @@ import type { DocsService } from "../docs/service.js";
 import type { PermissionMode } from "../servers/bind-host.js";
 import type { Caller } from "../auth/service.js";
 import { AUTH_TOKEN_SECONDS } from "../auth/policy.js";
+import type { DeviceConnections, OpenAnswer } from "../open-request/service.js";
+
+/** How long an open request waits for the device's answer (S15). */
+const OPEN_REQUEST_TIMEOUT_MS = 5000;
 
 export interface LiveUpdateDeps {
 	/** Resolves a joined path with the rules `getDocument` applies. */
@@ -35,8 +43,11 @@ export interface LiveUpdateDeps {
 /** The `data` of the `connect_error` a client gets when its handshake has no valid token. */
 const UNAUTHORIZED = { code: "unauthorized" } as const;
 
-/** What `start.ts` calls when the watcher or the roots service reports a change. */
-export interface LiveUpdates {
+/**
+ * What `start.ts` calls when the watcher or the roots service reports a change, and the
+ * paired devices' connections, which `mdxserve open` sends its open request through.
+ */
+export interface LiveUpdates extends DeviceConnections {
 	/** Signal the connections that joined the document at this absolute path. */
 	docChanged(absPath: string): void;
 	/** Signal every connection that a listing may have changed. */
@@ -54,6 +65,12 @@ interface SocketData {
 	pairedDeviceId?: string;
 	/** When its auth token expires, in seconds since the epoch. */
 	expiresAt?: number;
+	/** Its handshake declared that it handles open requests (S12). */
+	openRequests: boolean;
+	/** When it connected, in milliseconds since the epoch. */
+	connectedAt: number;
+	/** When its tab (or the app) last came to the front, if it said so (S14). */
+	focusedAt?: number;
 }
 
 type LiveUpdateSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
@@ -110,15 +127,51 @@ export function attachLiveUpdates(httpServer: http.Server, deps: LiveUpdateDeps)
 			if (caller.kind !== "paired-device") return refuse();
 			socket.data.pairedDeviceId = caller.pairedDeviceId;
 			socket.data.expiresAt = caller.expiresAt;
+			socket.data.openRequests = openRequestsHandshakeSchema.safeParse(
+				socket.handshake.auth,
+			).success;
 			return next();
 		}, refuse);
 	});
+	let lastTick = 0;
+	const tick = () => {
+		lastTick = Math.max(lastTick + 1, Date.now());
+		return lastTick;
+	};
+
+	/** The connections of one paired device. */
+	const connectionsOf = (pairedDeviceId: string): LiveUpdateSocket[] => {
+		const ids = io.sockets.adapter.rooms.get(pairedDeviceRoom(pairedDeviceId)) ?? new Set();
+		return [...ids]
+			.map((id) => io.sockets.sockets.get(id))
+			.filter((socket): socket is LiveUpdateSocket => socket !== undefined);
+	};
+
+	/** S14: the connection that came to the front last, or, when none said, the one that connected last. */
+	const chooseConnection = (sockets: LiveUpdateSocket[]): LiveUpdateSocket | undefined => {
+		const rank = (socket: LiveUpdateSocket) => [
+			socket.data.focusedAt ?? 0,
+			socket.data.connectedAt,
+		];
+		return sockets.reduce<LiveUpdateSocket | undefined>((best, socket) => {
+			if (best === undefined) return socket;
+			const [bestFocus, bestConnect] = rank(best);
+			const [focus, connect] = rank(socket);
+			return focus > bestFocus || (focus === bestFocus && connect > bestConnect) ? socket : best;
+		}, undefined);
+	};
+
 	const stopEndedListener = auth.onPairedDeviceEnded((pairedDeviceId) => {
 		io.in(pairedDeviceRoom(pairedDeviceId)).disconnectSockets(true);
 	});
 
 	io.on("connection", (socket: LiveUpdateSocket) => {
 		socket.data.joined = new Map();
+		// A strictly increasing time, so the connection that came last wins even within a millisecond.
+		socket.data.connectedAt = tick();
+		socket.on(FOCUSED_EVENT, () => {
+			socket.data.focusedAt = tick();
+		});
 		const { pairedDeviceId, expiresAt } = socket.data;
 		if (pairedDeviceId !== undefined && expiresAt !== undefined) {
 			void socket.join(pairedDeviceRoom(pairedDeviceId));
@@ -179,6 +232,26 @@ export function attachLiveUpdates(httpServer: http.Server, deps: LiveUpdateDeps)
 		},
 		rootsChanged() {
 			io.emit(SERVER_EVENTS.rootsChanged);
+		},
+		presence(pairedDeviceId) {
+			const sockets = connectionsOf(pairedDeviceId);
+			if (sockets.length === 0) return "none";
+			return sockets.some((socket) => socket.data.openRequests) ? "ready" : "too-old";
+		},
+		async sendOpenRequest(pairedDeviceId, path): Promise<OpenAnswer> {
+			const chosen = chooseConnection(
+				connectionsOf(pairedDeviceId).filter((socket) => socket.data.openRequests),
+			);
+			if (chosen === undefined) return "no-answer";
+			try {
+				const reply: unknown = await chosen
+					.timeout(OPEN_REQUEST_TIMEOUT_MS)
+					.emitWithAck(OPEN_REQUEST_EVENT, { path });
+				const parsed = openRequestAckSchema.safeParse(reply);
+				return parsed.success ? parsed.data.result : "no-answer";
+			} catch {
+				return "no-answer";
+			}
 		},
 		// Close the transports only. `disconnectSockets` would tell each
 		// client the server disconnected it on purpose, and a socket.io client

@@ -365,6 +365,8 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			hostCheck,
 			auth,
 			tailnetHosts,
+			// Assigned below, before the server listens, so every request sees it.
+			deviceConnections: liveUpdates,
 		}).catch((error) => {
 			console.error(error);
 			if (!res.headersSent) {

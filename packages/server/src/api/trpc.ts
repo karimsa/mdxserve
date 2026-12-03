@@ -11,6 +11,7 @@ import { isSameOrigin } from "../http/host.js";
 import type { ServerInfoService } from "../server-info/service.js";
 import type { AuthMode } from "@mdxserve/shared/auth-mode";
 import type { AuthService, Caller, IssuedTokens } from "../auth/service.js";
+import type { DeviceConnections } from "../open-request/service.js";
 
 /**
  * The browser's session cookies, as the request adapter (`src/http/credentials.ts`) reads and
@@ -63,6 +64,10 @@ export interface ApiContext {
 	remoteAddress?: string;
 	/** The request's `User-Agent`, which names a paired browser. */
 	userAgent?: string;
+	/** The request's `X-Forwarded-For`: a proxy on this computer passed it on (`tailscale serve`). */
+	forwardedFor?: string;
+	/** The live update connections of the paired devices; absent where there is no socket (tests). */
+	deviceConnections?: DeviceConnections;
 }
 
 /**

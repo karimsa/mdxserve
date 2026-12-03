@@ -1,5 +1,6 @@
 import { createLiveUpdates, type LiveUpdateClient } from "@mdxserve/client/live-update";
 import type { QueryClient } from "@tanstack/react-query";
+import { AppState } from "react-native";
 import { serverSessions } from "./sessions";
 import { holdsSession } from "./pairing-kind";
 import type { SavedServer } from "./store";
@@ -9,6 +10,26 @@ interface LiveServer {
 	origin: string;
 	client: LiveUpdateClient;
 	unsubscribe(): void;
+}
+
+type OpenRequestHandler = (serverId: string, path: string) => Promise<"opened" | "asked">;
+
+/** Shows a document an open request names; the root layout installs it (open-request.ts). */
+let openRequestHandler: OpenRequestHandler | null = null;
+
+export function setOpenRequestHandler(handler: OpenRequestHandler | null): void {
+	openRequestHandler = handler;
+}
+
+/** Listens for the app coming to the foreground, once for every socket. */
+let foregroundListener: { remove(): void } | null = null;
+
+function reportFocusOnForeground(): void {
+	if (foregroundListener) return;
+	foregroundListener = AppState.addEventListener("change", (state) => {
+		if (state !== "active") return;
+		for (const { client } of live.values()) client.reportFocus();
+	});
 }
 
 /** One live update socket per server, for the life of the app, at the address that reached it. */
@@ -40,15 +61,26 @@ export function liveUpdatesFor(
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getFolderListing"] });
 		void queryClient.invalidateQueries({ queryKey: [serverId, "listRoots"] });
 	}
+	reportFocusOnForeground();
 	// For a server that pairs the handshake carries the session's auth token; a refused one refreshes.
+	// Each connect says whether the app is in front, which is what picks the connection an open request goes to.
+	const isFocused = () => AppState.currentState === "active";
 	const client = createLiveUpdates(
 		origin,
 		paired
 			? {
 					auth: () => serverSessions.token(server, origin),
 					onUnauthorized: () => serverSessions.refresh(server, origin),
+					isFocused,
 				}
-			: {},
+			: { isFocused },
+	);
+	// With no handler installed (the root layout is not mounted) nothing can be shown, so the
+	// request goes unanswered and the server reports that the device did not answer.
+	const offOpenRequest = client.onOpenRequest((path) =>
+		openRequestHandler
+			? openRequestHandler(serverId, path)
+			: Promise.reject(new Error("the app cannot show documents yet")),
 	);
 	const offListing = client.onListingChanged(() => {
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getFolderListing"] });
@@ -66,6 +98,7 @@ export function liveUpdatesFor(
 		unsubscribe() {
 			offListing();
 			offRoots();
+			offOpenRequest();
 		},
 	});
 	return client;

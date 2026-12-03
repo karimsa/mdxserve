@@ -66,6 +66,7 @@ import { DURATIONS } from "@mdxserve/ui/tokens/springs";
 import { CommentsColumn } from "../comments/CommentsPanel";
 import { ColumnWidthContext } from "./column-width";
 import { commentsKey, useCommentActions, useDocThreads } from "../comments/data";
+import { hasUnsavedComment, useReportUnsavedComment } from "../comments/unsaved";
 import { useCommentsModel, type CommentsStore } from "../comments/model";
 import { PANEL_WIDTH, panelPlacement } from "../comments/placement";
 import { RowMarker } from "../comments/RowMarker";
@@ -525,6 +526,7 @@ function DocumentReader({
 		threads: comments.data?.threads ?? NO_THREADS,
 		revealRow,
 	});
+	useReportUnsavedComment(hasUnsavedComment(model));
 	const commentActions = useCommentActions(server, path);
 	const window = useWindowDimensions();
 	const placement = panelPlacement(window);
