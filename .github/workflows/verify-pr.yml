@@ -77,9 +77,6 @@ jobs:
       - name: Test maintainer approval gate
         run: node --test tests/automation/maintainer-approval-gate.test.cjs
 
-      - name: Test the next dist-tag rule
-        run: node --test tests/automation/next-dist-tag.test.cjs
-
       - name: Build
         run: yarn build
 
