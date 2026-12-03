@@ -120,9 +120,13 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 			kind === "open"
 				? `Any browser or phone that opens this address pairs with ${info.value.name}`
 				: "This server needs no pairing.";
-		const chosen = shareOrigin(origins, { preferLan: options.lan === true });
-		if (chosen.kind === "no-lan") return fail(NO_LAN_MESSAGE);
-		const address = chosen.kind === "ok" ? chosen.origin.url : localUrl;
+		const chosen =
+			explicitOrigin === undefined
+				? shareOrigin(origins, { preferLan: options.lan === true })
+				: undefined;
+		if (chosen?.kind === "no-lan") return fail(NO_LAN_MESSAGE);
+		// `--origin` names the address the code carries, as for a pairing link.
+		const address = explicitOrigin ?? (chosen?.kind === "ok" ? chosen.origin.url : localUrl);
 		const code = buildAddressUrl({ origin: address, serverId: info.value.id });
 		if (options.json) return ok([JSON.stringify({ url: address })]);
 		if (options.open) {

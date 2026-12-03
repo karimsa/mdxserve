@@ -420,13 +420,25 @@ describe("only the current mode's key", () => {
 
 		it("no record, a locked keychain and a list of another key (an old mode ran) fails on macOS only", async () => {
 			const { stores: used } = stores("absent", "absent");
-			used.keychain.load = async () => ({ kind: "unavailable", message: LOCKED });
+			// The current key is in the file, so its list is known; the other mode's keychain is locked.
+			used.file.secrets.set(ID, encodeSecret(generateSigningKey()));
+			used.keychain.load = async (account) =>
+				account === `${ID}-open` ? { kind: "unavailable", message: LOCKED } : { kind: "absent" };
 			const pairedDevices = memoryPairedDeviceStore();
 			pairedDevices.save("someoldkey", []);
 			const refused = await startIn("code", used, pairedDevices);
 			expect(refused.kind).toBe("error");
 			const linux = await startIn("code", used, pairedDevices, memoryAuthModeRecord(), "linux");
 			expect(linux.kind).toBe("ok");
+		});
+
+		it("no record and the current key itself locked in the keychain: its list is no evidence, and it starts", async () => {
+			const { stores: used } = stores("absent", "absent");
+			used.keychain.load = async () => ({ kind: "unavailable", message: LOCKED });
+			const pairedDevices = memoryPairedDeviceStore();
+			pairedDevices.save("keyinthelockedkeychain", []);
+			const result = await startIn("code", used, pairedDevices);
+			expect(result.kind).toBe("ok");
 		});
 
 		it("no record, a locked keychain and only the current key's list (an upgrade restart) starts", async () => {

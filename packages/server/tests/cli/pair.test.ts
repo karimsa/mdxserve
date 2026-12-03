@@ -208,6 +208,14 @@ describe("mdxserve pair", () => {
 		});
 		await run({ open: true }, opened.deps);
 		expect(opened.opened).toEqual(["http://127.0.0.1:4040"]);
+		const proxied = setup({
+			serverInfo: async () => ({ kind: "ok", value: { ...INFO, auth: "open" } }),
+		});
+		expect(await run({ json: true, origin: "https://docs.example.com" }, proxied.deps)).toEqual({
+			exitCode: 0,
+			stdout: [JSON.stringify({ url: "https://docs.example.com" })],
+			stderr: [],
+		});
 		const stopped = setup();
 		stopped.deps.server = fakeLiveServer({ running: false });
 		expect((await run({}, stopped.deps)).stderr[0]).toContain("No mdxserve server is running");

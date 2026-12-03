@@ -248,6 +248,8 @@ async function otherPairingsExist(
 	const current = new Set<string>();
 	for (const store of [stores.keychain, stores.file]) {
 		const loaded = await loadFrom(store, account);
+		// The current key cannot be read, so its own list cannot be told apart: no evidence.
+		if (loaded.kind === "unavailable") return false;
 		if (loaded.kind === "ok") current.add(loaded.key.kid);
 	}
 	return pairedDevices.kids().some((kid) => !current.has(kid));
