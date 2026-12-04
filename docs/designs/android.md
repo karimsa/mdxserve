@@ -22,6 +22,8 @@ change, and then:
 | B10 | No text can be selected, so no comment thread can be started                                                      | `modules/selectable-text` is Swift only                                                               |
 | B11 | Add a server says "Finding servers on this network needs the full mdxserve app"                                   | `modules/bonjour-browser` is Swift only                                                               |
 | B12 | The development build asks to "find, connect to, and determine the relative position of nearby devices" at launch | Not found yet. Possibly `expo-dev-client` only                                                        |
+| B13 | The header has no wordmark on any screen                                                                          | `unstable_headerLeftItems` (`src/header.tsx`) draws nothing on Android                                |
+| B14 | Settings, About lists the emulator's model as "Simulator (…)"                                                     | `src/app-info.ts` names every non-device a simulator, the iOS word                                    |
 
 Worked in that test: the setup screen, the sample server, folder listings, moving between
 screens, document text, callouts, task lists, highlighted code, tables, charts, comment
@@ -135,15 +137,16 @@ and to Tasks before fixing it.
       and confirm C3. Fix `dataDetectorTypes` so both platforms get a valid value. The scratch
       edit in the working tree (`dataDetectorTypes={["none"]}`) is a guess: confirm what iOS and
       Android each take. Done when: S1, S2.
-- [ ] **T2. Header and status bar (B3).** Done when: S3 and S4 hold on every route under
+- [x] **T2. Header and status bar (B3).** Done when: S3 and S4 hold on every route under
       `app/`, in both appearances, and iOS is unchanged (S18).
 - [ ] **T3. Tab bar (B4).** Done when: S5.
-- [ ] **T4. Header actions (B5).** Done when: S6, S7, C5.
+- [ ] **T4. Header actions (B5, B13).** Done when: S6, S7, C5, and the wordmark shows at the
+      leading edge of the header on every tab's screens.
 - [ ] **T5. Action lists (B6, B7, B8).** One Android replacement for the three `ActionSheetIOS`
       call sites. Done when: S8, S9.
 - [ ] **T6. Diagrams (B9).** Find why the page fails in Android's WebView, fix it, then check
       the full screen view (`app/diagram.tsx`): zoom, layout, close. Done when: S10, U8.
-- [ ] **T7. Appearance, system bars, back, keyboard.** Go through every screen in the dark
+- [ ] **T7. Appearance, system bars, back, keyboard (B14).** Go through every screen in the dark
       appearance. Check the back gesture on each screen and sheet, and the reply field over the
       keyboard. Done when: S13, S14, U12, U13.
 - [ ] **T8. A real server and permissions (B12).** Pair with a `yarn dev` server by address
@@ -170,3 +173,12 @@ and to Tasks before fixing it.
   is added (C3); only expo-router's `*.android.js` files load it. `dataDetectorTypes` is now
   `["none"]`: Android's native setter takes an array, and `WebView.ios.tsx` already wraps a
   string in one, so iOS gets the same native value as before.
+- 2026-12-04: T2 done. On Android the tab stacks' bar is opaque (`headerTransparent` false)
+  with a plain `surface-page` background, so every screen starts below it; iOS keeps the
+  transparent bar and `BarBackground` (`CONTENT_UNDER_BAR` in `src/header.tsx`). The document's
+  `revealRow` leaves out the bar's height where the list does not run under it. Checked in both
+  appearances: the Library, a folder, a document, Search and a search result, Servers and a
+  server, Add a server, Add manually, Scan, `/open-link`, Settings, Tailscale, Tables, About
+  and the comments sheet at half height. Not reached: the Contents sheet (its header item is
+  B5), the diagram full screen view (B9), pair and pair-open (a real server, T8). Found B13 and
+  B14.

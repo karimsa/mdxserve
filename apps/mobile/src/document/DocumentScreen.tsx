@@ -74,6 +74,7 @@ import { PANEL_WIDTH, panelPlacement } from "../comments/placement";
 import { RowMarker } from "../comments/RowMarker";
 import { useCommentsViews, type CommentsView } from "../comments/sheet";
 import { appDocumentEnvironment } from "../document-environment";
+import { CONTENT_UNDER_BAR } from "../header";
 import {
 	ApiExplorerBlock,
 	ApiExplorerHostContext,
@@ -517,7 +518,8 @@ function DocumentReader({
 					animated: true,
 					viewPosition: 0,
 					// FlashList adds this to the row's offset, so a negative one stops the row lower.
-					viewOffset: -(headerHeight.current + DOCUMENT_TOP_PADDING),
+					// Where the list does not run under the bar (Android), only the gap is left.
+					viewOffset: -((CONTENT_UNDER_BAR ? headerHeight.current : 0) + DOCUMENT_TOP_PADDING),
 				});
 			});
 		},
