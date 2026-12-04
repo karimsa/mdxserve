@@ -79,6 +79,7 @@ const difference: fc.Arbitrary<Difference> = fc
 		trail: entry.trail,
 		kind: entry.kind,
 		details: ["something"],
+		inlineDetails: ["something"],
 		breaksExistingClients: entry.breaksExistingClients,
 		needsNewServer: entry.needsNewServer,
 		reaches: [AT.operation],

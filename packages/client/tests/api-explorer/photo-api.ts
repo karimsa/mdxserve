@@ -567,15 +567,20 @@ function difference(
 		reaches: string[];
 	},
 ): Difference {
+	const details = rest.details ?? [];
 	return {
 		id: `${JSON.stringify(at)}${trail.join(".")}`,
 		at,
 		trail,
 		kind,
-		details: [],
 		breaksExistingClients: false,
 		needsNewServer: false,
 		...rest,
+		details,
+		// As the server words it beside a line of a diff: the two types are left out.
+		inlineDetails: details.map((detail) =>
+			detail === "string → string | null" ? "data type changed" : detail,
+		),
 	};
 }
 
@@ -613,7 +618,7 @@ export const photoDifferences: Difference[] = [
 		reaches: ["POST /photos"],
 	}),
 	difference({ shape: "Photo" }, ["takenAt"], "changed", {
-		details: ["no longer required", "string → string | null", "description changed"],
+		details: ["string → string | null", "no longer required", "description changed"],
 		breaksExistingClients: true,
 		needsNewServer: true,
 		reaches: PHOTO_USERS,

@@ -144,7 +144,8 @@ const NO_NOTE: Note = { details: [], breaksExistingClients: false, needsNewServe
 
 function noteOf(differences: readonly Difference[]): Note {
 	return {
-		details: differences.flatMap((difference) => difference.details),
+		// Beside a line both types are in view, so the server's wording for that place is used.
+		details: differences.flatMap((difference) => difference.inlineDetails),
 		breaksExistingClients: differences.some((difference) => difference.breaksExistingClients),
 		needsNewServer: differences.some((difference) => difference.needsNewServer),
 	};

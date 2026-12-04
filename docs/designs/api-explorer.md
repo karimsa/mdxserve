@@ -357,6 +357,8 @@ interface Difference {
 	kind: "added" | "removed" | "changed";
 	/** What changed, in words: "string → string | null", "no longer required". */
 	details: string[];
+	/** The same for a note beside a line of an Example or Code diff: "data type changed". */
+	inlineDetails: string[];
 	breaksExistingClients: boolean;
 	needsNewServer: boolean;
 	/** Every operation it reaches: one for an operation's own part, many for a named shape. */
@@ -626,6 +628,8 @@ builtin no reader can draw.
 - [ ] Tests; checked in Expo Go and in the development build
 
 ## Changelog of design
+
+- 2026-12-04: Karim made a changed type or nullability read "data type changed" in a note beside a line of an Example or Code diff, where the two types are in view (`inlineDetails`). Release notes, the Compatibility chart and the Schema view, which shows one type per field, keep the two types (`details`).
 
 - 2026-12-04: Karim moved "View as" to the left above the card (the mock and the layout sketch had it at the right).
 

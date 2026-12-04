@@ -54,7 +54,7 @@ describe("the Diff lines of Code", () => {
 		const takenAt = find(lines("response:200"), "takenAt");
 		expect(takenAt.map((line) => line.mark)).toEqual(["removed", "added"]);
 		expect(takenAt[0]!.details).toEqual([]);
-		expect(takenAt[1]!.details).toContain("string → string | null");
+		expect(takenAt[1]!.details).toContain("data type changed");
 	});
 
 	it("find a named shape's differences in its own declaration", () => {
