@@ -1,10 +1,10 @@
 // Renders the app icon, the mark the Android adaptive icon shows, and the opening screen (the
-// launch images in light and dark, and src/opening/lockup.json the in-app opening draws from),
-// from the project logo (apps/web/src/public/favicon.svg) and the bundled Manrope; and the
-// Android icons of the tab bar (assets/tabs/) and the header's toolbar items (assets/toolbar/)
-// from the installed lucide glyphs. Run `yarn mobile icon`
-// after the logo or lucide changes, and commit what it writes: the output is the same,
-// byte for byte, on every run. `--out <dir>` writes them under another directory instead
+// launch images in light and dark, Android's with the tile alone, and src/opening/lockup.json
+// the in-app opening draws from), from the project logo (apps/web/src/public/favicon.svg) and
+// the bundled Manrope; and the Android icons of the tab bar (assets/tabs/) and the header's
+// toolbar items (assets/toolbar/) from the installed lucide glyphs. Run `yarn mobile icon` after
+// the logo or lucide changes, and commit what it writes: the output is the same, byte for byte,
+// on every run. `--out <dir>` writes them under another directory instead
 // (tests/app-icon.test.ts compares that with what is committed).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -24,7 +24,7 @@ import { __iconNode as arrowDownGlyph } from "lucide-react/dist/esm/icons/arrow-
 import { __iconNode as arrowUpGlyph } from "lucide-react/dist/esm/icons/arrow-up.mjs";
 import { __iconNode as arrowRightGlyph } from "lucide-react/dist/esm/icons/arrow-right.mjs";
 import { __iconNode as arrowLeftGlyph } from "lucide-react/dist/esm/icons/arrow-left.mjs";
-import { buildLockup, launchSvg, logoParts } from "./opening/lockup.mjs";
+import { buildLockup, launchMarkSvg, launchSvg, logoParts } from "./opening/lockup.mjs";
 
 const mobileRoot = resolve(import.meta.dirname, "..");
 const repositoryRoot = resolve(mobileRoot, "../..");
@@ -93,6 +93,9 @@ for (const theme of ["light", "dark"]) {
 		opaque: false,
 	});
 }
+// Android's: the tile alone, in the same square (lockup.mjs, launchMarkSvg), at 4x, Android's
+// densest splash image (xxxhdpi).
+await render(launchMarkSvg(lockup, lockup.box * 4), "assets/opening-mark.png", { opaque: false });
 writeFileSync(outPath("src/opening/lockup.json"), `${JSON.stringify(lockup, null, "\t")}\n`);
 console.log("Wrote src/opening/lockup.json");
 

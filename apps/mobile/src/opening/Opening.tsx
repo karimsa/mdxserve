@@ -8,6 +8,7 @@ import {
 	useSyncExternalStore,
 	type ReactNode,
 } from "react";
+import { Platform } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useServers } from "../servers/ServersProvider";
 import { openingDuration, READY_TIMEOUT } from "./motion";
@@ -131,6 +132,8 @@ function OpeningRun({ replay, onDone }: { replay: boolean; onDone: () => void })
 		<OpeningOverlay
 			playing={playing}
 			reducedMotion={reducedMotion}
+			// Android's launch screen shows the tile alone (app.config.ts); a replay has none before it.
+			withWordmark={replay || Platform.OS !== "android"}
 			onDrawn={() => {
 				// The opening now covers the launch screen with the same picture: swap them.
 				hideLaunchScreen();

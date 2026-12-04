@@ -103,3 +103,15 @@ export function launchSvg(lockup, theme, pixels) {
 		`<path d="${lockup.wordmark.serve}" fill="${colors.serve}"/></svg>`
 	);
 }
+
+/**
+ * Android's launch image: the lockup's square with the tile where the lockup has it and no
+ * wordmark. Android 12 and later show the launch image inside a circle that would crop the
+ * wordmark; the tile fits it. The tile's colours are the same in both themes.
+ */
+export function launchMarkSvg(lockup, pixels) {
+	return (
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${pixels}" height="${pixels}" viewBox="0 0 ${lockup.box} ${lockup.box}">` +
+		`${tileSvg(lockup)}</svg>`
+	);
+}

@@ -134,6 +134,13 @@ const config: ExpoConfig = {
 				imageWidth: lockup.box,
 				backgroundColor: lockup.themes.light.page,
 				dark: { image: "./assets/opening-dark.png", backgroundColor: lockup.themes.dark.page },
+				// Android 12 and later show the launch image in a circle, which crops the wordmark:
+				// there it is the tile alone, where the lockup has it, and the opening (src/opening/)
+				// starts without the wordmark. iOS keeps the whole lockup.
+				android: {
+					image: "./assets/opening-mark.png",
+					dark: { image: "./assets/opening-mark.png" },
+				},
 			},
 		],
 	],

@@ -29,7 +29,7 @@ change, and then:
 | B17 | The Contents sheet has no "Table of contents" bar                                                                  | react-native-screens gives a form sheet no app bar on Android                                                                                                                                                                                  |
 | B18 | At half height a long comment thread puts its reply field below the screen until the sheet is lifted               | Same on iOS, out of scope for this work: the sheet is sized to its height and its list scrolls; the active thread's reply field is the list's last row, as on iOS. U13 here means the field stays above the keyboard while typing, which holds |
 | B19 | Neither sheet shows a grabber, and the comments sheet seemed not to resize by its top edge                         | react-native-screens' stack form sheet ignores `sheetGrabberVisible` on Android. A drag that starts in the sheet's top 12 dp does nothing; below that it resizes                                                                               |
-| B20 | The launch screen crops the lockup: the wordmark loses its first and last letters                                  | Not found yet. Likely Android 12+'s splash icon mask, which crops a wide image (`expo-splash-screen`)                                                                                                                                          |
+| B20 | The launch screen crops the lockup: the wordmark loses its first and last letters                                  | Android 12+ shows the launch image in a 192 dp circle of a 288 dp square; the lockup's wordmark reaches 97 dp from the centre                                                                                                                  |
 
 Worked in that test: the setup screen, the sample server, folder listings, moving between
 screens, document text, callouts, task lists, highlighted code, tables, charts, comment
@@ -170,7 +170,7 @@ and to Tasks before fixing it.
       reach an open document. Done when: S11, S12, U9, U10, U14.
 - [x] **T9. Servers on this network (B11).** An Android implementation of
       `modules/bonjour-browser` with the same events as the Swift one. Done when: U17, S15, S16.
-- [ ] **T9a. Launch screen (B20).** Done when: the lockup shows whole on the launch screen in both
+- [x] **T9a. Launch screen (B20).** Done when: the lockup shows whole on the launch screen in both
       appearances.
 - [ ] **T10. Select, copy, comment (B10).** An Android implementation of
       `modules/selectable-text` that takes the same `runs` format, with Copy and Comment.
@@ -295,3 +295,15 @@ and to Tasks before fixing it.
   and paired (by the pairing link as an app link, since the emulator cannot scan); with the
   permission refused, the app still reaches Metro and the server by IP (not enforced at this
   target) but discovery fails and reads as refused. Found B20.
+- 2026-12-04: T9a done. Android's launch image is the lockup's square with the tile alone
+  (`assets/opening-mark.png`, rendered by `yarn mobile icon` at 4x, covered by
+  tests/app-icon.test.ts), set through `expo-splash-screen`'s `android` options for both
+  appearances; the tile, 93 dp from the centre at most, fits Android's circle. On Android a cold
+  start's opening starts without the wordmark (`OpeningOverlay`'s `withWordmark`); iOS and a
+  replay keep it. iOS's launch screen is unchanged: the `ios` section and the splash options of
+  `expo config --type introspect` are identical, and `opening-light.png`/`opening-dark.png` came
+  out byte for byte the same. Checked with screen recordings of cold starts in both appearances:
+  nothing cropped; the opening's tile lands within a pixel of the launch screen's (x 203–337,
+  y 494–628 of 540×1212). In this development build the dev client hides the launch screen
+  itself while it downloads the bundle, so the direct hand-off is only seen in a release build,
+  which was not rebuilt for this.
