@@ -1,6 +1,6 @@
 import { router, Stack } from "expo-router";
 import { useEffect } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResolveClassNames } from "uniwind";
 import { Text } from "@mdxserve/ui/primitives/Text";
@@ -29,6 +29,9 @@ function lineLabel(line: TocLine): string {
  * comments sheet is; without it both are in the page colour. The bar has no item: a swipe down closes the sheet, as does VoiceOver's escape
  * gesture, and choosing a line closes it and reveals the line in the document, selecting the
  * tabs on the way.
+ *
+ * Android draws no bar on a sheet (react-native-screens gives a form sheet no app bar there), so
+ * on Android the list starts with the title instead.
  *
  * The sheet has a safe area provider of its own, so the insets are the sheet's and not the
  * window's: the rows stay clear of a folded display's vertical bar where the sheet meets it,
@@ -88,6 +91,13 @@ function ContentsList({
 			}}
 			testID="contents-list"
 		>
+			{Platform.OS === "android" ? (
+				<View className="border-b border-border-subtle py-3" style={{ paddingHorizontal: GUTTER }}>
+					<Text weight="bold" accessibilityRole="header">
+						Table of contents
+					</Text>
+				</View>
+			) : null}
 			{lines === null ? (
 				<View style={{ padding: GUTTER }}>
 					<Text tone="muted">This document is no longer open.</Text>

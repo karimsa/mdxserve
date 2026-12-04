@@ -1,6 +1,7 @@
 import { ActivityIndicator, TextInput, type TextInputProps } from "react-native";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
+import { usePlaceholderColour } from "./placeholder";
 
 /**
  * The app's one shape for buttons and fields, so no screen draws its own:
@@ -94,8 +95,10 @@ export function TextField({
 	onCard?: boolean;
 	style?: TextInputProps["style"];
 }) {
+	const placeholderColour = usePlaceholderColour();
 	return (
 		<TextInput
+			placeholderTextColor={placeholderColour}
 			{...props}
 			className={`min-h-[48px] rounded-[24px] border border-border-default px-4 py-3 text-text-body ${mono ? "font-mono" : "font-sans"} ${onCard ? "bg-surface-page" : "bg-surface-card"}`}
 		/>

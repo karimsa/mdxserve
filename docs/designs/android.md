@@ -8,25 +8,25 @@ The app (`apps/mobile/`) was written for iPhone and iPad. On 2026-12-04 it was b
 for the first time and run on an emulator (Pixel 9, Android 17, API 37). It compiled without a
 change, and then:
 
-| #   | What the reader saw                                                                                                | Cause found                                                                                              |
-| --- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| B1  | A blank screen at launch                                                                                           | `Stack.Toolbar` throws on Android without the `@expo/ui` package                                         |
-| B2  | The app closes when a document with a Mermaid block opens                                                          | `dataDetectorTypes="none"` in `src/diagram/DiagramWebView.tsx`: Android's WebView takes an array         |
-| B3  | On every screen the first lines sit under the status bar and the header, washed out                                | `headerTransparent: true` (`src/header.tsx`) with `contentInsetAdjustmentBehavior`, which is iOS only    |
-| B4  | The tab bar has no icons, and only the selected tab has a label; it is Android's pale lavender, barely visible     | `NativeTabs` icons are SF Symbols only, and the bar takes Material's default colours, not the theme's    |
-| B5  | Header buttons are missing: add a server, the search filter, a document's, a diagram's                             | `Stack.Toolbar.Button` and `.Menu` take an image on Android, not an SF Symbol                            |
-| B6  | The folder's sort button does nothing                                                                              | `ActionSheetIOS` (`src/library/SortButton.tsx`)                                                          |
-| B7  | The diagram layout control uses the same API (not reached in the test)                                             | `ActionSheetIOS` (`src/diagram/DiagramActions.tsx`)                                                      |
-| B8  | Touch and hold on a table cell does nothing                                                                        | `src/table-menu/CellMenu.tsx` returns the bare cell when `Platform.OS !== "ios"`                         |
-| B9  | Every Mermaid block says "The diagram could not be drawn."                                                         | Android's WebView refuses every `file://` load unless `allowFileAccess` is on, the local page's own      |
-| B10 | No text can be selected, so no comment thread can be started                                                       | `modules/selectable-text` is Swift only                                                                  |
-| B11 | Add a server says "Finding servers on this network needs the full mdxserve app"                                    | `modules/bonjour-browser` is Swift only                                                                  |
-| B12 | The development build asks to "find, connect to, and determine the relative position of nearby devices" at launch  | Not found yet. Possibly `expo-dev-client` only                                                           |
-| B13 | The header has no wordmark on any screen                                                                           | `unstable_headerLeftItems` (`src/header.tsx`) draws nothing on Android                                   |
-| B14 | Settings, About lists the emulator's model as "Simulator (…)"                                                      | `src/app-info.ts` names every non-device a simulator, the iOS word                                       |
-| B15 | In the dark appearance the Search field's placeholder is almost invisible                                          | Not found yet                                                                                            |
-| B16 | A checked item in a header menu (Search's server filter) is Material's lavender, light even in the dark appearance | expo-router keeps Compose's selected colours for a `MenuAction` with `isOn`; it takes no colour for them |
-| B17 | The Contents sheet has no "Table of contents" bar                                                                  | Not found yet                                                                                            |
+| #   | What the reader saw                                                                                                | Cause found                                                                                                                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | A blank screen at launch                                                                                           | `Stack.Toolbar` throws on Android without the `@expo/ui` package                                                                                                       |
+| B2  | The app closes when a document with a Mermaid block opens                                                          | `dataDetectorTypes="none"` in `src/diagram/DiagramWebView.tsx`: Android's WebView takes an array                                                                       |
+| B3  | On every screen the first lines sit under the status bar and the header, washed out                                | `headerTransparent: true` (`src/header.tsx`) with `contentInsetAdjustmentBehavior`, which is iOS only                                                                  |
+| B4  | The tab bar has no icons, and only the selected tab has a label; it is Android's pale lavender, barely visible     | `NativeTabs` icons are SF Symbols only, and the bar takes Material's default colours, not the theme's                                                                  |
+| B5  | Header buttons are missing: add a server, the search filter, a document's, a diagram's                             | `Stack.Toolbar.Button` and `.Menu` take an image on Android, not an SF Symbol                                                                                          |
+| B6  | The folder's sort button does nothing                                                                              | `ActionSheetIOS` (`src/library/SortButton.tsx`)                                                                                                                        |
+| B7  | The diagram layout control uses the same API (not reached in the test)                                             | `ActionSheetIOS` (`src/diagram/DiagramActions.tsx`)                                                                                                                    |
+| B8  | Touch and hold on a table cell does nothing                                                                        | `src/table-menu/CellMenu.tsx` returns the bare cell when `Platform.OS !== "ios"`                                                                                       |
+| B9  | Every Mermaid block says "The diagram could not be drawn."                                                         | Android's WebView refuses every `file://` load unless `allowFileAccess` is on, the local page's own                                                                    |
+| B10 | No text can be selected, so no comment thread can be started                                                       | `modules/selectable-text` is Swift only                                                                                                                                |
+| B11 | Add a server says "Finding servers on this network needs the full mdxserve app"                                    | `modules/bonjour-browser` is Swift only                                                                                                                                |
+| B12 | The development build asks to "find, connect to, and determine the relative position of nearby devices" at launch  | Not found yet. Possibly `expo-dev-client` only                                                                                                                         |
+| B13 | The header has no wordmark on any screen                                                                           | `unstable_headerLeftItems` (`src/header.tsx`) draws nothing on Android                                                                                                 |
+| B14 | Settings, About lists the emulator's model as "Simulator (…)"                                                      | `src/app-info.ts` names every non-device a simulator, the iOS word                                                                                                     |
+| B15 | In the dark appearance the Search field's placeholder is almost invisible                                          | Android fixes a field's hint colour when the field is made: one made in light kept a dark hint in dark                                                                 |
+| B16 | A checked item in a header menu (Search's server filter) is Material's lavender, light even in the dark appearance | expo-router's toolbar `Host` takes no `colorScheme` or `colorOverrides`, and `MenuAction` no selected colours; the menu stays light in dark. Open: no fix keeps `isOn` |
+| B17 | The Contents sheet has no "Table of contents" bar                                                                  | react-native-screens gives a form sheet no app bar on Android                                                                                                          |
 
 Worked in that test: the setup screen, the sample server, folder listings, moving between
 screens, document text, callouts, task lists, highlighted code, tables, charts, comment
@@ -150,7 +150,7 @@ and to Tasks before fixing it.
       call sites. Done when: S8, S9.
 - [x] **T6. Diagrams (B9).** Find why the page fails in Android's WebView, fix it, then check
       the full screen view (`app/diagram.tsx`): zoom, layout, close. Done when: S10, U8.
-- [ ] **T7. Appearance, system bars, back, keyboard (B14, B15, B16, B17).** Go through every screen in the dark
+- [x] **T7. Appearance, system bars, back, keyboard (B14, B15, B16, B17).** Go through every screen in the dark
       appearance. Check the back gesture on each screen and sheet, and the reply field over the
       keyboard. Done when: S13, S14, U12, U13.
 - [ ] **T8. A real server and permissions (B12).** Pair with a `yarn dev` server by address
@@ -225,3 +225,19 @@ and to Tasks before fixing it.
   view opens from the block, below its bar, and its zoom in, reset, zoom out, layout menu and
   Done work, a drag pans, the back gesture closes it. Not checked: a pinch (adb has no
   two-finger input).
+- 2026-12-04: T7 done, B16 left open. B14: About names a non-device "Emulator" on Android,
+  "Simulator" on iOS. B15: `TextField` and `SearchField` take the theme's `text-subtle`
+  placeholder colour on Android (`usePlaceholderColour`). B17: the Contents sheet starts with its
+  title on Android. Checked in the dark appearance: the four tabs, a folder, the plan, the
+  Diagrams and API explorer documents, Search with results, Servers, a server, Add a server,
+  Add manually, Settings, About and the opening, the comments sheet at half and full height,
+  the Contents sheet, the action sheet, the diagram full screen. The system bars contrast in
+  both appearances. Back closes the keyboard, then the sheet or menu, then each pushed screen,
+  one at a time; at a tab's root it goes to the Library tab, and at the Library's root it
+  leaves the app (NativeTabs' default). The reply field stays above the keyboard at half and at
+  full height, and a reply to the sample server is kept on the phone and shown at once. The
+  comments sheet does not move with a drag on its top edge, but a swipe on its content lifts it
+  to full height. B16: expo-router builds the header menu's Compose `Host` itself and passes no
+  colour scheme or colours, and `MenuAction` takes no selected colours, so a checked item is
+  Material's light lavender even in the dark appearance (also with the app started in dark).
+  No fix keeps `isOn`; it is left open for a decision.
