@@ -2091,7 +2091,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@expo/ui@npm:~58.0.29":
+"@expo/ui@npm:58.0.30":
   version: 58.0.30
   resolution: "@expo/ui@npm:58.0.30"
   dependencies:
@@ -3157,7 +3157,7 @@ __metadata:
   dependencies:
     "@expo-google-fonts/jetbrains-mono": "npm:0.4.1"
     "@expo-google-fonts/manrope": "npm:0.4.3"
-    "@expo/ui": "npm:~58.0.29"
+    "@expo/ui": "npm:58.0.30"
     "@jest/globals": "npm:30.5.2"
     "@karimsa/mdxserve": "workspace:*"
     "@mdxserve/client": "workspace:*"
