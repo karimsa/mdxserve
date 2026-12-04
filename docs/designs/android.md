@@ -30,6 +30,9 @@ change, and then:
 | B18 | At half height a long comment thread puts its reply field below the screen until the sheet is lifted               | Same on iOS, out of scope for this work: the sheet is sized to its height and its list scrolls; the active thread's reply field is the list's last row, as on iOS. U13 here means the field stays above the keyboard while typing, which holds |
 | B19 | Neither sheet shows a grabber, and the comments sheet seemed not to resize by its top edge                         | react-native-screens' stack form sheet ignores `sheetGrabberVisible` on Android. A drag that starts in the sheet's top 12 dp does nothing; below that it resizes                                                                               |
 | B20 | The launch screen crops the lockup: the wordmark loses its first and last letters                                  | Android 12+ shows the launch image in a 192 dp circle of a 288 dp square; the lockup's wordmark reaches 97 dp from the centre                                                                                                                  |
+| B21 | Text is drawn in the system font, not Manrope and JetBrains Mono, and headings' weights look lighter               | Not confirmed. expo-font registers each face under its own name (`Manrope_400Regular`); `--font-core` asks React Native for the family "Manrope", which iOS resolves from the files' family name and Android likely does not                   |
+| B22 | Inline code chips in `Text` (Expo Go, or wherever the selectable view is absent) sit above the line                | `chipShift` (packages/ui/src/document/elements.tsx) follows how iOS places an inline view in `Text`                                                                                                                                            |
+| B23 | Selecting in a code block scrolls it sideways by about 22 dp, and it stays there                                   | Android brings a focused `TextView`'s selection into view (`bringPointIntoView`); iOS scrolls the frame only to keep the moving end of a selection visible                                                                                     |
 
 Worked in that test: the setup screen, the sample server, folder listings, moving between
 screens, document text, callouts, task lists, highlighted code, tables, charts, comment
@@ -172,9 +175,27 @@ and to Tasks before fixing it.
       `modules/bonjour-browser` with the same events as the Swift one. Done when: U17, S15, S16.
 - [x] **T9a. Launch screen (B20).** Done when: the lockup shows whole on the launch screen in both
       appearances.
-- [ ] **T10. Select, copy, comment (B10).** An Android implementation of
+- [x] **T10. Select, copy, comment (B10).** An Android implementation of
       `modules/selectable-text` that takes the same `runs` format, with Copy and Comment.
       Done when: U15, U16, S15, S16.
+      Approach: the same module name, `runsFormat` (2), props and events as the Swift view, so
+      nothing above `index.ts` forks. An `ExpoView` holding an `AppCompatTextView` with
+      `setTextIsSelectable(true)` and a `SpannableStringBuilder` built as React Native builds a
+      `Text` on Android: faces from React Native's own `ReactFontManager` (so the view resolves a
+      family exactly as `Text` does), sizes and line height in px from `fontScale`, React
+      Native's line height rule (leading split above and below) and letter spacing in ems,
+      `BackgroundColorSpan` for highlights, a rounded box drawn under a chip from the code
+      face's ascent to descent, lifted as `chipLift`. Sizing as on iOS: JavaScript keeps its
+      hidden `Text` twin for the row's height and the view reports `onTextSize` (its text's
+      height at its width; for code, the unwrapped longest line and all lines). Selection: a
+      custom `ActionMode.Callback` that keeps Copy, adds Comment when `commentTitle` is set,
+      and removes every other item on create and prepare; Copy from code puts plain text on
+      the clipboard; one selection at a time across blocks. Taps on pressable runs report
+      `onPressRun` when no selection was showing. Headings are accessibility headings and the
+      `actions` are accessibility actions.
+- [ ] **T10a. Fonts and chips (B21, B22, B23).** Done when: Android draws the app's typefaces at
+      their weights in `Text` and in the selectable view, chips in `Text` sit on the line, and a
+      code block keeps its scroll position when a selection starts.
 - [ ] **T11. Checks and docs.** Add the Android bundle to the `Mobile` CI job. Update
       `AGENTS.md` (Working on the app) with how to build and run on Android and what differs
       from iOS. Run everything in S19. Done when: S19, S20.
@@ -307,3 +328,19 @@ and to Tasks before fixing it.
   y 494–628 of 540×1212). In this development build the dev client hides the launch screen
   itself while it downloads the bundle, so the direct hand-off is only seen in a release build,
   which was not rebuilt for this.
+- 2026-12-04: T10 done. `modules/selectable-text` has an Android implementation
+  (`android/…/SelectableTextModule.kt`, `SelectableTextView.kt`) with the Swift module's name,
+  `runsFormat` 2, props and events; `index.ts` lost only its iOS guard (About now says "Module
+  runs format 2, app writes 2"). A selectable `AppCompatTextView` built from the runs as React
+  Native builds a `Text` on Android (its `ReactFontManager`, its line height rule, high-quality
+  breaking); a chip is one span that draws its rounded box and code and takes the padding the
+  runs give as letter spacing as its own width, so it never breaks inside; a custom selection
+  callback leaves only Comment and Copy. Checked on the emulator, light and dark: a paragraph
+  (Copy put exactly the selected words on the clipboard; Comment anchored a thread to "agent",
+  which is then highlighted and opens on a tap), a heading, a list item, a quote, a code block
+  (Comment and Copy; Copy is plain text) and a Mermaid source (Copy only), a selection across
+  an emoji and a line break in the Selection check, a link tap. The plan, the Markdown tour and
+  Builtin components match the `Text` fallback line for line at the same scroll positions,
+  except where a chip sits: there the fallback draws an inline view and both the native view
+  and its `Text` twin use the letter-spaced chip, as on iOS. Not checked: TalkBack (headings
+  and actions are set), a font scale change, a highlight in code. Found B21, B22 and B23.
