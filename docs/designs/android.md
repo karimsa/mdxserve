@@ -13,17 +13,18 @@ change, and then:
 | B1  | A blank screen at launch                                                                                          | `Stack.Toolbar` throws on Android without the `@expo/ui` package                                      |
 | B2  | The app closes when a document with a Mermaid block opens                                                         | `dataDetectorTypes="none"` in `src/diagram/DiagramWebView.tsx`: Android's WebView takes an array      |
 | B3  | On every screen the first lines sit under the status bar and the header, washed out                               | `headerTransparent: true` (`src/header.tsx`) with `contentInsetAdjustmentBehavior`, which is iOS only |
-| B4  | The tab bar has no icons, and only the selected tab has a label                                                   | `NativeTabs` icons are SF Symbols only                                                                |
+| B4  | The tab bar has no icons, and only the selected tab has a label; it is Android's pale lavender, barely visible    | `NativeTabs` icons are SF Symbols only, and the bar takes Material's default colours, not the theme's |
 | B5  | Header buttons are missing: add a server, the search filter, a document's, a diagram's                            | `Stack.Toolbar.Button` and `.Menu` take an image on Android, not an SF Symbol                         |
 | B6  | The folder's sort button does nothing                                                                             | `ActionSheetIOS` (`src/library/SortButton.tsx`)                                                       |
 | B7  | The diagram layout control uses the same API (not reached in the test)                                            | `ActionSheetIOS` (`src/diagram/DiagramActions.tsx`)                                                   |
 | B8  | Touch and hold on a table cell does nothing                                                                       | `src/table-menu/CellMenu.tsx` returns the bare cell when `Platform.OS !== "ios"`                      |
-| B9  | Every Mermaid block says "The diagram could not be drawn."                                                        | Not found yet. The page is the local `assets/generated/diagram.html`                                  |
+| B9  | Every Mermaid block says "The diagram could not be drawn."                                                        | Not found yet. The WebView logs `net::ERR_ACCESS_DENIED` loading the page's `file://` copy            |
 | B10 | No text can be selected, so no comment thread can be started                                                      | `modules/selectable-text` is Swift only                                                               |
 | B11 | Add a server says "Finding servers on this network needs the full mdxserve app"                                   | `modules/bonjour-browser` is Swift only                                                               |
 | B12 | The development build asks to "find, connect to, and determine the relative position of nearby devices" at launch | Not found yet. Possibly `expo-dev-client` only                                                        |
 | B13 | The header has no wordmark on any screen                                                                          | `unstable_headerLeftItems` (`src/header.tsx`) draws nothing on Android                                |
 | B14 | Settings, About lists the emulator's model as "Simulator (…)"                                                     | `src/app-info.ts` names every non-device a simulator, the iOS word                                    |
+| B15 | In the dark appearance the Search field's placeholder is almost invisible                                         | Not found yet                                                                                         |
 
 Worked in that test: the setup screen, the sample server, folder listings, moving between
 screens, document text, callouts, task lists, highlighted code, tables, charts, comment
@@ -63,28 +64,29 @@ using it on an iPhone or iPad.
 
 ### System requirements
 
-| ID  | Requirement                                                                                                                                                       | Traces to  |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| S1  | `yarn mobile expo run:android` shall build the app and open it on an emulator with no red error screen and no native crash in `adb logcat -b crash`.              | U1         |
-| S2  | Opening `sample-server/01-example-plan.mdx` shall leave the app's process running.                                                                                | U1, U7     |
-| S3  | On each screen, the top of the first content element shall be at or below the bottom of the header when the screen is scrolled to its top.                        | U2         |
-| S4  | On each screen, the last content element shall be scrollable to above the tab bar and the system navigation bar.                                                  | U2         |
-| S5  | The tab bar shall show an icon and a label for Library, Search, Servers and Settings, selected or not.                                                            | U3         |
-| S6  | Every `Stack.Toolbar` item shall be visible on Android and run the same handler as on iOS.                                                                        | U4         |
-| S7  | Metro shall log no "requires an ImageSourcePropType icon" warning on any screen.                                                                                  | U4         |
-| S8  | No code path on Android shall call `ActionSheetIOS`.                                                                                                              | U5, U6, U8 |
-| S9  | The sort button, the diagram layout control and a touch and hold on a table cell shall each open a list of the same items the iOS action sheet shows.             | U5, U6, U8 |
-| S10 | The diagram WebView shall draw the example plan's flowchart on Android under the page's existing Content-Security-Policy rules: scripts by hash, no network.      | U7         |
-| S11 | The Android build shall allow plain HTTP to the hosts the iOS build allows: local addresses, `.local` names, `*.ts.net`, 100.64.0.0/10 and `fd7a:115c:a1e0::/48`. | U9         |
-| S12 | The Android build shall declare only the permissions it uses, each with the reason recorded in `app.config.ts`.                                                   | U14        |
-| S13 | Every theme token shall resolve in the dark appearance on Android: no screen shows light surfaces when the system is dark.                                        | U11        |
-| S14 | The app shall draw edge to edge with status bar and navigation bar icons that contrast with the surface behind them in both appearances.                          | U2, U11    |
-| S15 | An Android local module shall follow the rule of the Swift ones: `index.ts` looks it up with `requireOptionalNativeModule` and exports null when it is absent.    | U15, U17   |
-| S16 | The same JavaScript bundle shall run in Expo Go on Android, with the behaviour from before each local module.                                                     | U15, U17   |
-| S17 | No file under `apps/mobile/modules/*/ios/` shall change.                                                                                                          | U18        |
-| S18 | Every change that affects iOS at run time shall be behind a platform check or in a platform file (`Name.android.tsx`).                                            | U18        |
-| S19 | `yarn mobile test`, `yarn mobile typecheck`, `yarn mobile doctor`, `yarn lint`, `yarn deadcode` and `yarn mobile expo export --platform ios` shall pass.          | U18        |
-| S20 | The `Mobile` CI job shall also bundle the app for Android (`yarn mobile expo export --platform android`).                                                         | U1         |
+| ID  | Requirement                                                                                                                                                                                                                                 | Traces to  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| S1  | `yarn mobile expo run:android` shall build the app and open it on an emulator with no red error screen and no native crash in `adb logcat -b crash`.                                                                                        | U1         |
+| S2  | Opening `sample-server/01-example-plan.mdx` shall leave the app's process running.                                                                                                                                                          | U1, U7     |
+| S3  | On each screen, the top of the first content element shall be at or below the bottom of the header when the screen is scrolled to its top.                                                                                                  | U2         |
+| S4  | On each screen, the last content element shall be scrollable to above the tab bar and the system navigation bar.                                                                                                                            | U2         |
+| S5  | The tab bar shall show an icon and a label for Library, Search, Servers and Settings, selected or not.                                                                                                                                      | U3         |
+| S5a | The tab bar shall use the app's theme colours (surface, text and accent tokens from `@mdxserve/ui`) in both appearances, and every tab's icon and label shall have a contrast of at least 4.5:1 against what is behind it, selected or not. | U3, U11    |
+| S6  | Every `Stack.Toolbar` item shall be visible on Android and run the same handler as on iOS.                                                                                                                                                  | U4         |
+| S7  | Metro shall log no "requires an ImageSourcePropType icon" warning on any screen.                                                                                                                                                            | U4         |
+| S8  | No code path on Android shall call `ActionSheetIOS`.                                                                                                                                                                                        | U5, U6, U8 |
+| S9  | The sort button, the diagram layout control and a touch and hold on a table cell shall each open a list of the same items the iOS action sheet shows.                                                                                       | U5, U6, U8 |
+| S10 | The diagram WebView shall draw the example plan's flowchart on Android under the page's existing Content-Security-Policy rules: scripts by hash, no network.                                                                                | U7         |
+| S11 | The Android build shall allow plain HTTP to the hosts the iOS build allows: local addresses, `.local` names, `*.ts.net`, 100.64.0.0/10 and `fd7a:115c:a1e0::/48`.                                                                           | U9         |
+| S12 | The Android build shall declare only the permissions it uses, each with the reason recorded in `app.config.ts`.                                                                                                                             | U14        |
+| S13 | Every theme token shall resolve in the dark appearance on Android: no screen shows light surfaces when the system is dark.                                                                                                                  | U11        |
+| S14 | The app shall draw edge to edge with status bar and navigation bar icons that contrast with the surface behind them in both appearances.                                                                                                    | U2, U11    |
+| S15 | An Android local module shall follow the rule of the Swift ones: `index.ts` looks it up with `requireOptionalNativeModule` and exports null when it is absent.                                                                              | U15, U17   |
+| S16 | The same JavaScript bundle shall run in Expo Go on Android, with the behaviour from before each local module.                                                                                                                               | U15, U17   |
+| S17 | No file under `apps/mobile/modules/*/ios/` shall change.                                                                                                                                                                                    | U18        |
+| S18 | Every change that affects iOS at run time shall be behind a platform check or in a platform file (`Name.android.tsx`).                                                                                                                      | U18        |
+| S19 | `yarn mobile test`, `yarn mobile typecheck`, `yarn mobile doctor`, `yarn lint`, `yarn deadcode` and `yarn mobile expo export --platform ios` shall pass.                                                                                    | U18        |
+| S20 | The `Mobile` CI job shall also bundle the app for Android (`yarn mobile expo export --platform android`).                                                                                                                                   | U1         |
 
 ### Constraints
 
@@ -139,14 +141,14 @@ and to Tasks before fixing it.
       Android each take. Done when: S1, S2.
 - [x] **T2. Header and status bar (B3).** Done when: S3 and S4 hold on every route under
       `app/`, in both appearances, and iOS is unchanged (S18).
-- [ ] **T3. Tab bar (B4).** Done when: S5.
+- [x] **T3. Tab bar (B4).** Done when: S5, S5a.
 - [ ] **T4. Header actions (B5, B13).** Done when: S6, S7, C5, and the wordmark shows at the
       leading edge of the header on every tab's screens.
 - [ ] **T5. Action lists (B6, B7, B8).** One Android replacement for the three `ActionSheetIOS`
       call sites. Done when: S8, S9.
 - [ ] **T6. Diagrams (B9).** Find why the page fails in Android's WebView, fix it, then check
       the full screen view (`app/diagram.tsx`): zoom, layout, close. Done when: S10, U8.
-- [ ] **T7. Appearance, system bars, back, keyboard (B14).** Go through every screen in the dark
+- [ ] **T7. Appearance, system bars, back, keyboard (B14, B15).** Go through every screen in the dark
       appearance. Check the back gesture on each screen and sheet, and the reply field over the
       keyboard. Done when: S13, S14, U12, U13.
 - [ ] **T8. A real server and permissions (B12).** Pair with a `yarn dev` server by address
@@ -182,3 +184,11 @@ and to Tasks before fixing it.
   and the comments sheet at half height. Not reached: the Contents sheet (its header item is
   B5), the diagram full screen view (B9), pair and pair-open (a real server, T8). Found B13 and
   B14.
+- 2026-12-04: S5a added (the tab bar in the theme's colours, readable selected or not). T3
+  done. On Android each tab shows the lucide glyph the app draws (`library-big`, `search`,
+  `server`, `settings`), rendered by `yarn mobile icon` into `assets/tabs/` at 1x, 2x and 3x
+  and passed as the icon's `src`; iOS keeps its SF Symbols, which take precedence there. The
+  bar is `surface-page`, the selected tab `text-accent` on a `surface-accent-soft` indicator,
+  the others `text-muted`, every label shown; none of it is passed on iOS. Contrast measured
+  from the device's pixels: light 5.0:1 (selected on its indicator), 5.4:1 and 6.2:1; dark
+  7.1:1, 9.5:1 and 7.9:1. Found B15, and the `ERR_ACCESS_DENIED` behind B9.

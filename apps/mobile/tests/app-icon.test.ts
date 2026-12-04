@@ -84,6 +84,11 @@ describe("the launch screen", () => {
 			"assets/mark.png",
 			"assets/opening-light.png",
 			"assets/opening-dark.png",
+			...["library", "search", "servers", "settings"].flatMap((tab) => [
+				`assets/tabs/${tab}.png`,
+				`assets/tabs/${tab}@2x.png`,
+				`assets/tabs/${tab}@3x.png`,
+			]),
 		]) {
 			const committed = await pixels(path.join(mobileRoot, file));
 			const fresh = await pixels(path.join(generated, file));

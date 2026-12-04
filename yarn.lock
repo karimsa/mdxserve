@@ -3193,6 +3193,7 @@ __metadata:
     jest: "npm:30.5.2"
     jest-expo: "npm:58.0.15"
     jsdom: "npm:27.4.0"
+    lucide-react: "npm:1.30.0"
     lucide-react-native: "npm:1.30.0"
     mermaid: "npm:10.9.8"
     react: "npm:19.3.0"
