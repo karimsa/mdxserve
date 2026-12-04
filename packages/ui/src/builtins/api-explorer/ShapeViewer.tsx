@@ -29,6 +29,11 @@ export interface ShapeViewerProps {
 	before: ShapeSide | null;
 	/** The spec's shape; null for a removed operation or part. */
 	after: ShapeSide | null;
+	/**
+	 * Whether both specs have the operation. Then a shape only one of them has is a part the
+	 * spec added or removed, and it is drawn marked so.
+	 */
+	comparing: boolean;
 	at: DifferenceAt;
 	differences: readonly Difference[];
 	settings: ApiExplorerSettings;
@@ -46,28 +51,30 @@ export function ShapeViewer({
 	mediaType,
 	before,
 	after,
+	comparing,
 	at,
 	differences,
 	settings,
 	onSettingsChange,
 }: ShapeViewerProps) {
 	const both = Boolean(before && after);
+	const oneSided = comparing && !both;
 	const side: SpecSide = both ? settings.side : after ? "current" : "previous";
-	const marked = both && side === "diff";
+	const marked = (both && side === "diff") || oneSided;
 	const notes = settings.compatibilityNotes;
 	const view = settings.shapeView;
 
 	const content = useMemo(() => {
 		if (view === "schema") {
 			const shown =
-				side === "diff"
-					? { before, after }
+				side === "diff" || oneSided
+					? { before, after, comparing: oneSided }
 					: { before: null, after: side === "previous" ? before : after };
 			return { kind: "schema" as const, rows: schemaRows({ ...shown, at, differences }) };
 		}
 		const input = { before, after, at, differences, view, language: settings.language, side };
-		return { kind: "lines" as const, lines: shapeLines(input) };
-	}, [view, side, before, after, at, differences, settings.language]);
+		return { kind: "lines" as const, lines: shapeLines({ ...input, comparing: oneSided }) };
+	}, [view, side, oneSided, before, after, at, differences, settings.language]);
 
 	const languageLabel =
 		CODE_LANGUAGES.find((language) => language.value === settings.language)?.label ?? "";

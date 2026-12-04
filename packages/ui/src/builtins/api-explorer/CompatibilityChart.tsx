@@ -6,7 +6,7 @@ import {
 	type ChartRow,
 	type PairingVerdict,
 } from "@mdxserve/client/api-explorer/compatibility-chart";
-import type { ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
+import { versionsDiffer, type ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
 import { Icon } from "../../primitives/Icon";
 import { Pressable } from "../../primitives/Pressable";
 import { useExplorer } from "./context";
@@ -110,16 +110,13 @@ function ChartRowView({
 }) {
 	const { before, spec } = useExplorer();
 	const reasons = (verdict: PairingVerdict) => (verdict.kind === "breaks" ? verdict.reasons : []);
+	const told = versionsDiffer(spec, before);
+	const was = told ? (before?.version ?? "") : "old";
+	const now = told ? spec.version : "new";
 	const why = (
 		[
-			[
-				`Client ${before?.version ?? "before"} against server ${spec.version}`,
-				chart.oldClientNewServer,
-			],
-			[
-				`Client ${spec.version} against server ${before?.version ?? "before"}`,
-				chart.newClientOldServer,
-			],
+			[`Client ${was} against server ${now}`, chart.oldClientNewServer],
+			[`Client ${now} against server ${was}`, chart.newClientOldServer],
 		] as const
 	).filter(([, verdict]) => reasons(verdict).length > 0);
 	return (
@@ -208,8 +205,10 @@ export function CompatibilityChart({
 	const shown = changedOnly ? all.filter((chart) => !worksBothWays(chart)) : all;
 	const broken = (pick: (chart: ChartRow) => PairingVerdict) =>
 		all.filter((chart) => pick(chart).kind === "breaks").length;
-	const was = before?.version ?? "before";
-	const now = spec.version;
+	// One version on both specs names neither: the two are "old" and "new".
+	const told = versionsDiffer(spec, before);
+	const was = told ? (before?.version ?? "") : "old";
+	const now = told ? spec.version : "new";
 	const columnHead = "font-mono font-semibold text-center text-[length:11.5px] text-text-subtle";
 
 	return (

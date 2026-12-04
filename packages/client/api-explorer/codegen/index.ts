@@ -13,7 +13,7 @@ const DIALECTS: Readonly<Record<CodeLanguage, Dialect>> = { typescript, python, 
 
 /**
  * The Code view's items for a shape in one language: one group per declaration, keyed by its
- * name, holding one item per field, keyed by the field's name.
+ * place (`Declaration.key`), holding one item per field, keyed by the field's name.
  */
 export function codeItems(
 	shape: Shape,
@@ -26,7 +26,7 @@ export function codeItems(
 		if (declaration.kind === "alias")
 			return {
 				kind: "line",
-				key: declaration.name,
+				key: declaration.key,
 				lines: [dialect.alias(declaration.name, dialect.type(declaration.type))],
 				targets: declaration.targets,
 			};
@@ -40,7 +40,7 @@ export function codeItems(
 			children.push({ kind: "line", key: "", lines: dialect.empty, targets: [] });
 		return {
 			kind: "group",
-			key: declaration.name,
+			key: declaration.key,
 			open: dialect.open(declaration),
 			children,
 			close: dialect.close,

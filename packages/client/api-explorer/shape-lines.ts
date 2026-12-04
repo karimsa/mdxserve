@@ -1,6 +1,6 @@
 import { codeItems } from "./codegen/index";
 import { exampleItems } from "./example";
-import { diffItems, renderItems, type DiffLine, type Item } from "./lines";
+import { diffItems, oneSidedLines, renderItems, type DiffLine, type Item } from "./lines";
 import type { ApiModel, Difference, DifferenceAt, Shape } from "./model";
 import type { CodeLanguage, SpecSide } from "./settings";
 
@@ -21,6 +21,11 @@ export interface ShapeLinesInput {
 	language: CodeLanguage;
 	/** Previous, Diff or Current; only a shape both specs have can show anything but its one side. */
 	side: SpecSide;
+	/**
+	 * Whether both specs have the operation. Then a shape only one of them has is a part the
+	 * spec added or removed, and its lines are marked so, whatever `side` is.
+	 */
+	comparing?: boolean;
 }
 
 function itemsOf(side: ShapeSide, input: ShapeLinesInput): Item[] {
@@ -50,5 +55,13 @@ export function shapeLines(input: ShapeLinesInput): DiffLine[] {
 			input.view === "code",
 		);
 	const one = before && (input.side === "previous" || !after) ? before : after;
-	return one ? plain(renderItems(itemsOf(one, input))) : [];
+	if (!one) return [];
+	if (input.comparing && !(before && after))
+		return oneSidedLines(
+			itemsOf(one, input),
+			after ? "added" : "removed",
+			input.differences,
+			input.view === "code",
+		);
+	return plain(renderItems(itemsOf(one, input)));
 }

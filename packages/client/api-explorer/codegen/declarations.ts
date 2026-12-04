@@ -15,9 +15,20 @@ export interface FieldDeclaration {
 	targets: FieldTarget[];
 }
 
+/**
+ * `key` is what the Diff view pairs the two specs' declarations by: the named shape, or the
+ * place of an inline object in its part. Never the name, which follows the operation's
+ * `operationId` and so can change when nothing in the shape does.
+ */
 export type Declaration =
-	| { kind: "object"; name: string; fields: FieldDeclaration[]; targets: FieldTarget[] }
-	| { kind: "alias"; name: string; type: TypeRef; targets: FieldTarget[] };
+	| {
+			kind: "object";
+			key: string;
+			name: string;
+			fields: FieldDeclaration[];
+			targets: FieldTarget[];
+	  }
+	| { kind: "alias"; key: string; name: string; type: TypeRef; targets: FieldTarget[] };
 
 /** A type, before a language writes it. */
 export type TypeRef =
@@ -129,12 +140,16 @@ export function collectDeclarations(
 	for (let index = 0; index < queue.length; index++) {
 		const pending = queue[index]!;
 		const targets: FieldTarget[] = [{ at: pending.at, trail: pending.trail }];
+		const key = JSON.stringify(
+			"shape" in pending.at ? [pending.at.shape, pending.trail] : pending.trail,
+		);
 		// The part's own differences (its media type, its root) belong on the first declaration.
 		if (index === 0 && !("operation" in pending.at && pending.at === at))
 			targets.unshift({ at, trail: [] });
 		if (pending.node.kind === "object") {
 			declarations.push({
 				kind: "object",
+				key,
 				name: pending.name,
 				targets,
 				fields: pending.node.fields.map((field) => {
@@ -149,6 +164,7 @@ export function collectDeclarations(
 		} else {
 			declarations.push({
 				kind: "alias",
+				key,
 				name: pending.name,
 				targets,
 				type: typeOf(pending.node, pending, pending.trail, ""),

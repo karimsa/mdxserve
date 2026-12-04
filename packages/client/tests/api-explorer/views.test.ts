@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chartRows, worksBothWays } from "../../api-explorer/compatibility-chart";
-import { listOperations } from "../../api-explorer/operations";
+import { listOperations, versionsDiffer } from "../../api-explorer/operations";
 import { describeDifference, releaseNotes, trailText } from "../../api-explorer/release-notes";
 import { schemaRows } from "../../api-explorer/schema-tree";
 import {
@@ -8,7 +8,15 @@ import {
 	DEFAULT_API_EXPLORER_SETTINGS,
 	parseSetting,
 } from "../../api-explorer/settings";
-import { photoBefore, photoDifferences, photoSpec, photoVerdicts } from "./photo-api";
+import {
+	field,
+	object,
+	photoBefore,
+	photoDifferences,
+	photoSpec,
+	photoVerdicts,
+	scalar,
+} from "./photo-api";
 
 const rows = listOperations(photoSpec, photoBefore, photoVerdicts);
 const everyOperation = new Set(rows.map((row) => row.key));
@@ -132,5 +140,58 @@ describe("the schema tree", () => {
 			"≤ 200",
 		]);
 		expect(params.every((row) => row.mark === "same")).toBe(true);
+	});
+});
+
+describe("a part only one spec has, in the Schema view", () => {
+	const at = { operation: "GET /albums", part: "parameters" as const };
+	const side = {
+		shape: {
+			name: "ListAlbumsParams",
+			root: object([field("limit", scalar("integer"), { place: "query" })]),
+		},
+		shapes: {},
+	};
+	const added = {
+		id: "limit added",
+		at,
+		trail: ["limit"],
+		kind: "added" as const,
+		details: ["integer, optional"],
+		inlineDetails: ["integer, optional"],
+		breaksExistingClients: false,
+		needsNewServer: true,
+		reaches: [at.operation],
+	};
+
+	it("marks the rows of a part the spec added, with their notes", () => {
+		const marked = schemaRows({
+			before: null,
+			after: side,
+			at,
+			differences: [added],
+			comparing: true,
+		});
+		expect(marked).toEqual([
+			expect.objectContaining({ name: "limit", mark: "added", needsNewServer: true }),
+		]);
+	});
+
+	it("marks the rows of a part the spec removed", () => {
+		const marked = schemaRows({ before: side, after: null, at, differences: [], comparing: true });
+		expect(marked.map((row) => row.mark)).toEqual(["removed"]);
+	});
+
+	it("leaves a spec with no before spec unmarked", () => {
+		const marked = schemaRows({ before: null, after: side, at, differences: [] });
+		expect(marked.map((row) => row.mark)).toEqual(["same"]);
+	});
+});
+
+describe("the two specs' names", () => {
+	it("are their versions only when those differ", () => {
+		expect(versionsDiffer(photoSpec, photoBefore)).toBe(true);
+		expect(versionsDiffer(photoSpec, { ...photoBefore, version: photoSpec.version })).toBe(false);
+		expect(versionsDiffer(photoSpec, null)).toBe(false);
 	});
 });

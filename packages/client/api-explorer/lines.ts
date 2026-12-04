@@ -170,6 +170,46 @@ function wholeItem(item: Item, suffix: string, mark: LineMark, note: Note): Diff
 	return marked(lines, mark, note, item.kind === "line" ? item.lines.length - 1 : 0);
 }
 
+/**
+ * The lines of items only one spec has, in an operation both have: a part the spec added or
+ * removed, so every line is `mark`ed. A line carries the note of its own field's difference of
+ * that kind: the part's own, or each parameter's (the server compares a part's parameters with
+ * none, field by field).
+ */
+export function oneSidedLines(
+	items: readonly Item[],
+	mark: "added" | "removed",
+	differences: readonly Difference[],
+	absorbTypeSegments: boolean,
+): DiffLine[] {
+	const ofKind = differences.filter((difference) => difference.kind === mark);
+	const lines: DiffLine[] = [];
+	items.forEach((item, index) => {
+		if (index > 0) lines.push({ mark, text: "", ...NO_NOTE });
+		lines.push(...oneSidedItem(item, "", mark, ofKind, absorbTypeSegments));
+	});
+	return lines;
+}
+
+function oneSidedItem(
+	item: Item,
+	suffix: string,
+	mark: LineMark,
+	differences: readonly Difference[],
+	absorb: boolean,
+): DiffLine[] {
+	const note = noteOf(differencesAt(differences, item.targets, absorb));
+	if (item.kind === "line")
+		return marked(withSuffix(item.lines, suffix), mark, note, item.lines.length - 1);
+	const lines = marked(item.open, mark, note, 0);
+	item.children.forEach((child, index) => {
+		const childSuffix = index < item.children.length - 1 ? item.separator : "";
+		lines.push(...oneSidedItem(child, childSuffix, mark, differences, absorb));
+	});
+	if (item.close !== null) lines.push({ mark, text: item.close + suffix, ...NO_NOTE });
+	return lines;
+}
+
 function sameText(first: readonly string[], second: readonly string[]): boolean {
 	return first.length === second.length && first.every((line, index) => line === second[index]);
 }

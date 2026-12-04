@@ -5,8 +5,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocContext } from "@mdxserve/ui/document/DocContext";
 import {
+	field,
+	object,
 	photoResult,
 	photoResultAlone,
+	scalar,
 } from "../../../packages/client/tests/api-explorer/photo-api";
 
 /** What `getApiExplorer` answers, by block id; a missing id never answers (still loading). */
@@ -198,6 +201,72 @@ describe("the ApiExplorer block in the browser", () => {
 		expect(host.textContent).not.toContain("needs the new server");
 		expect(host.querySelector('[aria-label="Changed"]')).toBeTruthy();
 		expect(localStorage.getItem("mdxserve.api-explorer.compatibility-notes")).toBe("false");
+	});
+
+	it("marks a part the spec added to an operation both specs have", async () => {
+		if (photoResult.kind !== "ok") throw new Error("the fixture is an answer");
+		const key = "GET /albums";
+		const at = { operation: key, part: "parameters" as const };
+		answers.set("compared", {
+			...photoResult,
+			spec: {
+				...photoResult.spec,
+				operations: photoResult.spec.operations.map((operation) =>
+					operation.key === key
+						? {
+								...operation,
+								parameters: {
+									name: "ListAlbumsParams",
+									root: object([field("limit", scalar("integer"), { place: "query" })]),
+								},
+							}
+						: operation,
+				),
+			},
+			differences: [
+				...(photoResult.differences ?? []),
+				{
+					id: "limit added",
+					at,
+					trail: ["limit"],
+					kind: "added",
+					details: ["integer, optional"],
+					inlineDetails: ["integer, optional"],
+					breaksExistingClients: false,
+					needsNewServer: true,
+					reaches: [key],
+				},
+			],
+			operations: (photoResult.operations ?? []).map((verdict) =>
+				verdict.operation === key
+					? { ...verdict, status: "changed", needsNewServer: true }
+					: verdict,
+			),
+		});
+		await show("compared");
+		await press(button(/GET\s*\/albums\s*List albums/));
+		const parameters = host.querySelector('[aria-label="Parameters, code"]');
+		expect(parameters?.textContent).toContain("limit?: number;");
+		expect(parameters?.querySelectorAll('[aria-label="Added"]')).toHaveLength(3);
+		expect(parameters?.textContent).toContain("integer, optional");
+	});
+
+	it("calls the two specs old and new when they have one version", async () => {
+		if (photoResult.kind !== "ok" || !photoResult.before) throw new Error("the fixture compares");
+		const { version } = photoResult.spec;
+		answers.set("compared", { ...photoResult, before: { ...photoResult.before, version } });
+		await show("compared");
+		await press(button(/^View as$/));
+		await press(button(/^Compatibility chart$/));
+		expect(host.textContent).toContain("Client old · server new");
+		expect(host.textContent).toContain("Client new · server old");
+		expect(host.textContent).not.toContain(`Client ${version} · server ${version}`);
+		await press(button(/^View as$/));
+		await press(button(/^Release notes$/));
+		expect(host.textContent).toContain(
+			"A client built for the before spec fails against this spec.",
+		);
+		expect(host.textContent).not.toContain(`fails against ${version}`);
 	});
 
 	it("names the language menu by its language, and has no Copy button", async () => {

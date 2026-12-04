@@ -236,13 +236,19 @@ export function schemaRows(options: {
 	after: { shape: Shape; shapes: ApiModel["shapes"] } | null;
 	at: DifferenceAt;
 	differences: readonly Difference[];
+	/**
+	 * Whether both specs have the operation. Then a shape only one of them has is a part the
+	 * spec added or removed, and its rows are marked so.
+	 */
+	comparing?: boolean;
 }): SchemaRow[] {
 	const { before, after, at, differences } = options;
+	const oneSided = Boolean(options.comparing) && !(before && after);
 	const walk: Walk = {
 		beforeShapes: before?.shapes ?? {},
 		afterShapes: after?.shapes ?? {},
 		differences,
-		compare: Boolean(before && after),
+		compare: Boolean(before && after) || oneSided,
 	};
 	const side = (entry: typeof before): Side | null =>
 		entry ? { node: entry.shape.root, at, trail: [], open: new Set() } : null;
@@ -250,6 +256,7 @@ export function schemaRows(options: {
 	const hasFields =
 		(after && fieldsOf(side(after)!, after.shapes)) ||
 		(before && fieldsOf(side(before)!, before.shapes));
-	if (!hasFields) return [bodyRow(shown.shape, at, walk, "same")];
+	if (!hasFields)
+		return [bodyRow(shown.shape, at, walk, !oneSided ? "same" : after ? "added" : "removed")];
 	return rowsOf(side(before), side(after), walk).rows;
 }

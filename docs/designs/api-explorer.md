@@ -647,6 +647,16 @@ builtin no reader can draw.
 
 ## Changelog of implementation
 
+- 2026-12-04: Review fixes in the web client.
+  - **A part only one spec has**, in an operation both have (its first parameters, a request
+    or response body added or removed), is drawn marked `+` or `−` in all three views, with
+    the notes of its own differences. It has no Previous / Diff / Current switch (S41).
+  - **Code diff** pairs the two specs' declarations by their place (the named shape, or the
+    inline object's trail), not by their name: a renamed `operationId` marks no line.
+  - **One version on both specs** (the usual case with the default `@HEAD`): the Compatibility
+    chart calls them "old" and "new", and Release notes and an operation's chips "the before
+    spec" and "this spec".
+
 - 2026-12-04: Server and web client implemented (tasks 1 and 2). Where the design was silent or
   turned out wrong:
   - **Diagnostics** come from `validation/validate.ts` (`validateDoc`), beside the other checks

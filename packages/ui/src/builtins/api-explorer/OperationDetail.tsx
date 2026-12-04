@@ -2,7 +2,11 @@ import { useId, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import type { LineMark } from "@mdxserve/client/api-explorer/lines";
 import type { Operation, OperationPart, Shape } from "@mdxserve/client/api-explorer/model";
-import { partDiffers, type ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
+import {
+	partDiffers,
+	versionsDiffer,
+	type ExplorerOperation,
+} from "@mdxserve/client/api-explorer/operations";
 import type { ShapeSide } from "@mdxserve/client/api-explorer/shape-lines";
 import { Pressable } from "../../primitives/Pressable";
 import { webProps } from "../../primitives/web-props";
@@ -44,7 +48,16 @@ function sidesOf(
 	};
 }
 
-function PartViewer({ operation, part }: { operation: string; part: Part }) {
+function PartViewer({
+	operation,
+	part,
+	comparing,
+}: {
+	operation: string;
+	part: Part;
+	/** Whether both specs have the operation, so a part only one has was added or removed. */
+	comparing: boolean;
+}) {
 	const explorer = useExplorer();
 	const sides = sidesOf(part, explorer.spec.shapes, explorer.before?.shapes ?? {});
 	return (
@@ -52,6 +65,7 @@ function PartViewer({ operation, part }: { operation: string; part: Part }) {
 			label={part.label}
 			mediaType={part.mediaType}
 			{...sides}
+			comparing={comparing}
 			at={{ operation, part: part.key }}
 			differences={explorer.differences}
 			settings={explorer.settings}
@@ -178,6 +192,7 @@ function Responses({
 				{now?.body || then?.body ? (
 					<PartViewer
 						operation={row.key}
+						comparing={comparing}
 						part={{
 							key: `response:${active}`,
 							label: "Response body",
@@ -205,6 +220,7 @@ export function OperationDetail({ row, nativeID }: { row: ExplorerOperation; nat
 	const pick = (operation: Operation | null, part: "parameters" | "request"): Shape | null =>
 		part === "parameters" ? (operation?.parameters ?? null) : (operation?.request?.shape ?? null);
 	const shown = current ?? previous!;
+	const told = versionsDiffer(explorer.spec, explorer.before);
 	const parts: Part[] = [
 		{ key: "parameters" as const, label: "Parameters", mediaType: null },
 		{
@@ -224,16 +240,18 @@ export function OperationDetail({ row, nativeID }: { row: ExplorerOperation; nat
 		<View nativeID={nativeID} className="gap-4 border-t border-border-subtle px-[18px] pt-3.5 pb-5">
 			{status === "added" || status === "removed" || shown.deprecated ? (
 				<View className="flex-row flex-wrap items-center gap-2">
-					{status === "added" ? <Chip>{`New in ${explorer.spec.version}`}</Chip> : null}
+					{status === "added" ? (
+						<Chip>{`New in ${told ? explorer.spec.version : "this spec"}`}</Chip>
+					) : null}
 					{status === "removed" ? (
-						<Chip>{`Only in ${explorer.before?.version ?? "the before spec"}`}</Chip>
+						<Chip>{`Only in ${told ? explorer.before?.version : "the before spec"}`}</Chip>
 					) : null}
 					{shown.deprecated ? <Chip tone="warn">deprecated</Chip> : null}
 				</View>
 			) : null}
 			<Description nodes={shown.description} className="max-w-[62ch] text-text-body" />
 			{parts.map((part) => (
-				<PartViewer key={part.key} operation={row.key} part={part} />
+				<PartViewer key={part.key} operation={row.key} part={part} comparing={comparing} />
 			))}
 			<Responses row={row} current={current} previous={previous} />
 		</View>

@@ -1,6 +1,6 @@
 import { Text, View } from "react-native";
 import type { Difference } from "@mdxserve/client/api-explorer/model";
-import type { ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
+import { versionsDiffer, type ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
 import {
 	describeDifference,
 	releaseNotes,
@@ -103,6 +103,7 @@ export function ReleaseNotes({
 	const { spec, before, differences } = useExplorer();
 	const byKey = new Map(rows.map((row) => [row.key, row]));
 	const groups = releaseNotes(differences, new Set(byKey.keys()));
+	const told = versionsDiffer(spec, before);
 	if (groups.length === 0)
 		return (
 			<Text className="px-[18px] py-5 font-sans text-[length:var(--size-sm)] text-text-muted">
@@ -131,7 +132,10 @@ export function ReleaseNotes({
 							</Text>
 						</View>
 						<Text className="mt-0.5 mb-2 font-sans text-[length:13px] text-text-muted">
-							{heading.sub(before?.version ?? "the before spec", spec.version)}
+							{heading.sub(
+								told ? (before?.version ?? "") : "the before spec",
+								told ? spec.version : "this spec",
+							)}
 						</Text>
 						<View role="list">
 							{group.differences.map((difference) => (

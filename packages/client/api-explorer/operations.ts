@@ -64,6 +64,15 @@ export function differs(row: ExplorerOperation): boolean {
 	return row.verdict !== null && row.verdict.status !== "same";
 }
 
+/**
+ * Whether the two specs' versions tell them apart. A spec compared with its last commit (S5)
+ * usually has the version it had, and then the two are named in words, never both by the one
+ * version.
+ */
+export function versionsDiffer(spec: ApiModel, before: ApiModel | null): boolean {
+	return before !== null && before.version !== spec.version;
+}
+
 export interface OperationFilter {
 	/** Matched, case ignored, against method, path and summary; every word must match. */
 	text: string;
