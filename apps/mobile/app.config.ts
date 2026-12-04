@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import type { ExpoConfig } from "expo/config";
+import { AndroidConfig, withAndroidManifest } from "expo/config-plugins";
 import lockup from "./src/opening/lockup.json";
 import cli from "../../packages/server/package.json";
 
@@ -87,6 +88,19 @@ const config: ExpoConfig = {
 			foregroundImage: "./assets/mark.png",
 			backgroundColor: tileColor,
 		},
+		// Permissions the app does not use, which the prebuild template (storage, overlay, vibration)
+		// or a package (expo-secure-store's biometric prompt, which the app never asks for) adds. What
+		// is left: the internet and the network state (expo-network), the camera for the pairing code
+		// (expo-camera, asked when the scanner opens), and androidx's own receiver permission. A
+		// debug build also has React Native's overlay and local network permissions, for Metro.
+		blockedPermissions: [
+			"android.permission.READ_EXTERNAL_STORAGE",
+			"android.permission.WRITE_EXTERNAL_STORAGE",
+			"android.permission.SYSTEM_ALERT_WINDOW",
+			"android.permission.VIBRATE",
+			"android.permission.USE_BIOMETRIC",
+			"android.permission.USE_FINGERPRINT",
+		],
 	},
 	plugins: [
 		"expo-router",
@@ -124,4 +138,23 @@ const config: ExpoConfig = {
 	},
 };
 
-export default config;
+/**
+ * Android only (it edits the Android manifest; iOS reads `ios.infoPlist` above): plain HTTP to a
+ * server on the local network or a tailnet, as iOS allows it. Android blocks plain HTTP by
+ * default, and its network security config names hosts but not address ranges, so the local
+ * addresses a server is paired by (192.168.x.x, 10.x.x.x, 100.64.0.0/10) cannot be listed: the
+ * narrowest setting that lets a reader pair by such an address is `usesCleartextTraffic`, which
+ * allows plain HTTP to any host. That is wider than iOS, which allows it to local and tailnet
+ * hosts only; the app still warns before plain HTTP to another machine
+ * (src/servers/plain-http.ts). A debug build already allows it, for Metro; Expo Go has its own
+ * manifest.
+ */
+function withPlainHttpOnAndroid(appConfig: ExpoConfig): ExpoConfig {
+	return withAndroidManifest(appConfig, (manifestConfig) => {
+		const application = AndroidConfig.Manifest.getMainApplicationOrThrow(manifestConfig.modResults);
+		application.$["android:usesCleartextTraffic"] = "true";
+		return manifestConfig;
+	});
+}
+
+export default withPlainHttpOnAndroid(config);
