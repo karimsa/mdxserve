@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { Platform } from "react-native";
 import { WebView } from "react-native-webview";
 import { useDiagramPageUri } from "./diagram-page";
 import { parseDiagramMessage } from "./messages";
@@ -96,6 +97,10 @@ export function DiagramWebView({
 			originWhitelist={["*"]}
 			onShouldStartLoadWithRequest={(navigation) => allowsNavigation(navigation.url, pageUri)}
 			allowingReadAccessToURL={pageUri}
+			// Android refuses every file:// load without it, the page's own included (iOS reads the
+			// page through allowingReadAccessToURL). Only the top-level load needs it: the page's
+			// scripts still reach no other file (the two settings below) and no network (its policy).
+			allowFileAccess={Platform.OS === "android"}
 			allowFileAccessFromFileURLs={false}
 			allowUniversalAccessFromFileURLs={false}
 			incognito={true}

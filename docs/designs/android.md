@@ -18,7 +18,7 @@ change, and then:
 | B6  | The folder's sort button does nothing                                                                              | `ActionSheetIOS` (`src/library/SortButton.tsx`)                                                          |
 | B7  | The diagram layout control uses the same API (not reached in the test)                                             | `ActionSheetIOS` (`src/diagram/DiagramActions.tsx`)                                                      |
 | B8  | Touch and hold on a table cell does nothing                                                                        | `src/table-menu/CellMenu.tsx` returns the bare cell when `Platform.OS !== "ios"`                         |
-| B9  | Every Mermaid block says "The diagram could not be drawn."                                                         | Not found yet. The WebView logs `net::ERR_ACCESS_DENIED` loading the page's `file://` copy               |
+| B9  | Every Mermaid block says "The diagram could not be drawn."                                                         | Android's WebView refuses every `file://` load unless `allowFileAccess` is on, the local page's own      |
 | B10 | No text can be selected, so no comment thread can be started                                                       | `modules/selectable-text` is Swift only                                                                  |
 | B11 | Add a server says "Finding servers on this network needs the full mdxserve app"                                    | `modules/bonjour-browser` is Swift only                                                                  |
 | B12 | The development build asks to "find, connect to, and determine the relative position of nearby devices" at launch  | Not found yet. Possibly `expo-dev-client` only                                                           |
@@ -148,7 +148,7 @@ and to Tasks before fixing it.
       leading edge of the header on every tab's screens.
 - [x] **T5. Action lists (B6, B7, B8).** One Android replacement for the three `ActionSheetIOS`
       call sites. Done when: S8, S9.
-- [ ] **T6. Diagrams (B9).** Find why the page fails in Android's WebView, fix it, then check
+- [x] **T6. Diagrams (B9).** Find why the page fails in Android's WebView, fix it, then check
       the full screen view (`app/diagram.tsx`): zoom, layout, close. Done when: S10, U8.
 - [ ] **T7. Appearance, system bars, back, keyboard (B14, B15, B16, B17).** Go through every screen in the dark
       appearance. Check the back gesture on each screen and sheet, and the reply field over the
@@ -214,3 +214,14 @@ and to Tasks before fixing it.
   header's sheet sorts, and Change unit opens its second sheet and changes the unit. The
   diagram's layout control is not reached until B9 is fixed (T6). Every toolbar glyph has a
   call site, so none was removed.
+- 2026-12-04: T6 done. Cause of B9: react-native-webview turns Android's `allowFileAccess` off
+  by default, so the WebView refused its own `file://` page (`net::ERR_ACCESS_DENIED`); iOS
+  reads it through `allowingReadAccessToURL`. `DiagramWebView` now sets `allowFileAccess` on
+  Android only. Every other setting is unchanged: `allowFileAccessFromFileURLs` and
+  `allowUniversalAccessFromFileURLs` stay off, so the page's scripts reach no other file; its
+  policy allows no network; `allowsNavigation` still allows only the page's own URI (C4).
+  Checked in both appearances: the plan's flowchart draws, the picture/source switch and the
+  layout control (the T5 sheet) work, Try again draws again after a failure; the full screen
+  view opens from the block, below its bar, and its zoom in, reset, zoom out, layout menu and
+  Done work, a drag pans, the back gesture closes it. Not checked: a pinch (adb has no
+  two-finger input).
