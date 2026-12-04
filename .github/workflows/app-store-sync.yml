@@ -40,16 +40,17 @@ jobs:
       group: app-store-sync
       cancel-in-progress: false
 
-    env:
-      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-      APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
-      APP_STORE_REVIEW_PHONE: ${{ secrets.APP_STORE_REVIEW_PHONE }}
-
+    # No secret is in the job's environment: each step below names the ones it reads, so the
+    # steps that run other people's code (the dependency installs, the setup actions) see none.
     steps:
       # A fork, or this repository before the owner adds the secrets, has none: skip cleanly.
       - name: Check for the App Store Connect secrets
         id: secrets
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          APP_STORE_REVIEW_PHONE: ${{ secrets.APP_STORE_REVIEW_PHONE }}
         run: |
           missing=""
           for name in APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY APP_STORE_REVIEW_PHONE; do
@@ -108,6 +109,10 @@ jobs:
       # escaped properly and nothing is echoed. Readable by the runner user only.
       - name: Write the App Store Connect API key
         if: steps.secrets.outputs.ready == 'true'
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
         run: |
           key_path="$RUNNER_TEMP/app-store-connect-api-key.json"
           node -e '
@@ -128,6 +133,7 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         env:
           APP_STORE_CI: "1"
+          APP_STORE_REVIEW_PHONE: ${{ secrets.APP_STORE_REVIEW_PHONE }}
         run: yarn app-store upload
 
       - name: Remove the API key

@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: site-production
@@ -17,6 +16,10 @@ jobs:
   publish:
     name: Publish to npm
     runs-on: ubuntu-latest
+    # npm trusted publishing and provenance exchange this job's OIDC token. No other job gets one.
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
