@@ -218,7 +218,11 @@ describe("ApiSpecsService.explore", () => {
 		it("is neither JSON nor YAML, or not a spec", async () => {
 			await fs.writeFile(path.join(root, "bad.yaml"), "a: [\n");
 			await fs.writeFile(path.join(root, "list.yaml"), "- just\n- a list\n");
-			for (const name of ["bad.yaml", "list.yaml"]) {
+			await fs.writeFile(
+				path.join(root, "loop.yaml"),
+				"openapi: 3.0.3\nloop: &loop\n  again: *loop\n",
+			);
+			for (const name of ["bad.yaml", "list.yaml", "loop.yaml"]) {
 				const abs = await doc(`spec="./${name}"`);
 				expect(await service().explore(abs, "api", false)).toMatchObject({
 					kind: "spec-unavailable",

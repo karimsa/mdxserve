@@ -71,6 +71,15 @@ describe("parseSpecText and detectFormat", () => {
 		expect(parseSpecText("a: [\n").kind).toBe("unparseable");
 	});
 
+	it("refuses YAML whose alias holds itself, which no walk of it would finish", () => {
+		expect(parseSpecText("openapi: 3.0.3\nloop: &loop\n  again: *loop\n")).toEqual({
+			kind: "unparseable",
+			message: "a YAML alias in it holds itself",
+		});
+		// A value two aliases share is not a cycle.
+		expect(parseSpecText("one: &one { a: 1 }\ntwo: [*one, *one]\n").kind).toBe("ok");
+	});
+
 	it("reads OpenAPI 3.0 and 3.1", () => {
 		expect(detectFormat({ openapi: "3.0.3" })).toEqual({
 			kind: "ok",
@@ -317,6 +326,66 @@ describe("parseOpenApi", () => {
 			"a.yaml",
 		);
 		expect(model.operations[0].responses[0].body?.shape.root).toEqual({ kind: "any" });
+	});
+
+	/** A spec whose one response is `schema`, with `schemas` as its components. */
+	const withSchemas = (schema: unknown, schemas: Record<string, unknown>) =>
+		JSON.stringify({
+			openapi: "3.0.3",
+			info: { title: "T", version: "1" },
+			paths: {
+				"/a": {
+					get: {
+						responses: {
+							"200": { description: "ok", content: { "application/json": { schema } } },
+						},
+					},
+				},
+			},
+			components: { schemas },
+		});
+	const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+
+	it("reads a shape at the end of a long chain of named shapes", () => {
+		const schemas: Record<string, unknown> = {};
+		for (let index = 0; index < 200; index++)
+			schemas[`Link${index}`] = { type: "object", properties: { next: ref(`Link${index + 1}`) } };
+		schemas.Link200 = { type: "object", properties: { id: { type: "string" } } };
+		const model = read({ "a.json": withSchemas(ref("Link0"), schemas) }, "a.json");
+		expect(Object.keys(model.shapes)).toHaveLength(201);
+		expect(fieldsOf(model.shapes.Link200).id.node).toMatchObject({ kind: "scalar" });
+	});
+
+	it("reads an allOf of one $ref beside annotations as that named shape", () => {
+		const model = read(
+			{
+				"a.json": withSchemas(ref("Tree"), {
+					Tree: {
+						type: "object",
+						properties: {
+							left: { allOf: [ref("Tree")], nullable: true },
+							right: { allOf: [ref("Tree"), { description: "The other side." }] },
+							size: { allOf: [{ type: "integer" }] },
+						},
+					},
+				}),
+			},
+			"a.json",
+		);
+		const tree = fieldsOf(model.shapes.Tree);
+		expect(tree.left).toMatchObject({ nullable: true, node: { kind: "named", name: "Tree" } });
+		expect(tree.right.node).toEqual({ kind: "named", name: "Tree" });
+		expect(tree.size.node).toMatchObject({ kind: "scalar", type: "integer" });
+	});
+
+	it("refuses a spec whose allOfs repeat one another without end", () => {
+		const grown = (name: string) => ({
+			allOf: [ref(name), { type: "object", properties: { more: { type: "string" } } }],
+		});
+		const text = withSchemas(ref("Tree"), {
+			Tree: { type: "object", properties: { left: grown("Tree"), right: grown("Tree") } },
+		});
+		expect(() => read({ "a.json": text }, "a.json")).toThrow(/more than 100000 shapes/);
 	});
 
 	it("names shapes from different files apart when their names clash", () => {

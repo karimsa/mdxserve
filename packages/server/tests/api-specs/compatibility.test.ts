@@ -243,6 +243,24 @@ describe("differences the table does not name", () => {
 		expect(nullable.inlineDetails).toEqual(["data type changed", "no longer required"]);
 	});
 
+	it("parameters of one name in two places are each compared with themselves", () => {
+		const header = field("version", scalar("string"), { place: "header" });
+		const query = field("version", scalar("integer"), { place: "query", required: true });
+		const before = model([
+			operation("GET", "/a", { parameters: { name: "P", root: object(header, query) } }),
+		]);
+		expect(diffModels(before, before).differences).toEqual([]);
+
+		const after = model([
+			operation("GET", "/a", {
+				parameters: { name: "P", root: object(header, { ...query, required: false }) },
+			}),
+		]);
+		const difference = only(before, after);
+		expect(difference).toMatchObject({ trail: ["version"], details: ["no longer required"] });
+		expect(notes(difference)).toEqual({ breaksExistingClients: false, needsNewServer: true });
+	});
+
 	it("a changed example value is no difference at all (S30)", () => {
 		const before = response(object(field("a", scalar("string"), { example: "x" })));
 		const after = response(object(field("a", scalar("string"), { example: "y" })));

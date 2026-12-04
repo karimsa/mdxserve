@@ -10,7 +10,7 @@ export type ParsedSpecFile =
  * Parse a spec file's text as JSON or YAML. Text that starts with `{` or `[`
  * is read as JSON first (fast for large files), and as YAML when that fails:
  * YAML reads most JSON too. YAML aliases are capped, so a file of nested
- * aliases cannot expand without bound.
+ * aliases cannot expand without bound, and a value that holds itself is refused.
  */
 export function parseSpecText(text: string): ParsedSpecFile {
 	const trimmed = text.trimStart();
@@ -21,12 +21,42 @@ export function parseSpecText(text: string): ParsedSpecFile {
 			// Fall through to YAML, which also reports where the text goes wrong.
 		}
 	}
+	let value: unknown;
 	try {
-		return { kind: "ok", value: parseYaml(text, { maxAliasCount: 100, uniqueKeys: false }) };
+		value = parseYaml(text, { maxAliasCount: 100, uniqueKeys: false });
 	} catch (error) {
 		const reason = error instanceof Error ? error.message.split("\n")[0] : String(error);
 		return { kind: "unparseable", message: `it is neither JSON nor YAML (${reason})` };
 	}
+	if (holdsItself(value))
+		return { kind: "unparseable", message: "a YAML alias in it holds itself" };
+	return { kind: "ok", value };
+}
+
+/**
+ * Whether a parsed value holds itself. YAML reads an alias inside its own
+ * anchor (`a: &a { b: *a }`) as an object that is its own child, which no walk
+ * of the value would ever finish. A value two aliases share is not a cycle.
+ */
+function holdsItself(root: unknown): boolean {
+	const open = new Set<object>();
+	const closed = new Set<object>();
+	const stack: { value: unknown; leaving: boolean }[] = [{ value: root, leaving: false }];
+	while (stack.length > 0) {
+		const { value, leaving } = stack.pop() as { value: unknown; leaving: boolean };
+		if (typeof value !== "object" || value === null) continue;
+		if (leaving) {
+			open.delete(value);
+			closed.add(value);
+			continue;
+		}
+		if (closed.has(value)) continue;
+		if (open.has(value)) return true;
+		open.add(value);
+		stack.push({ value, leaving: true });
+		for (const child of Object.values(value)) stack.push({ value: child, leaving: false });
+	}
+	return false;
 }
 
 export type DetectedFormat =

@@ -45,6 +45,44 @@ const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "tr
 const PLACES = new Set(["path", "query", "header", "cookie"]);
 /** Deeper than any real schema; past it a node is `any`, so a pathological file cannot overflow the stack. */
 const MAX_DEPTH = 64;
+/**
+ * More shape nodes than a 5 MB spec holds. An `allOf` is merged in place, so schemas whose
+ * `allOf`s repeat one another can expand without end; past this the spec is refused.
+ */
+const MAX_NODES = 100_000;
+/** What a schema may hold beside an `allOf` of one `$ref` and still be that named shape. */
+const ANNOTATIONS = new Set([
+	"description",
+	"title",
+	"nullable",
+	"deprecated",
+	"default",
+	"example",
+	"examples",
+	"readOnly",
+	"writeOnly",
+	"externalDocs",
+]);
+
+function onlyAnnotates(schema: Json): boolean {
+	return Object.keys(schema).every((key) => ANNOTATIONS.has(key) || key.startsWith("x-"));
+}
+
+/**
+ * The `$ref` an `allOf` stands for when everything else in it only annotates:
+ * `allOf: [{ $ref }]` beside `nullable` or a description, which is how 3.0
+ * says those of a `$ref`. Such a schema is the named shape, not a copy of it.
+ */
+function wrappedRef(schema: Json): string | undefined {
+	const { allOf, ...rest } = schema;
+	if (!Array.isArray(allOf) || !onlyAnnotates(rest)) return undefined;
+	const structural = allOf.filter((member) => !(isRecord(member) && onlyAnnotates(member)));
+	if (structural.length !== 1) return undefined;
+	const [member] = structural;
+	return isRecord(member) && typeof member.$ref === "string" && Object.keys(member).length === 1
+		? member.$ref
+		: undefined;
+}
 
 function isRecord(value: unknown): value is Json {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -189,6 +227,9 @@ class OpenApiReader {
 	readonly shapes: Record<string, ShapeNode> = {};
 	private readonly nameByRef = new Map<string, string>();
 	private readonly usedNames = new Set<string>();
+	/** Named shapes not yet converted: each is converted on its own, never inside the shape that names it. */
+	private readonly pending: { name: string; value: Json; fileId: string }[] = [];
+	private nodes = 0;
 
 	constructor(
 		private readonly spec: SpecFiles,
@@ -251,8 +292,12 @@ class OpenApiReader {
 		return name;
 	}
 
-	/** A `$ref`ed schema is a named shape, converted once; a recursive one ends at its name. */
-	named(ref: string, fileId: string, depth: number): ShapeNode {
+	/**
+	 * A `$ref`ed schema is a named shape, converted once; a recursive one ends at its name.
+	 * It is converted later (`convertNamed`), so however long a chain of shapes naming one
+	 * another is, none is nested deep enough to be cut off at `MAX_DEPTH`.
+	 */
+	named(ref: string, fileId: string): ShapeNode {
 		const { fileId: targetFile, pointer } = this.target(ref, fileId);
 		const key = `${targetFile}#${pointer}`;
 		const known = this.nameByRef.get(key);
@@ -262,8 +307,14 @@ class OpenApiReader {
 		const name = this.nameFor(targetFile, pointer);
 		this.nameByRef.set(key, name);
 		this.shapes[name] = { kind: "any" };
-		this.shapes[name] = this.node(value, targetFile, depth + 1);
+		this.pending.push({ name, value, fileId: targetFile });
 		return { kind: "named", name };
+	}
+
+	/** Convert every named shape met so far, and those they name in turn. */
+	convertNamed(): void {
+		for (let next = this.pending.shift(); next !== undefined; next = this.pending.shift())
+			this.shapes[next.name] = this.node(next.value, next.fileId);
 	}
 
 	/** Whether a schema allows null: 3.0's `nullable`, 3.1's `"null"` type, a null alternative or enum value. */
@@ -289,7 +340,14 @@ class OpenApiReader {
 
 	node(schema: unknown, fileId: string, depth = 0): ShapeNode {
 		if (depth > MAX_DEPTH || !isRecord(schema)) return { kind: "any" };
-		if (typeof schema.$ref === "string") return this.named(schema.$ref, fileId, depth);
+		this.nodes += 1;
+		if (this.nodes > MAX_NODES)
+			throw new Error(
+				`its schemas expand to more than ${MAX_NODES} shapes (an allOf that repeats itself?)`,
+			);
+		if (typeof schema.$ref === "string") return this.named(schema.$ref, fileId);
+		const wrapped = wrappedRef(schema);
+		if (wrapped !== undefined) return this.named(wrapped, fileId);
 		if (Array.isArray(schema.allOf) && schema.allOf.length > 0)
 			return this.mergeAllOf(schema, fileId, depth);
 		const alternatives = Array.isArray(schema.oneOf)
@@ -619,6 +677,8 @@ export function parseOpenApi(spec: SpecFiles, describe: Describe): ApiModel {
 			tags.push({ name: tag, description: null });
 		}
 	}
+
+	reader.convertNamed();
 
 	return {
 		format: "openapi",

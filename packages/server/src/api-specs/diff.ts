@@ -322,21 +322,22 @@ class Walker {
 		seen: ReadonlySet<string>,
 	): void {
 		if (before.kind === "object" && after.kind === "object") {
-			const beforeFields = new Map(before.fields.map((field) => [field.name, field]));
-			const afterNames = new Set(after.fields.map((field) => field.name));
+			const keyOf = fieldKeys(before.fields, after.fields);
+			const beforeFields = new Map(before.fields.map((field) => [keyOf(field), field]));
+			const afterKeys = new Set(after.fields.map(keyOf));
 			const slot = (field: Field | undefined): Slot | null =>
 				field ? { node: field.node, field, required: field.required } : null;
 			for (const field of after.fields)
 				this.compare(
 					at,
 					[...trail, field.name],
-					slot(beforeFields.get(field.name)),
+					slot(beforeFields.get(keyOf(field))),
 					slot(field),
 					[],
 					seen,
 				);
 			for (const field of before.fields)
-				if (!afterNames.has(field.name))
+				if (!afterKeys.has(keyOf(field)))
 					this.compare(at, [...trail, field.name], slot(field), null, [], seen);
 			return;
 		}
@@ -477,6 +478,25 @@ class Walker {
 			{ node: after, field: null, required: true },
 		);
 	}
+}
+
+/**
+ * What two objects' fields are matched by: the name, so a parameter that moves
+ * from one place to another is one changed field. Parameters of one name in
+ * two places (a `version` header and a `version` query parameter) are matched
+ * by name and place, or each would be compared with the other's.
+ */
+function fieldKeys(before: Field[], after: Field[]): (field: Field) => string {
+	const repeated = new Set<string>();
+	for (const fields of [before, after]) {
+		const names = new Set<string>();
+		for (const field of fields) {
+			if (names.has(field.name)) repeated.add(field.name);
+			names.add(field.name);
+		}
+	}
+	return (field) =>
+		repeated.has(field.name) ? `${field.name}\u0000${field.place ?? ""}` : field.name;
 }
 
 function fieldDetails(before: Field, after: Field): string[] {
