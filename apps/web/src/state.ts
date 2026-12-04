@@ -7,6 +7,11 @@ import {
 	type ListingSortKey,
 } from "@mdxserve/client/listing-sort";
 import {
+	API_EXPLORER_SETTINGS,
+	parseSetting,
+	type ApiExplorerSettings,
+} from "@mdxserve/client/api-explorer/settings";
+import {
 	DEFAULT_TABLE_NUMBERS,
 	formatTableNumbers,
 	parseTableNumbers,
@@ -222,3 +227,63 @@ export interface SectionEditorActions {
 
 /** Set by the section editor while it is open; null otherwise. Not persisted. */
 export const sectionEditorActionsAtom = atom<SectionEditorActions | null>(null);
+
+/**
+ * One API explorer client setting (S54), kept in this browser under the key the app keeps it
+ * under on a phone. A stored value that is not one of its choices reads as its default, and
+ * another tab's choice reaches this one at once.
+ */
+function settingAtom<Value>(key: string, read: (stored: string | null) => Value) {
+	const defaultValue = read(null);
+	return atomWithStorage<Value>(
+		key,
+		defaultValue,
+		{
+			getItem(storageKey) {
+				try {
+					return read(localStorage.getItem(storageKey));
+				} catch {
+					return defaultValue;
+				}
+			},
+			setItem(storageKey, value) {
+				try {
+					localStorage.setItem(storageKey, JSON.stringify(value));
+				} catch {
+					// private mode / storage disabled: the choice holds until the page closes
+				}
+			},
+			removeItem(storageKey) {
+				try {
+					localStorage.removeItem(storageKey);
+				} catch {
+					/* as above */
+				}
+			},
+			subscribe(storageKey, callback) {
+				const onStorage = (event: StorageEvent) => {
+					if (event.storageArea === localStorage && event.key === storageKey)
+						callback(read(event.newValue));
+				};
+				window.addEventListener("storage", onStorage);
+				return () => window.removeEventListener("storage", onStorage);
+			},
+		},
+		{ getOnInit: true },
+	);
+}
+
+function apiExplorerSettingAtom<Name extends keyof ApiExplorerSettings>(name: Name) {
+	return settingAtom<ApiExplorerSettings[Name]>(API_EXPLORER_SETTINGS[name].key, (stored) =>
+		parseSetting(name, stored),
+	);
+}
+
+/** Schema, Example or Code, for every shape of every API explorer. */
+export const apiExplorerShapeViewAtom = apiExplorerSettingAtom("shapeView");
+/** The Code view's language. */
+export const apiExplorerLanguageAtom = apiExplorerSettingAtom("language");
+/** Previous, Diff or Current. */
+export const apiExplorerSideAtom = apiExplorerSettingAtom("side");
+/** Whether the API explorer view shows compatibility notes. */
+export const apiExplorerNotesAtom = apiExplorerSettingAtom("compatibilityNotes");

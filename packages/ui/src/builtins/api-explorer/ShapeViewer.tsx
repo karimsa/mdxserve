@@ -1,0 +1,161 @@
+import { useId, useMemo } from "react";
+import { Text, View } from "react-native";
+import type { Difference, DifferenceAt } from "@mdxserve/client/api-explorer/model";
+import { schemaRows } from "@mdxserve/client/api-explorer/schema-tree";
+import {
+	CODE_LANGUAGES,
+	SHAPE_VIEWS,
+	SPEC_SIDES,
+	type ApiExplorerSettings,
+	type SpecSide,
+} from "@mdxserve/client/api-explorer/settings";
+import { shapeLines, type ShapeSide } from "@mdxserve/client/api-explorer/shape-lines";
+import { Icon } from "../../primitives/Icon";
+import { CodeLines } from "./CodeLines";
+import { Menu, Segmented, Switch } from "./controls";
+import { Chip, Eyebrow } from "./parts";
+import { SchemaTree } from "./SchemaTree";
+
+/** JSON, which a label leaves unsaid (S42). */
+function isJson(mediaType: string): boolean {
+	const essence = mediaType.split(";")[0]!.trim().toLowerCase();
+	return essence === "application/json" || essence.endsWith("+json");
+}
+
+export interface ShapeViewerProps {
+	label: string;
+	mediaType: string | null;
+	/** The before spec's shape; null when it has none, or there is no before spec. */
+	before: ShapeSide | null;
+	/** The spec's shape; null for a removed operation or part. */
+	after: ShapeSide | null;
+	at: DifferenceAt;
+	differences: readonly Difference[];
+	settings: ApiExplorerSettings;
+	onSettingsChange(change: Partial<ApiExplorerSettings>): void;
+}
+
+/**
+ * The one viewer for parameters, a request body and a response body (S40): a bar with the
+ * label, Previous / Diff / Current when both specs have the shape and the cog's menu of Schema,
+ * Example and Code (S41); the chosen view; and a footer with the "Compatibility notes" switch
+ * and, in Code, the language menu and Copy (S43).
+ */
+export function ShapeViewer({
+	label,
+	mediaType,
+	before,
+	after,
+	at,
+	differences,
+	settings,
+	onSettingsChange,
+}: ShapeViewerProps) {
+	const both = Boolean(before && after);
+	const side: SpecSide = both ? settings.side : after ? "current" : "previous";
+	const marked = both && side === "diff";
+	const notes = settings.compatibilityNotes;
+	const view = settings.shapeView;
+
+	const content = useMemo(() => {
+		if (view === "schema") {
+			const shown =
+				side === "diff"
+					? { before, after }
+					: { before: null, after: side === "previous" ? before : after };
+			return { kind: "schema" as const, rows: schemaRows({ ...shown, at, differences }) };
+		}
+		const input = { before, after, at, differences, view, language: settings.language, side };
+		return { kind: "lines" as const, lines: shapeLines(input) };
+	}, [view, side, before, after, at, differences, settings.language]);
+
+	const languageLabel =
+		CODE_LANGUAGES.find((language) => language.value === settings.language)?.label ?? "";
+	const footer = both || view === "code";
+	const panelId = useId();
+
+	return (
+		<View className="rounded-lg border border-border-default">
+			<View className="min-h-9 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 rounded-t-[7px] border-b border-border-default bg-surface-sunken py-1 pr-1.5 pl-3">
+				<Eyebrow>{label}</Eyebrow>
+				{mediaType && !isJson(mediaType) ? <Chip>{mediaType}</Chip> : null}
+				<View className="ml-auto flex-row items-center gap-1.5">
+					{both ? (
+						<Segmented
+							label="Which spec"
+							options={SPEC_SIDES}
+							value={settings.side}
+							onSelect={(value) => onSettingsChange({ side: value })}
+							controls={panelId}
+						/>
+					) : null}
+					<Menu
+						label="Show as"
+						items={SHAPE_VIEWS}
+						value={view}
+						onSelect={(value) => onSettingsChange({ shapeView: value })}
+						triggerClassName="h-7 w-7 items-center justify-center rounded-md web:hover:bg-surface-hover"
+					>
+						<Icon name="settings" size={15} className="text-text-muted" />
+					</Menu>
+				</View>
+			</View>
+			<View
+				nativeID={panelId}
+				role={both ? "tabpanel" : undefined}
+				aria-label={
+					both
+						? `${label}, ${SPEC_SIDES.find((option) => option.value === side)?.label}`
+						: undefined
+				}
+				className={`overflow-hidden ${footer ? "" : "rounded-b-[7px]"}`}
+			>
+				{content.kind === "schema" ? (
+					<SchemaTree rows={content.rows} notes={notes} />
+				) : (
+					<CodeLines
+						lines={content.lines}
+						notes={notes}
+						marked={marked}
+						label={`${label}, ${view}`}
+					/>
+				)}
+			</View>
+			{footer ? (
+				<View className="min-h-[34px] flex-row items-center gap-2 rounded-b-[7px] border-t border-border-default bg-surface-sunken py-1 pr-1.5 pl-2.5">
+					{both ? (
+						<Switch
+							label="Compatibility notes"
+							checked={notes}
+							onChange={(checked) => onSettingsChange({ compatibilityNotes: checked })}
+						/>
+					) : null}
+					{view === "code" ? (
+						<View className="ml-auto">
+							<Menu
+								label="Language"
+								triggerLabel={`Language: ${languageLabel}`}
+								items={CODE_LANGUAGES}
+								value={settings.language}
+								onSelect={(value) => onSettingsChange({ language: value })}
+								triggerClassName="group h-[26px] min-w-[26px] flex-row items-center justify-center gap-1 rounded-md px-1.5 web:hover:bg-surface-hover"
+								above
+							>
+								{/* Below `md`, the reader's phone layout, the trigger is the code icon alone. */}
+								<Icon
+									name="code"
+									size={15}
+									className="text-text-muted md:hidden web:group-hover:text-text-heading"
+								/>
+								<Text className="font-sans font-semibold leading-none text-[length:11.5px] text-text-muted max-md:hidden web:group-hover:text-text-heading">
+									{languageLabel}
+								</Text>
+								<Icon name="chevron-down" size={12} className="text-text-subtle max-md:hidden" />
+							</Menu>
+						</View>
+					) : null}
+				</View>
+			) : null}
+		</View>
+	);
+}

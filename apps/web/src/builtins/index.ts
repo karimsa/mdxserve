@@ -11,6 +11,7 @@ import Chart from "./Chart";
 import Sparkline from "@mdxserve/ui/builtins/Sparkline";
 import DataTable from "./DataTable";
 import Screenshot from "./Screenshot";
+import ApiExplorer from "./ApiExplorer";
 
 /** Each builtin's component by name; builtinCatalog (catalog.ts) describes the same names. */
 export const builtinComponents: Record<string, ComponentType<any>> = {
@@ -28,4 +29,5 @@ export const builtinComponents: Record<string, ComponentType<any>> = {
 	Chart,
 	Sparkline,
 	Screenshot,
+	ApiExplorer,
 };

@@ -1,0 +1,196 @@
+import { Fragment, type ReactNode } from "react";
+import { Text, View } from "react-native";
+import type { DescriptionNodes } from "@mdxserve/client/api-explorer/model";
+import type { LineMark } from "@mdxserve/client/api-explorer/lines";
+import { NodeList } from "../../document/nodes";
+import { PathBreak } from "./path-break";
+
+/** Each HTTP method's badge colours; any other method is neutral. */
+const METHOD_TONES: Readonly<Record<string, string>> = {
+	GET: "bg-status-info-bg text-status-info-fg",
+	POST: "bg-status-ok-bg text-status-ok-fg",
+	PUT: "bg-status-warn-bg text-status-warn-fg",
+	PATCH: "bg-status-note-bg text-status-note-fg",
+	DELETE: "bg-status-danger-bg text-status-danger-fg",
+};
+
+/** An operation's method as a coloured badge of fixed width. */
+export function MethodBadge({ method, small = false }: { method: string; small?: boolean }) {
+	return (
+		<Text
+			className={`shrink-0 rounded-[5px] text-center font-mono font-semibold tracking-[0.04em] ${
+				small
+					? "w-[46px] py-[3px] text-[length:10px] leading-none"
+					: "w-[58px] py-[5px] text-[length:11px] leading-none"
+			} ${METHOD_TONES[method] ?? "bg-surface-hover text-text-muted"}`}
+		>
+			{method}
+		</Text>
+	);
+}
+
+/** A path with its `{parameters}` in the accent colour, struck through when the operation was removed. */
+export function PathText({
+	path,
+	removed = false,
+	className = "",
+}: {
+	path: string;
+	removed?: boolean;
+	className?: string;
+}) {
+	// Each slash is a piece of its own, followed by a place the path may wrap.
+	const pieces = path.split(/(\{[^}]+\}|\/)/).filter(Boolean);
+	return (
+		<Text
+			className={`min-w-0 font-mono font-medium leading-[1.4] web:[overflow-wrap:anywhere] ${
+				removed ? "text-text-subtle line-through" : "text-text-heading"
+			} ${className}`}
+		>
+			{pieces.map((piece, index) =>
+				piece.startsWith("{") ? (
+					<Text key={index} className="text-text-accent">
+						{piece}
+					</Text>
+				) : piece === "/" ? (
+					<Fragment key={index}>
+						/
+						<PathBreak />
+					</Fragment>
+				) : (
+					piece
+				),
+			)}
+		</Text>
+	);
+}
+
+/** A spec's description: document nodes, drawn by the reader's own renderers. */
+export function Description({
+	nodes,
+	className = "",
+}: {
+	nodes: DescriptionNodes | null;
+	className?: string;
+}) {
+	if (!nodes || nodes.length === 0) return null;
+	return (
+		<View
+			className={`web:block min-w-0 font-sans font-normal leading-[1.55] text-[length:var(--size-sm)] text-text-muted [&>*+*]:mt-2 ${className}`}
+		>
+			<NodeList nodes={nodes} />
+		</View>
+	);
+}
+
+/** A small rounded chip of monospaced text. */
+export function Chip({
+	children,
+	tone = "neutral",
+}: {
+	children: ReactNode;
+	tone?: "neutral" | "warn";
+}) {
+	return (
+		<Text
+			className={`rounded-[5px] px-1.5 py-0.5 font-mono font-medium leading-[1.3] text-[length:11.5px] ${
+				tone === "warn"
+					? "bg-status-warn-bg text-status-warn-fg"
+					: "bg-surface-hover text-text-muted"
+			}`}
+		>
+			{children}
+		</Text>
+	);
+}
+
+/** The sign a mark is drawn with. */
+export const MARK_SIGNS: Readonly<Record<LineMark, string>> = {
+	same: " ",
+	added: "+",
+	removed: "−",
+	changed: "~",
+};
+
+export const MARK_TEXT: Readonly<Record<LineMark, string>> = {
+	same: "text-text-subtle",
+	added: "text-status-ok-fg",
+	removed: "text-status-danger-fg",
+	changed: "text-status-warn-fg",
+};
+
+export const MARK_LABELS: Readonly<Record<LineMark, string>> = {
+	same: "Unchanged",
+	added: "Added",
+	removed: "Removed",
+	changed: "Changed",
+};
+
+/** The two directions a difference can be incompatible in, as the explorer writes them. */
+export const DIRECTIONS = {
+	breaks: {
+		arrow: "←",
+		text: "breaks existing clients",
+		plural: "break existing clients",
+		tone: "text-status-danger-fg",
+		soft: "bg-status-danger-bg text-status-danger-fg",
+	},
+	needs: {
+		arrow: "→",
+		text: "needs the new server",
+		plural: "need the new server",
+		tone: "text-status-info-fg",
+		soft: "bg-status-info-bg text-status-info-fg",
+	},
+} as const;
+
+/** The ← and → of a difference or an operation, each in its colour. */
+export function Arrows({ breaks, needs }: { breaks: boolean; needs: boolean }) {
+	if (!breaks && !needs) return null;
+	return (
+		<Text className="font-mono font-semibold leading-none text-[length:var(--size-sm)]">
+			{breaks ? (
+				<Text className={DIRECTIONS.breaks.tone} aria-label={DIRECTIONS.breaks.text}>
+					{DIRECTIONS.breaks.arrow}
+				</Text>
+			) : null}
+			{breaks && needs ? " " : null}
+			{needs ? (
+				<Text className={DIRECTIONS.needs.tone} aria-label={DIRECTIONS.needs.text}>
+					{DIRECTIONS.needs.arrow}
+				</Text>
+			) : null}
+		</Text>
+	);
+}
+
+/** "← breaks existing clients" and "→ needs the new server" as chips. */
+export function CompatibilityChips({ breaks, needs }: { breaks: boolean; needs: boolean }) {
+	return (
+		<>
+			{breaks ? (
+				<Text
+					className={`rounded-[5px] px-1.5 py-0.5 font-mono font-medium leading-[1.3] text-[length:11.5px] ${DIRECTIONS.breaks.soft}`}
+				>
+					{`${DIRECTIONS.breaks.arrow} ${DIRECTIONS.breaks.text}`}
+				</Text>
+			) : null}
+			{needs ? (
+				<Text
+					className={`rounded-[5px] px-1.5 py-0.5 font-mono font-medium leading-[1.3] text-[length:11.5px] ${DIRECTIONS.needs.soft}`}
+				>
+					{`${DIRECTIONS.needs.arrow} ${DIRECTIONS.needs.text}`}
+				</Text>
+			) : null}
+		</>
+	);
+}
+
+/** A small label in capitals over a section: "PARAMETERS", "RESPONSES". */
+export function Eyebrow({ children }: { children: ReactNode }) {
+	return (
+		<Text className="font-mono font-semibold uppercase leading-[1.2] tracking-[0.09em] text-[length:11px] text-text-subtle">
+			{children}
+		</Text>
+	);
+}

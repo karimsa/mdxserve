@@ -103,4 +103,11 @@ export const builtinCatalog: readonly BuiltinDescription[] = [
 		whenToUse:
 			"Use instead of a plain Markdown image when the picture is a screenshot of an app, web page, or terminal, so it reads as a window rather than a bare bitmap. `src` resolves like a Markdown image; add `title` for the window name and `caption` for a note below. The title bar's expand control opens the image full-screen with pan and zoom, so a dense screenshot can stay small inline. Keep plain `![alt](src)` for diagrams, logos, and photos. Requires an `id` that is unique in the document; reader state for the block is kept under it.",
 	},
+	{
+		name: "ApiExplorer",
+		description:
+			"An API spec (OpenAPI 3.0 or 3.1) read for review: its operations grouped by tag, each request and response as a field tree, an example or code in five languages, and, against a before spec, what changed and which clients it breaks.",
+		whenToUse:
+			"Use whenever a document proposes or changes an API: write the spec as a file beside the document and embed it with `spec`, never as a pasted code block or tables of endpoints. `before` names the spec it replaces: a file, a file at a git commit or ref (`./openapi.yaml@main`), or `{null}` for none; left out, a spec tracked in git is compared with its last commit. With a before spec the reader can view it as release notes or a compatibility chart. It never sends a request. Requires an `id` that is unique in the document; reader state for the block is kept under it.",
+	},
 ];

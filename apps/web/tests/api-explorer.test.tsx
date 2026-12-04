@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DocContext } from "@mdxserve/ui/document/DocContext";
+import {
+	photoResult,
+	photoResultAlone,
+} from "../../../packages/client/tests/api-explorer/photo-api";
+
+/** What `getApiExplorer` answers, by block id; a missing id never answers (still loading). */
+const answers = new Map<string, unknown>();
+vi.mock("../src/api", () => ({
+	trpc: {
+		getApiExplorer: {
+			queryOptions: (input: { path: string; id: string }, options: object) => ({
+				...options,
+				queryKey: ["getApiExplorer", { input }],
+				queryFn: () => {
+					const answer = answers.get(input.id);
+					if (answer instanceof Error) return Promise.reject(answer);
+					return answer === undefined ? new Promise(() => {}) : Promise.resolve(answer);
+				},
+			}),
+		},
+	},
+}));
+
+let host: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+	vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+	vi.stubGlobal("matchMedia", () => ({
+		matches: false,
+		addListener() {},
+		removeListener() {},
+		addEventListener() {},
+		removeEventListener() {},
+	}));
+	localStorage.clear();
+	host = document.createElement("div");
+	document.body.append(host);
+	root = createRoot(host);
+});
+
+afterEach(() => {
+	act(() => root.unmount());
+	host.remove();
+	vi.unstubAllGlobals();
+	answers.clear();
+});
+
+async function show(id: string) {
+	const { default: ApiExplorer } = await import("../src/builtins/ApiExplorer");
+	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	await act(async () =>
+		root.render(
+			<QueryClientProvider client={queryClient}>
+				<DocContext value={{ path: "/docs/plan.md" }}>
+					<ApiExplorer id={id} spec="./openapi.yaml" />
+				</DocContext>
+			</QueryClientProvider>,
+		),
+	);
+	await act(async () => {
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	});
+}
+
+async function press(element: Element | null | undefined) {
+	expect(element).toBeTruthy();
+	await act(async () => {
+		(element as HTMLElement).click();
+	});
+}
+
+const byText = (text: string) =>
+	[...host.querySelectorAll<HTMLElement>("*")].find(
+		(element) => element.children.length === 0 && element.textContent === text,
+	);
+const button = (name: RegExp) =>
+	[
+		// A menu is on the page body, outside the block (the web's portal).
+		...document.body.querySelectorAll<HTMLElement>(
+			'[role="button"], button, [role="tab"], [role="menuitemradio"], [role="switch"]',
+		),
+	].find((element) => name.test(element.getAttribute("aria-label") ?? element.textContent ?? ""));
+
+describe("the ApiExplorer block in the browser", () => {
+	it("says it is loading until the server answers", async () => {
+		await show("pending");
+		expect(host.textContent).toContain("Loading the API…");
+	});
+
+	it.each([
+		["missing", "The spec file was not found"],
+		["outside-root", "The spec file is outside this folder"],
+		["too-large", "The spec file is too large to show"],
+		["unparseable", "The spec file could not be read"],
+		["unsupported-format", "The spec's format is not supported"],
+	])("says why a spec cannot be shown: %s", async (reason, title) => {
+		answers.set("broken", {
+			kind: "spec-unavailable",
+			reason,
+			message: `The spec cannot be shown (${reason}).`,
+		});
+		await show("broken");
+		expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+			`${title}The spec cannot be shown (${reason}).`,
+		);
+	});
+
+	it("says so when the request fails", async () => {
+		answers.set("failing", new Error("Network down"));
+		await show("failing");
+		expect(host.querySelector('[role="alert"]')?.textContent).toContain("Network down");
+	});
+
+	it("shows a spec alone as the API explorer, with no View as menu or Changed only", async () => {
+		answers.set("alone", photoResultAlone);
+		await show("alone");
+		expect(host.textContent).toContain("Photo Library API");
+		expect(host.textContent).not.toContain("View as");
+		expect(host.textContent).not.toContain("Changed only");
+		expect(host.textContent).toContain("/albums");
+		expect(host.querySelector("[data-api-explorer='alone']")).toBeTruthy();
+	});
+
+	it("with a before spec shows what changed, and views it as Release notes and a Compatibility chart", async () => {
+		answers.set("compared", photoResult);
+		await show("compared");
+		expect(host.textContent).toContain("unchanged operations are hidden");
+		await press(button(/^View as$/));
+		await press(button(/^Release notes$/));
+		expect(host.textContent).toContain("Breaks existing clients");
+		expect(host.textContent).toContain("Needs the new server");
+		await press(button(/^View as$/));
+		await press(button(/^Compatibility chart$/));
+		expect(host.textContent).toContain("Server ships first");
+		expect(host.textContent).toContain("Clients ship first");
+	});
+
+	it("keeps the client settings in this browser, so they survive a remount", async () => {
+		answers.set("compared", photoResult);
+		await show("compared");
+		await press(button(/GET\s*\/photos\s*List photos/));
+		expect(host.textContent).toContain("interface ListPhotosParams");
+		await press(host.querySelector('[aria-label="Show as"]'));
+		await press(button(/^Schema$/));
+		expect(host.textContent).not.toContain("interface ListPhotosParams");
+		expect(localStorage.getItem("mdxserve.api-explorer.shape-view")).toBe('"schema"');
+
+		act(() => root.unmount());
+		root = createRoot(host);
+		await show("compared");
+		await press(button(/GET\s*\/photos\s*List photos/));
+		expect(host.textContent).not.toContain("interface ListPhotosParams");
+		expect(byText("cursor")).toBeTruthy();
+	});
+
+	it("opens its menus on the page body, so nothing in the explorer draws over them", async () => {
+		answers.set("compared", photoResult);
+		await show("compared");
+		await press(button(/^View as$/));
+		const menu = document.body.querySelector('[role="menu"]');
+		expect(menu).toBeTruthy();
+		expect(host.contains(menu)).toBe(false);
+	});
+
+	it("closes the difference card on a second press of the counts, and on a press elsewhere", async () => {
+		answers.set("compared", photoResult);
+		await show("compared");
+		const counts = () => button(/^Differences from the before spec:/);
+		const card = () => document.body.querySelector('[role="dialog"]');
+		await press(counts());
+		expect(card()).toBeTruthy();
+		await press(counts());
+		expect(card()).toBeNull();
+
+		await press(counts());
+		expect(card()).toBeTruthy();
+		await act(async () => {
+			document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+		});
+		expect(card()).toBeNull();
+	});
+
+	it("hides every note beside a line with Compatibility notes off, and keeps the marks", async () => {
+		answers.set("compared", photoResult);
+		await show("compared");
+		await press(button(/GET\s*\/photos\s*List photos/));
+		expect(host.textContent).toContain("≤ 100 → ≤ 200");
+		expect(host.textContent).toContain("needs the new server");
+		await press(button(/^Compatibility notes$/));
+		expect(host.textContent).not.toContain("≤ 100 → ≤ 200");
+		expect(host.textContent).not.toContain("needs the new server");
+		expect(host.querySelector('[aria-label="Changed"]')).toBeTruthy();
+		expect(localStorage.getItem("mdxserve.api-explorer.compatibility-notes")).toBe("false");
+	});
+
+	it("names the language menu by its language, and has no Copy button", async () => {
+		answers.set("compared", photoResult);
+		await show("compared");
+		await press(button(/GET\s*\/photos\s*List photos/));
+		expect(button(/^Language: TypeScript$/)).toBeTruthy();
+		expect(button(/^Copy$/)).toBeUndefined();
+	});
+});

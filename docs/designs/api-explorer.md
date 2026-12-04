@@ -42,7 +42,7 @@ reviewing it in the web client or the app).
 | U9  | The reader shall be able to limit the operations shown by typed text.                                                                                                    | P0       |
 | U10 | The reader shall be able to limit the operations shown by tag.                                                                                                           | P0       |
 | U11 | The reader shall be able to view each shape as a field tree, as an example value and as an interface in TypeScript, Python, Go, Rust or Java.                            | P0       |
-| U12 | The reader shall be able to copy a shape's interface.                                                                                                                    | P1       |
+| U12 | ~~The reader shall be able to copy a shape's interface.~~ Removed 2026-12-04.                                                                                            | P1       |
 | U13 | The reader shall see, with a before spec, how many operations were added, how many removed and how many changed.                                                         | P0       |
 | U14 | The reader shall be able to limit the operations shown to those that differ, and shall find that limit on when a before spec is given.                                   | P0       |
 | U15 | The reader shall be able to view each shape as it was in the before spec, as it is in the spec, and as the differences between the two, in every one of the three views. | P0       |
@@ -108,33 +108,33 @@ reviewing it in the web client or the app).
 
 #### The explorer
 
-| ID  | Requirement                                                                                                                                                                        | Traces to    |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| S34 | The explorer shall make no request to any origin but the mdxserve server.                                                                                                          | U23          |
-| S35 | The "View as" menu shall sit directly above the explorer's card and offer "API explorer" (the default), "Release notes" and "Compatibility chart".                                 | U19, U20     |
-| S36 | The difference counts shall sit at the top right of the card as an icon and up to three numbers: operations added, removed and changed.                                            | U13          |
-| S37 | Hover on a pointer device, and a tap on a touch device, shall open a card under the counts that names the three numbers.                                                           | U13          |
-| S38 | The toolbar shall hold a text filter over method, path and summary, one chip per tag with its count of operations, and "Changed only".                                             | U9, U10, U14 |
-| S39 | An operation row shall show its method, path and summary, with its compatibility arrows and its chevron at the row's right edge. It shall carry no status badge.                   | U8, U16      |
-| S40 | One component shall draw parameters, a request body and a response body.                                                                                                           | U11          |
-| S41 | A shape's bar shall hold its label, Previous / Diff / Current in that order when both specs have the shape, and a cog that opens a menu of Schema, Example and Code.               | U11, U15     |
-| S42 | A shape's label shall name its media type only when the media type is not JSON.                                                                                                    | U8           |
-| S43 | A shape's footer shall hold the "Compatibility notes" switch at its left when both specs have the shape, and the language menu at its right while Code is shown.                   | U11, U18     |
-| S44 | Schema in Diff shall mark each added, removed and changed field, with its compatibility notes.                                                                                     | U15, U16     |
-| S45 | Example and Code in Diff shall mark each added, removed and changed line, and shall write beside it what changed and its compatibility notes.                                      | U15, U16     |
-| S46 | A field whose line reads the same in both specs and whose definition changed shall be drawn as a changed line with its note.                                                       | U15          |
-| S47 | The Example and Code diffs shall be built from the differences of S26, never by comparing two generated texts.                                                                     | U15          |
-| S48 | Code shall follow one convention per language: TypeScript `interface`, Python `TypedDict`, Go struct with `json` tags, Rust serde struct, Java record. It shall carry no comments. | U11          |
-| S49 | "Compatibility notes" off shall hide every compatibility note in the API explorer view: on fields, on lines and on operation rows. It shall change nothing in the other two views. | U18          |
-| S50 | Release notes shall replace the operation list with three groups: breaks existing clients, needs the new server, no client impact.                                                 | U19          |
-| S51 | The Compatibility chart shall show the four pairings of old and new client with old and new server, and a verdict per operation for the two pairings that mix old and new.         | U20          |
-| S52 | "Changed only" shall be hidden in Release notes and shall, in the Compatibility chart, hide the operations that work in both mixed pairings.                                       | U14          |
-| S53 | An operation named in Release notes or in the Compatibility chart shall link to that operation: the view changes to API explorer, the operation opens and scrolls into view.       | U19, U20     |
-| S54 | Shape view, language, Previous / Diff / Current and "Compatibility notes" shall be four client settings, each one value for every shape of every explorer on that client.          | U21          |
-| S55 | The defaults shall be Code, TypeScript, Diff, and compatibility notes on.                                                                                                          | U21          |
-| S56 | "View as" and "Changed only" shall be kept per block under its `id`. The filter text, the chosen tags and the open operations shall reset on reload.                               | U14          |
-| S57 | The app shall draw a card with the spec's title and "Open this document in a browser to explore the API" until the third pull request lands.                                       | U24          |
-| S58 | Operations shall join neither the table of contents nor search, and text inside the explorer shall start no thread.                                                                | U8           |
+| ID  | Requirement                                                                                                                                                                                                                                                                     | Traces to    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| S34 | The explorer shall make no request to any origin but the mdxserve server.                                                                                                                                                                                                       | U23          |
+| S35 | The "View as" menu shall sit directly above the explorer's card and offer "API explorer" (the default), "Release notes" and "Compatibility chart".                                                                                                                              | U19, U20     |
+| S36 | The difference counts shall sit at the top right of the card as an icon and up to three numbers: operations added, removed and changed.                                                                                                                                         | U13          |
+| S37 | Hover on a pointer device, and a tap on a touch device, shall open a card under the counts that names the three numbers.                                                                                                                                                        | U13          |
+| S38 | The toolbar shall hold a text filter over method, path and summary, one chip per tag with its count of operations, and "Changed only".                                                                                                                                          | U9, U10, U14 |
+| S39 | An operation row shall show its method, path and summary, with its compatibility arrows and its chevron at the row's right edge. It shall carry no status badge.                                                                                                                | U8, U16      |
+| S40 | One component shall draw parameters, a request body and a response body.                                                                                                                                                                                                        | U11          |
+| S41 | A shape's bar shall hold its label, Previous / Diff / Current in that order when both specs have the shape, and a cog that opens a menu of Schema, Example and Code.                                                                                                            | U11, U15     |
+| S42 | A shape's label shall name its media type only when the media type is not JSON.                                                                                                                                                                                                 | U8           |
+| S43 | A shape's footer shall hold the "Compatibility notes" switch at its left when both specs have the shape, and the language menu at its right while Code is shown. On a small screen the language menu's trigger shall be the code icon alone.                                    | U11, U18     |
+| S44 | Schema in Diff shall mark each added, removed and changed field, with its compatibility notes.                                                                                                                                                                                  | U15, U16     |
+| S45 | Example and Code in Diff shall mark each added, removed and changed line, and shall write beside it what changed and its compatibility notes.                                                                                                                                   | U15, U16     |
+| S46 | A field whose line reads the same in both specs and whose definition changed shall be drawn as a changed line with its note.                                                                                                                                                    | U15          |
+| S47 | The Example and Code diffs shall be built from the differences of S26, never by comparing two generated texts.                                                                                                                                                                  | U15          |
+| S48 | Code shall follow one convention per language: TypeScript `interface`, Python `TypedDict`, Go struct with `json` tags, Rust serde struct, Java record. It shall carry no comments.                                                                                              | U11          |
+| S49 | "Compatibility notes" off shall hide every note beside a field or a line in the API explorer view (what changed, as well as who it breaks) and the arrows on operation rows, leaving only the added, removed and changed marks. It shall change nothing in the other two views. | U18          |
+| S50 | Release notes shall replace the operation list with three groups: breaks existing clients, needs the new server, no client impact.                                                                                                                                              | U19          |
+| S51 | The Compatibility chart shall show the four pairings of old and new client with old and new server, and a verdict per operation for the two pairings that mix old and new.                                                                                                      | U20          |
+| S52 | "Changed only" shall be hidden in Release notes and shall, in the Compatibility chart, hide the operations that work in both mixed pairings.                                                                                                                                    | U14          |
+| S53 | An operation named in Release notes or in the Compatibility chart shall link to that operation: the view changes to API explorer, the operation opens and scrolls into view.                                                                                                    | U19, U20     |
+| S54 | Shape view, language, Previous / Diff / Current and "Compatibility notes" shall be four client settings, each one value for every shape of every explorer on that client.                                                                                                       | U21          |
+| S55 | The defaults shall be Code, TypeScript, Diff, and compatibility notes on.                                                                                                                                                                                                       | U21          |
+| S56 | "View as" and "Changed only" shall be kept per block under its `id`. The filter text, the chosen tags and the open operations shall reset on reload.                                                                                                                            | U14          |
+| S57 | The app shall draw a card with the spec's title and "Open this document in a browser to explore the API" until the third pull request lands.                                                                                                                                    | U24          |
+| S58 | Operations shall join neither the table of contents nor search, and text inside the explorer shall start no thread.                                                                                                                                                             | U8           |
 
 ### Descoped
 
@@ -418,7 +418,7 @@ level.
 #### Layout
 
 ```text
-                                                        View as [API explorer ▾]
+View as [API explorer ▾]
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ Photo Library API  2.0.0                                        ± +5 −1 ~5  │
 │ Rendered description                                                         │
@@ -465,7 +465,7 @@ One component, used for parameters, the request body and each response body (S40
   its compatibility notes (S44).
 - **Example.** A JSON value: the spec's own example where it gives one, else a value made from the
   types. In Diff, one line per field, marked `+`, `−` or `~`, with the note beside it (S45, S46).
-- **Code.** The interface in the chosen language, with a Copy button. In Diff, the same marks and
+- **Code.** The interface in the chosen language. In Diff, the same marks and
   notes as Example.
 - **Footer.** The "Compatibility notes" switch at the left, the unlabelled language menu at the
   right while Code is shown (S43). A shape with no switch has a footer only in Code.
@@ -626,6 +626,12 @@ builtin no reader can draw.
 - [ ] Tests; checked in Expo Go and in the development build
 
 ## Changelog of design
+
+- 2026-12-04: Karim moved "View as" to the left above the card (the mock and the layout sketch had it at the right).
+
+- 2026-12-04: Karim removed the Copy button from Code (U12 struck), and made the language menu an icon dropdown (the code icon) on small screens (S43).
+
+- 2026-12-04: S49 widened after Karim's first test run. With "Compatibility notes" off, a line or field shows no note at all: the words for what changed go too, not only the arrows and who it breaks. Only the marks stay.
 
 - 2026-12-04: First draft, from the brainstorm (`docs/brainstorms/apiexplorer.md`, not committed),
   the mock's Target variant and the grilling session. Decisions made in the session that the mock

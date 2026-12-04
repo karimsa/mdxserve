@@ -163,6 +163,12 @@ export const slashBlocks: SlashBlock[] = [
 		'<Screenshot id="example-screenshot" src="/screenshot.png" alt="Description of the screenshot" title="Example" />',
 		["window", "screen capture"],
 	),
+	component(
+		"ApiExplorer",
+		"API spec for review",
+		'<ApiExplorer id="example-api" spec="./openapi.yaml" />',
+		["openapi", "endpoints", "rest"],
+	),
 ];
 
 export function matchingBlocks(query: string): SlashBlock[] {

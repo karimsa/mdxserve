@@ -3,5 +3,5 @@
 	"compilerOptions": {
 		"lib": ["ES2022"]
 	},
-	"include": ["comments", "document", "tests", "*.ts"]
+	"include": ["api-explorer", "comments", "document", "tests", "*.ts"]
 }
