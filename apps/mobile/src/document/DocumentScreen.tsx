@@ -72,6 +72,7 @@ import { PANEL_WIDTH, panelPlacement } from "../comments/placement";
 import { RowMarker } from "../comments/RowMarker";
 import { useCommentsViews, type CommentsView } from "../comments/sheet";
 import { appDocumentEnvironment } from "../document-environment";
+import { ApiExplorerCard, ApiExplorerServerContext } from "./ApiExplorerCard";
 import { baseName, pathFromSegments, pathSegments } from "../library/paths";
 import { deviceStorage } from "../servers/device-storage";
 import { liveUpdatesFor } from "../servers/live-update";
@@ -324,6 +325,7 @@ const SCREEN_COMPONENTS = {
 	...appDocumentEnvironment.components,
 	Card: DocumentCard,
 	Screenshot: DocumentScreenshot,
+	ApiExplorer: ApiExplorerCard,
 };
 
 /** One row of the document: its nodes, drawn by the shared renderers, and its comment marker. */
@@ -821,94 +823,98 @@ function DocumentReader({
 					<FootnoteContext value={footnotes ?? EMPTY_FOOTNOTES}>
 						<TabSelectionContext value={tabSelection}>
 							<TaskTogglesProvider value={toggles}>
-								<CommentHighlightsContext value={model.store}>
-									<DocumentSelectionContext value={selection}>
-										<SelectableBlockContext value={selectableBlock}>
-											<CellMenuContext value={CellMenu}>
-												<HeaderHeightInto target={headerHeight} />
-												<Header
-													title={title}
-													server={server}
-													onContents={lines.length > 0 ? openContents : undefined}
-													comments={
-														commentsAvailable
-															? {
-																	open: model.grouped.open.length + model.grouped.detached.length,
-																	// Opens the comments, or closes them: the column from here, and the
-																	// sheet (the top route while it is up) by going back from it.
-																	onPress: () => {
-																		if (sheetKey !== null) router.back();
-																		else model.setOpen(!model.open);
-																	},
-																}
-															: undefined
-													}
-												/>
-												<KeyboardAvoidingView
-													behavior="padding"
-													style={{ flex: 1 }}
-													onLayout={(event) => setMeasuredArea(event.nativeEvent.layout.width)}
-												>
-													{/* The list keeps the area's whole width, and room for the column is padding inside
+								<ApiExplorerServerContext value={server}>
+									<CommentHighlightsContext value={model.store}>
+										<DocumentSelectionContext value={selection}>
+											<SelectableBlockContext value={selectableBlock}>
+												<CellMenuContext value={CellMenu}>
+													<HeaderHeightInto target={headerHeight} />
+													<Header
+														title={title}
+														server={server}
+														onContents={lines.length > 0 ? openContents : undefined}
+														comments={
+															commentsAvailable
+																? {
+																		open: model.grouped.open.length + model.grouped.detached.length,
+																		// Opens the comments, or closes them: the column from here, and the
+																		// sheet (the top route while it is up) by going back from it.
+																		onPress: () => {
+																			if (sheetKey !== null) router.back();
+																			else model.setOpen(!model.open);
+																		},
+																	}
+																: undefined
+														}
+													/>
+													<KeyboardAvoidingView
+														behavior="padding"
+														style={{ flex: 1 }}
+														onLayout={(event) => setMeasuredArea(event.nativeEvent.layout.width)}
+													>
+														{/* The list keeps the area's whole width, and room for the column is padding inside
 													    it: the list lays its rows out at their final width in the same render the
 													    column opens or closes in, so the text wraps once. The column is drawn over
 													    that padding and slides on its own. */}
-													<View style={{ flex: 1 }} testID="document-pane">
-														<ColumnWidthContext value={columnWidth}>
-															<FlashList
-																ref={listRef}
-																data={items}
-																keyExtractor={(item) =>
-																	item.kind === "row" ? item.row.key : "~footnotes"
-																}
-																getItemType={(item) =>
-																	item.kind === "row" ? rowType(item.row) : "footnotes"
-																}
-																renderItem={({ item, index: position }) =>
-																	item.kind === "row" ? (
-																		<RowView
-																			nodes={item.row.nodes}
-																			row={position}
-																			store={model.store}
+														<View style={{ flex: 1 }} testID="document-pane">
+															<ColumnWidthContext value={columnWidth}>
+																<FlashList
+																	ref={listRef}
+																	data={items}
+																	keyExtractor={(item) =>
+																		item.kind === "row" ? item.row.key : "~footnotes"
+																	}
+																	getItemType={(item) =>
+																		item.kind === "row" ? rowType(item.row) : "footnotes"
+																	}
+																	renderItem={({ item, index: position }) =>
+																		item.kind === "row" ? (
+																			<RowView
+																				nodes={item.row.nodes}
+																				row={position}
+																				store={model.store}
+																			/>
+																		) : index ? (
+																			<Footnotes index={index} />
+																		) : null
+																	}
+																	ListHeaderComponent={header}
+																	contentInsetAdjustmentBehavior="automatic"
+																	contentContainerStyle={{
+																		...sideInsets,
+																		// Beside the panel the document keeps a gutter from it, not from the window.
+																		...(column
+																			? { paddingRight: PANEL_WIDTH + COLUMN_GUTTER }
+																			: {}),
+																		paddingTop: DOCUMENT_TOP_PADDING,
+																		paddingBottom: 32,
+																	}}
+																	refreshControl={
+																		<RefreshControl
+																			refreshing={pull.refreshing}
+																			onRefresh={pull.onRefresh}
 																		/>
-																	) : index ? (
-																		<Footnotes index={index} />
-																	) : null
-																}
-																ListHeaderComponent={header}
-																contentInsetAdjustmentBehavior="automatic"
-																contentContainerStyle={{
-																	...sideInsets,
-																	// Beside the panel the document keeps a gutter from it, not from the window.
-																	...(column ? { paddingRight: PANEL_WIDTH + COLUMN_GUTTER } : {}),
-																	paddingTop: DOCUMENT_TOP_PADDING,
-																	paddingBottom: 32,
-																}}
-																refreshControl={
-																	<RefreshControl
-																		refreshing={pull.refreshing}
-																		onRefresh={pull.onRefresh}
-																	/>
-																}
-																scrollIndicatorInsets={{ right: column ? PANEL_WIDTH : 0 }}
-																testID="document-content"
+																	}
+																	scrollIndicatorInsets={{ right: column ? PANEL_WIDTH : 0 }}
+																	testID="document-content"
+																/>
+															</ColumnWidthContext>
+														</View>
+														<CommentsDock open={column}>
+															<CommentsColumn
+																model={model}
+																loading={sheetView.loading}
+																failure={sheetView.failure}
+																onRetry={sheetView.onRetry}
+																actions={sheetView.actions}
 															/>
-														</ColumnWidthContext>
-													</View>
-													<CommentsDock open={column}>
-														<CommentsColumn
-															model={model}
-															loading={sheetView.loading}
-															failure={sheetView.failure}
-															onRetry={sheetView.onRetry}
-															actions={sheetView.actions}
-														/>
-													</CommentsDock>
-												</KeyboardAvoidingView>
-											</CellMenuContext>
-										</SelectableBlockContext>
-									</DocumentSelectionContext>
-								</CommentHighlightsContext>
+														</CommentsDock>
+													</KeyboardAvoidingView>
+												</CellMenuContext>
+											</SelectableBlockContext>
+										</DocumentSelectionContext>
+									</CommentHighlightsContext>
+								</ApiExplorerServerContext>
 							</TaskTogglesProvider>
 						</TabSelectionContext>
 					</FootnoteContext>

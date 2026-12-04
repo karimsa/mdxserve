@@ -48,6 +48,16 @@ describe("collectDoc hidden content", () => {
 		expect(ids).not.toContain("hidden2");
 		expect(doc.headings.map((heading) => heading.key)).not.toContain(headingKey("Hidden heading"));
 	});
+
+	it("leaves an API explorer's text out, so no thread starts in it (S58)", () => {
+		article.insertAdjacentHTML(
+			"beforeend",
+			`<div data-api-explorer="photos"><h3>Photos</h3><p id="spec-description">From the spec.</p></div>`,
+		);
+		const doc = collectDoc(article);
+		expect(doc.blocks.map((block) => block.el.id)).not.toContain("spec-description");
+		expect(doc.headings.map((heading) => heading.key)).not.toContain(headingKey("Photos"));
+	});
 });
 
 describe("collectDoc", () => {

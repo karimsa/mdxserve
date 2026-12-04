@@ -1,0 +1,313 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Text, View } from "react-native";
+import { z } from "zod";
+import type { ApiExplorerResult } from "@mdxserve/client/api-explorer/model";
+import {
+	differenceCounts,
+	differs,
+	filterOperations,
+	listOperations,
+	tagChips,
+} from "@mdxserve/client/api-explorer/operations";
+import type { ApiExplorerSettings } from "@mdxserve/client/api-explorer/settings";
+import { useBlockState, useDocumentBlockScope } from "../block-state/useBlockState";
+import { Icon } from "../primitives/Icon";
+import { FadeRiseView } from "../primitives/motion";
+import { webProps } from "../primitives/web-props";
+import { CompatibilityChart } from "./api-explorer/CompatibilityChart";
+import { ExplorerContext, type ExplorerData } from "./api-explorer/context";
+import { Menu, ToggleChip } from "./api-explorer/controls";
+import { DifferenceCounts } from "./api-explorer/DifferenceCounts";
+import { OperationList, operationRowId } from "./api-explorer/OperationList";
+import { Description } from "./api-explorer/parts";
+import { ReleaseNotes } from "./api-explorer/ReleaseNotes";
+import { revealElement } from "./api-explorer/reveal";
+import { SearchField } from "./api-explorer/SearchField";
+
+type ExplorerView = "explorer" | "notes" | "chart";
+
+const VIEWS: ReadonlyArray<{ value: ExplorerView; label: string }> = [
+	{ value: "explorer", label: "API explorer" },
+	{ value: "notes", label: "Release notes" },
+	{ value: "chart", label: "Compatibility chart" },
+];
+
+/** What a block keeps under its `id` (S56): the view, and "Changed only". */
+const blockStateSchema = z.object({
+	view: z.enum(["explorer", "notes", "chart"]),
+	changedOnly: z.boolean(),
+});
+type BlockState = z.infer<typeof blockStateSchema>;
+const initialBlockState = (): BlockState => ({ view: "explorer", changedOnly: true });
+
+export interface ApiExplorerViewProps {
+	/** The block's `id`, which its reader state is kept under. */
+	id: string;
+	/** `getApiExplorer`'s answer for the block. */
+	data: Extract<ApiExplorerResult, { kind: "ok" }>;
+	/** The four client settings, which the client keeps (S54). */
+	settings: ApiExplorerSettings;
+	onSettingsChange(change: Partial<ApiExplorerSettings>): void;
+	/**
+	 * Web only: where an open menu or card is mounted. The web client portals it to the page body
+	 * (apps/web/src/builtins/ApiExplorer.tsx), since this package imports no react-dom, so nothing
+	 * in the explorer can draw over it or clip it.
+	 */
+	portal?: (popover: ReactNode) => ReactNode;
+}
+
+/**
+ * `<ApiExplorer>`: a spec, read for review. With a before spec it also shows what changed and
+ * whom it breaks, as the API explorer, as Release notes or as a Compatibility chart. It makes
+ * no request of its own: the client gives it `getApiExplorer`'s answer (S34).
+ */
+export default function ApiExplorer({
+	id,
+	data,
+	settings,
+	onSettingsChange,
+	portal,
+}: ApiExplorerViewProps) {
+	const { spec, before } = data;
+	const comparing = before !== null;
+	const scope = useDocumentBlockScope({ kind: "api-explorer", version: 1, blockId: id });
+	const [state, setState] = useBlockState(scope, {
+		schema: blockStateSchema,
+		initialState: initialBlockState,
+	});
+	const view: ExplorerView = comparing ? state.view : "explorer";
+	const changedOnly = comparing && state.changedOnly;
+
+	const [text, setText] = useState("");
+	const [tags, setTags] = useState<readonly string[]>([]);
+	const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+	const [jumpTo, setJumpTo] = useState<string | null>(null);
+
+	const rows = useMemo(
+		() => listOperations(spec, before, data.operations),
+		[spec, before, data.operations],
+	);
+	const counts = useMemo(() => differenceCounts(data.operations ?? []), [data.operations]);
+	const explorer: ExplorerData = useMemo(
+		() => ({
+			spec,
+			before,
+			differences: data.differences ?? [],
+			settings,
+			onSettingsChange,
+			portal,
+		}),
+		[spec, before, data.differences, settings, onSettingsChange, portal],
+	);
+
+	// "Changed only" leaves Release notes alone (S52) and the chart applies it itself.
+	const shown = filterOperations(rows, {
+		text,
+		tags,
+		changedOnly: changedOnly && view === "explorer",
+	});
+	const chips = tagChips(
+		spec,
+		before,
+		filterOperations(rows, { text: "", tags: [], changedOnly: changedOnly && view !== "notes" }),
+	);
+	const unfiltered = filterOperations(rows, { text, tags, changedOnly: false });
+	const unchangedHidden = unfiltered.filter((row) => !differs(row)).length;
+
+	useEffect(() => {
+		if (!jumpTo) return;
+		revealElement(operationRowId(id, jumpTo));
+		setJumpTo(null);
+	}, [jumpTo, id]);
+
+	/** Opens an operation in the API explorer and scrolls to it (S53). */
+	function jump(operation: string) {
+		const row = rows.find((candidate) => candidate.key === operation);
+		if (!row) return;
+		if (!filterOperations([row], { text, tags, changedOnly: false }).length) {
+			setText("");
+			setTags([]);
+		}
+		setState((previous) => ({
+			view: "explorer",
+			changedOnly: previous.changedOnly && differs(row),
+		}));
+		setOpen((previous) => new Set(previous).add(operation));
+		setJumpTo(operation);
+	}
+
+	function toggleOperation(operation: string) {
+		setOpen((previous) => {
+			const next = new Set(previous);
+			if (next.has(operation)) next.delete(operation);
+			else next.add(operation);
+			return next;
+		});
+	}
+
+	const empty = (() => {
+		if (shown.length > 0 || view !== "explorer") return null;
+		if (text.trim()) return `No operation matches “${text.trim()}”.`;
+		if (tags.length > 0)
+			return changedOnly
+				? "No operation with the chosen tags differs between the two specs."
+				: "No operation has the chosen tags.";
+		if (changedOnly) return "Nothing differs between the two specs.";
+		return "This spec has no operations.";
+	})();
+
+	return (
+		<ExplorerContext value={explorer}>
+			<View className="not-prose web:block" {...webProps({ dataSet: { apiExplorer: id } })}>
+				{comparing ? (
+					<View className="mb-2 flex-row items-center justify-start gap-2">
+						<Text className="font-sans font-semibold text-[length:13px] text-text-muted">
+							View as
+						</Text>
+						<Menu
+							label="View as"
+							align="left"
+							items={VIEWS}
+							value={view}
+							onSelect={(value) => setState((previous) => ({ ...previous, view: value }))}
+							triggerClassName="h-[30px] flex-row items-center gap-2 rounded-[7px] border border-border-default bg-surface-card pr-2 pl-2.5 web:hover:border-border-strong"
+						>
+							<Text className="font-sans font-semibold text-[length:13px] text-text-heading">
+								{VIEWS.find((option) => option.value === view)!.label}
+							</Text>
+							<Icon name="chevron-down" size={13} className="text-text-subtle" />
+						</Menu>
+					</View>
+				) : null}
+				<FadeRiseView
+					role="region"
+					aria-label={`${spec.title} reference`}
+					className="rounded-[10px] border border-border-default bg-surface-card shadow-xs"
+				>
+					<View className="flex-row flex-wrap items-baseline gap-x-3 gap-y-1.5 px-[18px] pt-4 pb-3">
+						<Text
+							className="font-sans font-bold leading-[1.3] tracking-[-0.012em] text-[length:17px] text-text-heading"
+							{...webProps({ role: "heading", "aria-level": 3 })}
+						>
+							{spec.title}
+						</Text>
+						<Text className="rounded-full bg-surface-hover px-[7px] py-[3px] font-mono font-semibold leading-[1.2] text-[length:11px] text-text-muted">
+							{spec.version}
+						</Text>
+						{comparing ? <DifferenceCounts counts={counts} beforeLabel={data.beforeLabel} /> : null}
+						<Description nodes={spec.description} className="basis-full text-[length:14px]" />
+					</View>
+					<View className="flex-row flex-wrap items-center gap-x-3 gap-y-2 border-y border-border-default bg-surface-sunken px-[18px] py-2.5">
+						<View className="basis-full flex-row items-center gap-2 rounded-lg border border-border-default bg-surface-card px-2.5 web:focus-within:border-border-accent web:focus-within:shadow-focus">
+							<Icon name="search" size={15} className="text-text-subtle" />
+							<SearchField
+								value={text}
+								onChange={setText}
+								placeholder="Filter by path, method or summary"
+								label="Filter operations"
+							/>
+						</View>
+						<View
+							role="group"
+							aria-label="Limit to tags"
+							className="min-w-0 flex-1 flex-row flex-wrap gap-1.5"
+						>
+							{chips.map((chip) => {
+								const pressed = tags.includes(chip.name);
+								return (
+									<ToggleChip
+										key={chip.name}
+										pressed={pressed}
+										onPress={() =>
+											setTags((previous) =>
+												pressed
+													? previous.filter((tag) => tag !== chip.name)
+													: [...previous, chip.name],
+											)
+										}
+									>
+										<Text
+											className={`font-sans font-semibold leading-none text-[length:12.5px] ${pressed ? "text-text-heading" : "text-text-muted"}`}
+										>
+											{chip.name}
+										</Text>
+										<Text className="font-mono font-medium leading-none text-[length:11px] text-text-subtle">
+											{chip.count}
+										</Text>
+									</ToggleChip>
+								);
+							})}
+						</View>
+						{comparing && view !== "notes" ? (
+							<ToggleChip
+								pressed={changedOnly}
+								onPress={() =>
+									setState((previous) => ({ ...previous, changedOnly: !previous.changedOnly }))
+								}
+							>
+								<Icon
+									name="diff"
+									size={14}
+									className={changedOnly ? "text-text-heading" : "text-text-muted"}
+								/>
+								<Text
+									className={`font-sans font-semibold leading-none text-[length:12.5px] ${changedOnly ? "text-text-heading" : "text-text-muted"}`}
+								>
+									Changed only
+								</Text>
+							</ToggleChip>
+						) : null}
+					</View>
+					<View className="overflow-hidden rounded-b-[10px] pb-1">
+						{view === "notes" ? (
+							<ReleaseNotes rows={unfiltered} onJump={jump} />
+						) : view === "chart" ? (
+							<CompatibilityChart rows={unfiltered} changedOnly={changedOnly} onJump={jump} />
+						) : empty ? (
+							<Text className="px-[18px] py-5 font-sans text-[length:var(--size-sm)] text-text-muted">
+								{empty}
+							</Text>
+						) : (
+							<OperationList blockId={id} rows={shown} open={open} onToggle={toggleOperation} />
+						)}
+						{view === "explorer" && changedOnly && unchangedHidden > 0 && !text.trim() ? (
+							<Text className="border-t border-border-subtle px-[18px] py-2.5 font-sans text-[length:13px] text-text-subtle">
+								{`${unchangedHidden} unchanged operation${unchangedHidden === 1 ? " is" : "s are"} hidden.`}
+							</Text>
+						) : null}
+					</View>
+				</FadeRiseView>
+			</View>
+		</ExplorerContext>
+	);
+}
+
+/** What the block shows in place of the explorer: while it loads, or why it cannot. */
+export function ApiExplorerMessage({
+	title,
+	message,
+	tone = "neutral",
+}: {
+	title: string;
+	message: string;
+	tone?: "neutral" | "danger";
+}) {
+	return (
+		<View
+			role={tone === "danger" ? "alert" : undefined}
+			className={`not-prose gap-1 rounded-[10px] border px-[18px] py-4 ${
+				tone === "danger"
+					? "border-status-danger-fg/22 bg-status-danger-bg"
+					: "border-border-default bg-surface-card"
+			}`}
+			{...webProps({ dataSet: { apiExplorer: "" } })}
+		>
+			<Text
+				className={`font-sans font-bold text-[length:15px] ${tone === "danger" ? "text-status-danger-fg" : "text-text-heading"}`}
+			>
+				{title}
+			</Text>
+			<Text className="font-sans text-[length:var(--size-sm)] text-text-body">{message}</Text>
+		</View>
+	);
+}

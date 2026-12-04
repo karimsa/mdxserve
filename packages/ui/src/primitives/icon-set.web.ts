@@ -38,6 +38,7 @@ import ChevronRight from "lucide-react/dist/esm/icons/chevron-right.mjs";
 import CircleCheck from "lucide-react/dist/esm/icons/circle-check.mjs";
 import Code from "lucide-react/dist/esm/icons/code.mjs";
 import Copy from "lucide-react/dist/esm/icons/copy.mjs";
+import Diff from "lucide-react/dist/esm/icons/diff.mjs";
 import Expand from "lucide-react/dist/esm/icons/expand.mjs";
 import File from "lucide-react/dist/esm/icons/file.mjs";
 import FileText from "lucide-react/dist/esm/icons/file-text.mjs";
@@ -63,6 +64,7 @@ import Pencil from "lucide-react/dist/esm/icons/pencil.mjs";
 import Plus from "lucide-react/dist/esm/icons/plus.mjs";
 import RotateCcw from "lucide-react/dist/esm/icons/rotate-ccw.mjs";
 import Search from "lucide-react/dist/esm/icons/search.mjs";
+import Settings from "lucide-react/dist/esm/icons/settings.mjs";
 import Sparkles from "lucide-react/dist/esm/icons/sparkles.mjs";
 import Sun from "lucide-react/dist/esm/icons/sun.mjs";
 import Trash2 from "lucide-react/dist/esm/icons/trash-2.mjs";
@@ -84,6 +86,7 @@ export const staticIcons: Record<string, LucideIcon> = {
 	"circle-check": CircleCheck,
 	code: Code,
 	copy: Copy,
+	diff: Diff,
 	expand: Expand,
 	file: File,
 	"file-text": FileText,
@@ -109,6 +112,7 @@ export const staticIcons: Record<string, LucideIcon> = {
 	plus: Plus,
 	"rotate-ccw": RotateCcw,
 	search: Search,
+	settings: Settings,
 	sparkles: Sparkles,
 	sun: Sun,
 	"trash-2": Trash2,

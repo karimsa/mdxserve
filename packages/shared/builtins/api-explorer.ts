@@ -20,3 +20,5 @@ export const apiExplorerProps = z.object({
 		.optional()
 		.describe("The spec's format; omitted, it is detected from the file's content."),
 });
+
+export type ApiExplorerProps = z.infer<typeof apiExplorerProps>;

@@ -9,9 +9,19 @@ export function documentQueryOptions(path: string) {
 	return trpc.getDocument.queryOptions({ path }, { staleTime: Infinity });
 }
 
-/** Refetch a document that changed on disk, if this tab has it. */
-export function invalidateDocument(path: string): Promise<void> {
-	return queryClient.invalidateQueries({ ...trpc.getDocument.queryFilter({ path }) });
+/**
+ * Refetch a document that changed on disk, if this tab has it, and its API explorers: the
+ * server signals a document when a spec it names changes too.
+ */
+export async function invalidateDocument(path: string): Promise<void> {
+	await Promise.all([
+		queryClient.invalidateQueries({ ...trpc.getDocument.queryFilter({ path }) }),
+		queryClient.invalidateQueries({
+			...trpc.getApiExplorer.queryFilter(),
+			predicate: (query) =>
+				(query.queryKey[1] as { input?: { path?: string } } | undefined)?.input?.path === path,
+		}),
+	]);
 }
 
 /** True when this tab has fetched (or is fetching) the document at `path`. */

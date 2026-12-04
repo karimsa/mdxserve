@@ -50,7 +50,13 @@ const config: KnipConfig = {
 			// so one that neither the web client nor the app imports is still found.
 			includeEntryExports: true,
 			// Its tests share a helper (tests/comments-tree-arbitrary.ts), which production leaves out.
-			project: ["*.ts!", "comments/**/*.ts!", "document/**/*.ts!", "tests/**/*.ts"],
+			project: [
+				"*.ts!",
+				"api-explorer/**/*.ts!",
+				"comments/**/*.ts!",
+				"document/**/*.ts!",
+				"tests/**/*.ts",
+			],
 		},
 		"packages/ui": {
 			entry: [

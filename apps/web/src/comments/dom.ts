@@ -17,9 +17,12 @@ const HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
 /**
  * Never part of a block or its text. `.mdx-anchor` is the hover "#" link
  * Heading.tsx appends to a heading: it is chrome, not rendered text. A tab is
- * a control like a button, though react-native-web renders it as a `div`.
+ * a control like a button, though react-native-web renders it as a `div`. An
+ * API explorer's text comes from its spec, not the document, so no thread
+ * starts in it (S58).
  */
-const EXCLUDED_SELECTOR = '[data-editing], svg, button, [role="tab"], .mdx-anchor';
+const EXCLUDED_SELECTOR =
+	'[data-editing], svg, button, [role="tab"], .mdx-anchor, [data-api-explorer]';
 /**
  * Content a view toggle keeps mounted but out of the page, such as a
  * diagram's code pane. An unselected tab is not this: its panel is only not
