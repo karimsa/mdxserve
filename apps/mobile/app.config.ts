@@ -93,6 +93,12 @@ const config: ExpoConfig = {
 		// is left: the internet and the network state (expo-network), the camera for the pairing code
 		// (expo-camera, asked when the scanner opens), and androidx's own receiver permission. A
 		// debug build also has React Native's overlay and local network permissions, for Metro.
+		// Local network access (Add a server's list, modules/bonjour-browser, and plain HTTP to a LAN
+		// address): Android 17 asks for it as `ACCESS_LOCAL_NETWORK` ("Nearby devices") only of an
+		// app that targets Android 17; this one targets an earlier version (Expo SDK 58's default),
+		// which has it without declaring or asking. A reader can still turn it off in Settings, and
+		// Add a server then says so. Declare and ask for it, on opening Add a server, once the app
+		// targets Android 17.
 		blockedPermissions: [
 			"android.permission.READ_EXTERNAL_STORAGE",
 			"android.permission.WRITE_EXTERNAL_STORAGE",

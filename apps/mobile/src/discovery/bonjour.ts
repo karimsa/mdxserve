@@ -6,7 +6,7 @@ import type { BonjourService } from "./found";
 
 /** What browsing the local network gives the screen. */
 export type BonjourState =
-	/** No native module: Expo Go, Android, tests. */
+	/** No native module: Expo Go, a build from before it, tests. */
 	| { kind: "unavailable" }
 	/**
 	 * Not looking: not on screen, or the app is in the background. `services` is what was found

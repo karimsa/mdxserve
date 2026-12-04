@@ -1,6 +1,6 @@
 import { Stack, useIsFocused, useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Linking, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
 import { Text } from "@mdxserve/ui/primitives/Text";
@@ -63,7 +63,8 @@ function NetworkBody({
 			return (
 				<Note
 					link={{
-						label: "Turn on Local Network",
+						// The permission's name in each system's Settings.
+						label: Platform.OS === "android" ? "Allow Nearby devices" : "Turn on Local Network",
 						onPress: () => void Linking.openSettings(),
 						after: " for mdxserve in Settings.",
 					}}
