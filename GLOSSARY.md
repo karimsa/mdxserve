@@ -181,6 +181,32 @@ _Avoid_: Mark, selection; highlight (for emphasised lines of code)
 A thread whose passage can no longer be found in the document.
 _Avoid_: Orphaned, stale, lost
 
+### APIs
+
+**API explorer**:
+The builtin that shows a spec inside a document so a person can review the API it describes. It never sends a request.
+_Avoid_: API console, playground, Swagger
+
+**Spec**:
+A file that describes an API: its operations and their shapes.
+_Avoid_: Schema (for the whole file), API definition, contract
+
+**Before spec**:
+The earlier spec an API explorer compares its spec with, to show what was added, removed and changed.
+_Avoid_: Old spec, base spec, previous version
+
+**Operation**:
+One thing an API can be asked to do, named by its method and path. Two specs have the same operation when both name it so.
+_Avoid_: Endpoint, route, method (alone)
+
+**Shape**:
+The structure of the data one part of an operation carries: its parameters, its request body, or one of its response bodies.
+_Avoid_: Schema (for one part), payload, type
+
+**Compatibility note**:
+The mark on a difference between two specs that says who it breaks: a client built for the before spec, or a client built for the spec that meets a server still on the before spec.
+_Avoid_: Breaking change (alone), warning, compat issue
+
 ### Access
 
 **Auth mode**:
