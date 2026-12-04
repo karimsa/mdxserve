@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Alert, ScrollView, useWindowDimensions, View } from "react-native";
+import { Alert, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type { CodeRun } from "@mdxserve/client/document/code-runs";
 import type { CodeNode } from "@mdxserve/client/document/tree-types";
@@ -162,6 +162,9 @@ function SelectableCode({ node, value, tokens, fallback }: SelectableCodeProps) 
 		<ScrollView
 			horizontal={true}
 			showsHorizontalScrollIndicator={false}
+			// Android scrolls a focused child into view, and a selection focuses the text view: the
+			// block would move by its padding when a selection starts.
+			scrollsChildToFocus={Platform.OS === "android" ? false : undefined}
 			onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
 		>
 			{/* The padding is inside the scrolled content, so a selection handle above the first line is not clipped by the frame. */}

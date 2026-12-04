@@ -11,6 +11,7 @@ import {
 	Animated,
 	Image,
 	PixelRatio,
+	Platform,
 	Pressable,
 	ScrollView,
 	Text,
@@ -437,15 +438,22 @@ const SurroundingTextContext = createContext({ classes: PROSE, heading: false })
  *   line is taller than the font.
  * - The chip is as tall as the code's own line (ascender to descender), rounded up to the pixel
  *   as React Native sizes an inline view, and the code's baseline is its ascender below the top.
+ *
+ * Android places an inline view more simply, its bottom on the line's baseline.
  */
 function chipShift(code: number, size: number, lineHeight: number | undefined, pixel: number) {
 	const lift = chipLift(code, size);
+	const chip = Math.ceil((code * (MONO_ASCENT + MONO_DESCENT) + 0.01) * pixel) / pixel;
+	const baselineAboveBottom = chip - code * MONO_ASCENT;
+	if (Platform.OS === "android") {
+		// React Native on Android (TextLayoutManager) puts an inline view's bottom on its line's
+		// baseline, whatever the line's height.
+		return Math.round((baselineAboveBottom - lift) * pixel) / pixel;
+	}
 	const fontLine = size * (SANS_ASCENT + SANS_DESCENT);
 	const line = lineHeight ?? fontLine;
 	const centring = line >= fontLine ? (line - fontLine) / 2 : 0;
 	const bottomBelowBaseline = Math.round(size * SANS_DESCENT) + centring - DEFAULT_FONT_DESCENT;
-	const chip = Math.ceil((code * (MONO_ASCENT + MONO_DESCENT) + 0.01) * pixel) / pixel;
-	const baselineAboveBottom = chip - code * MONO_ASCENT;
 	return Math.round((baselineAboveBottom - bottomBelowBaseline - lift) * pixel) / pixel;
 }
 
