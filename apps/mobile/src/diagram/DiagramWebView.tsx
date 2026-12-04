@@ -106,7 +106,9 @@ export function DiagramWebView({
 			javaScriptEnabled={true}
 			javaScriptCanOpenWindowsAutomatically={false}
 			allowsLinkPreview={false}
-			dataDetectorTypes="none"
+			// An array: Android's native prop is an array and a bare string crashes it; iOS wraps a
+			// string in one anyway, so both send the native view the same value.
+			dataDetectorTypes={["none"]}
 			allowsBackForwardNavigationGestures={false}
 			textInteractionEnabled={false}
 			// The page pans and zooms the drawing itself (scripts/diagram-page/zoom.js).

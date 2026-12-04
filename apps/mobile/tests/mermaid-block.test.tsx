@@ -163,7 +163,7 @@ describe.each(["light", "dark"] as const)("a Mermaid block in the %s theme", (th
 			javaScriptEnabled: true,
 			javaScriptCanOpenWindowsAutomatically: false,
 			allowsLinkPreview: false,
-			dataDetectorTypes: "none",
+			dataDetectorTypes: ["none"],
 			allowsBackForwardNavigationGestures: false,
 			textInteractionEnabled: false,
 			scrollEnabled: false,

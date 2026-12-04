@@ -2091,6 +2091,29 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@expo/ui@npm:~58.0.29":
+  version: 58.0.30
+  resolution: "@expo/ui@npm:58.0.30"
+  dependencies:
+    sf-symbols-typescript: "npm:^2.1.0"
+  peerDependencies:
+    "@babel/core": "*"
+    expo: "*"
+    react: "*"
+    react-dom: "*"
+    react-native: "*"
+    react-native-worklets: "*"
+  peerDependenciesMeta:
+    "@babel/core":
+      optional: true
+    react-dom:
+      optional: true
+    react-native-worklets:
+      optional: true
+  checksum: 10c0/f5438e362225c4be59a966eb53363223ba4a93630ad96f02d7d4dbad4e7b554ee22ac70e47eaa87dfd748b13819aa897f2fb845ba1ca963333080cfcdee878a5
+  languageName: node
+  linkType: hard
+
 "@expo/ws-tunnel@npm:^2.0.1":
   version: 2.1.0
   resolution: "@expo/ws-tunnel@npm:2.1.0"
@@ -3134,6 +3157,7 @@ __metadata:
   dependencies:
     "@expo-google-fonts/jetbrains-mono": "npm:0.4.1"
     "@expo-google-fonts/manrope": "npm:0.4.3"
+    "@expo/ui": "npm:~58.0.29"
     "@jest/globals": "npm:30.5.2"
     "@karimsa/mdxserve": "workspace:*"
     "@mdxserve/client": "workspace:*"

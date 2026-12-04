@@ -131,7 +131,7 @@ add a Changelog line, commit, and stop to report. Report what was changed, what 
 how, and anything found that this document does not list. Add a new finding to the bug table
 and to Tasks before fixing it.
 
-- [ ] **T1. Launch (B1, B2).** Keep `@expo/ui` as a dependency at the version Expo SDK 58 pins
+- [x] **T1. Launch (B1, B2).** Keep `@expo/ui` as a dependency at the version Expo SDK 58 pins
       and confirm C3. Fix `dataDetectorTypes` so both platforms get a valid value. The scratch
       edit in the working tree (`dataDetectorTypes={["none"]}`) is a guess: confirm what iOS and
       Android each take. Done when: S1, S2.
@@ -164,3 +164,9 @@ and to Tasks before fixing it.
 
 - 2026-12-04: First Android build and emulator test; this document written. `@expo/ui` added
   and `dataDetectorTypes` edited in the working tree to get past B1 and B2, not yet committed.
+- 2026-12-04: T1 done. `@expo/ui` pinned to `~58.0.29`, the version installed `expo` 58.0.26
+  pins: `expo install` had picked `~58.1.0` from the online SDK list, which the offline
+  `yarn mobile doctor` in CI rejects. It is in `bundledNativeModules.json` and no config plugin
+  is added (C3); only expo-router's `*.android.js` files load it. `dataDetectorTypes` is now
+  `["none"]`: Android's native setter takes an array, and `WebView.ios.tsx` already wraps a
+  string in one, so iOS gets the same native value as before.
