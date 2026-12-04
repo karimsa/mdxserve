@@ -16,6 +16,7 @@ vi.mock("../src/api", () => ({
 	},
 	trpc: {
 		getDocument: { queryFilter: (input: unknown) => ({ queryKey: ["getDocument", input] }) },
+		getApiExplorer: { queryFilter: () => ({ queryKey: ["getApiExplorer"] }) },
 	},
 	queryClient: { invalidateQueries: rpc.invalidate },
 }));
