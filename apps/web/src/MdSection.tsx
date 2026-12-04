@@ -12,6 +12,7 @@ import {
 import { useAtom } from "jotai";
 import { trpcClient } from "./api";
 import { DocContext } from "@mdxserve/ui/document/DocContext";
+import { BlockSettingsContext } from "./builtins/block-settings";
 import { openSectionAtom } from "./state";
 import { shellInfo } from "./router";
 import { IconButton } from "./ui/IconButton";
@@ -39,6 +40,15 @@ const MdSectionEditor = lazy<typeof import("./MdSectionEditor").default>(() =>
 const DiagramEditDialog = lazy<typeof import("./diagrams/EditDialog").DiagramEditDialog>(() =>
 	import("./diagrams/EditDialog").then(
 		(module) => ({ default: module.DiagramEditDialog }),
+		() => ({ default: ({ onClose }) => <ClosedOnLoadFailure close={onClose} /> }),
+	),
+);
+
+const ApiExplorerSettingsDialog = lazy<
+	typeof import("./builtins/ApiExplorerSettingsDialog").ApiExplorerSettingsDialog
+>(() =>
+	import("./builtins/ApiExplorerSettingsDialog").then(
+		(module) => ({ default: module.ApiExplorerSettingsDialog }),
 		() => ({ default: ({ onClose }) => <ClosedOnLoadFailure close={onClose} /> }),
 	),
 );
@@ -168,11 +178,16 @@ export function MdSection({ id, kind, children }: MdSectionProps) {
 	// Double-clicking prose is the fast path into the editor. It stays out of
 	// the way where a double-click already means something: a link, a button
 	// (code copy, tabs), a task checkbox, a word inside a code block,
-	// svg-pan-zoom's double-click zoom on a diagram, and the inline table of
-	// contents, which is not document content.
+	// svg-pan-zoom's double-click zoom on a diagram, the inline table of
+	// contents, which is not document content, and an API explorer, which is
+	// edited from its own settings dialog (`ApiExplorerBlock`).
 	function onDoubleClick(event: MouseEvent<HTMLDivElement>) {
 		const target = event.target as Element | null;
-		if (target?.closest("a, button, input, select, textarea, summary, pre, svg, [data-toc-above]"))
+		if (
+			target?.closest(
+				"a, button, input, select, textarea, summary, pre, svg, [data-toc-above], [data-api-explorer]",
+			)
+		)
 			return;
 		// The innermost editable block takes it.
 		event.stopPropagation();
@@ -202,6 +217,35 @@ export function MdSection({ id, kind, children }: MdSectionProps) {
 					className={`mdx-section-edit absolute -top-3 right-0 z-20 opacity-0 shadow-sm transition-opacity ${reveal} focus-visible:opacity-100`}
 				/>
 			)}
+		</div>
+	);
+}
+
+/**
+ * An `<ApiExplorer>` block. It has no inline editor, pencil or double-click: the explorer shows
+ * a pencil button at its top right (through `BlockSettingsContext`), which opens a dialog
+ * over the block's attributes and saves them back by the block's id.
+ */
+export function ApiExplorerBlock({ id, children }: { id: string; children: ReactNode }) {
+	const editor = useNodeEditor(id);
+	return (
+		<div className="mdx-section" data-node-id={id}>
+			<BlockSettingsContext value={editor.editable ? () => void editor.open() : undefined}>
+				{children}
+			</BlockSettingsContext>
+			<AnimatePresence>
+				{editor.mode === "open" && (
+					<Suspense fallback={null}>
+						<ApiExplorerSettingsDialog
+							source={editor.source}
+							version={editor.version}
+							path={editor.path}
+							id={id}
+							onClose={editor.close}
+						/>
+					</Suspense>
+				)}
+			</AnimatePresence>
 		</div>
 	);
 }

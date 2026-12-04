@@ -619,6 +619,7 @@ builtin no reader can draw.
 - [x] App: fallback card
 - [x] Tests; checked in a browser in both themes and at phone width
 - [x] Website and App Store shots: none show the builtin, so no capture is needed
+- [x] Block settings dialog in place of the inline editor (pencil button, `ApiExplorerBlock`)
 
 ### 3. App
 
@@ -629,6 +630,8 @@ builtin no reader can draw.
 - [ ] Checked in the development build, on an iPad and with VoiceOver
 
 ## Changelog of design
+
+- 2026-12-04: Karim found the inline editor awkward on an explorer. On the web the block has no pencil and no double-click editor, and a double-click inside it no longer opens its section's editor. A pencil button at the top right of the card (and of the message shown when the spec cannot be read) opens a dialog with the block's spec, before spec and id. The dialog has Save and Cancel, like every other edit of a document. The app has no button: it cannot edit.
 
 - 2026-12-04: From Karim's test run in the app. An opened operation has a "Request" title over Parameters and a "Response" title over the status tabs, in one style; both body bars say "Body". The header's title, version and counts are centred on each other.
 
@@ -649,6 +652,16 @@ builtin no reader can draw.
   the switch also hiding the operation rows' arrows; three pull requests.
 
 ## Changelog of implementation
+
+- 2026-12-04: Block settings dialog on the web.
+  - `renderEditable` gets the builtin's name (`component`); the web wraps an `ApiExplorer` in
+    `ApiExplorerBlock` (`apps/web/src/MdSection.tsx`) and every other block in `MdSection`.
+  - `ApiExplorerBlock` gives the explorer `onOpenSettings` through `BlockSettingsContext`, where
+    the reader may edit, and opens `ApiExplorerSettingsDialog` on the block's source
+    (`getNodeSource`, `saveDocNode`).
+  - The dialog writes only the attributes that changed (`editor/component-attributes.ts`). A
+    block with an attribute that is not text or `{null}` is edited as source.
+  - `format` is not in the dialog: it has one value.
 
 - 2026-12-04: App implemented (task 3); S57's fallback card is gone.
   - **Block**: `apps/mobile/src/document/ApiExplorerBlock.tsx` asks the document's server for

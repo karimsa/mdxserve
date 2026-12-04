@@ -5,7 +5,7 @@ import {
 } from "@mdxserve/ui/document/environment";
 import { NodeList as SharedNodeList } from "@mdxserve/ui/document/nodes";
 import { CodeBlock } from "../CodeBlock";
-import { DiagramEditor, MdSection } from "../MdSection";
+import { ApiExplorerBlock, DiagramEditor, MdSection } from "../MdSection";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import Tabs from "../builtins/Tabs";
 import { builtinComponents } from "../builtins/index";
@@ -40,11 +40,14 @@ const webEnvironment: DocumentEnvironment = {
 		if (node.lang !== "mermaid" || node.id === null) return block();
 		return <DiagramEditor id={node.id} value={node.value} render={block} />;
 	},
-	renderEditable: ({ id, kind, children }) => (
-		<MdSection id={id} kind={kind}>
-			{children}
-		</MdSection>
-	),
+	renderEditable: ({ id, kind, component, children }) =>
+		component === "ApiExplorer" ? (
+			<ApiExplorerBlock id={id}>{children}</ApiExplorerBlock>
+		) : (
+			<MdSection id={id} kind={kind}>
+				{children}
+			</MdSection>
+		),
 	assetUrl: (src) => src,
 	ErrorBoundary: RenderErrorBoundary,
 };

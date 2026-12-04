@@ -12,6 +12,7 @@ import {
 import type { ApiExplorerSettings } from "@mdxserve/client/api-explorer/settings";
 import { useBlockState, useDocumentBlockScope } from "../block-state/useBlockState";
 import { Icon } from "../primitives/Icon";
+import { Pressable } from "../primitives/Pressable";
 import { FadeRiseView } from "../primitives/motion";
 import { webProps } from "../primitives/web-props";
 import { CompatibilityChart } from "./api-explorer/CompatibilityChart";
@@ -60,6 +61,25 @@ export interface ApiExplorerViewProps {
 	 * Release notes or the Compatibility chart opens it (S53). The web scrolls to the row's DOM id.
 	 */
 	reveal?: (row: unknown) => void;
+	/**
+	 * Opens the block's settings (its spec and before spec), where the client can edit the
+	 * document: the header then has a pencil button at its top right. Absent, it has none.
+	 */
+	onOpenSettings?: () => void;
+}
+
+/** The pencil that opens the block's settings, at the top right of the card or of a message. */
+function SettingsButton({ onPress }: { onPress(): void }) {
+	return (
+		<Pressable
+			aria-label="Edit API explorer"
+			onPress={onPress}
+			className="-mt-1 -mr-1.5 h-7 w-7 shrink-0 items-center justify-center rounded-md web:transition-colors web:hover:bg-surface-hover"
+			{...webProps({ title: "Edit API explorer", dataSet: { printHide: "" } })}
+		>
+			<Icon name="pencil" size={15} className="text-text-muted" />
+		</Pressable>
+	);
 }
 
 /**
@@ -74,6 +94,7 @@ export default function ApiExplorer({
 	onSettingsChange,
 	portal,
 	reveal,
+	onOpenSettings,
 }: ApiExplorerViewProps) {
 	const { spec, before } = data;
 	const comparing = before !== null;
@@ -202,19 +223,22 @@ export default function ApiExplorer({
 					className="rounded-[10px] border border-border-default bg-surface-card shadow-xs"
 				>
 					<View className="gap-1.5 px-[18px] pt-4 pb-3">
-						<View className="flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
-							<Text
-								className="font-sans font-bold leading-[1.3] tracking-[-0.012em] text-[length:17px] text-text-heading"
-								{...webProps({ role: "heading", "aria-level": 3 })}
-							>
-								{spec.title}
-							</Text>
-							<Text className="rounded-full bg-surface-hover px-[7px] py-[3px] font-mono font-semibold leading-[1.2] text-[length:11px] text-text-muted">
-								{spec.version}
-							</Text>
-							{comparing ? (
-								<DifferenceCounts counts={counts} beforeLabel={data.beforeLabel} />
-							) : null}
+						<View className="flex-row items-start gap-3">
+							<View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
+								<Text
+									className="font-sans font-bold leading-[1.3] tracking-[-0.012em] text-[length:17px] text-text-heading"
+									{...webProps({ role: "heading", "aria-level": 3 })}
+								>
+									{spec.title}
+								</Text>
+								<Text className="rounded-full bg-surface-hover px-[7px] py-[3px] font-mono font-semibold leading-[1.2] text-[length:11px] text-text-muted">
+									{spec.version}
+								</Text>
+								{comparing ? (
+									<DifferenceCounts counts={counts} beforeLabel={data.beforeLabel} />
+								) : null}
+							</View>
+							{onOpenSettings ? <SettingsButton onPress={onOpenSettings} /> : null}
 						</View>
 						<Description nodes={spec.description} className="text-[length:14px]" />
 					</View>
@@ -310,27 +334,33 @@ export function ApiExplorerMessage({
 	title,
 	message,
 	tone = "neutral",
+	onOpenSettings,
 }: {
 	title: string;
 	message: string;
 	tone?: "neutral" | "danger";
+	/** Opens the block's settings, as on the explorer itself: a wrong spec path is fixed there. */
+	onOpenSettings?: () => void;
 }) {
 	return (
 		<View
 			role={tone === "danger" ? "alert" : undefined}
-			className={`not-prose gap-1 rounded-[10px] border px-[18px] py-4 ${
+			className={`not-prose flex-row items-start gap-3 rounded-[10px] border px-[18px] py-4 ${
 				tone === "danger"
 					? "border-status-danger-fg/22 bg-status-danger-bg"
 					: "border-border-default bg-surface-card"
 			}`}
 			{...webProps({ dataSet: { apiExplorer: "" } })}
 		>
-			<Text
-				className={`font-sans font-bold text-[length:15px] ${tone === "danger" ? "text-status-danger-fg" : "text-text-heading"}`}
-			>
-				{title}
-			</Text>
-			<Text className="font-sans text-[length:var(--size-sm)] text-text-body">{message}</Text>
+			<View className="min-w-0 flex-1 gap-1">
+				<Text
+					className={`font-sans font-bold text-[length:15px] ${tone === "danger" ? "text-status-danger-fg" : "text-text-heading"}`}
+				>
+					{title}
+				</Text>
+				<Text className="font-sans text-[length:var(--size-sm)] text-text-body">{message}</Text>
+			</View>
+			{onOpenSettings ? <SettingsButton onPress={onOpenSettings} /> : null}
 		</View>
 	);
 }

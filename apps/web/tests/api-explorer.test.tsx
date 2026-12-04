@@ -55,14 +55,17 @@ afterEach(() => {
 	answers.clear();
 });
 
-async function show(id: string) {
+async function show(id: string, onOpenSettings?: () => void) {
 	const { default: ApiExplorer } = await import("../src/builtins/ApiExplorer");
+	const { BlockSettingsContext } = await import("../src/builtins/block-settings");
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	await act(async () =>
 		root.render(
 			<QueryClientProvider client={queryClient}>
 				<DocContext value={{ path: "/docs/plan.md" }}>
-					<ApiExplorer id={id} spec="./openapi.yaml" />
+					<BlockSettingsContext value={onOpenSettings}>
+						<ApiExplorer id={id} spec="./openapi.yaml" />
+					</BlockSettingsContext>
 				</DocContext>
 			</QueryClientProvider>,
 		),
@@ -113,6 +116,22 @@ describe("the ApiExplorer block in the browser", () => {
 		expect(host.querySelector('[role="alert"]')?.textContent).toBe(
 			`${title}The spec cannot be shown (${reason}).`,
 		);
+	});
+
+	it("has a settings button only where the block gives it one, on a message too", async () => {
+		answers.set("alone", photoResultAlone);
+		await show("alone");
+		expect(button(/^Edit API explorer$/)).toBeUndefined();
+
+		const onOpenSettings = vi.fn();
+		await show("alone", onOpenSettings);
+		await press(button(/^Edit API explorer$/));
+		expect(onOpenSettings).toHaveBeenCalledTimes(1);
+
+		answers.set("broken", { kind: "spec-unavailable", reason: "missing", message: "No file." });
+		await show("broken", onOpenSettings);
+		await press(button(/^Edit API explorer$/));
+		expect(onOpenSettings).toHaveBeenCalledTimes(2);
 	});
 
 	it("says so when the request fails", async () => {
