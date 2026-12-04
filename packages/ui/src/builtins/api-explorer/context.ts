@@ -11,6 +11,8 @@ export interface ExplorerData {
 	onSettingsChange(change: Partial<ApiExplorerSettings>): void;
 	/** Where an open menu or card is mounted (the web's page body); see `ApiExplorerViewProps`. */
 	portal: ((popover: ReactNode) => ReactNode) | undefined;
+	/** Keeps each operation row's element, which a link from Release notes or the chart reveals. */
+	registerRow(operation: string, element: unknown): void;
 }
 
 export const ExplorerContext = createContext<ExplorerData | null>(null);

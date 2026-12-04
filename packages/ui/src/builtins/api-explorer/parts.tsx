@@ -1,8 +1,10 @@
 import { Fragment, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import type { DescriptionNodes } from "@mdxserve/client/api-explorer/model";
 import type { LineMark } from "@mdxserve/client/api-explorer/lines";
+import { CompactTextContext } from "../../document/compact-text";
 import { NodeList } from "../../document/nodes";
+import { Icon } from "../../primitives/Icon";
 import { PathBreak } from "./path-break";
 
 /** Each HTTP method's badge colours; any other method is neutral. */
@@ -20,8 +22,8 @@ export function MethodBadge({ method, small = false }: { method: string; small?:
 		<Text
 			className={`shrink-0 rounded-[5px] text-center font-mono font-semibold tracking-[0.04em] ${
 				small
-					? "w-[46px] py-[3px] text-[length:10px] leading-none"
-					: "w-[58px] py-[5px] text-[length:11px] leading-none"
+					? "w-[46px] py-[3px] text-[length:10px] web:leading-none"
+					: "w-[58px] py-[5px] text-[length:11px] web:leading-none"
 			} ${METHOD_TONES[method] ?? "bg-surface-hover text-text-muted"}`}
 		>
 			{method}
@@ -78,7 +80,9 @@ export function Description({
 		<View
 			className={`web:block min-w-0 font-sans font-normal leading-[1.55] text-[length:var(--size-sm)] text-text-muted [&>*+*]:mt-2 ${className}`}
 		>
-			<NodeList nodes={nodes} />
+			<CompactTextContext value={true}>
+				<NodeList nodes={nodes} />
+			</CompactTextContext>
 		</View>
 	);
 }
@@ -148,7 +152,7 @@ export const DIRECTIONS = {
 export function Arrows({ breaks, needs }: { breaks: boolean; needs: boolean }) {
 	if (!breaks && !needs) return null;
 	return (
-		<Text className="font-mono font-semibold leading-none text-[length:var(--size-sm)]">
+		<Text className="font-mono font-semibold web:leading-none text-[length:var(--size-sm)]">
 			{breaks ? (
 				<Text className={DIRECTIONS.breaks.tone} aria-label={DIRECTIONS.breaks.text}>
 					{DIRECTIONS.breaks.arrow}
@@ -192,5 +196,49 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 		<Text className="font-mono font-semibold uppercase leading-[1.2] tracking-[0.09em] text-[length:11px] text-text-subtle">
 			{children}
 		</Text>
+	);
+}
+
+/** The title of an opened operation's two halves: "Request" and "Response". */
+export function SectionTitle({ children }: { children: ReactNode }) {
+	return (
+		<Text
+			role="heading"
+			aria-level={4}
+			className="font-sans font-bold leading-[1.3] text-[length:14px] text-text-heading"
+		>
+			{children}
+		</Text>
+	);
+}
+
+/**
+ * A disclosure row's chevron: right when closed, down when open. The web turns one chevron a
+ * quarter, with a transition unless the reader reduces motion; the app draws the other chevron,
+ * since an SVG glyph takes no CSS rotation there.
+ */
+export function Disclosure({
+	open,
+	size,
+	className = "",
+}: {
+	open: boolean;
+	size: "sm" | number;
+	className?: string;
+}) {
+	if (Platform.OS !== "web")
+		return (
+			<Icon
+				name={open ? "chevron-down" : "chevron-right"}
+				size={size}
+				className={`text-text-subtle ${className}`}
+			/>
+		);
+	return (
+		<Icon
+			name="chevron-right"
+			size={size}
+			className={`${className ? `${className} ` : ""}text-text-subtle web:transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+		/>
 	);
 }

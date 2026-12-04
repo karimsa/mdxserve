@@ -54,15 +54,33 @@ describe.each(["light", "dark"] as const)(
 );
 
 describe("the developer checks' documents", () => {
-	it("are the selection, code, diagram and variant checks", async () => {
+	it("are the selection, code, diagram, variant and API explorer checks", async () => {
 		const listing = await apiClientFor(SAMPLE_ORIGIN).getFolderListing.query({ path: CHECKS });
 		expect(listing.entries.map((entry) => entry.name).sort()).toEqual([
+			"api-explorer.mdx",
+			"api-specs",
 			"code.md",
 			"diagrams.md",
 			"selection.md",
 			"tables.mdx",
 			"variants.mdx",
 		]);
+	});
+
+	it("answer getApiExplorer for the API explorer check, compared and alone", async () => {
+		const client = apiClientFor(SAMPLE_ORIGIN);
+		const path = `${CHECKS}/api-explorer.mdx`;
+		const compared = await client.getApiExplorer.query({ path, id: "photos-api" });
+		expect(compared.kind).toBe("ok");
+		if (compared.kind !== "ok") return;
+		expect(compared.spec.title).toBe("Photo Library API");
+		expect(compared.before).not.toBeNull();
+		expect(compared.differences?.length).toBeGreaterThan(0);
+		const alone = await client.getApiExplorer.query({ path, id: "photos-api-alone" });
+		expect(alone).toMatchObject({ kind: "ok", before: null });
+		expect(await client.getApiExplorer.query({ path, id: "no-such-block" })).toEqual({
+			kind: "no-block",
+		});
 	});
 
 	it("seed a thread on the builtin's Delta price and one on the Markdown Time header, each on its cell", async () => {

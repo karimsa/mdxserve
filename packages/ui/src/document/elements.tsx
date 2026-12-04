@@ -27,6 +27,7 @@ import Kbd from "../builtins/Kbd";
 import { Heading, headingClasses, Link } from "../primitives/Text";
 import { SPRINGS } from "../tokens/springs";
 import { CommentHighlightsContext, type CommentHighlights } from "./comment-highlights";
+import { COMPACT_HEADING, COMPACT_PROSE, CompactTextContext } from "./compact-text";
 import { useDocumentEnvironment, type ImageView } from "./environment";
 import {
 	CODE_BACKGROUND,
@@ -78,6 +79,8 @@ function SelectableOr({
 }
 
 export function Paragraph({ block, children }: Children & Block) {
+	const compact = useContext(CompactTextContext);
+	if (compact) return <Text className={`my-1 ${COMPACT_PROSE}`}>{children}</Text>;
 	return (
 		<SelectableOr
 			block={block}
@@ -128,10 +131,11 @@ export function ListItem({
 	const list = useContext(ListContext);
 	const index = useContext(ItemIndexContext);
 	const marker = list?.ordered ? `${list.start + index}.` : "•";
+	const prose = useContext(CompactTextContext) ? COMPACT_PROSE : PROSE;
 	return (
 		<View role="listitem" className={`flex-row ${checked === null ? "gap-2" : "gap-3"}`}>
 			{checked === null ? (
-				<Text className={`min-w-4 text-right ${PROSE} text-text-muted`}>{marker}</Text>
+				<Text className={`min-w-4 text-right ${prose} text-text-muted`}>{marker}</Text>
 			) : (
 				(box ?? <TaskBox checked={checked} />)
 			)}
@@ -236,6 +240,8 @@ export function TaskBox({
 
 /** A tight list item's text: one line of runs. */
 export function TightText({ block, children }: Children & Block) {
+	const compact = useContext(CompactTextContext);
+	if (compact) return <Text className={COMPACT_PROSE}>{children}</Text>;
 	return (
 		<SelectableOr
 			block={block}
@@ -567,6 +573,15 @@ export function SectionHeading({
 	block,
 	children,
 }: Children & Block & { level: 1 | 2 | 3 | 4 | 5 | 6; id: string; className?: string }) {
+	const compact = useContext(CompactTextContext);
+	if (compact)
+		return (
+			<Text role="heading" aria-level={level} className={`mt-2 mb-0.5 ${COMPACT_HEADING}`}>
+				<SurroundingTextContext value={{ classes: COMPACT_HEADING, heading: false }}>
+					{children}
+				</SurroundingTextContext>
+			</Text>
+		);
 	return (
 		<SelectableOr
 			block={block}

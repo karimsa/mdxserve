@@ -15,10 +15,12 @@ import {
 	type RefObject,
 } from "react";
 import {
+	AccessibilityInfo,
 	ActivityIndicator,
 	Alert,
 	KeyboardAvoidingView,
 	Linking,
+	findNodeHandle,
 	Pressable,
 	RefreshControl,
 	ScrollView,
@@ -72,7 +74,12 @@ import { PANEL_WIDTH, panelPlacement } from "../comments/placement";
 import { RowMarker } from "../comments/RowMarker";
 import { useCommentsViews, type CommentsView } from "../comments/sheet";
 import { appDocumentEnvironment } from "../document-environment";
-import { ApiExplorerCard, ApiExplorerServerContext } from "./ApiExplorerCard";
+import {
+	ApiExplorerBlock,
+	ApiExplorerHostContext,
+	isApiExplorerQueryOf,
+	type ApiExplorerHost,
+} from "./ApiExplorerBlock";
 import { baseName, pathFromSegments, pathSegments } from "../library/paths";
 import { deviceStorage } from "../servers/device-storage";
 import { liveUpdatesFor } from "../servers/live-update";
@@ -325,7 +332,7 @@ const SCREEN_COMPONENTS = {
 	...appDocumentEnvironment.components,
 	Card: DocumentCard,
 	Screenshot: DocumentScreenshot,
-	ApiExplorer: ApiExplorerCard,
+	ApiExplorer: ApiExplorerBlock,
 };
 
 /** One row of the document: its nodes, drawn by the shared renderers, and its comment marker. */
@@ -422,6 +429,10 @@ function DocumentReader({
 		const unsubscribe = liveUpdates.onDocChanged((changed) => {
 			if (changed !== path) return;
 			void queryClient.invalidateQueries({ queryKey: [server.id, "getDocument", { path }] });
+			// The server also signals a document when a spec one of its API explorers names changes.
+			void queryClient.invalidateQueries({
+				predicate: (cached) => isApiExplorerQueryOf(server.id, path)(cached.queryKey),
+			});
 			// A comment written anywhere is a change to the file (KA12).
 			void queryClient.invalidateQueries({ queryKey: commentsKey(server.id, path) });
 		});
@@ -488,6 +499,7 @@ function DocumentReader({
 	);
 
 	const headerHeight = useRef(0);
+	const reducedMotion = useReducedMotion();
 
 	/**
 	 * Show node `id`: select every tab on the way to it, outermost first, then scroll its row to
@@ -519,6 +531,38 @@ function DocumentReader({
 			return true;
 		},
 		[itemOf, index, revealRow],
+	);
+
+	/**
+	 * An API explorer's operation row, revealed from its Release notes or Compatibility chart
+	 * (S53): the list scrolls by as much as puts the row's top below the bar, with the gap the
+	 * document's first line has there, and VoiceOver moves to it. The row is in the block being
+	 * read, so it is on screen and measured.
+	 */
+	const revealExplorerRow = useCallback(
+		(row: unknown) => {
+			const element = row as {
+				measureInWindow(callback: (x: number, y: number) => void): void;
+			} | null;
+			if (!element) return;
+			// Once the opened operation has been laid out.
+			requestAnimationFrame(() => {
+				element.measureInWindow((_x, y) => {
+					const list = listRef.current;
+					if (!list) return;
+					const offset =
+						list.getAbsoluteLastScrollOffset() + y - (headerHeight.current + DOCUMENT_TOP_PADDING);
+					list.scrollToOffset({ offset, animated: !reducedMotion });
+					const node = findNodeHandle(element as never);
+					if (typeof node === "number") AccessibilityInfo.setAccessibilityFocus(node);
+				});
+			});
+		},
+		[reducedMotion],
+	);
+	const explorerHost = useMemo<ApiExplorerHost>(
+		() => ({ server, reveal: revealExplorerRow }),
+		[server, revealExplorerRow],
 	);
 
 	const comments = useDocThreads(server, path);
@@ -703,9 +747,15 @@ function DocumentReader({
 	const refetchComments = comments.refetch;
 	const pull = usePullToRefresh(
 		useCallback(async () => {
-			const [result] = await Promise.all([refetch(), refetchComments()]);
+			const [result] = await Promise.all([
+				refetch(),
+				refetchComments(),
+				queryClient.invalidateQueries({
+					predicate: (cached) => isApiExplorerQueryOf(server.id, path)(cached.queryKey),
+				}),
+			]);
 			return result;
-		}, [refetch, refetchComments]),
+		}, [refetch, refetchComments, queryClient, server.id, path]),
 	);
 
 	if (
@@ -823,7 +873,7 @@ function DocumentReader({
 					<FootnoteContext value={footnotes ?? EMPTY_FOOTNOTES}>
 						<TabSelectionContext value={tabSelection}>
 							<TaskTogglesProvider value={toggles}>
-								<ApiExplorerServerContext value={server}>
+								<ApiExplorerHostContext value={explorerHost}>
 									<CommentHighlightsContext value={model.store}>
 										<DocumentSelectionContext value={selection}>
 											<SelectableBlockContext value={selectableBlock}>
@@ -914,7 +964,7 @@ function DocumentReader({
 											</SelectableBlockContext>
 										</DocumentSelectionContext>
 									</CommentHighlightsContext>
-								</ApiExplorerServerContext>
+								</ApiExplorerHostContext>
 							</TaskTogglesProvider>
 						</TabSelectionContext>
 					</FootnoteContext>

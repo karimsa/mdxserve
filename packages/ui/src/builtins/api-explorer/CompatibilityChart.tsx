@@ -7,10 +7,9 @@ import {
 	type PairingVerdict,
 } from "@mdxserve/client/api-explorer/compatibility-chart";
 import { versionsDiffer, type ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
-import { Icon } from "../../primitives/Icon";
 import { Pressable } from "../../primitives/Pressable";
 import { useExplorer } from "./context";
-import { MethodBadge, PathText } from "./parts";
+import { MethodBadge, PathText, Disclosure } from "./parts";
 import { DifferenceText, OperationChip } from "./ReleaseNotes";
 
 const VERDICTS = {
@@ -127,11 +126,7 @@ function ChartRowView({
 				className={`flex-row flex-wrap items-stretch web:hover:bg-surface-hover ${open ? "bg-surface-sunken" : ""}`}
 			>
 				<View className="min-w-0 flex-1 flex-row items-center gap-2 py-2 pr-2 pl-[18px] max-sm:basis-full max-sm:border-b max-sm:border-border-subtle">
-					<Icon
-						name="chevron-right"
-						size={12}
-						className={`text-text-subtle web:transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
-					/>
+					<Disclosure open={open} size={12} />
 					<MethodBadge method={chart.row.operation.method} small />
 					<PathText
 						path={chart.row.operation.path}

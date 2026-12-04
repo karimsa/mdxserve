@@ -18,6 +18,7 @@ type SampleProcedure =
 	| "getFolderListing"
 	| "getDocument"
 	| "getNodeSource"
+	| "getApiExplorer"
 	| "saveDocNode"
 	| "searchDocs"
 	| "getDocComments"
@@ -34,6 +35,7 @@ const inputs = {
 	getFolderListing: z.object({ path: z.string() }),
 	getDocument: z.object({ path: pathSchema, highlight: z.boolean().optional() }),
 	getNodeSource: z.object({ path: pathSchema, id: z.string().min(1).max(1024) }),
+	getApiExplorer: z.object({ path: pathSchema, id: z.string().min(1).max(1024) }),
 	saveDocNode: z.object({
 		path: pathSchema,
 		id: z.string().min(1).max(1024),
@@ -148,6 +150,10 @@ export function sampleHandlers(sample: () => SampleServer): LocalHandlers<Sample
 		getNodeSource: (input) =>
 			checked(inputs.getNodeSource, input, async ({ path, id }) =>
 				found(await sample().nodeSource(path, id)),
+			),
+		getApiExplorer: (input) =>
+			checked(inputs.getApiExplorer, input, async ({ path, id }) =>
+				found(await sample().apiExplorer(path, id)),
 			),
 		saveDocNode: (input) =>
 			checked(inputs.saveDocNode, input, async (valid) =>

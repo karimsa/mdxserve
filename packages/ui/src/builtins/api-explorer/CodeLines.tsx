@@ -1,6 +1,6 @@
 import { Text, View } from "react-native";
 import type { DiffLine } from "@mdxserve/client/api-explorer/lines";
-import { webProps } from "../../primitives/web-props";
+import { CodeScroller, Pinned } from "./CodeScroller";
 import { DIRECTIONS, MARK_LABELS, MARK_SIGNS, MARK_TEXT } from "./parts";
 
 const ROW_TINTS = {
@@ -116,17 +116,18 @@ export function CodeLines({
 	label: string;
 }) {
 	return (
-		<View
-			className="bg-code-bg web:overflow-x-auto"
-			{...webProps({ role: "region", "aria-label": label, tabIndex: 0 })}
-		>
-			<View className="min-w-full py-1.5 web:w-max">
+		<CodeScroller label={label}>
+			<View className="min-w-full py-1.5 web:w-max native:grow">
 				{lines.map((line, index) => {
 					const note = marked ? noteOf(line, notes) : null;
 					return (
 						<View key={index} className={ROW_TINTS[line.mark]}>
 							<View className={`flex-row items-baseline pr-3 ${marked ? "" : "pl-3"}`}>
-								{marked ? <Gutter line={line} /> : null}
+								{marked ? (
+									<Pinned>
+										<Gutter line={line} />
+									</Pinned>
+								) : null}
 								<Text className="pl-1 font-mono font-normal leading-[1.62] text-[length:12.5px] text-syntax-punct web:whitespace-pre [tab-size:4]">
 									{line.text ? <Painted text={line.text} /> : " "}
 								</Text>
@@ -139,19 +140,21 @@ export function CodeLines({
 								) : null}
 							</View>
 							{note ? (
-								<View className="flex-row md:hidden">
-									<Gutter line={line} blank />
-									<Text
-										className={`pr-3 pb-0.5 pl-1 web:sticky web:left-[26px] web:max-w-[calc(100vw-7rem)] ${NOTE_TEXT}`}
-									>
-										{note}
-									</Text>
-								</View>
+								<Pinned wrap>
+									<View className="flex-row md:hidden">
+										<Gutter line={line} blank />
+										<Text
+											className={`pr-3 pb-0.5 pl-1 web:sticky web:left-[26px] web:max-w-[calc(100vw-7rem)] native:shrink ${NOTE_TEXT}`}
+										>
+											{note}
+										</Text>
+									</View>
+								</Pinned>
 							) : null}
 						</View>
 					);
 				})}
 			</View>
-		</View>
+		</CodeScroller>
 	);
 }

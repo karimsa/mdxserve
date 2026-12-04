@@ -12,11 +12,12 @@ export interface SampleRoot {
 	file: string;
 	development?: boolean;
 	/**
-	 * A folder (copied whole, less `exclude`, which names paths inside it), one file, or a file
-	 * written from `text`.
+	 * A folder (copied whole, less `exclude`, which names paths inside it, into the root or into
+	 * its folder `into`), one file, or a file written from `text`.
 	 */
 	files: readonly (
-		{ from: string; exclude?: readonly string[] } | { write: string; text: () => string }
+		| { from: string; exclude?: readonly string[]; into?: string }
+		| { write: string; text: () => string }
 	)[];
 }
 
@@ -40,6 +41,8 @@ export const SAMPLE_ROOTS: readonly SampleRoot[] = [
 		files: [
 			{ from: "checks", exclude: ["long-code.ts"] },
 			{ write: "code.md", text: codeCheckMarkdown },
+			// The API explorer check's specs: the server tests' own, a before and an after.
+			{ from: "../../../packages/server/tests/fixtures/api-specs", into: "api-specs" },
 		],
 	},
 ];

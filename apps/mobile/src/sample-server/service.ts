@@ -255,6 +255,16 @@ export class SampleServer {
 		return { kind: "ok", value };
 	}
 
+	/**
+	 * What an `ApiExplorer` block shows, as recorded. A block the document does not hold is
+	 * `no-block`, as the server answers it.
+	 */
+	async apiExplorer(path: string, id: string): Promise<Found<RouterOutputs["getApiExplorer"]>> {
+		const found = await this.present(path);
+		if (!found) return NOT_FOUND;
+		return { kind: "ok", value: found.root.explorers[found.key]?.[id] ?? { kind: "no-block" } };
+	}
+
 	/** The source lines of a node that owns a task box: the only nodes the app asks for. */
 	async nodeSource(path: string, id: string): Promise<Found<RouterOutputs["getNodeSource"]>> {
 		const found = await this.present(path);

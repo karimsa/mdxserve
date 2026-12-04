@@ -1,11 +1,10 @@
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { groupByTag, type ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
-import { Icon } from "../../primitives/Icon";
 import { Pressable } from "../../primitives/Pressable";
 import { webProps } from "../../primitives/web-props";
 import { useExplorer } from "./context";
 import { OperationDetail } from "./OperationDetail";
-import { Arrows, Description, MethodBadge, PathText } from "./parts";
+import { Arrows, Description, DIRECTIONS, MethodBadge, PathText, Disclosure } from "./parts";
 
 /** The DOM id of an operation's row, which Release notes and the chart scroll to. */
 export function operationRowId(blockId: string, operation: string): string {
@@ -23,13 +22,27 @@ function OperationRow({
 	open: boolean;
 	onToggle(): void;
 }) {
-	const { settings } = useExplorer();
+	const { settings, registerRow } = useExplorer();
 	const removed = row.verdict?.status === "removed";
 	const rowId = operationRowId(blockId, row.key);
+	const arrows = settings.compatibilityNotes && row.verdict ? row.verdict : null;
+	// What VoiceOver reads for the row in the app: what the web's row says in its text, with the
+	// arrows in words. The summary is read even where the row has no room to show it.
+	const spoken = [
+		`${row.operation.method} ${row.operation.path}`,
+		row.operation.summary,
+		removed ? "removed" : null,
+		arrows?.breaksExistingClients ? DIRECTIONS.breaks.text : null,
+		arrows?.needsNewServer ? DIRECTIONS.needs.text : null,
+	]
+		.filter(Boolean)
+		.join(", ");
 	return (
 		<>
 			<Pressable
+				ref={((element: unknown) => registerRow(row.key, element)) as never}
 				nativeID={rowId}
+				accessibilityLabel={Platform.OS === "web" ? undefined : spoken}
 				aria-expanded={open}
 				onPress={onToggle}
 				{...webProps({ "aria-controls": open ? `${rowId}~detail` : undefined })}
@@ -50,14 +63,10 @@ function OperationRow({
 					{row.operation.summary ?? ""}
 				</Text>
 				<View className="ml-auto flex-row items-center gap-2 max-sm:ml-auto">
-					{settings.compatibilityNotes && row.verdict ? (
-						<Arrows breaks={row.verdict.breaksExistingClients} needs={row.verdict.needsNewServer} />
+					{arrows ? (
+						<Arrows breaks={arrows.breaksExistingClients} needs={arrows.needsNewServer} />
 					) : null}
-					<Icon
-						name="chevron-right"
-						size="sm"
-						className={`text-text-subtle web:transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
-					/>
+					<Disclosure open={open} size="sm" />
 				</View>
 			</Pressable>
 			{open ? <OperationDetail row={row} nativeID={`${rowId}~detail`} /> : null}

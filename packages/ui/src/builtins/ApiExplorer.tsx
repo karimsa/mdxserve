@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { z } from "zod";
 import type { ApiExplorerResult } from "@mdxserve/client/api-explorer/model";
@@ -16,7 +16,8 @@ import { FadeRiseView } from "../primitives/motion";
 import { webProps } from "../primitives/web-props";
 import { CompatibilityChart } from "./api-explorer/CompatibilityChart";
 import { ExplorerContext, type ExplorerData } from "./api-explorer/context";
-import { Menu, ToggleChip } from "./api-explorer/controls";
+import { ToggleChip } from "./api-explorer/controls";
+import { Menu } from "./api-explorer/Menu";
 import { DifferenceCounts } from "./api-explorer/DifferenceCounts";
 import { OperationList, operationRowId } from "./api-explorer/OperationList";
 import { Description } from "./api-explorer/parts";
@@ -54,6 +55,11 @@ export interface ApiExplorerViewProps {
 	 * in the explorer can draw over it or clip it.
 	 */
 	portal?: (popover: ReactNode) => ReactNode;
+	/**
+	 * App only: scrolls the document to an operation's row, given its element, when a link from
+	 * Release notes or the Compatibility chart opens it (S53). The web scrolls to the row's DOM id.
+	 */
+	reveal?: (row: unknown) => void;
 }
 
 /**
@@ -67,6 +73,7 @@ export default function ApiExplorer({
 	settings,
 	onSettingsChange,
 	portal,
+	reveal,
 }: ApiExplorerViewProps) {
 	const { spec, before } = data;
 	const comparing = before !== null;
@@ -82,6 +89,14 @@ export default function ApiExplorer({
 	const [tags, setTags] = useState<readonly string[]>([]);
 	const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 	const [jumpTo, setJumpTo] = useState<string | null>(null);
+	const rowElements = useRef(new Map<string, unknown>()).current;
+	const registerRow = useCallback(
+		(operation: string, element: unknown) => {
+			if (element) rowElements.set(operation, element);
+			else rowElements.delete(operation);
+		},
+		[rowElements],
+	);
 
 	const rows = useMemo(
 		() => listOperations(spec, before, data.operations),
@@ -96,8 +111,9 @@ export default function ApiExplorer({
 			settings,
 			onSettingsChange,
 			portal,
+			registerRow,
 		}),
-		[spec, before, data.differences, settings, onSettingsChange, portal],
+		[spec, before, data.differences, settings, onSettingsChange, portal, registerRow],
 	);
 
 	// "Changed only" leaves Release notes alone (S52) and the chart applies it itself.
@@ -116,9 +132,10 @@ export default function ApiExplorer({
 
 	useEffect(() => {
 		if (!jumpTo) return;
-		revealElement(operationRowId(id, jumpTo));
+		if (reveal) reveal(rowElements.get(jumpTo));
+		else revealElement(operationRowId(id, jumpTo));
 		setJumpTo(null);
-	}, [jumpTo, id]);
+	}, [jumpTo, id, reveal, rowElements]);
 
 	/** Opens an operation in the API explorer and scrolls to it (S53). */
 	function jump(operation: string) {
@@ -184,21 +201,25 @@ export default function ApiExplorer({
 					aria-label={`${spec.title} reference`}
 					className="rounded-[10px] border border-border-default bg-surface-card shadow-xs"
 				>
-					<View className="flex-row flex-wrap items-baseline gap-x-3 gap-y-1.5 px-[18px] pt-4 pb-3">
-						<Text
-							className="font-sans font-bold leading-[1.3] tracking-[-0.012em] text-[length:17px] text-text-heading"
-							{...webProps({ role: "heading", "aria-level": 3 })}
-						>
-							{spec.title}
-						</Text>
-						<Text className="rounded-full bg-surface-hover px-[7px] py-[3px] font-mono font-semibold leading-[1.2] text-[length:11px] text-text-muted">
-							{spec.version}
-						</Text>
-						{comparing ? <DifferenceCounts counts={counts} beforeLabel={data.beforeLabel} /> : null}
-						<Description nodes={spec.description} className="basis-full text-[length:14px]" />
+					<View className="gap-1.5 px-[18px] pt-4 pb-3">
+						<View className="flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
+							<Text
+								className="font-sans font-bold leading-[1.3] tracking-[-0.012em] text-[length:17px] text-text-heading"
+								{...webProps({ role: "heading", "aria-level": 3 })}
+							>
+								{spec.title}
+							</Text>
+							<Text className="rounded-full bg-surface-hover px-[7px] py-[3px] font-mono font-semibold leading-[1.2] text-[length:11px] text-text-muted">
+								{spec.version}
+							</Text>
+							{comparing ? (
+								<DifferenceCounts counts={counts} beforeLabel={data.beforeLabel} />
+							) : null}
+						</View>
+						<Description nodes={spec.description} className="text-[length:14px]" />
 					</View>
-					<View className="flex-row flex-wrap items-center gap-x-3 gap-y-2 border-y border-border-default bg-surface-sunken px-[18px] py-2.5">
-						<View className="basis-full flex-row items-center gap-2 rounded-lg border border-border-default bg-surface-card px-2.5 web:focus-within:border-border-accent web:focus-within:shadow-focus">
+					<View className="gap-2 border-y border-border-default bg-surface-sunken px-[18px] py-2.5">
+						<View className="flex-row items-center gap-2 rounded-lg border border-border-default bg-surface-card px-2.5 web:focus-within:border-border-accent web:focus-within:shadow-focus">
 							<Icon name="search" size={15} className="text-text-subtle" />
 							<SearchField
 								value={text}
@@ -207,56 +228,58 @@ export default function ApiExplorer({
 								label="Filter operations"
 							/>
 						</View>
-						<View
-							role="group"
-							aria-label="Limit to tags"
-							className="min-w-0 flex-1 flex-row flex-wrap gap-1.5"
-						>
-							{chips.map((chip) => {
-								const pressed = tags.includes(chip.name);
-								return (
-									<ToggleChip
-										key={chip.name}
-										pressed={pressed}
-										onPress={() =>
-											setTags((previous) =>
-												pressed
-													? previous.filter((tag) => tag !== chip.name)
-													: [...previous, chip.name],
-											)
-										}
-									>
-										<Text
-											className={`font-sans font-semibold leading-none text-[length:12.5px] ${pressed ? "text-text-heading" : "text-text-muted"}`}
-										>
-											{chip.name}
-										</Text>
-										<Text className="font-mono font-medium leading-none text-[length:11px] text-text-subtle">
-											{chip.count}
-										</Text>
-									</ToggleChip>
-								);
-							})}
-						</View>
-						{comparing && view !== "notes" ? (
-							<ToggleChip
-								pressed={changedOnly}
-								onPress={() =>
-									setState((previous) => ({ ...previous, changedOnly: !previous.changedOnly }))
-								}
+						<View className="flex-row flex-wrap items-center gap-x-3 gap-y-2">
+							<View
+								role="group"
+								aria-label="Limit to tags"
+								className="min-w-0 flex-1 flex-row flex-wrap gap-1.5"
 							>
-								<Icon
-									name="diff"
-									size={14}
-									className={changedOnly ? "text-text-heading" : "text-text-muted"}
-								/>
-								<Text
-									className={`font-sans font-semibold leading-none text-[length:12.5px] ${changedOnly ? "text-text-heading" : "text-text-muted"}`}
+								{chips.map((chip) => {
+									const pressed = tags.includes(chip.name);
+									return (
+										<ToggleChip
+											key={chip.name}
+											pressed={pressed}
+											onPress={() =>
+												setTags((previous) =>
+													pressed
+														? previous.filter((tag) => tag !== chip.name)
+														: [...previous, chip.name],
+												)
+											}
+										>
+											<Text
+												className={`font-sans font-semibold web:leading-none text-[length:12.5px] ${pressed ? "text-text-heading" : "text-text-muted"}`}
+											>
+												{chip.name}
+											</Text>
+											<Text className="font-mono font-medium web:leading-none text-[length:11px] text-text-subtle">
+												{chip.count}
+											</Text>
+										</ToggleChip>
+									);
+								})}
+							</View>
+							{comparing && view !== "notes" ? (
+								<ToggleChip
+									pressed={changedOnly}
+									onPress={() =>
+										setState((previous) => ({ ...previous, changedOnly: !previous.changedOnly }))
+									}
 								>
-									Changed only
-								</Text>
-							</ToggleChip>
-						) : null}
+									<Icon
+										name="diff"
+										size={14}
+										className={changedOnly ? "text-text-heading" : "text-text-muted"}
+									/>
+									<Text
+										className={`font-sans font-semibold web:leading-none text-[length:12.5px] ${changedOnly ? "text-text-heading" : "text-text-muted"}`}
+									>
+										Changed only
+									</Text>
+								</ToggleChip>
+							) : null}
+						</View>
 					</View>
 					<View className="overflow-hidden rounded-b-[10px] pb-1">
 						{view === "notes" ? (

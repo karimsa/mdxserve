@@ -88,6 +88,7 @@ describe("the sample server's generated data", () => {
 		const checks = read<RootData>("checks.json");
 		expect(checks.root).toEqual({ name: "Developer checks", dir: "/sample/Developer checks" });
 		expect(Object.keys(checks.documents).sort()).toEqual([
+			"/sample/Developer checks/api-explorer.mdx",
 			"/sample/Developer checks/code.md",
 			"/sample/Developer checks/diagrams.md",
 			"/sample/Developer checks/selection.md",

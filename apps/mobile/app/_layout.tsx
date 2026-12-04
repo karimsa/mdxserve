@@ -11,6 +11,7 @@ import { copyText } from "../src/clipboard";
 import { useAppFonts } from "../src/fonts";
 import { ListingSortProvider } from "../src/library/ListingSortProvider";
 import { TableNumbersProvider } from "../src/settings/TableNumbersProvider";
+import { ApiExplorerSettingsProvider } from "../src/settings/ApiExplorerSettingsProvider";
 import { Opening } from "../src/opening/Opening";
 import { deviceStorage } from "../src/servers/device-storage";
 import { CommentsLiftedContext, initialDetent } from "../src/comments/sheet";
@@ -67,70 +68,75 @@ export default function RootLayout() {
 				<TailscaleProvider store={deviceKeyStore}>
 					<ListingSortProvider storage={deviceStorage}>
 						<TableNumbersProvider storage={deviceStorage}>
-							<BlockStateStorageContext value={blockStorage}>
-								<ClipboardContext.Provider value={copyText}>
-									<ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-										{/* The status bar's colour follows the app's theme on every screen
+							<ApiExplorerSettingsProvider storage={deviceStorage}>
+								<BlockStateStorageContext value={blockStorage}>
+									<ClipboardContext.Provider value={copyText}>
+										<ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+											{/* The status bar's colour follows the app's theme on every screen
 								    (src/status-bar.ts). The sheets show the tabs' status bar, the full
 								    screen diagram its own; a tab's screens inherit the tabs'. */}
-										<CommentsLiftedContext value={commentsDetent === FULL_DETENT}>
-											<Stack screenOptions={{ statusBarStyle }}>
-												<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-												{/* Full screen, so nothing is drawn under a folded display's vertical bar
+											<CommentsLiftedContext value={commentsDetent === FULL_DETENT}>
+												<Stack screenOptions={{ statusBarStyle }}>
+													<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+													{/* Full screen, so nothing is drawn under a folded display's vertical bar
 									    and a swipe down never fights a pan; its items are native bar items. */}
-												<Stack.Screen
-													name="diagram"
-													options={{ presentation: "fullScreenModal" }}
-												/>
-												{/* The two sheets share their presentation (src/glass-sheet.ts): the grabber,
+													<Stack.Screen
+														name="diagram"
+														options={{ presentation: "fullScreenModal" }}
+													/>
+													{/* The two sheets share their presentation (src/glass-sheet.ts): the grabber,
 									    the same heights and the system's glass where iOS has it. Each first height
 									    is decided as the sheet opens. */}
-												{/* Comments: no bar; the Open and Resolved control sits under the grabber.
+													{/* Comments: no bar; the Open and Resolved control sits under the grabber.
 									    Short for a document with no threads, else half height. The document behind
 									    it is dimmed, and a tap on it closes the sheet. */}
-												<Stack.Screen
-													name="comments"
-													options={({ route }) => ({
-														...glassSheetOptions(initialDetent(viewParam(route.params)), "dimmed"),
-														title: "Comments",
-														headerShown: false,
-													})}
-													listeners={{
-														sheetDetentChange: (event) => setCommentsDetent(event.data.index),
-														// Each opening starts at its first height, never the full one.
-														focus: () => setCommentsDetent(null),
-													}}
-												/>
-												{/* Contents: the system's own bar with its title, sized by iOS, and none of
+													<Stack.Screen
+														name="comments"
+														options={({ route }) => ({
+															...glassSheetOptions(
+																initialDetent(viewParam(route.params)),
+																"dimmed",
+															),
+															title: "Comments",
+															headerShown: false,
+														})}
+														listeners={{
+															sheetDetentChange: (event) => setCommentsDetent(event.data.index),
+															// Each opening starts at its first height, never the full one.
+															focus: () => setCommentsDetent(null),
+														}}
+													/>
+													{/* Contents: the system's own bar with its title, sized by iOS, and none of
 									    the tabs' wordmark header. Not translucent, as iOS 27 can minimise a
 									    translucent bar and draw its items over the content instead of in a folded
 									    display's vertical bar; over the glass it is unpainted
 									    (ContentsScreen.tsx). Half height for a short list, else full; the document
 									    behind it stays usable up to half height. */}
-												<Stack.Screen
-													name="contents"
-													options={({ route }) => ({
-														...glassSheetOptions(
-															contentsInitialDetent(viewParam(route.params)),
-															"usable",
-														),
-														title: "Table of contents",
-														headerTransparent: false,
-													})}
-												/>
-											</Stack>
-										</CommentsLiftedContext>
-										{/* Only for the vertical bar's behaviour: iOS takes the status bar's
+													<Stack.Screen
+														name="contents"
+														options={({ route }) => ({
+															...glassSheetOptions(
+																contentsInitialDetent(viewParam(route.params)),
+																"usable",
+															),
+															title: "Table of contents",
+															headerTransparent: false,
+														})}
+													/>
+												</Stack>
+											</CommentsLiftedContext>
+											{/* Only for the vertical bar's behaviour: iOS takes the status bar's
 								    colour from the screens above. */}
-										<StatusBar
-											style={statusBarStyle}
-											verticalBarBehaviorIOS={verticalBarBehavior}
-										/>
-										{/* Over everything: the launch screen's lockup, animating away (src/opening/). */}
-										<Opening />
-									</ThemeProvider>
-								</ClipboardContext.Provider>
-							</BlockStateStorageContext>
+											<StatusBar
+												style={statusBarStyle}
+												verticalBarBehaviorIOS={verticalBarBehavior}
+											/>
+											{/* Over everything: the launch screen's lockup, animating away (src/opening/). */}
+											<Opening />
+										</ThemeProvider>
+									</ClipboardContext.Provider>
+								</BlockStateStorageContext>
+							</ApiExplorerSettingsProvider>
 						</TableNumbersProvider>
 					</ListingSortProvider>
 				</TailscaleProvider>

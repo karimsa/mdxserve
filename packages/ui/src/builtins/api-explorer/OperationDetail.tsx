@@ -11,7 +11,7 @@ import type { ShapeSide } from "@mdxserve/client/api-explorer/shape-lines";
 import { Pressable } from "../../primitives/Pressable";
 import { webProps } from "../../primitives/web-props";
 import { useExplorer } from "./context";
-import { Chip, Description, Eyebrow, MARK_LABELS, MARK_SIGNS, MARK_TEXT } from "./parts";
+import { Chip, Description, MARK_LABELS, MARK_SIGNS, MARK_TEXT, SectionTitle } from "./parts";
 import { ShapeViewer } from "./ShapeViewer";
 
 const STATUS_DOTS: Readonly<Record<string, string>> = {
@@ -31,6 +31,8 @@ const TAB_MARKS: Readonly<Record<LineMark, string>> = {
 interface Part {
 	key: OperationPart;
 	label: string;
+	/** For assistive technology, where two parts share a label ("Body"). */
+	name: string;
 	mediaType: string | null;
 	before: Shape | null;
 	after: Shape | null;
@@ -63,6 +65,7 @@ function PartViewer({
 	return (
 		<ShapeViewer
 			label={part.label}
+			name={part.name}
 			mediaType={part.mediaType}
 			{...sides}
 			comparing={comparing}
@@ -118,7 +121,7 @@ function Responses({
 
 	return (
 		<View className="gap-2">
-			<Eyebrow>Responses</Eyebrow>
+			<SectionTitle>Response</SectionTitle>
 			<View
 				role="tablist"
 				aria-label="Responses"
@@ -162,7 +165,7 @@ function Responses({
 								className={`h-[7px] w-[7px] rounded-full ${STATUS_DOTS[status[0] ?? ""] ?? "bg-text-subtle"}`}
 							/>
 							<Text
-								className={`font-mono font-semibold leading-none text-[length:12px] ${
+								className={`font-mono font-semibold web:leading-none text-[length:12px] ${
 									isActive ? "text-text-heading" : "text-text-muted"
 								}`}
 							>
@@ -195,7 +198,8 @@ function Responses({
 						comparing={comparing}
 						part={{
 							key: `response:${active}`,
-							label: "Response body",
+							label: "Body",
+							name: "Response body",
 							mediaType: (now?.body ?? then?.body)?.mediaType ?? "",
 							before: comparing || !now ? (then?.body?.shape ?? null) : null,
 							after: now?.body?.shape ?? null,
@@ -208,7 +212,7 @@ function Responses({
 }
 
 /**
- * An opened operation: its description, then Parameters, Request body and Responses (one tab
+ * An opened operation: its description, then Request (Parameters and Body) and Response (one tab
  * per status), each drawn by the shape viewer.
  */
 export function OperationDetail({ row, nativeID }: { row: ExplorerOperation; nativeID: string }) {
@@ -222,10 +226,11 @@ export function OperationDetail({ row, nativeID }: { row: ExplorerOperation; nat
 	const shown = current ?? previous!;
 	const told = versionsDiffer(explorer.spec, explorer.before);
 	const parts: Part[] = [
-		{ key: "parameters" as const, label: "Parameters", mediaType: null },
+		{ key: "parameters" as const, label: "Parameters", name: "Parameters", mediaType: null },
 		{
 			key: "request" as const,
-			label: "Request body",
+			label: "Body",
+			name: "Request body",
 			mediaType: (current?.request ?? previous?.request)?.mediaType ?? null,
 		},
 	]
@@ -250,9 +255,14 @@ export function OperationDetail({ row, nativeID }: { row: ExplorerOperation; nat
 				</View>
 			) : null}
 			<Description nodes={shown.description} className="max-w-[62ch] text-text-body" />
-			{parts.map((part) => (
-				<PartViewer key={part.key} operation={row.key} part={part} comparing={comparing} />
-			))}
+			{parts.length > 0 ? (
+				<View className="gap-2">
+					<SectionTitle>Request</SectionTitle>
+					{parts.map((part) => (
+						<PartViewer key={part.key} operation={row.key} part={part} comparing={comparing} />
+					))}
+				</View>
+			) : null}
 			<Responses row={row} current={current} previous={previous} />
 		</View>
 	);

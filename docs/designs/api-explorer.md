@@ -4,7 +4,7 @@ Terms: **API explorer**, **Spec**, **Before spec**, **Operation**, **Shape**, **
 **Builtin**, **Diagnostic**, **Client setting** and **Live update** in
 [`GLOSSARY.md`](../../GLOSSARY.md). Decision record:
 [`0002-own-spec-diff-and-compatibility-rules.md`](../adr/0002-own-spec-diff-and-compatibility-rules.md).
-Status: server and web client implemented, not yet merged; the app draws a fallback card.
+Status: server, web client and app implemented, not yet merged. The app has been run on an iPhone in Expo Go only.
 
 The interface this design describes is the "Target" variant of the mock at
 https://claude.ai/artifact/96UsWECjJqirPvYwrTKbqJ (top bar: "Diff design: Target", "Layout:
@@ -622,12 +622,15 @@ builtin no reader can draw.
 
 ### 3. App
 
-- [ ] Native wrapper and client settings in device storage
-- [ ] Menus as action sheets; the difference card on tap
-- [ ] Code and Example that scroll sideways
-- [ ] Tests; checked in Expo Go and in the development build
+- [x] Native wrapper and client settings in device storage
+- [x] Menus as action sheets; the difference card on tap
+- [x] Code and Example that scroll sideways
+- [x] Tests; checked in Expo Go
+- [ ] Checked in the development build, on an iPad and with VoiceOver
 
 ## Changelog of design
+
+- 2026-12-04: From Karim's test run in the app. An opened operation has a "Request" title over Parameters and a "Response" title over the status tabs, in one style; both body bars say "Body". The header's title, version and counts are centred on each other.
 
 - 2026-12-04: Karim made a changed type or nullability read "data type changed" in a note beside a line of an Example or Code diff, where the two types are in view (`inlineDetails`). Release notes, the Compatibility chart and the Schema view, which shows one type per field, keep the two types (`details`).
 
@@ -646,6 +649,24 @@ builtin no reader can draw.
   the switch also hiding the operation rows' arrows; three pull requests.
 
 ## Changelog of implementation
+
+- 2026-12-04: App implemented (task 3); S57's fallback card is gone.
+  - **Block**: `apps/mobile/src/document/ApiExplorerBlock.tsx` asks the document's server for
+    `getApiExplorer` and refetches on the document's live update and on pull to refresh. Inside
+    it nothing is selectable text, a comment highlight, a cell menu or a task box (S58).
+  - **Settings** are in device storage under the web's keys (`ApiExplorerSettingsProvider`).
+  - **Menus** are `ActionSheetIOS` (`Menu.tsx`; the web's is `Menu.web.tsx`). The difference
+    card is a modal that a tap outside closes.
+  - **Code and Example** scroll sideways in `CodeScroller`; a line's mark stays put through a
+    native-driver transform bound to the scroll offset, made once per scroller.
+  - **Links** from Release notes and the chart scroll the document's list to the operation's
+    row, measured in the window.
+  - **Descriptions** use a compact text mode in the app (`document/compact-text.ts`): the
+    document's own paragraph and heading sizes are too large inside the card.
+  - **Sample server**: the build records `getApiExplorer`'s answers, and the developer checks
+    have an explorer document over the server tests' specs.
+  - Not done: the development build, an iPad and VoiceOver have not been checked. Unfolding an
+    iPhone Duo can leave any document blank or cut off (#223), with or without an explorer.
 
 - 2026-12-04: Review fixes in the web client.
   - **A part only one spec has**, in an operation both have (its first parameters, a request
