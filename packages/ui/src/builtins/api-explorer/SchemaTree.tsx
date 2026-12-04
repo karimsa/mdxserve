@@ -1,9 +1,16 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import type { SchemaRow } from "@mdxserve/client/api-explorer/schema-tree";
-import { Icon } from "../../primitives/Icon";
 import { Pressable } from "../../primitives/Pressable";
-import { Chip, CompatibilityChips, Description, MARK_LABELS, MARK_SIGNS, MARK_TEXT } from "./parts";
+import {
+	Chip,
+	CompatibilityChips,
+	Description,
+	MARK_LABELS,
+	MARK_SIGNS,
+	MARK_TEXT,
+	Disclosure,
+} from "./parts";
 
 const ROW_TINTS = {
 	same: "",
@@ -21,13 +28,7 @@ function RowLine({ row, notes, open }: { row: SchemaRow; notes: boolean; open: b
 	const removed = row.mark === "removed";
 	return (
 		<View className="min-w-0 flex-row flex-wrap items-baseline gap-x-2.5 gap-y-1">
-			{open !== null ? (
-				<Icon
-					name="chevron-right"
-					size={12}
-					className={`self-center text-text-subtle web:transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
-				/>
-			) : null}
+			{open !== null ? <Disclosure open={open} size={12} className="self-center" /> : null}
 			{row.mark !== "same" ? (
 				<Text
 					aria-label={MARK_LABELS[row.mark]}

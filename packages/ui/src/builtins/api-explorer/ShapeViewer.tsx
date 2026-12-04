@@ -12,7 +12,8 @@ import {
 import { shapeLines, type ShapeSide } from "@mdxserve/client/api-explorer/shape-lines";
 import { Icon } from "../../primitives/Icon";
 import { CodeLines } from "./CodeLines";
-import { Menu, Segmented, Switch } from "./controls";
+import { Segmented, Switch } from "./controls";
+import { Menu } from "./Menu";
 import { Chip, Eyebrow } from "./parts";
 import { SchemaTree } from "./SchemaTree";
 
@@ -23,7 +24,10 @@ function isJson(mediaType: string): boolean {
 }
 
 export interface ShapeViewerProps {
+	/** What the bar says: "Parameters", "Body". */
 	label: string;
+	/** What assistive technology calls the shape when the label alone is not enough: "Request body". */
+	name?: string;
 	mediaType: string | null;
 	/** The before spec's shape; null when it has none, or there is no before spec. */
 	before: ShapeSide | null;
@@ -48,6 +52,7 @@ export interface ShapeViewerProps {
  */
 export function ShapeViewer({
 	label,
+	name = label,
 	mediaType,
 	before,
 	after,
@@ -82,7 +87,7 @@ export function ShapeViewer({
 	const panelId = useId();
 
 	return (
-		<View className="rounded-lg border border-border-default">
+		<View className="rounded-lg border border-border-default native:overflow-hidden">
 			<View className="min-h-9 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 rounded-t-[7px] border-b border-border-default bg-surface-sunken py-1 pr-1.5 pl-3">
 				<Eyebrow>{label}</Eyebrow>
 				{mediaType && !isJson(mediaType) ? <Chip>{mediaType}</Chip> : null}
@@ -111,9 +116,7 @@ export function ShapeViewer({
 				nativeID={panelId}
 				role={both ? "tabpanel" : undefined}
 				aria-label={
-					both
-						? `${label}, ${SPEC_SIDES.find((option) => option.value === side)?.label}`
-						: undefined
+					both ? `${name}, ${SPEC_SIDES.find((option) => option.value === side)?.label}` : undefined
 				}
 				className={`overflow-hidden ${footer ? "" : "rounded-b-[7px]"}`}
 			>
@@ -124,7 +127,7 @@ export function ShapeViewer({
 						lines={content.lines}
 						notes={notes}
 						marked={marked}
-						label={`${label}, ${view}`}
+						label={`${name}, ${view}`}
 					/>
 				)}
 			</View>
@@ -154,7 +157,7 @@ export function ShapeViewer({
 									size={15}
 									className="text-text-muted md:hidden web:group-hover:text-text-heading"
 								/>
-								<Text className="font-sans font-semibold leading-none text-[length:11.5px] text-text-muted max-md:hidden web:group-hover:text-text-heading">
+								<Text className="font-sans font-semibold web:leading-none text-[length:11.5px] text-text-muted max-md:hidden web:group-hover:text-text-heading">
 									{languageLabel}
 								</Text>
 								<Icon name="chevron-down" size={12} className="text-text-subtle max-md:hidden" />

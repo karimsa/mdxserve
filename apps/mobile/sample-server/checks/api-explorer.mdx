@@ -1,0 +1,15 @@
+# API explorer
+
+The server tests' photo library spec, version 2 compared with version 1: the header and its
+difference counts, Release notes, the Compatibility chart, and operations whose shapes show
+Schema, Example and Code, with Diff marks.
+
+<ApiExplorer
+	id="photos-api"
+	spec="./api-specs/photos-v2.yaml"
+	before="./api-specs/photos-v1.yaml"
+/>
+
+The same spec alone, with nothing to compare.
+
+<ApiExplorer id="photos-api-alone" spec="./api-specs/photos-v2.yaml" before={null} />

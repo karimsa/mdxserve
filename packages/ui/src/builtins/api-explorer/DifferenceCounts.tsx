@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import type { DifferenceCounts as Counts } from "@mdxserve/client/api-explorer/operations";
 import { Icon } from "../../primitives/Icon";
 import { Pressable } from "../../primitives/Pressable";
@@ -50,7 +50,9 @@ export function DifferenceCounts({
 			className="relative ml-auto self-center"
 			onPointerEnter={(event) => {
 				// A touch has no hover: its pointerenter would open a card that no pointerleave closes.
-				if (event.nativeEvent.pointerType === "mouse") setHovered(true);
+				// In the app a press opens it, with a pointer too: its card is a modal layer, which
+				// takes the pointer away from the counts, so no pointerleave would close it.
+				if (Platform.OS === "web" && event.nativeEvent.pointerType === "mouse") setHovered(true);
 			}}
 			onPointerLeave={() => {
 				setHovered(false);
@@ -76,7 +78,7 @@ export function DifferenceCounts({
 					))}
 			</Pressable>
 			{open ? (
-				<Popover anchor={container} layer={layer} placement="below-end">
+				<Popover anchor={container} layer={layer} placement="below-end" onDismiss={close}>
 					<View
 						role="dialog"
 						aria-label="Differences from the before spec"

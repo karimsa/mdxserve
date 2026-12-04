@@ -47,7 +47,10 @@ const sampleDir = path.join(appRoot, "sample-server");
 const defaultOut = path.join(appRoot, "assets/generated/sample-server");
 const requireFromApp = createRequire(path.join(appRoot, "package.json"));
 
-/** What `getDocComments`, `getDocument`, `getFolderListing` and `getNodeSource` answered. */
+/**
+ * What `getDocComments`, `getDocument`, `getFolderListing`, `getNodeSource` and
+ * `getApiExplorer` answered.
+ */
 interface RootData {
 	format: number;
 	root: { name: string; dir: string };
@@ -57,6 +60,8 @@ interface RootData {
 	/** By document path, then by task owner id: the owner's source lines. */
 	sources: Record<string, Record<string, string>>;
 	comments: Record<string, unknown>;
+	/** By document path, then by `ApiExplorer` block id: what `getApiExplorer` answered. */
+	explorers: Record<string, Record<string, unknown>>;
 	/** In tree order: what the phone's search index holds (`SearchService.corpus`). */
 	search: unknown[];
 }
@@ -76,10 +81,10 @@ function copyRoot(root: SampleRoot, into: string): void {
 			fs.writeFileSync(path.join(into, file.write), file.text());
 			continue;
 		}
-		const { from, exclude = [] } = file;
+		const { from, exclude = [], into: folder } = file;
 		const source = path.resolve(sampleDir, from);
 		if (fs.statSync(source).isDirectory()) {
-			fs.cpSync(source, into, {
+			fs.cpSync(source, folder === undefined ? into : path.join(into, folder), {
 				recursive: true,
 				filter: (copied) => !exclude.includes(path.relative(source, copied)),
 			});
@@ -120,6 +125,20 @@ function relocate(text: string, from: string): string {
 		return `/__mdxserve/getAsset?${params.toString()}`;
 	});
 	return moved.split(from).join(SAMPLE_BASE);
+}
+
+/** The ids of a tree's `ApiExplorer` blocks, deeply. */
+function apiExplorerIds(node: unknown, into: string[] = []): string[] {
+	if (Array.isArray(node)) {
+		for (const child of node) apiExplorerIds(child, into);
+		return into;
+	}
+	if (node === null || typeof node !== "object") return into;
+	const record = node as Record<string, unknown>;
+	if (record.type === "component" && record.name === "ApiExplorer" && typeof record.id === "string")
+		into.push(record.id);
+	for (const child of Object.values(record)) apiExplorerIds(child, into);
+	return into;
 }
 
 /** The list items of a tree, deeply. */
@@ -207,6 +226,7 @@ async function recordRoots(tmp: string) {
 			documents: {},
 			sources: {},
 			comments: {},
+			explorers: {},
 			search: corpus.filter((entry) => entry.path.startsWith(info.dir + path.sep)),
 		};
 		const folders = [info.dir];
@@ -234,6 +254,10 @@ async function recordRoots(tmp: string) {
 				for (const owner of owners)
 					sources[owner] = (await api.getNodeSource({ path: entryPath, id: owner })).markdown;
 				if (owners.size > 0) record.sources[entryPath] = sources;
+				const explorers: Record<string, unknown> = {};
+				for (const id of apiExplorerIds(document.document.children))
+					explorers[id] = await api.getApiExplorer({ path: entryPath, id });
+				if (Object.keys(explorers).length > 0) record.explorers[entryPath] = explorers;
 			}
 		}
 		data.set(root, record);

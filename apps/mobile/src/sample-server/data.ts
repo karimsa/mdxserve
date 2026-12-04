@@ -39,6 +39,8 @@ export interface SampleRoot {
 	/** By document, then by task owner id: the owner's source lines. */
 	sources: Record<string, Record<string, string>>;
 	comments: Record<string, RouterOutputs["getDocComments"]>;
+	/** By document, then by `ApiExplorer` block id: what the block shows. */
+	explorers: Record<string, Record<string, RouterOutputs["getApiExplorer"]>>;
 	search: CorpusEntry[];
 }
 

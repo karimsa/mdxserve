@@ -58,6 +58,7 @@ export function liveUpdatesFor(
 		// failing, so whatever this server's documents and listings show may be stale.
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getDocument"] });
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getDocComments"] });
+		void queryClient.invalidateQueries({ queryKey: [serverId, "getApiExplorer"] });
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getFolderListing"] });
 		void queryClient.invalidateQueries({ queryKey: [serverId, "listRoots"] });
 	}
@@ -91,6 +92,7 @@ export function liveUpdatesFor(
 		void queryClient.invalidateQueries({ queryKey: [serverId, "listRoots"] });
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getDocument"] });
 		void queryClient.invalidateQueries({ queryKey: [serverId, "getDocComments"] });
+		void queryClient.invalidateQueries({ queryKey: [serverId, "getApiExplorer"] });
 	});
 	live.set(serverId, {
 		origin,
