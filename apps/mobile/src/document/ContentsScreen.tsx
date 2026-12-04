@@ -5,6 +5,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-cont
 import { useResolveClassNames } from "uniwind";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { useSheetGlass } from "../glass-sheet";
+import { SheetGrabber } from "../sheet-grabber";
 import { useContentsView, useContentsViews, type TocLine } from "./contents";
 
 /** The space between a row's text and the sheet's edges, inside the safe area. */
@@ -66,6 +67,7 @@ export function ContentsScreen({ viewKey }: { viewKey: string }) {
 					view?.choose(id);
 				}}
 			/>
+			<SheetGrabber />
 		</SafeAreaProvider>
 	);
 }
@@ -92,7 +94,10 @@ function ContentsList({
 			testID="contents-list"
 		>
 			{Platform.OS === "android" ? (
-				<View className="border-b border-border-subtle py-3" style={{ paddingHorizontal: GUTTER }}>
+				<View
+					className="border-b border-border-subtle pt-6 pb-3"
+					style={{ paddingHorizontal: GUTTER }}
+				>
 					<Text weight="bold" accessibilityRole="header">
 						Table of contents
 					</Text>

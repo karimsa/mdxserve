@@ -27,6 +27,8 @@ change, and then:
 | B15 | In the dark appearance the Search field's placeholder is almost invisible                                          | Android fixes a field's hint colour when the field is made: one made in light kept a dark hint in dark                                                                 |
 | B16 | A checked item in a header menu (Search's server filter) is Material's lavender, light even in the dark appearance | expo-router's toolbar `Host` takes no `colorScheme` or `colorOverrides`, and `MenuAction` no selected colours; the menu stays light in dark. Open: no fix keeps `isOn` |
 | B17 | The Contents sheet has no "Table of contents" bar                                                                  | react-native-screens gives a form sheet no app bar on Android                                                                                                          |
+| B18 | At half height a long comment thread puts its reply field below the screen until the sheet is lifted               | Not Android clipping: the sheet is sized to its height and its list scrolls, but the active thread's reply field is the last row of the list, as on iOS. Open          |
+| B19 | Neither sheet shows a grabber, and the comments sheet seemed not to resize by its top edge                         | react-native-screens' stack form sheet ignores `sheetGrabberVisible` on Android. A drag that starts in the sheet's top 12 dp does nothing; below that it resizes       |
 
 Worked in that test: the setup screen, the sample server, folder listings, moving between
 screens, document text, callouts, task lists, highlighted code, tables, charts, comment
@@ -153,6 +155,11 @@ and to Tasks before fixing it.
 - [x] **T7. Appearance, system bars, back, keyboard (B14, B15, B16, B17).** Go through every screen in the dark
       appearance. Check the back gesture on each screen and sheet, and the reply field over the
       keyboard. Done when: S13, S14, U12, U13.
+- [x] **T7a. Sheets: reply field and grabber (B18, B19).** B18: with a thread long enough to
+      overflow, at every sheet height, the reply field is fully on screen and the thread scrolls
+      above it, with and without the keyboard. B19: each sheet shows a grabber in the theme's
+      colour on Android, and whether dragging resizes it is stated. B19 done; B18 left open
+      (its cause, below, puts it on iOS too).
 - [ ] **T8. A real server and permissions (B12).** Pair with a `yarn dev` server by address
       over plain HTTP and by pairing code. Check the camera scanner opens and asks for the
       camera with the app's own text. Find what asks for nearby devices and whether a release
@@ -241,3 +248,13 @@ and to Tasks before fixing it.
   colour scheme or colours, and `MenuAction` takes no selected colours, so a checked item is
   Material's light lavender even in the dark appearance (also with the app started in dark).
   No fix keeps `isOn`; it is left open for a decision.
+- 2026-12-04: T7a. B19 done: both sheets draw a grabber on Android (`src/sheet-grabber.tsx`),
+  Material's 32 by 4 dp handle in `text-subtle`, 14 dp down, since a drag from the sheet's top
+  12 dp does not start (measured with adb: from 12.5 dp down a drag lifts the sheet to full height
+  and a drag down closes it; a very fast one sometimes does nothing). The Contents title clears
+  it. B18 left open: its cause is not Android. The sheet is laid out at its own height
+  (`comments-sheet` [0,1212][1080,2424] at half height) and its list scrolls; the reply field is
+  the last row of the active thread inside that list (`ThreadView`), so a long thread pushes it
+  down on iOS as well, and on Android a swipe up first lifts the sheet, as iOS does. Keeping it
+  on screen at every height means pinning the field below the list, a layout change to both
+  platforms (or an Android-only one), so it waits for a decision.
