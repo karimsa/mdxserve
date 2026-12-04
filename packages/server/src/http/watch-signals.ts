@@ -47,7 +47,9 @@ export const SIGNAL_DEBOUNCE_MS = 100;
 /**
  * Turn file watcher events under the mounted roots into live update signals.
  * A file or folder added or removed signals `listing-changed` to everyone; a
- * doc whose contents changed signals its own room. Each kind is debounced so
+ * doc whose contents changed signals its own room. A file an `ApiExplorer`
+ * names (`specDocuments` says which documents name it) that is changed, added
+ * or removed signals each of those documents' rooms, so the block refetches. Each kind is debounced so
  * a bulk op (git checkout, rm -rf dir) or an editor's double-write fires one
  * signal per doc instead of a storm. `roots` is read on every event, so a
  * root mounted later is covered. Returns a function that drops pending signals.
@@ -56,10 +58,12 @@ export function signalFileChanges(
 	watcher: FileWatcher,
 	roots: () => RootInfo[],
 	liveUpdates: Pick<LiveUpdates, "docChanged" | "listingChanged">,
+	specDocuments: (changedPath: string) => string[] = () => [],
 ): () => void {
 	let listingTimer: NodeJS.Timeout | null = null;
 
 	function onListingEvent(changedPath: string): void {
+		signalSpecDocuments(changedPath);
 		if (!isServable(path.basename(changedPath))) return;
 		const liveRoots = roots().map((info) => info.dir);
 		if (!resolveRoot(liveRoots, path.dirname(changedPath))) return;
@@ -73,10 +77,7 @@ export function signalFileChanges(
 	const changedDocs = new Set<string>();
 	let docTimer: NodeJS.Timeout | null = null;
 
-	function onDocChange(changedPath: string): void {
-		const change = describeDocChange(roots(), changedPath);
-		if (!change) return;
-		changedDocs.add(change.path);
+	function signalDocs(): void {
 		if (docTimer) return;
 		docTimer = setTimeout(() => {
 			docTimer = null;
@@ -84,6 +85,21 @@ export function signalFileChanges(
 			changedDocs.clear();
 			for (const file of files) liveUpdates.docChanged(file);
 		}, SIGNAL_DEBOUNCE_MS);
+	}
+
+	function signalSpecDocuments(changedPath: string): void {
+		const documents = specDocuments(changedPath);
+		if (documents.length === 0) return;
+		for (const document of documents) changedDocs.add(document);
+		signalDocs();
+	}
+
+	function onDocChange(changedPath: string): void {
+		signalSpecDocuments(changedPath);
+		const change = describeDocChange(roots(), changedPath);
+		if (!change) return;
+		changedDocs.add(change.path);
+		signalDocs();
 	}
 
 	watcher.on("add", onListingEvent);

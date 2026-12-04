@@ -6,6 +6,7 @@ import type { RootsService } from "../roots/service.js";
 import type { DocCache } from "../docs/doc-cache.js";
 import type { SearchService } from "../search/service.js";
 import type { DocsService } from "../docs/service.js";
+import type { ApiSpecsService } from "../api-specs/service.js";
 import type { PermissionMode } from "../servers/bind-host.js";
 import { isSameOrigin } from "../http/host.js";
 import type { ServerInfoService } from "../server-info/service.js";
@@ -49,6 +50,8 @@ export interface ApiContext {
 	search: SearchService;
 	/** Per-process state, created once in startServer: it owns the per-file save lock. */
 	docs: DocsService;
+	/** Per-process state, created once in startServer: it owns the parsed-spec cache and the spec file index. */
+	apiSpecs: ApiSpecsService;
 	/** The request's `Origin` header, when the caller sent one (browsers do on every POST). */
 	origin?: string;
 	/** The `Host` header the request arrived on. */

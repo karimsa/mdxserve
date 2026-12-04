@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { apiExplorerProps } from "./api-explorer";
 import { badgeProps } from "./badge";
 import { calloutProps } from "./callout";
 import { cardGridProps, cardProps } from "./card";
@@ -32,6 +33,7 @@ export const builtinPropSchemas: Readonly<Record<string, z.ZodObject>> = {
 	Chart: chartProps,
 	Sparkline: sparklineProps,
 	Screenshot: screenshotProps,
+	ApiExplorer: apiExplorerProps,
 };
 
 /** Builtins whose reader state is kept under their `id`, so a document must give them one. */
@@ -42,4 +44,5 @@ export const STATEFUL_COMPONENTS: readonly string[] = [
 	"FileTree",
 	"Chart",
 	"Screenshot",
+	"ApiExplorer",
 ];

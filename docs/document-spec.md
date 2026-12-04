@@ -44,6 +44,20 @@ builtin: its `src`, `alt` and `title` carry over, and an `<img>`'s `width` too. 
 shares its paragraph with text, another image or a link around it stays an inline image, since
 a `Screenshot` is a block.
 
+An `ApiExplorer` shows an API spec, an OpenAPI 3.0 or 3.1 file in JSON or YAML, that its `spec`
+prop names, relative to the document as an image's path is: `<ApiExplorer id="photos-api"
+spec="./openapi.yaml" />`. Its `before` prop names the before spec to compare with: a file
+path, a file path followed by `@` and a git commit or ref (`./openapi.yaml@main`; the text after
+the last `@` is the ref only when no file exists at the whole value), or `{null}` for none.
+Left out, the before spec is the spec as last committed (`@HEAD`) when the spec is tracked in
+git, and no comparison is drawn when the two do not differ. `format` takes `"openapi"` only;
+left out, the format is read from the file. The document tree carries these props as written
+and nothing else: a client asks `getApiExplorer` for the spec. The server reads only files inside
+the document's root that `getAsset` would serve, at most 5 MB each, a ref only through
+`git` in the repository that holds the root, and a `$ref` in a spec to another file under the
+same rules. Descriptions in a spec are parsed as Markdown under these same document rules, with
+builtins dropped and no diagnostics; their node ids start with `~api-`, so none is a link target.
+
 A literal in a prop reaches the component as is. In prose, a string or number shows as its
 text, an array or object as its `JSON.stringify` text, and `true`, `false` and `null` show
 nothing. An empty or comment-only expression such as `{/* note */}` is allowed and shows
@@ -56,14 +70,14 @@ same across edits elsewhere in the document. A stateful component's authored `id
 the person's state for it (the selected tab, a table's sort and filters, an open `details`) is
 kept under.
 
-| Node                                                                      | ID                                                                                                                                                 |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A section whose heading text is unique                                    | The heading's slug: `## Install it` is `install-it`                                                                                                |
-| A section whose heading text repeats                                      | Its path of slugs from the top heading, joined with `>`: `guide>install>examples`                                                                  |
-| `DataTable`, `Tabs`, `Diff`, `FileTree`, `Chart`, `Screenshot`, `details` | The authored `id`: a letter, then letters, digits, `-` and `_`                                                                                     |
-| A tab                                                                     | The `Tabs` id, `>`, and the tab's `value` (the label, lowercased, by default): `os>macos`                                                          |
-| A screenshot image shown as `Screenshot`                                  | `~screenshot-` and the slug of its file name: `shots/Reader-Light.png` is `~screenshot-reader-light`; a second image with the same name gets `>~2` |
-| Content before the first heading                                          | `~preamble`                                                                                                                                        |
+| Node                                                                                     | ID                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A section whose heading text is unique                                                   | The heading's slug: `## Install it` is `install-it`                                                                                                |
+| A section whose heading text repeats                                                     | Its path of slugs from the top heading, joined with `>`: `guide>install>examples`                                                                  |
+| `DataTable`, `Tabs`, `Diff`, `FileTree`, `Chart`, `Screenshot`, `ApiExplorer`, `details` | The authored `id`: a letter, then letters, digits, `-` and `_`                                                                                     |
+| A tab                                                                                    | The `Tabs` id, `>`, and the tab's `value` (the label, lowercased, by default): `os>macos`                                                          |
+| A screenshot image shown as `Screenshot`                                                 | `~screenshot-` and the slug of its file name: `shots/Reader-Light.png` is `~screenshot-reader-light`; a second image with the same name gets `>~2` |
+| Content before the first heading                                                         | `~preamble`                                                                                                                                        |
 
 A heading inside a tab is pathed from its tab (`os>macos>install`), so the same heading in
 two tabs is not a repeat. These ids are what the JSON document tree (`getDocument`) carries, and
@@ -285,6 +299,21 @@ with `anchor.cell` is looked up in the document's tables the way the clients do,
 about when its cell or its table is not found. Both are warnings and never fail validation.
 
 ## What `mdxserve validate` checks
+
+Each `ApiExplorer`'s files are checked against the server's roots, so these are reported only by a
+running server (`mdxserve validate` with no server says nothing about them). Each message names
+the file and why it cannot be read:
+
+| Code                     | Level   | Raised for                                                                                                        | What renders                         |
+| ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `api-spec-missing`       | error   | No file at `spec`, or one outside the root or one `getAsset` would not serve                                      | An error block in place of the block |
+| `api-spec-too-large`     | error   | A `spec` or a given `before` over 5 MB                                                                            | An error block, or no before spec    |
+| `api-spec-unparseable`   | error   | A `spec` that is not JSON or YAML, or not an API spec                                                             | An error block in place of the block |
+| `api-spec-unsupported`   | error   | A `spec` in a format or version the server does not read, such as Swagger 2.0                                     | An error block in place of the block |
+| `api-before-unavailable` | warning | A given `before` that cannot be read: no file, no git, no repository, no such ref or path at the ref, unparseable | The explorer, with no before spec    |
+
+The default before spec (`@HEAD`) never raises one: a spec that is not tracked is simply shown
+with no comparison.
 
 `validate` reads the file with the parser that builds the document tree a reader gets and
 checks it statically: syntax (per `#`/`##` section), the document rules, component and prop

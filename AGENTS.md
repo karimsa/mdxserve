@@ -232,7 +232,7 @@ which adapter is calling it. Paths in this section are relative to `packages/ser
 
 Each top-level folder in `src/` with a `service.ts` is a domain module: `roots/`, `docs/`,
 `listing/`, `search/`, `validation/`, `trash/`, `components/`, `setup/`, `diagrams/`,
-`document/`, `assets/`, `comments/`, `config/`, `server-info/`, `tailscale/`, `discovery/`, `host-check/`, `auth/`, and `open-request/`. `setup/` is
+`document/`, `assets/`, `comments/`, `config/`, `server-info/`, `tailscale/`, `discovery/`, `host-check/`, `auth/`, `open-request/`, and `api-specs/`. `setup/` is
 CLI-only (no `controller.ts`), and its `runner.ts` delegates to `src/infra/process-runner.ts`, the only process-spawning
 adapter. Non-interactive diagram agents use that same bounded, cancellable adapter.
 `tailscale/` has no controller either: `TailscaleService.detect` asks the Tailscale CLI (through
@@ -283,6 +283,16 @@ chooses it, `devices pick` or the terminal picker in `open`, and the server neve
 `Host` with no `X-Forwarded-For`) and sends the open request through the
 `DeviceConnections` port, which the live update adapter implements. Its one procedure,
 `openDocument`, is CLI only and answers every refusal as an outcome kind, not a `TRPCError`.
+`api-specs/` is the `ApiExplorer` builtin's server side (`docs/designs/api-explorer.md`).
+`ApiSpecsService` finds a block by its `id` in a document, reads the spec files it names
+(`source.ts`: under `AssetsService.locate`'s rules, inside the document's root, 5 MB at most; a
+`path@ref` through `git.ts`, which runs `git` with the process runner in the root's repository),
+turns them into the format-neutral model (`model.ts`, which the clients `import type`;
+`formats/openapi.ts` is the only file that knows OpenAPI) and compares two models (`diff.ts`,
+with the compatibility table as data in `compatibility.ts`). Its procedure is `getApiExplorer`,
+which takes a document and a block id, never a file. `ValidationService` asks it for the
+`api-spec-*` diagnostics when a server validates; the file watcher asks it which documents name
+a changed spec file and signals their rooms.
 `assets/` has no controller: `AssetsService.locate` decides which non-document file in a root
 may be served, and its endpoint, `getAsset`, is a plain HTTP GET in `src/http/asset.ts`
 because its result is the file's bytes, not JSON. Its query is still a zod schema.
@@ -313,7 +323,7 @@ constructed per request, and two adapters constructing the same service is fine.
 genuinely per-process state is created once — in `startServer` (`src/http/start.ts`) or a
 CLI command — and carried through the request context: `ConfigService` (it owns the last valid
 config, the raw object it came from, its listeners and the poll of the file), `DocCache`, `SearchService`,
-`DocsService` (it owns the per-file save lock), `RootsService` (it owns the mutable set of mounted roots and its change hook), `ServerLock`,
+`DocsService` (it owns the per-file save lock), `ApiSpecsService` (it owns the parsed-spec cache and the index of which documents name which spec files), `RootsService` (it owns the mutable set of mounted roots and its change hook), `ServerLock`,
 `DiagramsService` (it owns conversion scheduling, dialogs, temporary uploads and the detected diagram agent),
 `TailnetHosts` (it owns the trusted tailnet `Host` set, the MagicDNS name and their
 refresh, at most once every 30 seconds), `HostCheckService` (it owns the cached allowlist and

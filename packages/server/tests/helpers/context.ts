@@ -11,6 +11,7 @@ import type { Registry } from "../../src/components/registry.js";
 import { DocCache } from "../../src/docs/doc-cache.js";
 import { SearchService } from "../../src/search/service.js";
 import { DocsService } from "../../src/docs/service.js";
+import { ApiSpecsService } from "../../src/api-specs/service.js";
 import { RootsService } from "../../src/roots/service.js";
 import { testServerInfo } from "./server-info.js";
 import { TEST_PAIRED_CALLER, trustingAuth } from "./auth.js";
@@ -29,6 +30,7 @@ export function makeContext(
 ): ApiContext {
 	const docCache = new DocCache();
 	const roots = overrides.roots ?? new RootsService(fixtureDir, os.homedir(), [fixtureDir]);
+	const docs = overrides.docs ?? new DocsService(roots, registry);
 	const rootInfos = overrides.rootInfos ?? roots.list();
 	return {
 		rootInfos,
@@ -37,7 +39,8 @@ export function makeContext(
 		isLoopback: false,
 		docCache,
 		search: new SearchService(docCache),
-		docs: new DocsService(roots, registry),
+		docs,
+		apiSpecs: new ApiSpecsService(roots, docs, registry),
 		serverInfo: testServerInfo(),
 		caller: TEST_PAIRED_CALLER,
 		auth: trustingAuth(),

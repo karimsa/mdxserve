@@ -14,6 +14,7 @@ import { rootInfoFor } from "../roots/root-info.js";
 import type { DocCache } from "../docs/doc-cache.js";
 import type { SearchService } from "../search/service.js";
 import type { DocsService } from "../docs/service.js";
+import type { ApiSpecsService } from "../api-specs/service.js";
 import { appRouter } from "../api/router.js";
 import { hostRequest, isTrustedHost } from "./host.js";
 import type { HostCheckService } from "../host-check/service.js";
@@ -65,6 +66,8 @@ export interface RequestContext {
 	search: SearchService;
 	/** Per-process state, created once in startServer: it owns the per-file save lock. */
 	docs: DocsService;
+	/** Per-process state, created once in startServer: it owns the parsed-spec cache and the spec file index. */
+	apiSpecs: ApiSpecsService;
 	permissions?: PermissionMode;
 	/** Per-process state, created once in startServer: what this server is. */
 	serverInfo: ServerInfoService;
@@ -225,6 +228,7 @@ export async function handleRequest(
 				docCache,
 				search: searchService,
 				docs,
+				apiSpecs: ctx.apiSpecs,
 				origin: req.headers.origin,
 				host: req.headers.host,
 				serverInfo: ctx.serverInfo,

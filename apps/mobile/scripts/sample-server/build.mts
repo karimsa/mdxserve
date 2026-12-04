@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { createCallerFactory, type ApiContext } from "@karimsa/mdxserve/src/api/trpc.js";
 import { appRouter } from "@karimsa/mdxserve/src/api/router.js";
+import { ApiSpecsService } from "@karimsa/mdxserve/src/api-specs/service.js";
 import { generateSigningKey } from "@karimsa/mdxserve/src/auth/jwt.js";
 import { AuthService } from "@karimsa/mdxserve/src/auth/service.js";
 import { assetUrl } from "@karimsa/mdxserve/src/assets/url.js";
@@ -153,6 +154,7 @@ async function recordRoots(tmp: string) {
 	const search = new SearchService(docCache, new DocumentService(builtinRegistry, assetUrl));
 	const serverVersion = versionOf("@karimsa/mdxserve");
 	const mermaidVersion = versionOf("mermaid");
+	const docs = new DocsService(roots, builtinRegistry);
 	const context: ApiContext = {
 		rootInfos: roots.list(),
 		roots,
@@ -161,7 +163,8 @@ async function recordRoots(tmp: string) {
 		permissions: "full",
 		docCache,
 		search,
-		docs: new DocsService(roots, builtinRegistry),
+		docs,
+		apiSpecs: new ApiSpecsService(roots, docs, builtinRegistry),
 		serverInfo: new ServerInfoService(
 			{
 				id: "4d8f2a6e-1c3b-4e5f-9a7d-2b6c8e0f1a3d",

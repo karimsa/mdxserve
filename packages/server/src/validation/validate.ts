@@ -8,6 +8,7 @@ import type { Registry } from "../components/registry.js";
 import { parseComments } from "../comments/frontmatter.js";
 import { anchorDiagnostics } from "../comments/anchor.js";
 import { chartDiagramKeyword, chartDiagramMessage } from "@mdxserve/shared/mermaid-chart";
+import { API_SPEC_DIAGNOSTIC_CODES, type ApiSpecsService } from "../api-specs/service.js";
 
 /** Every code `mdxserve validate` reports: the document's own, then the checks layered on top. */
 export const DIAGNOSTIC_CODES = [
@@ -16,6 +17,7 @@ export const DIAGNOSTIC_CODES = [
 	"frontmatter-metadata",
 	"frontmatter-comments",
 	"comment-anchor",
+	...API_SPEC_DIAGNOSTIC_CODES,
 ] as const;
 
 type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[number];
@@ -141,13 +143,20 @@ export interface ValidateSourceInput {
 	source: string;
 	path: string;
 	registry: Registry;
+	/**
+	 * Checks each `ApiExplorer`'s spec files. Left out where no root is mounted to read them
+	 * under (`mdxserve validate` with no server) and when checking a save, which a spec file
+	 * that changed on its own must not refuse.
+	 */
+	apiSpecs?: Pick<ApiSpecsService, "checkDocument">;
 }
 
 /**
  * Parse `source` with `DocumentService.parse`, the same function that builds
  * the tree a reader gets, and report its diagnostics; then add the checks
  * that only matter to an author: frontmatter metadata and comments, comment
- * anchors, mermaid charts and screenshot hints.
+ * anchors, mermaid charts, the spec files `ApiExplorer` blocks name, and
+ * screenshot hints.
  */
 export async function validateSource(input: ValidateSourceInput): Promise<ValidationResult> {
 	const { path: filePath, registry } = input;
@@ -166,6 +175,21 @@ export async function validateSource(input: ValidateSourceInput): Promise<Valida
 		diagnostics.push(
 			...anchorDiagnostics(parsed.mdast, parsed.tree, comments.threads, comments.positions),
 		);
+
+	if (input.apiSpecs) {
+		for (const found of await input.apiSpecs.checkDocument(filePath, parsed.tree)) {
+			const range = parsed.ranges.get(found.blockId);
+			diagnostics.push({
+				severity: found.severity,
+				code: found.code,
+				message: found.message,
+				line: range?.startLine,
+				endLine: range?.endLine,
+				component: "ApiExplorer",
+				prop: found.prop,
+			});
+		}
+	}
 
 	const ok = !diagnostics.some((diagnostic) => diagnostic.severity === "error");
 	const hints = parsedFully ? collectHints(parsed.mdast) : [];
