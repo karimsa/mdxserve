@@ -408,7 +408,16 @@ function ImageView({ node }: { node: Extract<InlineNode, { type: "image" }> }) {
  * callouts) never touch: the app has no stylesheet rule spacing the document's blocks, which
  * the web's prose rules do there. A builtin inside a line of text gets none.
  */
-function BlockEditWrapper({ id, children }: { id: string | null; children: ReactNode }) {
+function BlockEditWrapper({
+	id,
+	component,
+	children,
+}: {
+	id: string | null;
+	/** The builtin's name. */
+	component: string;
+	children: ReactNode;
+}) {
 	const scope = useContext(EditScopeContext);
 	const inline = useContext(InlineContext);
 	const { renderEditable } = useDocumentEnvironment();
@@ -416,13 +425,13 @@ function BlockEditWrapper({ id, children }: { id: string | null; children: React
 		!inline && Platform.OS !== "web" ? <View className="my-2">{children}</View> : children;
 	if (id === null || inline || scope === "nested" || !renderEditable)
 		return <Nested>{spaced}</Nested>;
-	return renderEditable({ id, kind: "block", children: <Nested>{spaced}</Nested> });
+	return renderEditable({ id, kind: "block", component, children: <Nested>{spaced}</Nested> });
 }
 
 function TabsView({ node }: { node: TabsNode }) {
 	const { ErrorBoundary, renderTabs } = useDocumentEnvironment();
 	return (
-		<BlockEditWrapper id={node.id}>
+		<BlockEditWrapper id={node.id} component="Tabs">
 			<ErrorBoundary resetKey={node}>
 				{renderTabs({
 					id: node.id,
@@ -461,7 +470,7 @@ function ComponentView({ node }: { node: ComponentNode }) {
 			<BlockChildren nodes={node.children} />
 		);
 	return (
-		<BlockEditWrapper id={node.id}>
+		<BlockEditWrapper id={node.id} component={node.name}>
 			<ErrorBoundary resetKey={node}>
 				<Component {...props} />
 			</ErrorBoundary>

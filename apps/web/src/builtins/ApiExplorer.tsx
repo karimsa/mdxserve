@@ -8,6 +8,7 @@ import type { ApiExplorerProps } from "@mdxserve/shared/builtins/api-explorer";
 import type { SpecUnavailableReason } from "@mdxserve/client/api-explorer/model";
 import type { ApiExplorerSettings } from "@mdxserve/client/api-explorer/settings";
 import { trpc } from "../api";
+import { BlockSettingsContext } from "./block-settings";
 import {
 	apiExplorerLanguageAtom,
 	apiExplorerNotesAtom,
@@ -54,11 +55,13 @@ function useApiExplorerSettings() {
 /**
  * The shared `ApiExplorer` (@mdxserve/ui) with the web client's data: `getApiExplorer` for this
  * block, fetched when the block is shown and again whenever its document changes on disk
- * (`invalidateDocument`), and the client settings kept in this browser.
+ * (`invalidateDocument`), the client settings kept in this browser, and the button that opens
+ * the block's own settings where the reader may edit.
  */
 export default function ApiExplorer({ id }: ApiExplorerProps) {
 	const path = useContext(DocContext)?.path ?? "";
 	const { settings, onSettingsChange } = useApiExplorerSettings();
+	const onOpenSettings = useContext(BlockSettingsContext);
 	const query = useQuery(
 		trpc.getApiExplorer.queryOptions({ path, id }, { enabled: path !== "", staleTime: Infinity }),
 	);
@@ -71,6 +74,7 @@ export default function ApiExplorer({ id }: ApiExplorerProps) {
 				settings={settings}
 				onSettingsChange={onSettingsChange}
 				portal={toPageBody}
+				onOpenSettings={onOpenSettings}
 			/>
 		);
 	if (query.data?.kind === "spec-unavailable")
@@ -79,6 +83,7 @@ export default function ApiExplorer({ id }: ApiExplorerProps) {
 				tone="danger"
 				title={UNAVAILABLE[query.data.reason]}
 				message={query.data.message}
+				onOpenSettings={onOpenSettings}
 			/>
 		);
 	if (query.data?.kind === "no-block")
@@ -95,6 +100,7 @@ export default function ApiExplorer({ id }: ApiExplorerProps) {
 				tone="danger"
 				title="The API explorer could not load"
 				message={query.error.message}
+				onOpenSettings={onOpenSettings}
 			/>
 		);
 	return <ApiExplorerMessage title="Loading the API…" message="Reading the spec." />;

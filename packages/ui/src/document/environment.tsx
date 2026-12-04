@@ -26,6 +26,8 @@ export interface ImageView {
 export interface EditableProps {
 	id: string;
 	kind: "section" | "block";
+	/** A block's builtin name (`ApiExplorer`), so a client can edit one builtin its own way. */
+	component?: string;
 	children: ReactNode;
 }
 
