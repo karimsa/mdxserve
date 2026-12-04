@@ -321,6 +321,24 @@ describe("devices", () => {
 		expect((await cli.revokeSessions({ all: true })).ended).toHaveLength(1);
 	});
 
+	it("lists whether each paired device holds a live update connection", async () => {
+		const { auth } = testAuth();
+		await pairDevice(auth);
+		await pairDevice(auth);
+		const [connected, idle] = auth.list();
+		const deviceConnections = {
+			presence: (id: string) => (id === connected.id ? ("ready" as const) : ("none" as const)),
+			sendOpenRequest: async () => "no-answer" as const,
+		};
+		const listed = await api({ auth, caller: CLI, deviceConnections }).listSessions();
+		expect(
+			Object.fromEntries(listed.sessions.map((session) => [session.id, session.connected])),
+		).toEqual({ [connected.id]: true, [idle.id]: false });
+		// Without a live update socket (no connections at all), nobody is connected.
+		const quiet = await api({ auth, caller: CLI }).listSessions();
+		expect(quiet.sessions.every((session) => !session.connected)).toBe(true);
+	});
+
 	it("rotates the key, and keeps it when the new one cannot be kept", async () => {
 		const { auth } = testAuth();
 		const before = auth.keyId();

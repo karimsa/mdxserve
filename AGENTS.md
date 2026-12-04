@@ -277,9 +277,10 @@ CLI verbs present the credential each server start writes to `MDXSERVE_HOME/cli-
 the signing key. Tests never touch a real keychain or
 `MDXSERVE_HOME`: they pass memory stores (`tests/helpers/auth.ts`).
 `open-request/` is `mdxserve open`: `OpenRequestService.open` checks the path (a root, a
-document, the permission mode), chooses the paired device (the one named, or the one paired on
-this computer, which `redeemPairing` records as `thisComputer` for a browser paired over loopback
-at a loopback `Host` with no `X-Forwarded-For`) and sends the open request through the
+document, the permission mode), finds the paired device the request names (`deviceId` is required: the CLI
+chooses it, `devices pick` or the terminal picker in `open`, and the server never does; a device's
+`thisComputer` is recorded by `redeemPairing` for a browser paired over loopback at a loopback
+`Host` with no `X-Forwarded-For`) and sends the open request through the
 `DeviceConnections` port, which the live update adapter implements. Its one procedure,
 `openDocument`, is CLI only and answers every refusal as an outcome kind, not a `TRPCError`.
 `assets/` has no controller: `AssetsService.locate` decides which non-document file in a root

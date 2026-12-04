@@ -12,8 +12,6 @@ const absolutePath = z
 /** S11: only the exact 16-character id of a paired device. */
 const pairedDeviceIdSchema = z.string().regex(/^[A-Za-z0-9_-]{16}$/);
 
-const deviceSchema = z.object({ id: z.string(), label: z.string() });
-
 /** Every outcome of an open request, refusals included, so the CLI can word each one. */
 const openDocumentOutputSchema = z.discriminatedUnion("kind", [
 	z.object({
@@ -24,9 +22,7 @@ const openDocumentOutputSchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("not-in-root"), path: z.string() }),
 	z.object({ kind: z.literal("not-a-document"), path: z.string() }),
 	z.object({ kind: z.literal("hidden"), path: z.string() }),
-	z.object({ kind: z.literal("no-device") }),
 	z.object({ kind: z.literal("unknown-device"), deviceId: z.string() }),
-	z.object({ kind: z.literal("several-devices"), devices: z.array(deviceSchema) }),
 	z.object({ kind: z.literal("too-old"), label: z.string() }),
 	z.object({ kind: z.literal("no-answer"), label: z.string() }),
 	z.object({
@@ -58,9 +54,9 @@ function documentUrl(origin: string, absPath: string): string {
 }
 
 const openDocument = cliProcedure(
-	"Asks one paired device to show a document (an open request): the named device, or the one paired device on this computer. Answers how it ended, refusals included, and, for a browser on this computer that is not connected, the URL to open it at. CLI only (`mdxserve open`).",
+	"Asks one paired device to show a document (an open request): the named device. Answers how it ended, refusals included, and, for a browser on this computer that is not connected, the URL to open it at. CLI only (`mdxserve open`).",
 )
-	.input(z.object({ path: absolutePath, deviceId: pairedDeviceIdSchema.optional() }))
+	.input(z.object({ path: absolutePath, deviceId: pairedDeviceIdSchema }))
 	.output(openDocumentOutputSchema)
 	.mutation(async ({ ctx, input }) => {
 		const service = new OpenRequestService(

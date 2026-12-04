@@ -121,7 +121,7 @@ export async function runPair(options: PairOptions, deps: PairDeps): Promise<Com
 				? `Any browser or phone that opens this address pairs with ${info.value.name}`
 				: "This server needs no pairing.";
 		// `--open` is this computer's browser: the loopback address, as for a pairing link, so the
-		// browser pairs on this computer and `mdxserve open` can choose it.
+		// browser pairs on this computer and `mdxserve open` can start it.
 		const chosen =
 			explicitOrigin === undefined && !options.open
 				? shareOrigin(origins, { preferLan: options.lan === true })

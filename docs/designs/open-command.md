@@ -24,21 +24,21 @@ on this computer), are out of scope.
 Users: the **operator** (the person or agent running `mdxserve` on the server's computer) and the
 **reader** (the person using a paired browser or the app).
 
-| ID  | Requirement                                                                                                                                                                 | Priority |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| U1  | The operator shall be able to show a document on a connected paired device with one command that names the document's path and the device's id.                             | P0       |
-| U2  | The operator shall be able to show a document with one command that names only its path when exactly one paired device is on this computer.                                 | P0       |
-| U3  | The operator shall see, in `mdxserve devices list`, which paired devices are on this computer.                                                                              | P0       |
-| U4  | The operator shall get a refusal naming `mdxserve roots add` when the path is in no root.                                                                                   | P0       |
-| U5  | The operator shall get a refusal when the path is not an existing document.                                                                                                 | P0       |
-| U6  | The operator shall get a refusal when the server's permission mode hides the document from clients.                                                                         | P0       |
-| U7  | The operator shall get a refusal naming the device when a paired device that is not on this computer is not connected.                                                      | P0       |
-| U8  | The operator shall see, within 6 seconds of running the command, whether the device showed the document, asked the reader, did not answer, or is too old to open documents. | P0       |
-| U9  | The reader shall see the document within 2 seconds of the operator's command, on a connected device with no unsaved edits.                                                  | P0       |
-| U10 | The reader with unsaved edits shall be asked whether to open the document, and shall lose no edits.                                                                         | P0       |
-| U11 | The reader using the app shall see the document even when the app is showing another saved server or Settings.                                                              | P1       |
-| U12 | The operator shall be able to show a document in a browser on this computer that is paired but not connected.                                                               | P1       |
-| U13 | Only the one tab of a connected browser that the reader focused most recently shall show the document.                                                                      | P1       |
+| ID  | Requirement                                                                                                                                                                                        | Priority |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| U1  | The operator shall be able to show a document on a connected paired device with one command that names the document's path and the device's id.                                                    | P0       |
+| U2  | ~~The operator shall be able to show a document with one command that names only its path when exactly one paired device is on this computer.~~ Removed by [`device-picker.md`](device-picker.md). | P0       |
+| U3  | The operator shall see, in `mdxserve devices list`, which paired devices are on this computer.                                                                                                     | P0       |
+| U4  | The operator shall get a refusal naming `mdxserve roots add` when the path is in no root.                                                                                                          | P0       |
+| U5  | The operator shall get a refusal when the path is not an existing document.                                                                                                                        | P0       |
+| U6  | The operator shall get a refusal when the server's permission mode hides the document from clients.                                                                                                | P0       |
+| U7  | The operator shall get a refusal naming the device when a paired device that is not on this computer is not connected.                                                                             | P0       |
+| U8  | The operator shall see, within 6 seconds of running the command, whether the device showed the document, asked the reader, did not answer, or is too old to open documents.                        | P0       |
+| U9  | The reader shall see the document within 2 seconds of the operator's command, on a connected device with no unsaved edits.                                                                         | P0       |
+| U10 | The reader with unsaved edits shall be asked whether to open the document, and shall lose no edits.                                                                                                | P0       |
+| U11 | The reader using the app shall see the document even when the app is showing another saved server or Settings.                                                                                     | P1       |
+| U12 | The operator shall be able to show a document in a browser on this computer that is paired but not connected.                                                                                      | P1       |
+| U13 | Only the one tab of a connected browser that the reader focused most recently shall show the document.                                                                                             | P1       |
 
 ### System requirements
 
@@ -51,9 +51,9 @@ Users: the **operator** (the person or agent running `mdxserve` on the server's 
 | S5  | The server shall record, when a pairing is redeemed, whether it was redeemed on this computer: a loopback peer, a loopback `Host` and no `X-Forwarded-For` header.                                                  | U3        |
 | S6  | The server shall record, for a pairing redeemed on this computer, the origin it was redeemed at and the browser its `User-Agent` names.                                                                             | U12       |
 | S7  | `devices list` shall show a `THIS COMPUTER` column, and `--json` shall carry `thisComputer: boolean` for each paired device.                                                                                        | U3        |
-| S8  | Without `--device-id`, the server shall choose the one paired device on this computer, connected or not.                                                                                                            | U2        |
-| S9  | Without `--device-id`, the server shall refuse when no paired device is on this computer, and the message shall name `mdxserve devices pair`.                                                                       | U2        |
-| S10 | Without `--device-id`, the server shall refuse when more than one paired device is on this computer, and the refusal shall list their ids and labels.                                                               | U2        |
+| S8  | ~~Without `--device-id`, the server shall choose the one paired device on this computer, connected or not.~~ Removed by [`device-picker.md`](device-picker.md).                                                     | U2        |
+| S9  | ~~Without `--device-id`, the server shall refuse when no paired device is on this computer, and the message shall name `mdxserve devices pair`.~~ Removed by [`device-picker.md`](device-picker.md).                | U2        |
+| S10 | ~~Without `--device-id`, the server shall refuse when more than one paired device is on this computer, and the refusal shall list their ids and labels.~~ Removed by [`device-picker.md`](device-picker.md).        | U2        |
 | S11 | `--device-id` shall accept only the exact 16-character id of a paired device.                                                                                                                                       | U1        |
 | S12 | A live update client shall declare, in its handshake, that it handles open requests.                                                                                                                                | U8        |
 | S13 | The server shall refuse an open request to a connected device none of whose connections declared they handle open requests, without waiting.                                                                        | U8        |
@@ -144,7 +144,7 @@ interface DeviceConnections {
 A new domain module `packages/server/src/open-request/`:
 
 - `service.ts`: `OpenRequestService`, constructed per request with `RootsService`, `DocsService`,
-  `AuthService`, the `DeviceConnections` port and the permission mode. `open({ path, deviceId? })`
+  `AuthService`, the `DeviceConnections` port and the permission mode. `open({ path, deviceId })`
   returns a union: `ok` (`opened` / `asked`), `not-in-root`, `not-a-document`, `hidden`,
   `no-device`, `unknown-device`, `several-devices` (with their ids and labels), `too-old`,
   `no-answer`, `not-connected` (with `thisComputer` when set).
@@ -166,20 +166,20 @@ runner (S17). The app names it maps to are `Google Chrome`, `Safari`, `Microsoft
 
 Messages:
 
-| Outcome                      | Output                                                                                   |
-| ---------------------------- | ---------------------------------------------------------------------------------------- |
-| opened                       | `Opened plan.md on Chrome on Mac`                                                        |
-| asked                        | `Asked Chrome on Mac to open plan.md (it has unsaved edits)`                             |
-| not-in-root                  | `/x/plan.md is in no root; add its folder with: mdxserve roots add <dir>`                |
-| not-a-document               | `/x/plan.png is not a document (.md or .mdx)`                                            |
-| hidden                       | `the server does not show /x/.notes/plan.md to devices`                                  |
-| no-device                    | `no paired devices on this computer; pair one with: mdxserve devices pair`               |
-| several-devices              | `several paired devices on this computer; pass --device-id:` + one `id  label` line each |
-| unknown-device               | `no paired device <id> (see mdxserve devices list)`                                      |
-| too-old                      | `Chrome on Mac is connected but too old to open documents; update it`                    |
-| no-answer                    | `Chrome on Mac did not answer`                                                           |
-| not-connected, elsewhere     | `iPhone is not connected`                                                                |
-| not-connected, this computer | `Opened plan.md in Google Chrome` (or `in your default browser`)                         |
+| Outcome                      | Output                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| opened                       | `Opened plan.md on Chrome on Mac`                                         |
+| asked                        | `Asked Chrome on Mac to open plan.md (it has unsaved edits)`              |
+| not-in-root                  | `/x/plan.md is in no root; add its folder with: mdxserve roots add <dir>` |
+| not-a-document               | `/x/plan.png is not a document (.md or .mdx)`                             |
+| hidden                       | `the server does not show /x/.notes/plan.md to devices`                   |
+| no-device                    | removed by `device-picker.md` (`open` asks for `--device-id`)             |
+| several-devices              | removed by `device-picker.md` (`device-id-required` refusal)              |
+| unknown-device               | `no paired device <id> (see mdxserve devices list)`                       |
+| too-old                      | `Chrome on Mac is connected but too old to open documents; update it`     |
+| no-answer                    | `Chrome on Mac did not answer`                                            |
+| not-connected, elsewhere     | `iPhone is not connected`                                                 |
+| not-connected, this computer | `Opened plan.md in Google Chrome` (or `in your default browser`)          |
 
 ### Clients
 
@@ -228,6 +228,8 @@ Messages:
 - 2026-12-03: First draft from the grilling session.
 
 ## Changelog of implementation
+
+- 2026-12-03: [`device-picker.md`](device-picker.md) removed U2 and S8–S10: `openDocument` requires `deviceId`, and `no-device` and `several-devices` are gone.
 
 - 2026-12-03: Implemented every task.
   - Shared: `openRequestsHandshakeSchema`, `FOCUSED_EVENT`, `OPEN_REQUEST_EVENT`,

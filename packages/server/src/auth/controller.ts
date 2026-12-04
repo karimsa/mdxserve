@@ -168,7 +168,7 @@ const getPairingStatus = cliProcedure(
 	});
 
 const listSessions = cliProcedure(
-	"Lists every paired device and waiting pairing: id, label, times, the address it was redeemed from and whether it paired on this computer. No token. CLI only (`mdxserve devices list`).",
+	"Lists every paired device and waiting pairing: id, label, times, the address it was redeemed from and whether it paired on this computer and whether it is connected now. No token. CLI only (`mdxserve devices list`).",
 )
 	.output(
 		z.object({
@@ -183,6 +183,8 @@ const listSessions = cliProcedure(
 					lastRefreshAt: isoTime.optional(),
 					refreshExpiresAt: isoTime,
 					thisComputer: z.boolean(),
+					/** Whether the device holds a live update connection now. */
+					connected: z.boolean(),
 				}),
 			),
 		}),
@@ -198,6 +200,7 @@ const listSessions = cliProcedure(
 			lastRefreshAt: iso(pairedDevice.lastRefreshAt),
 			refreshExpiresAt: iso(pairedDevice.refreshExpiresAt),
 			thisComputer: pairedDevice.thisComputer !== undefined,
+			connected: (ctx.deviceConnections?.presence(pairedDevice.id) ?? "none") !== "none",
 		})),
 	}));
 

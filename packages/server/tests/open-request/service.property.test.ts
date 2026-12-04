@@ -34,7 +34,7 @@ const caseArb = fc.record({
 		".notes/plan.md",
 		"OUT",
 	),
-	deviceId: fc.option(fc.constantFrom(...IDS), { nil: undefined }),
+	deviceId: fc.constantFrom(...IDS),
 	answer: fc.constantFrom("opened" as const, "asked" as const, "no-answer" as const),
 	restricted: fc.boolean(),
 });
@@ -82,16 +82,11 @@ describe("OpenRequestService.open guarantees", () => {
 						return;
 					}
 					const active = testCase.devices.filter((entry) => entry.state === "active");
-					if (testCase.deviceId !== undefined) {
-						const named = active.some((entry) => entry.id === testCase.deviceId);
-						expect(result.kind === "unknown-device").toBe(!named);
-						return;
-					}
-					const here = active.filter((entry) => entry.here);
-					expect(result.kind === "no-device").toBe(here.length === 0);
-					expect(result.kind === "several-devices").toBe(here.length > 1);
-					if (here.length === 1 && here[0].presence === "none") {
-						expect(result).toMatchObject({ kind: "not-connected", thisComputer: {} });
+					const named = active.find((entry) => entry.id === testCase.deviceId);
+					expect(result.kind === "unknown-device").toBe(named === undefined);
+					if (named?.presence === "none") {
+						expect(result).toMatchObject({ kind: "not-connected" });
+						expect("thisComputer" in result).toBe(named.here);
 					}
 				}),
 				{ numRuns: 200 },

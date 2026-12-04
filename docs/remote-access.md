@@ -17,13 +17,14 @@ server pairs itself with no code, and you can still list the paired devices and 
 them (a device that was unpaired can pair again with a click, so `open` is for a server only
 people you trust can reach). A mode change ends every pairing: each mode has its own signing key, and a start in one mode deletes the other's, so going back never revives an old pairing.
 
-| Command                            | What it does                                                                                                                                        |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mdxserve pair --open`             | Pairs this computer's browser: opens a link that works once (`open`: opens the server's address)                                                    |
-| `mdxserve pair`                    | Prints a QR code and a link for another device, which work once, for ten minutes. `--lan` for the LAN address (`open`: the address and its QR code) |
-| `mdxserve devices list`            | Lists the paired browsers and devices, with when each was last used and whether it is a browser on this computer (`THIS COMPUTER`)                  |
-| `mdxserve devices unpair <ids...>` | Ends those pairings; `--all` ends every one                                                                                                         |
-| `mdxserve devices rotate-key`      | Makes a new signing key, which ends every pairing                                                                                                   |
+| Command                               | What it does                                                                                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mdxserve pair --open`                | Pairs this computer's browser: opens a link that works once (`open`: opens the server's address)                                                                                                             |
+| `mdxserve pair`                       | Prints a QR code and a link for another device, which work once, for ten minutes. `--lan` for the LAN address (`open`: the address and its QR code)                                                          |
+| `mdxserve devices list`               | Lists the paired browsers and devices, with when each was last used and whether it is connected (`CONNECTED`, `--connected` lists only those) and whether it is a browser on this computer (`THIS COMPUTER`) |
+| `mdxserve devices pick [--connected]` | Chooses a paired device with fzf by label or address and prints its id, for `open --device-id`                                                                                                               |
+| `mdxserve devices unpair <ids...>`    | Ends those pairings; `--all` ends every one                                                                                                                                                                  |
+| `mdxserve devices rotate-key`         | Makes a new signing key, which ends every pairing                                                                                                                                                            |
 
 A pairing lasts 30 days, and every use extends it. A browser keeps it in HttpOnly cookies, one
 pair per host name, so the tailnet address and `127.0.0.1` are paired separately; the app keeps

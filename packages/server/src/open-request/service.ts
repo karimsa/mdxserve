@@ -21,20 +21,12 @@ export interface DeviceConnections {
 	sendOpenRequest(pairedDeviceId: string, path: string): Promise<OpenAnswer>;
 }
 
-/** A paired device as an open request names it. */
-interface DeviceRef {
-	id: string;
-	label: string;
-}
-
 export type OpenRequestResult =
 	| { kind: "ok"; result: "opened" | "asked"; label: string; path: string }
 	| { kind: "not-in-root"; path: string }
 	| { kind: "not-a-document"; path: string }
 	| { kind: "hidden"; path: string }
-	| { kind: "no-device" }
 	| { kind: "unknown-device"; deviceId: string }
-	| { kind: "several-devices"; devices: DeviceRef[] }
 	| { kind: "too-old"; label: string }
 	| { kind: "no-answer"; label: string }
 	| { kind: "not-connected"; label: string; path: string; thisComputer?: ThisComputer };
@@ -44,8 +36,8 @@ type Located =
 	| Extract<OpenRequestResult, { kind: "not-in-root" | "not-a-document" | "hidden" }>;
 
 type Chosen =
-	| { kind: "ok"; device: DeviceRef & { thisComputer?: ThisComputer } }
-	| Extract<OpenRequestResult, { kind: "no-device" | "unknown-device" | "several-devices" }>;
+	| { kind: "ok"; device: { id: string; label: string; thisComputer?: ThisComputer } }
+	| Extract<OpenRequestResult, { kind: "unknown-device" }>;
 
 /**
  * `mdxserve open`: ask one paired device to show one document. The path is checked first (a
@@ -61,7 +53,7 @@ export class OpenRequestService {
 		private readonly permissions: PermissionMode,
 	) {}
 
-	async open(input: { path: string; deviceId?: string }): Promise<OpenRequestResult> {
+	async open(input: { path: string; deviceId: string }): Promise<OpenRequestResult> {
 		const located = await this.locate(input.path);
 		if (located.kind !== "ok") return located;
 		const chosen = this.choose(input.deviceId);
@@ -101,26 +93,19 @@ export class OpenRequestService {
 		return { kind: "ok", path: found.kind === "ok" ? found.abs : inputPath };
 	}
 
-	/** S8–S11: the named paired device, or the one paired device on this computer. */
-	private choose(deviceId: string | undefined): Chosen {
-		const active = this.auth.list().filter((pairedDevice) => pairedDevice.state === "active");
-		const ref = (pairedDevice: (typeof active)[number]) => ({
-			id: pairedDevice.id,
-			label: pairedDevice.label,
-			...(pairedDevice.thisComputer ? { thisComputer: pairedDevice.thisComputer } : {}),
-		});
-		if (deviceId !== undefined) {
-			const named = active.find((pairedDevice) => pairedDevice.id === deviceId);
-			return named ? { kind: "ok", device: ref(named) } : { kind: "unknown-device", deviceId };
-		}
-		const here = active.filter((pairedDevice) => pairedDevice.thisComputer !== undefined);
-		if (here.length === 0) return { kind: "no-device" };
-		if (here.length > 1) {
-			return {
-				kind: "several-devices",
-				devices: here.map((pairedDevice) => ({ id: pairedDevice.id, label: pairedDevice.label })),
-			};
-		}
-		return { kind: "ok", device: ref(here[0]) };
+	/** The named paired device. */
+	private choose(deviceId: string): Chosen {
+		const named = this.auth
+			.list()
+			.find((pairedDevice) => pairedDevice.state === "active" && pairedDevice.id === deviceId);
+		if (named === undefined) return { kind: "unknown-device", deviceId };
+		return {
+			kind: "ok",
+			device: {
+				id: named.id,
+				label: named.label,
+				...(named.thisComputer ? { thisComputer: named.thisComputer } : {}),
+			},
+		};
 	}
 }

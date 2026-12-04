@@ -60,7 +60,7 @@ async function pairedAuth() {
 describe("openDocument", () => {
 	it("is for the CLI only", async () => {
 		const { auth } = await pairedAuth();
-		const input = { path: path.join(fixture.root, "plan.md") };
+		const input = { path: path.join(fixture.root, "plan.md"), deviceId: "AAAAAAAAAAAAAAAA" };
 		expect(await codeOf(api({ auth, caller: ANON }).openDocument(input))).toBe("UNAUTHORIZED");
 		expect(
 			await codeOf(
@@ -81,10 +81,21 @@ describe("openDocument", () => {
 	it("takes only an absolute path and an exact device id (S11)", async () => {
 		const { auth } = await pairedAuth();
 		const cli = api({ auth, caller: CLI });
-		expect(await codeOf(cli.openDocument({ path: "plan.md" }))).toBe("BAD_REQUEST");
+		expect(await codeOf(cli.openDocument({ path: "plan.md", deviceId: "AAAAAAAAAAAAAAAA" }))).toBe(
+			"BAD_REQUEST",
+		);
 		expect(
 			await codeOf(
 				cli.openDocument({ path: path.join(fixture.root, "plan.md"), deviceId: "AAAA" }),
+			),
+		).toBe("BAD_REQUEST");
+		// The server no longer chooses a device: the id is required.
+		expect(
+			await codeOf(
+				cli.openDocument({ path: path.join(fixture.root, "plan.md") } as {
+					path: string;
+					deviceId: string;
+				}),
 			),
 		).toBe("BAD_REQUEST");
 	});
@@ -96,16 +107,19 @@ describe("openDocument", () => {
 		expect(
 			await api({ auth, caller: CLI, deviceConnections: connections }).openDocument({
 				path: target,
+				deviceId: browser.id,
 			}),
 		).toEqual({ kind: "delivered", result: "asked", label: "Chrome on Mac" });
 		expect(connections.sent).toEqual([{ id: browser.id, path: target }]);
 	});
 
 	it("answers a browser on this computer that is not connected with its URL and browser (S17)", async () => {
-		const { auth } = await pairedAuth();
+		const { auth, browser } = await pairedAuth();
 		const target = path.join(fixture.root, "My Plan #2.md");
 		const route = target.split("/").map(encodeURIComponent).join("/");
-		expect(await api({ auth, caller: CLI }).openDocument({ path: target })).toEqual({
+		expect(
+			await api({ auth, caller: CLI }).openDocument({ path: target, deviceId: browser.id }),
+		).toEqual({
 			kind: "not-connected",
 			label: "Chrome on Mac",
 			thisComputer: { url: `http://localhost:4040${route}`, browser: "chrome" },
@@ -117,14 +131,21 @@ describe("openDocument", () => {
 		const { auth, phone } = await pairedAuth();
 		const cli = api({ auth, caller: CLI });
 		const plan = path.join(fixture.root, "plan.md");
-		expect(await cli.openDocument({ path: path.join(fixture.outside, "away.md") })).toMatchObject({
+		expect(
+			await cli.openDocument({ path: path.join(fixture.outside, "away.md"), deviceId: phone.id }),
+		).toMatchObject({
 			kind: "not-in-root",
 		});
-		expect(await cli.openDocument({ path: path.join(fixture.root, "plan.png") })).toMatchObject({
+		expect(
+			await cli.openDocument({ path: path.join(fixture.root, "plan.png"), deviceId: phone.id }),
+		).toMatchObject({
 			kind: "not-a-document",
 		});
 		expect(
-			await cli.openDocument({ path: path.join(fixture.root, ".notes", "plan.md") }),
+			await cli.openDocument({
+				path: path.join(fixture.root, ".notes", "plan.md"),
+				deviceId: phone.id,
+			}),
 		).toMatchObject({ kind: "hidden" });
 		expect(await cli.openDocument({ path: plan, deviceId: phone.id })).toEqual({
 			kind: "not-connected",
@@ -148,27 +169,5 @@ describe("openDocument", () => {
 				deviceId: phone.id,
 			}),
 		).toEqual({ kind: "no-answer", label: "iPhone" });
-	});
-
-	it("refuses with no device or several on this computer", async () => {
-		const { auth } = testAuth({ mode: "open" });
-		const plan = path.join(fixture.root, "plan.md");
-		expect(await api({ auth, caller: CLI }).openDocument({ path: plan })).toEqual({
-			kind: "no-device",
-		});
-		for (const port of [4040, 4041]) {
-			await api({
-				auth,
-				caller: ANON,
-				remoteAddress: "127.0.0.1",
-				host: `localhost:${port}`,
-				userAgent: CHROME_MAC,
-			}).redeemPairing({ respondWith: "cookie" });
-		}
-		const result = await api({ auth, caller: CLI }).openDocument({ path: plan });
-		expect(result).toEqual({
-			kind: "several-devices",
-			devices: auth.list().map((pairedDevice) => ({ id: pairedDevice.id, label: "Chrome on Mac" })),
-		});
 	});
 });

@@ -40,6 +40,43 @@ async function runInteractive(command: string, args: string[]): Promise<number> 
 		process.off("SIGINT", ignoreInterrupt);
 	}
 }
+/**
+ * Runs a terminal picker such as fzf: `input` goes to its stdin and its stdout is returned, while
+ * its stderr is this process's, so the picker draws on the terminal. Not detached, so it keeps the
+ * controlling terminal it opens `/dev/tty` on; no timeout, as the user decides how long to choose.
+ * Ctrl-C reaches it through the terminal's process group; this process ignores it meanwhile.
+ * Resolves 127 when the command cannot be started.
+ */
+export async function runPicker(
+	command: string,
+	args: string[],
+	input: string,
+): Promise<{ code: number; stdout: string }> {
+	const ignoreInterrupt = () => {};
+	process.on("SIGINT", ignoreInterrupt);
+	try {
+		return await new Promise((resolve) => {
+			const child = spawn(command, args, {
+				stdio: ["pipe", "pipe", "inherit"],
+				shell: false,
+			}) as ChildProcessWithoutNullStreams;
+			const output: Buffer[] = [];
+			child.stdout.on("data", (chunk: Buffer) => output.push(chunk));
+			child.stdin.on("error", () => {});
+			child.stdin.end(input);
+			child.on("error", () => resolve({ code: 127, stdout: "" }));
+			child.on("close", (code, signal) =>
+				resolve({
+					code: code ?? (signal ? 130 : 1),
+					stdout: Buffer.concat(output).toString("utf8"),
+				}),
+			);
+		});
+	} finally {
+		process.off("SIGINT", ignoreInterrupt);
+	}
+}
+
 export interface ProcessOptions {
 	cwd: string;
 	input?: string;
