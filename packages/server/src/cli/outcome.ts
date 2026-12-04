@@ -1,5 +1,5 @@
 export interface CommandOutcome {
-	exitCode: 0 | 1;
+	exitCode: number;
 	stdout: string[];
 	stderr: string[];
 }

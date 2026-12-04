@@ -2,7 +2,8 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { expandHome } from "../roots/paths.js";
 import type { LiveServer } from "../servers/mounted-roots.js";
-import type { OpenDocumentOutput } from "../servers/remote.js";
+import type { ListSessionsOutput, OpenDocumentOutput } from "../servers/remote.js";
+import { FZF_MISSING_MESSAGE, pickDevice, type Picker } from "./devices.js";
 import { NO_SERVER_MESSAGE } from "./format.js";
 import { BROWSER_APPS, type DocumentOpener } from "./open-browser.js";
 import { fail, ok, type CommandOutcome } from "./outcome.js";
@@ -18,16 +19,74 @@ function done(json: boolean | undefined, outcome: object, message: string): Comm
 	return ok([json ? JSON.stringify(outcome) : message]);
 }
 
+/** The refusal for an `open` without `--device-id` that could not ask the operator. */
+function deviceIdRequired(
+	json: boolean | undefined,
+	sessions: ListSessionsOutput["sessions"],
+	fzfMissing: boolean,
+): CommandOutcome {
+	const devices = sessions
+		.filter((session) => session.state === "active")
+		.map((session) => ({
+			id: session.id,
+			label: session.label,
+			connected: session.connected,
+			thisComputer: session.thisComputer,
+		}));
+	if (json) {
+		return {
+			exitCode: 1,
+			stdout: [JSON.stringify({ kind: "device-id-required", devices })],
+			stderr: [],
+		};
+	}
+	const fzfLine = fzfMissing ? [`mdxserve: ${FZF_MISSING_MESSAGE}`] : [];
+	if (devices.length === 0) {
+		return {
+			exitCode: 1,
+			stdout: [],
+			stderr: ["mdxserve: no paired devices; pair one with: mdxserve devices pair", ...fzfLine],
+		};
+	}
+	const labelWidth = Math.max(...devices.map((device) => device.label.length));
+	return {
+		exitCode: 1,
+		stdout: [],
+		stderr: [
+			"mdxserve: pass --device-id; paired devices:",
+			...devices.map((device) =>
+				[
+					device.id,
+					device.label.padEnd(labelWidth),
+					device.connected ? "connected" : "-",
+					device.thisComputer ? "this computer" : "",
+				]
+					.join("  ")
+					.trimEnd(),
+			),
+			...fzfLine,
+		],
+	};
+}
+
 /**
  * `mdxserve open <path> [--device-id <id>]`: ask one paired device to show a document. The
  * path is resolved against the working directory and its links followed (S1); the server checks
- * the rest and chooses the device. A browser on this computer that is not connected is opened
- * at the document with `open -a` (S17).
+ * the rest. Without `--device-id`, at a terminal the operator chooses among the connected paired
+ * devices with the picker; anywhere else the verb refuses and lists the paired devices. A browser
+ * on this computer that is not connected is opened at the document with `open -a` (S17).
  */
 export async function runOpen(
 	target: string,
 	options: { deviceId?: string; json?: boolean },
-	deps: { server: LiveServer; cwd: string; home: string; open: DocumentOpener },
+	deps: {
+		server: LiveServer;
+		cwd: string;
+		home: string;
+		open: DocumentOpener;
+		terminal: boolean;
+		picker: Picker;
+	},
 ): Promise<CommandOutcome> {
 	const { json } = options;
 	if (options.deviceId !== undefined && !DEVICE_ID.test(options.deviceId))
@@ -36,10 +95,23 @@ export async function runOpen(
 	// A path that does not exist is sent as resolved: the server says what is wrong with it.
 	const absPath = await fsp.realpath(resolved).catch(() => resolved);
 	if (!deps.server.serverRunning()) return fail(NO_SERVER_MESSAGE);
-	const asked = await deps.server.remote.openDocument({
-		path: absPath,
-		...(options.deviceId === undefined ? {} : { deviceId: options.deviceId }),
-	});
+	let { deviceId } = options;
+	if (deviceId === undefined) {
+		const listed = await deps.server.remote.listSessions();
+		if (listed.kind === "unavailable")
+			return fail("the running server could not be asked; see the line above");
+		if (listed.kind === "error") return fail(listed.message);
+		const { sessions } = listed.value;
+		const anyConnected = sessions.some(
+			(session) => session.state === "active" && session.connected,
+		);
+		if (!deps.terminal || json || !anyConnected) return deviceIdRequired(json, sessions, false);
+		const picked = await pickDevice(sessions, { connected: true }, deps.picker);
+		if (picked.kind === "fzf-missing") return deviceIdRequired(json, sessions, true);
+		if (picked.kind === "cancelled") return { exitCode: 130, stdout: [], stderr: [] };
+		deviceId = picked.id;
+	}
+	const asked = await deps.server.remote.openDocument({ path: absPath, deviceId });
 	if (asked.kind === "unavailable")
 		return fail("the running server could not be asked; see the line above");
 	if (asked.kind === "error") return fail(asked.message);
@@ -64,22 +136,6 @@ export async function runOpen(
 			return refuse(json, outcome, `${outcome.path} is not a document (.md or .mdx)`);
 		case "hidden":
 			return refuse(json, outcome, `the server does not show ${outcome.path} to devices`);
-		case "no-device":
-			return refuse(
-				json,
-				outcome,
-				"no paired devices on this computer; pair one with: mdxserve devices pair",
-			);
-		case "several-devices":
-			if (json) return refuse(json, outcome, "");
-			return {
-				exitCode: 1,
-				stdout: [],
-				stderr: [
-					"mdxserve: several paired devices on this computer; pass --device-id:",
-					...outcome.devices.map((device) => `${device.id}  ${device.label}`),
-				],
-			};
 		case "unknown-device":
 			return refuse(
 				json,

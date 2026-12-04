@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runDevices, runUnpair } from "../../src/cli/devices.js";
+import { runDevices, runDevicesPick, runUnpair, type Picker } from "../../src/cli/devices.js";
 import { runRotateKey } from "../../src/cli/rotate-key.js";
 
 /** A server lock nobody else holds, recording whether it was released. */
@@ -25,6 +25,7 @@ const SESSION = {
 	redeemedFrom: "100.101.4.7",
 	refreshExpiresAt: "2026-11-29T10:01:00.000Z",
 	thisComputer: false,
+	connected: false,
 };
 
 const HERE = {
@@ -42,7 +43,7 @@ describe("mdxserve devices list", () => {
 		});
 		const table = await runDevices({}, { server });
 		expect(table.stdout[0]).toMatch(
-			/^ID\s+DEVICE\s+STATE\s+THIS COMPUTER\s+PAIRED\s+LAST REFRESH\s+EXPIRES\s+FROM$/,
+			/^ID\s+DEVICE\s+STATE\s+CONNECTED\s+THIS COMPUTER\s+PAIRED\s+LAST REFRESH\s+EXPIRES\s+FROM$/,
 		);
 		expect(table.stdout[1]).toMatch(/^AAAAAAAAAAAAAAAA {2}Safari on iPhone {2}paired {2}no /);
 		expect(table.stdout[1]).toContain("100.101.4.7");
@@ -65,6 +66,25 @@ describe("mdxserve devices list", () => {
 		expect(json.sessions.map((session: { thisComputer: boolean }) => session.thisComputer)).toEqual(
 			[false, true],
 		);
+	});
+
+	it("shows which devices are connected, and lists only those with --connected", async () => {
+		const live = { ...HERE, connected: true };
+		const server = fakeLiveServer({
+			remote: { listSessions: async () => ({ kind: "ok", value: { sessions: [SESSION, live] } }) },
+		});
+		const table = await runDevices({}, { server });
+		const column = table.stdout[0].indexOf("CONNECTED");
+		expect(table.stdout[1].slice(column, column + 3)).toBe("no ");
+		expect(table.stdout[2].slice(column, column + 3)).toBe("yes");
+		const only = await runDevices({ connected: true }, { server });
+		expect(only.stdout).toHaveLength(2);
+		expect(only.stdout[1]).toContain(live.id);
+		const json = JSON.parse(
+			(await runDevices({ json: true, connected: true }, { server })).stdout[0],
+		);
+		expect(json.sessions.map((session: { id: string }) => session.id)).toEqual([live.id]);
+		expect((await runDevices({ connected: true }, { server })).exitCode).toBe(0);
 	});
 
 	it("says when nothing is paired, and when none runs", async () => {
@@ -178,5 +198,101 @@ describe("mdxserve devices rotate-key", () => {
 		expect(none.stdout).toEqual(["There is no signing key to rotate"]);
 		const silent = fakeLiveServer();
 		expect((await runRotateKey({ server: silent, lock: freeLock(), offline })).exitCode).toBe(1);
+	});
+});
+
+describe("mdxserve devices pick", () => {
+	const LIVE = { ...HERE, connected: true, lastRefreshAt: "2026-11-28T10:05:00.000Z" };
+	const OLDER = { ...SESSION, id: "DDDDDDDDDDDDDDDD", lastRefreshAt: "2026-11-28T10:02:00.000Z" };
+	const NEWER = { ...SESSION, id: "EEEEEEEEEEEEEEEE", lastRefreshAt: "2026-11-28T10:09:00.000Z" };
+	const WAITING = { ...SESSION, id: "FFFFFFFFFFFFFFFF", state: "pending" as const };
+
+	function serverOf(
+		sessions: Array<Omit<typeof SESSION, "state"> & { state: "active" | "pending" }>,
+	) {
+		return fakeLiveServer({
+			remote: { listSessions: async () => ({ kind: "ok", value: { sessions } }) },
+		});
+	}
+
+	/** A scripted fzf: records its call and answers with `line` chosen from its input, or `code`. */
+	function scripted(answer: (input: string) => { code: number; stdout: string }) {
+		const calls: Array<{ command: string; args: string[]; input: string }> = [];
+		const picker: Picker = async (command, args, input) => {
+			calls.push({ command, args, input });
+			return answer(input);
+		};
+		return { picker, calls };
+	}
+
+	it("prints only the id of the chosen line", async () => {
+		const fzf = scripted((input) => ({ code: 0, stdout: `${input.split("\n")[0]}\n` }));
+		const outcome = await runDevicesPick({}, { server: serverOf([OLDER]), picker: fzf.picker });
+		expect(outcome).toEqual({ exitCode: 0, stdout: [OLDER.id], stderr: [] });
+		expect(fzf.calls[0].command).toBe("fzf");
+		expect(fzf.calls[0].args).toEqual(
+			expect.arrayContaining(["--with-nth", "2..", "--select-1", "--exit-0", "--delimiter", "\\t"]),
+		);
+	});
+
+	it("lists redeemed pairings only, connected first, then this computer, then the latest refresh", async () => {
+		const here = { ...HERE, lastRefreshAt: "2026-11-28T10:01:00.000Z" };
+		const fzf = scripted(() => ({ code: 1, stdout: "" }));
+		await runDevicesPick(
+			{},
+			{ server: serverOf([OLDER, WAITING, NEWER, here, LIVE]), picker: fzf.picker },
+		);
+		const rows = fzf.calls[0].input.trimEnd().split("\n");
+		expect(rows.map((row) => row.split("\t")[0])).toEqual([LIVE.id, here.id, NEWER.id, OLDER.id]);
+		const [id, label, from, connected, thisComputer] = rows[0].split("\t");
+		expect([id, label, from, connected, thisComputer]).toEqual([
+			LIVE.id,
+			"Chrome on Mac",
+			"127.0.0.1",
+			"connected",
+			"this computer",
+		]);
+	});
+
+	it("shows only connected devices with --connected", async () => {
+		const fzf = scripted((input) => ({ code: 0, stdout: input }));
+		const outcome = await runDevicesPick(
+			{ connected: true },
+			{ server: serverOf([OLDER, LIVE]), picker: fzf.picker },
+		);
+		expect(fzf.calls[0].input.trimEnd().split("\n")).toHaveLength(1);
+		expect(outcome.stdout).toEqual([LIVE.id]);
+	});
+
+	it("exits non-zero with nothing on stdout when cancelled, nothing matches or nothing is listed", async () => {
+		for (const code of [1, 130]) {
+			const fzf = scripted(() => ({ code, stdout: "" }));
+			const outcome = await runDevicesPick({}, { server: serverOf([OLDER]), picker: fzf.picker });
+			expect(outcome.exitCode).toBe(1);
+			expect(outcome.stdout).toEqual([]);
+		}
+		const fzf = scripted(() => ({ code: 0, stdout: "" }));
+		const empty = await runDevicesPick({}, { server: serverOf([WAITING]), picker: fzf.picker });
+		expect(empty.exitCode).toBe(1);
+		expect(empty.stdout).toEqual([]);
+		expect(fzf.calls).toEqual([]);
+	});
+
+	it("says how to install fzf when it is missing", async () => {
+		const fzf = scripted(() => ({ code: 127, stdout: "" }));
+		expect(await runDevicesPick({}, { server: serverOf([OLDER]), picker: fzf.picker })).toEqual({
+			exitCode: 1,
+			stdout: [],
+			stderr: ["mdxserve: fzf not found (brew install fzf)"],
+		});
+	});
+
+	it("says when no server runs", async () => {
+		const fzf = scripted(() => ({ code: 0, stdout: "" }));
+		const outcome = await runDevicesPick(
+			{},
+			{ server: fakeLiveServer({ running: false }), picker: fzf.picker },
+		);
+		expect(outcome.exitCode).toBe(1);
 	});
 });

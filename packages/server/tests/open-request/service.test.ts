@@ -33,7 +33,7 @@ describe("OpenRequestService.open: the path", () => {
 	it("refuses a path in no root (S2)", async () => {
 		const connections = fakeConnections({ [CHROME.id]: "ready" });
 		const away = path.join(fixture.outside, "away.md");
-		expect(await service([CHROME], connections).open({ path: away })).toEqual({
+		expect(await service([CHROME], connections).open({ path: away, deviceId: CHROME.id })).toEqual({
 			kind: "not-in-root",
 			path: away,
 		});
@@ -43,7 +43,7 @@ describe("OpenRequestService.open: the path", () => {
 	it("refuses a path that is not an existing .md or .mdx file (S3)", async () => {
 		for (const name of ["plan.png", "missing.md", "."]) {
 			const target = path.join(fixture.root, name);
-			expect(await service([CHROME]).open({ path: target })).toEqual({
+			expect(await service([CHROME]).open({ path: target, deviceId: CHROME.id })).toEqual({
 				kind: "not-a-document",
 				path: target,
 			});
@@ -53,7 +53,12 @@ describe("OpenRequestService.open: the path", () => {
 	it("refuses a document the permission mode hides (S4)", async () => {
 		const hidden = path.join(fixture.root, ".notes", "plan.md");
 		for (const mode of ["full", "restricted"] as const) {
-			expect(await service([CHROME], fakeConnections(), mode).open({ path: hidden })).toEqual({
+			expect(
+				await service([CHROME], fakeConnections(), mode).open({
+					path: hidden,
+					deviceId: CHROME.id,
+				}),
+			).toEqual({
 				kind: "hidden",
 				path: hidden,
 			});
@@ -64,7 +69,9 @@ describe("OpenRequestService.open: the path", () => {
 		const connections = fakeConnections({ [CHROME.id]: "ready" });
 		const real = path.join(fixture.root, "plan.md");
 		for (const target of [real, path.join(fixture.outside, "link.md")]) {
-			expect(await service([CHROME], connections).open({ path: target })).toEqual({
+			expect(
+				await service([CHROME], connections).open({ path: target, deviceId: CHROME.id }),
+			).toEqual({
 				kind: "ok",
 				result: "opened",
 				label: "Chrome on Mac",
@@ -81,8 +88,8 @@ describe("OpenRequestService.open: the path", () => {
 describe("OpenRequestService.open: the device", () => {
 	const plan = () => path.join(fixture.root, "plan.md");
 
-	it("chooses the one paired device on this computer, connected or not (S8)", async () => {
-		expect(await service([PHONE, CHROME]).open({ path: plan() })).toEqual({
+	it("starts a browser on this computer that is not connected, when named (U12)", async () => {
+		expect(await service([PHONE, CHROME]).open({ path: plan(), deviceId: CHROME.id })).toEqual({
 			kind: "not-connected",
 			label: "Chrome on Mac",
 			path: plan(),
@@ -90,23 +97,12 @@ describe("OpenRequestService.open: the device", () => {
 		});
 	});
 
-	it("refuses when no paired device is on this computer (S9)", async () => {
-		expect(await service([PHONE]).open({ path: plan() })).toEqual({ kind: "no-device" });
-		// A pairing still waiting is no device.
+	it("never chooses a device itself: a pairing still waiting is no device", async () => {
 		const waiting = device("WaitingWaiting01", "New device", { here: true, state: "pending" });
-		expect(await service([waiting]).open({ path: plan() })).toEqual({ kind: "no-device" });
-	});
-
-	it("refuses when several are, listing them (S10)", async () => {
-		const connections = fakeConnections({ [CHROME.id]: "ready", [SAFARI.id]: "ready" });
-		expect(await service([CHROME, PHONE, SAFARI], connections).open({ path: plan() })).toEqual({
-			kind: "several-devices",
-			devices: [
-				{ id: CHROME.id, label: "Chrome on Mac" },
-				{ id: SAFARI.id, label: "Safari on Mac" },
-			],
+		expect(await service([waiting]).open({ path: plan(), deviceId: waiting.id })).toEqual({
+			kind: "unknown-device",
+			deviceId: waiting.id,
 		});
-		expect(connections.sent).toEqual([]);
 	});
 
 	it("takes the named device, and refuses an id that is not a paired device", async () => {
@@ -132,7 +128,9 @@ describe("OpenRequestService.open: the device", () => {
 
 	it("refuses a device too old to open documents without sending (S13)", async () => {
 		const connections = fakeConnections({ [CHROME.id]: "too-old" });
-		expect(await service([CHROME], connections).open({ path: plan() })).toEqual({
+		expect(
+			await service([CHROME], connections).open({ path: plan(), deviceId: CHROME.id }),
+		).toEqual({
 			kind: "too-old",
 			label: "Chrome on Mac",
 		});
@@ -141,7 +139,9 @@ describe("OpenRequestService.open: the device", () => {
 
 	it("reports a device that did not answer", async () => {
 		const connections = fakeConnections({ [CHROME.id]: "ready" }, "no-answer");
-		expect(await service([CHROME], connections).open({ path: plan() })).toEqual({
+		expect(
+			await service([CHROME], connections).open({ path: plan(), deviceId: CHROME.id }),
+		).toEqual({
 			kind: "no-answer",
 			label: "Chrome on Mac",
 		});

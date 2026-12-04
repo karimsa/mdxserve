@@ -30,10 +30,11 @@ import { ConfigService } from "./config/service.js";
 import { serveAuthMode } from "./cli/serve-auth.js";
 import { localDiagramAgentPort } from "./diagrams/adapters/agents.js";
 import { runPair } from "./cli/pair.js";
-import { runDevices, runUnpair } from "./cli/devices.js";
+import { runDevices, runDevicesPick, runUnpair } from "./cli/devices.js";
 import { runRotateKey } from "./cli/rotate-key.js";
 import { defaultBrowserOpener, defaultDocumentOpener } from "./cli/open-browser.js";
 import { runOpen } from "./cli/open.js";
+import { runPicker } from "./infra/process-runner.js";
 import { mdxserveHome } from "./servers/server-registry.js";
 import { ServerLock } from "./servers/server-lock.js";
 import { readServerId } from "./server-info/server-id.js";
@@ -53,7 +54,7 @@ const HELP_EXAMPLES: Array<{ command: string; does: string }> = [
 	{ command: "mdxserve pair", does: "Show a QR code to pair a phone or another computer." },
 	{ command: "mdxserve validate docs/plan.md", does: "Check a document for errors." },
 	{ command: 'mdxserve search "rate limit"', does: "Search the documents under the roots." },
-	{ command: "mdxserve open docs/plan.md", does: "Show a document in this computer's browser." },
+	{ command: "mdxserve open docs/plan.md", does: "Show a document on a paired device." },
 	{ command: "mdxserve setup", does: "Install the agent skills and start the server." },
 ];
 
@@ -279,9 +280,12 @@ program
 	.command("open <path>")
 	.helpGroup(HELP_GROUPS.documents)
 	.description(
-		"Show a document on a paired device: the one paired device on this computer, or the one --device-id names",
+		"Show a document on a paired device: the one --device-id names, or, at a terminal without it, the connected paired device you choose with fzf. Without a terminal, --device-id is required",
 	)
-	.option("--device-id <id>", "the paired device to show it on (ids from `mdxserve devices list`)")
+	.option(
+		"--device-id <id>",
+		"the paired device to show it on (ids from `mdxserve devices list` or `mdxserve devices pick`)",
+	)
 	.option("--json", "print the outcome as JSON")
 	.action(async (target: string, opts: { deviceId?: string; json?: boolean }) => {
 		printOutcome(
@@ -290,6 +294,8 @@ program
 				cwd: process.cwd(),
 				home: os.homedir(),
 				open: defaultDocumentOpener(),
+				terminal: Boolean(process.stdin.isTTY && process.stderr.isTTY),
+				picker: runPicker,
 			}),
 		);
 	});
@@ -399,8 +405,24 @@ devices
 	.command("list")
 	.description("List the devices and browsers paired with the running server")
 	.option("--json", "print the list as JSON")
-	.action(async (opts: { json?: boolean }) => {
+	.option("--connected", "list only the devices connected now")
+	.action(async (opts: { json?: boolean; connected?: boolean }) => {
 		printOutcome(await runDevices(opts, { server: liveServerFrom(new ServerRegistry()) }));
+	});
+
+devices
+	.command("pick")
+	.description(
+		"Choose a paired device with fzf (type part of its name or address) and print its id, for --device-id",
+	)
+	.option("--connected", "choose among the devices connected now")
+	.action(async (opts: { connected?: boolean }) => {
+		printOutcome(
+			await runDevicesPick(opts, {
+				server: liveServerFrom(new ServerRegistry()),
+				picker: runPicker,
+			}),
+		);
 	});
 
 devices

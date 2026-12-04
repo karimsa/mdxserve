@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import os from "node:os";
-import { runProcess } from "../../src/infra/process-runner.js";
+import { runPicker, runProcess } from "../../src/infra/process-runner.js";
 it("passes user input on stdin without interpreting it as shell", async () => {
 	const content = '$(touch forbidden) `echo nope` ; "literal"';
 	const result = await runProcess(process.execPath, ["-e", "process.stdin.pipe(process.stdout)"], {
@@ -80,4 +80,17 @@ it("returns what the process wrote to stderr", async () => {
 		},
 	);
 	expect(result).toEqual({ code: 36, stdout: "", stderr: "locked" });
+});
+it("runPicker writes its input, returns stdout and the exit code", async () => {
+	const script =
+		"let data='';process.stdin.on('data',(chunk)=>data+=chunk).on('end',()=>{process.stdout.write(data.toUpperCase());process.exit(3)})";
+	const result = await runPicker(process.execPath, ["-e", script], "one\ntwo\n");
+	expect(result.code).toBe(3);
+	expect(result.stdout).toBe("ONE\nTWO\n");
+});
+it("runPicker resolves 127 when the command cannot be started", async () => {
+	expect(await runPicker("/nonexistent/mdxserve-no-such-binary", [], "")).toEqual({
+		code: 127,
+		stdout: "",
+	});
 });
