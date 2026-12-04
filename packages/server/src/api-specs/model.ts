@@ -186,6 +186,11 @@ const differenceSchema = z.object({
 	kind: z.enum(["added", "removed", "changed"]),
 	/** What changed, in words: "string → string | null", "no longer required". */
 	details: z.array(z.string()),
+	/**
+	 * The same, for a note beside a line of an Example or Code diff, where both types are in
+	 * view: a changed type or nullability reads "data type changed".
+	 */
+	inlineDetails: z.array(z.string()),
 	breaksExistingClients: z.boolean(),
 	needsNewServer: z.boolean(),
 	/** Every operation it reaches, by key: one for an operation's own part, many for a named shape. */

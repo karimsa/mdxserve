@@ -37,6 +37,8 @@ interface Found {
 	trail: string[];
 	kind: Difference["kind"];
 	details: string[];
+	/** The one of `details` that names the two types, when the type or nullability changed. */
+	typeDetail?: string;
 	/** Null on a side where the place does not exist, or for a difference the table never names. */
 	before: Facet | null;
 	after: Facet | null;
@@ -262,10 +264,11 @@ class Walker {
 		}
 		const details = [...extra];
 		const typeChanged = beforeFacet.type !== afterFacet.type;
-		if (typeChanged || beforeFacet.nullable !== afterFacet.nullable)
-			details.push(
-				`${typeLabel(before.node, beforeFacet.nullable)} → ${typeLabel(after.node, afterFacet.nullable)}`,
-			);
+		const typeDetail =
+			typeChanged || beforeFacet.nullable !== afterFacet.nullable
+				? `${typeLabel(before.node, beforeFacet.nullable)} → ${typeLabel(after.node, afterFacet.nullable)}`
+				: undefined;
+		if (typeDetail) details.push(typeDetail);
 		if (beforeFacet.required !== afterFacet.required)
 			details.push(afterFacet.required ? "now required" : "no longer required");
 		const beforeNode = resolve(before.node, this.before);
@@ -286,6 +289,7 @@ class Walker {
 				trail,
 				kind: "changed",
 				details,
+				typeDetail,
 				before: beforeFacet,
 				after: afterFacet,
 				judged: true,
@@ -624,6 +628,11 @@ export function diffModels(before: ApiModel, after: ApiModel): DiffResult {
 			trail: found.trail,
 			kind: found.kind,
 			details: found.details,
+			// Beside a line of a diff the two types are already in view, so the note only says
+			// that they differ.
+			inlineDetails: found.details.map((detail) =>
+				detail === found.typeDetail ? "data type changed" : detail,
+			),
 			...verdict,
 			reaches,
 		};

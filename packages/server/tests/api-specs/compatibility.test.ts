@@ -232,6 +232,17 @@ describe("differences the table does not name", () => {
 		expect(notes(difference)).toEqual({ breaksExistingClients: false, needsNewServer: false });
 	});
 
+	it("a changed type or nullability names the two types, and beside a diff line only says it changed", () => {
+		const typed = (node: ShapeNode, nullable = false, required = true) =>
+			response(object(field("a", node, { nullable, required })));
+		const retyped = only(typed(scalar("string")), typed(scalar("integer")));
+		expect(retyped.details).toEqual(["string → integer"]);
+		expect(retyped.inlineDetails).toEqual(["data type changed"]);
+		const nullable = only(typed(scalar("string")), typed(scalar("string"), true, false));
+		expect(nullable.details).toEqual(["string → string | null", "no longer required"]);
+		expect(nullable.inlineDetails).toEqual(["data type changed", "no longer required"]);
+	});
+
 	it("a changed example value is no difference at all (S30)", () => {
 		const before = response(object(field("a", scalar("string"), { example: "x" })));
 		const after = response(object(field("a", scalar("string"), { example: "y" })));
