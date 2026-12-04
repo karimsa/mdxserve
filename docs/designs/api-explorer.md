@@ -4,7 +4,7 @@ Terms: **API explorer**, **Spec**, **Before spec**, **Operation**, **Shape**, **
 **Builtin**, **Diagnostic**, **Client setting** and **Live update** in
 [`GLOSSARY.md`](../../GLOSSARY.md). Decision record:
 [`0002-own-spec-diff-and-compatibility-rules.md`](../adr/0002-own-spec-diff-and-compatibility-rules.md).
-Status: designed, not implemented.
+Status: server and web client implemented, not yet merged; the app draws a fallback card.
 
 The interface this design describes is the "Target" variant of the mock at
 https://claude.ai/artifact/96UsWECjJqirPvYwrTKbqJ (top bar: "Diff design: Target", "Layout:
@@ -595,28 +595,28 @@ builtin no reader can draw.
 
 ### 1. Server
 
-- [ ] Shared: `apiExplorerProps`; `builtinPropSchemas`, `STATEFUL_COMPONENTS`
-- [ ] `api-specs/model.ts`: the neutral model's schema
-- [ ] `api-specs/formats/`: detection, OpenAPI 3.0 and 3.1
-- [ ] `api-specs/source.ts`, `git.ts`: files under the asset rules, `@ref`, the default `@HEAD`
-- [ ] Descriptions through the document parser
-- [ ] `api-specs/diff.ts`, `compatibility.ts`
-- [ ] `ApiSpecsService` with its cache; `getApiExplorer`
-- [ ] Diagnostics on the document
-- [ ] Live update for spec files
-- [ ] Tests, property tests included
-- [ ] Skill text; `docs/document-spec.md`, `docs/http-api.md`; AGENTS.md domain module list
+- [x] Shared: `apiExplorerProps`; `builtinPropSchemas`, `STATEFUL_COMPONENTS`
+- [x] `api-specs/model.ts`: the neutral model's schema
+- [x] `api-specs/formats/`: detection, OpenAPI 3.0 and 3.1
+- [x] `api-specs/source.ts`, `git.ts`: files under the asset rules, `@ref`, the default `@HEAD`
+- [x] Descriptions through the document parser
+- [x] `api-specs/diff.ts`, `compatibility.ts`
+- [x] `ApiSpecsService` with its cache; `getApiExplorer`
+- [x] Diagnostics on the document
+- [x] Live update for spec files
+- [x] Tests, property tests included
+- [x] Skill text; `docs/document-spec.md`, `docs/http-api.md`; AGENTS.md domain module list
 
 ### 2. Web client
 
-- [ ] `@mdxserve/client/api-explorer`: settings, filter, example values, code generation, Diff lines
-- [ ] `@mdxserve/ui`: shape viewer (Schema, Example, Code; bar, cog, footer)
-- [ ] `@mdxserve/ui`: API explorer view (header, counts and card, toolbar, operation list)
-- [ ] `@mdxserve/ui`: Release notes, Compatibility chart, "View as"
-- [ ] Web wrapper, catalog entry, client setting atoms
-- [ ] App: fallback card
-- [ ] Tests; checked in a browser in both themes and at phone width
-- [ ] Website and App Store shots: none show the builtin, so no capture is needed
+- [x] `@mdxserve/client/api-explorer`: settings, filter, example values, code generation, Diff lines
+- [x] `@mdxserve/ui`: shape viewer (Schema, Example, Code; bar, cog, footer)
+- [x] `@mdxserve/ui`: API explorer view (header, counts and card, toolbar, operation list)
+- [x] `@mdxserve/ui`: Release notes, Compatibility chart, "View as"
+- [x] Web wrapper, catalog entry, client setting atoms
+- [x] App: fallback card
+- [x] Tests; checked in a browser in both themes and at phone width
+- [x] Website and App Store shots: none show the builtin, so no capture is needed
 
 ### 3. App
 
@@ -643,4 +643,29 @@ builtin no reader can draw.
 
 ## Changelog of implementation
 
-Nothing yet.
+- 2026-12-04: Server and web client implemented (tasks 1 and 2). Where the design was silent or
+  turned out wrong:
+  - **Diagnostics** come from `validation/validate.ts` (`validateDoc`), beside the other checks
+    that sit on top of the document's own, because `getDocument` returns no diagnostics.
+    `mdxserve validate` reports them while a server is running; with no server it has no roots
+    and skips them. A save never runs them.
+  - **Git** reads use `rev-parse` and `cat-file`, not `git show`: the size is known before
+    reading. A `$ref` in a before spec at a ref is read at the same commit.
+  - **Live update** index also records every file reached through a `$ref` and paths that were
+    missing, so creating a missing spec file updates the document.
+  - **OpenAPI 3.2** and later are refused as unsupported.
+  - **Compatibility gaps**: a changed `pattern` counts as tightening both ways; a request or
+    response body appearing or disappearing is a field added or removed; a request body counts
+    as optional (the model has no `requestBody.required`); `null` becoming allowed in a request
+    has no row.
+  - **Not read**: `readOnly`, `writeOnly`, `additionalProperties`, a body's own example,
+    `minItems`, `maxItems`, `multipleOf`. An unresolvable `$ref` is `any`, with no diagnostic.
+  - **Messages** name a file as the author wrote it, never by its absolute path.
+  - **Popovers** (View as, the cog menu, the language menu, the difference card) are drawn on
+    the page body through a `portal` prop, as `DataTable`'s are.
+  - **Difference card**: opens on a mouse hover or a press; closes on a second press, a press
+    elsewhere or Escape.
+  - **Phone width** (below `md`): a line's note sits on its own row under the line, the mark
+    gutter stays fixed while code scrolls sideways, and the language menu is the code icon.
+  - **Known limitation**: an object-valued `example` on a field whose type is a named shape
+    does not get its nested lines marked in the Example diff.
