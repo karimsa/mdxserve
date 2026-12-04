@@ -143,14 +143,17 @@ print or copy that file, and never send its contents anywhere.
   server it prints the server's address and its QR code instead: opening it pairs the device.
 - Never paste a pairing link or code into a document, a commit, an issue or a message. It lets
   whoever has it pair.
-- `mdxserve devices list` lists paired devices, and its `THIS COMPUTER` column says which are
+- `mdxserve devices list` lists paired devices, and its `CONNECTED` column says which are
+  connected now (`--connected` lists only those) and its `THIS COMPUTER` column which are
   browsers on this computer; `mdxserve devices unpair <id>` (or `--all`) ends pairings. Ask the
   user before unpairing anything.
-- `mdxserve open <path>` shows a document to the user: in the one browser paired on this
-  computer (opening the browser when that tab is closed), or on the device `--device-id <id>`
-  names (an id from `devices list`). Run it when the user asks to see a document you wrote. It
-  says whether the device opened it, asked the reader first (unsaved edits), did not answer, or
-  why it was refused; with no paired browser on this computer, pair one with
+- `mdxserve open <path> --device-id <id>` shows a document to the user on that paired device
+  (opening the browser when it is one on this computer whose tab is closed). Without a terminal,
+  which is how you run it, `--device-id` is required: without it the command refuses with
+  `device-id-required` and lists the paired devices (id, label, connected, this computer). Pick
+  the connected one the user means, or ask which. Run it when the user asks to see a document
+  you wrote. It says whether the device opened it, asked the reader first (unsaved edits), did
+  not answer, or why it was refused; with no paired device, pair one with
   `mdxserve pair --open` first.
 - Startup prints `- Auth: code (N paired)` (or `open`) and `- Key:` with where the signing key is kept. On a
   Mac, a server started over SSH or before login keeps the key in a file and says why; devices
