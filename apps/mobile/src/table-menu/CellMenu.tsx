@@ -8,7 +8,7 @@ import {
 	useSyncExternalStore,
 	type ReactNode,
 } from "react";
-import { ActionSheetIOS, Linking, Platform, Pressable, processColor } from "react-native";
+import { Linking, Pressable, processColor } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type {
 	CellMenuAction,
@@ -22,6 +22,7 @@ import {
 } from "@mdxserve/ui/document/comment-highlights";
 import { useDocumentEnvironment } from "@mdxserve/ui/document/environment";
 import { contextMenuFormat, ContextMenuView, type MenuItemSpec } from "../../modules/context-menu";
+import { useActionSheet } from "../action-sheet/action-sheet";
 import { DocumentSelectionContext } from "../selection/SelectableBlock";
 import { cellCommentAnchor } from "./cell-anchor";
 
@@ -95,7 +96,7 @@ function tinted(children: ReactNode, threads: { ids: readonly string[]; active: 
  * open threads is drawn in the highlight's colour, and a tap on a body cell then opens its thread
  * (a header's tap still sorts). In the development build a
  * touch and hold lifts the cell into the system context menu; elsewhere (Expo Go, an older
- * build) a long press shows the same items in an action sheet, a header's too (a tap still sorts
+ * build, Android) a long press shows the same items in an action sheet (`useActionSheet`), a header's too (a tap still sorts
  * it), so a unit can be chosen there. A submenu (a header's Change unit) is the system's nested
  * menu on a build that reads menu format 2; a build that reads format 1 gets its items in its
  * place, and an action sheet opens a second sheet for it. VoiceOver gets every item that does
@@ -107,6 +108,7 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 	const background = useResolveClassNames("bg-surface-card");
 	const [unreadable, setUnreadable] = useState(false);
 	const { openLink } = useDocumentEnvironment();
+	const showActionSheet = useActionSheet();
 
 	const blocks = selection?.blocks ?? null;
 	const startThread = selection?.startThread ?? null;
@@ -203,10 +205,9 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 			</NativeMenu>
 		);
 	}
-	if (Platform.OS !== "ios") return box;
 	// A sheet of `items`; a submenu's item opens a second sheet of its own items.
 	const sheet = (choices: readonly CellMenuItem[]) =>
-		ActionSheetIOS.showActionSheetWithOptions(
+		showActionSheet(
 			{ options: [...choices.map(sheetOption), "Cancel"], cancelButtonIndex: choices.length },
 			(index) => {
 				const item = choices[index];

@@ -1,4 +1,5 @@
-import { ActionSheetIOS, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { useActionSheet } from "../action-sheet/action-sheet";
 import type { FlowDirection } from "@mdxserve/shared/mermaid-direction";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Pressable } from "@mdxserve/ui/primitives/Pressable";
@@ -101,13 +102,14 @@ export function DirectionButton({
 	authored: FlowDirection;
 	onChange: (direction: FlowDirection) => void;
 }) {
+	const showActionSheet = useActionSheet();
 	return (
 		<Pressable
 			accessibilityLabel={`Layout: ${DIRECTION_LABEL[value]}`}
 			accessibilityHint="Chooses how the flowchart is laid out"
 			hitSlop={HEADER_SLOP}
 			onPress={() =>
-				ActionSheetIOS.showActionSheetWithOptions(
+				showActionSheet(
 					{
 						title: "Layout",
 						options: [

@@ -146,7 +146,7 @@ and to Tasks before fixing it.
 - [x] **T3. Tab bar (B4).** Done when: S5, S5a.
 - [x] **T4. Header actions (B5, B13).** Done when: S6, S7, C5, and the wordmark shows at the
       leading edge of the header on every tab's screens.
-- [ ] **T5. Action lists (B6, B7, B8).** One Android replacement for the three `ActionSheetIOS`
+- [x] **T5. Action lists (B6, B7, B8).** One Android replacement for the three `ActionSheetIOS`
       call sites. Done when: S8, S9.
 - [ ] **T6. Diagrams (B9).** Find why the page fails in Android's WebView, fix it, then check
       the full screen view (`app/diagram.tsx`): zoom, layout, close. Done when: S10, U8.
@@ -203,3 +203,14 @@ and to Tasks before fixing it.
   Search filter menu opens and filters, a document's Comments and Contents open their sheets,
   and a Contents entry scrolls its heading to just below the header. The diagram's full screen
   items are not reached until B9 is fixed (T6). Found B16 and B17.
+- 2026-12-04: T5 done. The three `ActionSheetIOS` call sites call `useActionSheet()`
+  (`src/action-sheet/`), which on iOS calls `ActionSheetIOS` as before. On Android the root's
+  `ActionSheetHost.android.tsx` shows the same options in `@expo/ui`'s Material
+  `ModalBottomSheet`, in the theme's colours, with no Cancel row: a swipe, a tap outside or the
+  back gesture cancels. `CellMenu` no longer returns the bare cell off iOS. Checked in both
+  appearances: the sort sheet marks the current order and a choice moves the mark (the sample
+  folder's files share one modification time, so the order itself does not change); a body
+  cell's sheet copies (12000 pasted back) and comments (the composer opens on the cell); a
+  header's sheet sorts, and Change unit opens its second sheet and changes the unit. The
+  diagram's layout control is not reached until B9 is fixed (T6). Every toolbar glyph has a
+  call site, so none was removed.
