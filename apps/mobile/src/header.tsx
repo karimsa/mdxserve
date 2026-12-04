@@ -23,12 +23,14 @@ function SilentTitle({ children }: { children: string }) {
  * when there is one, drawn as a plain view (`hidesSharedBackground`, iOS 26 and later) so iOS
  * puts no glass bubble behind it, and no visible title. The back item has no title, so the
  * wordmark sits in the same place on every screen. Each screen still sets `title`, which the
- * back menu and VoiceOver read.
+ * back menu and VoiceOver read. Android draws no `unstable_headerLeftItems`, so there the
+ * wordmark is the `headerLeft`, which Android puts after the back arrow.
  */
 const WORDMARK_HEADER = {
 	unstable_headerLeftItems: () => [
 		{ type: "custom", element: <Wordmark />, hidesSharedBackground: true },
 	],
+	headerLeft: Platform.OS === "android" ? () => <Wordmark /> : undefined,
 	headerBackVisible: true,
 	headerTitle: SilentTitle,
 	headerBackButtonDisplayMode: "minimal",

@@ -8,23 +8,25 @@ The app (`apps/mobile/`) was written for iPhone and iPad. On 2026-12-04 it was b
 for the first time and run on an emulator (Pixel 9, Android 17, API 37). It compiled without a
 change, and then:
 
-| #   | What the reader saw                                                                                               | Cause found                                                                                           |
-| --- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| B1  | A blank screen at launch                                                                                          | `Stack.Toolbar` throws on Android without the `@expo/ui` package                                      |
-| B2  | The app closes when a document with a Mermaid block opens                                                         | `dataDetectorTypes="none"` in `src/diagram/DiagramWebView.tsx`: Android's WebView takes an array      |
-| B3  | On every screen the first lines sit under the status bar and the header, washed out                               | `headerTransparent: true` (`src/header.tsx`) with `contentInsetAdjustmentBehavior`, which is iOS only |
-| B4  | The tab bar has no icons, and only the selected tab has a label; it is Android's pale lavender, barely visible    | `NativeTabs` icons are SF Symbols only, and the bar takes Material's default colours, not the theme's |
-| B5  | Header buttons are missing: add a server, the search filter, a document's, a diagram's                            | `Stack.Toolbar.Button` and `.Menu` take an image on Android, not an SF Symbol                         |
-| B6  | The folder's sort button does nothing                                                                             | `ActionSheetIOS` (`src/library/SortButton.tsx`)                                                       |
-| B7  | The diagram layout control uses the same API (not reached in the test)                                            | `ActionSheetIOS` (`src/diagram/DiagramActions.tsx`)                                                   |
-| B8  | Touch and hold on a table cell does nothing                                                                       | `src/table-menu/CellMenu.tsx` returns the bare cell when `Platform.OS !== "ios"`                      |
-| B9  | Every Mermaid block says "The diagram could not be drawn."                                                        | Not found yet. The WebView logs `net::ERR_ACCESS_DENIED` loading the page's `file://` copy            |
-| B10 | No text can be selected, so no comment thread can be started                                                      | `modules/selectable-text` is Swift only                                                               |
-| B11 | Add a server says "Finding servers on this network needs the full mdxserve app"                                   | `modules/bonjour-browser` is Swift only                                                               |
-| B12 | The development build asks to "find, connect to, and determine the relative position of nearby devices" at launch | Not found yet. Possibly `expo-dev-client` only                                                        |
-| B13 | The header has no wordmark on any screen                                                                          | `unstable_headerLeftItems` (`src/header.tsx`) draws nothing on Android                                |
-| B14 | Settings, About lists the emulator's model as "Simulator (…)"                                                     | `src/app-info.ts` names every non-device a simulator, the iOS word                                    |
-| B15 | In the dark appearance the Search field's placeholder is almost invisible                                         | Not found yet                                                                                         |
+| #   | What the reader saw                                                                                                | Cause found                                                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| B1  | A blank screen at launch                                                                                           | `Stack.Toolbar` throws on Android without the `@expo/ui` package                                         |
+| B2  | The app closes when a document with a Mermaid block opens                                                          | `dataDetectorTypes="none"` in `src/diagram/DiagramWebView.tsx`: Android's WebView takes an array         |
+| B3  | On every screen the first lines sit under the status bar and the header, washed out                                | `headerTransparent: true` (`src/header.tsx`) with `contentInsetAdjustmentBehavior`, which is iOS only    |
+| B4  | The tab bar has no icons, and only the selected tab has a label; it is Android's pale lavender, barely visible     | `NativeTabs` icons are SF Symbols only, and the bar takes Material's default colours, not the theme's    |
+| B5  | Header buttons are missing: add a server, the search filter, a document's, a diagram's                             | `Stack.Toolbar.Button` and `.Menu` take an image on Android, not an SF Symbol                            |
+| B6  | The folder's sort button does nothing                                                                              | `ActionSheetIOS` (`src/library/SortButton.tsx`)                                                          |
+| B7  | The diagram layout control uses the same API (not reached in the test)                                             | `ActionSheetIOS` (`src/diagram/DiagramActions.tsx`)                                                      |
+| B8  | Touch and hold on a table cell does nothing                                                                        | `src/table-menu/CellMenu.tsx` returns the bare cell when `Platform.OS !== "ios"`                         |
+| B9  | Every Mermaid block says "The diagram could not be drawn."                                                         | Not found yet. The WebView logs `net::ERR_ACCESS_DENIED` loading the page's `file://` copy               |
+| B10 | No text can be selected, so no comment thread can be started                                                       | `modules/selectable-text` is Swift only                                                                  |
+| B11 | Add a server says "Finding servers on this network needs the full mdxserve app"                                    | `modules/bonjour-browser` is Swift only                                                                  |
+| B12 | The development build asks to "find, connect to, and determine the relative position of nearby devices" at launch  | Not found yet. Possibly `expo-dev-client` only                                                           |
+| B13 | The header has no wordmark on any screen                                                                           | `unstable_headerLeftItems` (`src/header.tsx`) draws nothing on Android                                   |
+| B14 | Settings, About lists the emulator's model as "Simulator (…)"                                                      | `src/app-info.ts` names every non-device a simulator, the iOS word                                       |
+| B15 | In the dark appearance the Search field's placeholder is almost invisible                                          | Not found yet                                                                                            |
+| B16 | A checked item in a header menu (Search's server filter) is Material's lavender, light even in the dark appearance | expo-router keeps Compose's selected colours for a `MenuAction` with `isOn`; it takes no colour for them |
+| B17 | The Contents sheet has no "Table of contents" bar                                                                  | Not found yet                                                                                            |
 
 Worked in that test: the setup screen, the sample server, folder listings, moving between
 screens, document text, callouts, task lists, highlighted code, tables, charts, comment
@@ -142,13 +144,13 @@ and to Tasks before fixing it.
 - [x] **T2. Header and status bar (B3).** Done when: S3 and S4 hold on every route under
       `app/`, in both appearances, and iOS is unchanged (S18).
 - [x] **T3. Tab bar (B4).** Done when: S5, S5a.
-- [ ] **T4. Header actions (B5, B13).** Done when: S6, S7, C5, and the wordmark shows at the
+- [x] **T4. Header actions (B5, B13).** Done when: S6, S7, C5, and the wordmark shows at the
       leading edge of the header on every tab's screens.
 - [ ] **T5. Action lists (B6, B7, B8).** One Android replacement for the three `ActionSheetIOS`
       call sites. Done when: S8, S9.
 - [ ] **T6. Diagrams (B9).** Find why the page fails in Android's WebView, fix it, then check
       the full screen view (`app/diagram.tsx`): zoom, layout, close. Done when: S10, U8.
-- [ ] **T7. Appearance, system bars, back, keyboard (B14, B15).** Go through every screen in the dark
+- [ ] **T7. Appearance, system bars, back, keyboard (B14, B15, B16, B17).** Go through every screen in the dark
       appearance. Check the back gesture on each screen and sheet, and the reply field over the
       keyboard. Done when: S13, S14, U12, U13.
 - [ ] **T8. A real server and permissions (B12).** Pair with a `yarn dev` server by address
@@ -192,3 +194,12 @@ and to Tasks before fixing it.
   the others `text-muted`, every label shown; none of it is passed on iOS. Contrast measured
   from the device's pixels: light 5.0:1 (selected on its indicator), 5.4:1 and 6.2:1; dark
   7.1:1, 9.5:1 and 7.9:1. Found B15, and the `ERR_ACCESS_DENIED` behind B9.
+- 2026-12-04: T4 done. Each toolbar item's `icon` is `toolbarIcon(sfSymbol, lucideGlyph)`
+  (`src/toolbar.ts`): the SF Symbol on iOS, on Android a lucide PNG that `yarn mobile icon`
+  renders into `assets/toolbar/`. On Android each `Stack.Toolbar` also takes the theme's
+  colours (`useToolbarColours`): items in `text-heading`, menus on `surface-raised`, each
+  item's container in the bar's own colour. The wordmark is the `headerLeft` on Android, which
+  draws no `unstable_headerLeftItems`. Checked in both appearances: Add server opens Add, the
+  Search filter menu opens and filters, a document's Comments and Contents open their sheets,
+  and a Contents entry scrolls its heading to just below the header. The diagram's full screen
+  items are not reached until B9 is fixed (T6). Found B16 and B17.

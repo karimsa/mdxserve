@@ -1,17 +1,29 @@
 // Renders the app icon, the mark the Android adaptive icon shows, and the opening screen (the
 // launch images in light and dark, and src/opening/lockup.json the in-app opening draws from),
-// from the project logo (apps/web/src/public/favicon.svg) and the bundled Manrope; and the tab
-// bar's Android icons (assets/tabs/) from the installed lucide glyphs. Run `yarn mobile icon`
+// from the project logo (apps/web/src/public/favicon.svg) and the bundled Manrope; and the
+// Android icons of the tab bar (assets/tabs/) and the header's toolbar items (assets/toolbar/)
+// from the installed lucide glyphs. Run `yarn mobile icon`
 // after the logo or lucide changes, and commit what it writes: the output is the same,
 // byte for byte, on every run. `--out <dir>` writes them under another directory instead
 // (tests/app-icon.test.ts compares that with what is committed).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import sharp from "sharp";
-import { __iconNode as libraryGlyph } from "lucide-react/dist/esm/icons/library-big.mjs";
+import { __iconNode as libraryBigGlyph } from "lucide-react/dist/esm/icons/library-big.mjs";
 import { __iconNode as searchGlyph } from "lucide-react/dist/esm/icons/search.mjs";
 import { __iconNode as serverGlyph } from "lucide-react/dist/esm/icons/server.mjs";
 import { __iconNode as settingsGlyph } from "lucide-react/dist/esm/icons/settings.mjs";
+import { __iconNode as plusGlyph } from "lucide-react/dist/esm/icons/plus.mjs";
+import { __iconNode as minusGlyph } from "lucide-react/dist/esm/icons/minus.mjs";
+import { __iconNode as xGlyph } from "lucide-react/dist/esm/icons/x.mjs";
+import { __iconNode as scanGlyph } from "lucide-react/dist/esm/icons/scan.mjs";
+import { __iconNode as listGlyph } from "lucide-react/dist/esm/icons/list.mjs";
+import { __iconNode as listFilterGlyph } from "lucide-react/dist/esm/icons/list-filter.mjs";
+import { __iconNode as messageSquareTextGlyph } from "lucide-react/dist/esm/icons/message-square-text.mjs";
+import { __iconNode as arrowDownGlyph } from "lucide-react/dist/esm/icons/arrow-down.mjs";
+import { __iconNode as arrowUpGlyph } from "lucide-react/dist/esm/icons/arrow-up.mjs";
+import { __iconNode as arrowRightGlyph } from "lucide-react/dist/esm/icons/arrow-right.mjs";
+import { __iconNode as arrowLeftGlyph } from "lucide-react/dist/esm/icons/arrow-left.mjs";
 import { buildLockup, launchSvg, logoParts } from "./opening/lockup.mjs";
 
 const mobileRoot = resolve(import.meta.dirname, "..");
@@ -84,18 +96,31 @@ for (const theme of ["light", "dark"]) {
 writeFileSync(outPath("src/opening/lockup.json"), `${JSON.stringify(lockup, null, "\t")}\n`);
 console.log("Wrote src/opening/lockup.json");
 
-// The tab bar's icons on Android (app/(tabs)/_layout.tsx), where a tab icon must be an image:
-// the lucide glyph the app draws elsewhere, in white on transparency for Android to tint, with
-// the stroke `Icon` (@mdxserve/ui/primitives/Icon) uses. 24 dp at 1x, 2x and 3x. iOS keeps
-// its SF Symbols.
-const TAB_GLYPHS = {
-	library: libraryGlyph,
+// The Android icons of the tab bar (app/(tabs)/_layout.tsx) and of the header's toolbar items
+// (src/toolbar.ts), where an icon must be an image: the lucide glyph, in white on transparency
+// for Android to tint, with the stroke `Icon` (@mdxserve/ui/primitives/Icon) uses. 24 dp at 1x,
+// 2x and 3x. iOS keeps its SF Symbols.
+const GLYPH_POINTS = 24;
+/** Each lucide glyph this renders, by its lucide name. */
+const LUCIDE = {
+	"library-big": libraryBigGlyph,
 	search: searchGlyph,
-	servers: serverGlyph,
+	server: serverGlyph,
 	settings: settingsGlyph,
+	plus: plusGlyph,
+	minus: minusGlyph,
+	x: xGlyph,
+	scan: scanGlyph,
+	list: listGlyph,
+	"list-filter": listFilterGlyph,
+	"message-square-text": messageSquareTextGlyph,
+	"arrow-down": arrowDownGlyph,
+	"arrow-up": arrowUpGlyph,
+	"arrow-right": arrowRightGlyph,
+	"arrow-left": arrowLeftGlyph,
 };
-const TAB_ICON_POINTS = 24;
-for (const [tab, glyph] of Object.entries(TAB_GLYPHS)) {
+async function renderGlyph(lucideName, file) {
+	const glyph = LUCIDE[lucideName];
 	const elements = glyph
 		.map(([tag, { key: _key, ...attributes }]) => {
 			const pairs = Object.entries(attributes).map(([name, value]) => `${name}="${value}"`);
@@ -103,12 +128,41 @@ for (const [tab, glyph] of Object.entries(TAB_GLYPHS)) {
 		})
 		.join("");
 	for (const scale of [1, 2, 3]) {
-		const pixels = TAB_ICON_POINTS * scale;
+		const pixels = GLYPH_POINTS * scale;
 		const svg =
 			`<svg xmlns="http://www.w3.org/2000/svg" width="${pixels}" height="${pixels}" viewBox="0 0 24 24" ` +
 			`fill="none" stroke="#ffffff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">` +
 			`${elements}</svg>`;
 		const suffix = scale === 1 ? "" : `@${scale}x`;
-		await render(svg, `assets/tabs/${tab}${suffix}.png`, { opaque: false });
+		await render(svg, `${file}${suffix}.png`, { opaque: false });
 	}
+}
+
+/** Each tab's file name in assets/tabs/ and its lucide glyph. */
+const TAB_GLYPHS = {
+	library: "library-big",
+	search: "search",
+	servers: "server",
+	settings: "settings",
+};
+for (const [tab, lucideName] of Object.entries(TAB_GLYPHS)) {
+	await renderGlyph(lucideName, `assets/tabs/${tab}`);
+}
+
+/** The lucide glyphs the toolbar items draw on Android, written to assets/toolbar/<glyph>. */
+const TOOLBAR_GLYPHS = [
+	"plus",
+	"minus",
+	"x",
+	"scan",
+	"list",
+	"list-filter",
+	"message-square-text",
+	"arrow-down",
+	"arrow-up",
+	"arrow-right",
+	"arrow-left",
+];
+for (const lucideName of TOOLBAR_GLYPHS) {
+	await renderGlyph(lucideName, `assets/toolbar/${lucideName}`);
 }

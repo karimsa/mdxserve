@@ -75,6 +75,7 @@ import { RowMarker } from "../comments/RowMarker";
 import { useCommentsViews, type CommentsView } from "../comments/sheet";
 import { appDocumentEnvironment } from "../document-environment";
 import { CONTENT_UNDER_BAR } from "../header";
+import { toolbarIcon, useToolbarColours } from "../toolbar";
 import {
 	ApiExplorerBlock,
 	ApiExplorerHostContext,
@@ -190,20 +191,21 @@ function Header({
 	const { path } = useLocalSearchParams<{ path: string[] }>();
 	const branch = useRootBranch(server, pathFromSegments(path));
 	const branchInBar = useBranchInBar();
+	const toolbarColours = useToolbarColours();
 	return (
 		<>
 			<Stack.Screen options={{ title }} />
-			<Stack.Toolbar placement="right">
+			<Stack.Toolbar placement="right" {...toolbarColours}>
 				{comments ? (
 					<Stack.Toolbar.Button
-						icon="text.bubble"
+						icon={toolbarIcon("text.bubble", "message-square-text")}
 						accessibilityLabel={`Comments, ${comments.open} open`}
 						onPress={comments.onPress}
 					/>
 				) : null}
 				{onContents ? (
 					<Stack.Toolbar.Button
-						icon="list.bullet"
+						icon={toolbarIcon("list.bullet", "list")}
 						accessibilityLabel="Table of contents"
 						onPress={onContents}
 					/>

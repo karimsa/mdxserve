@@ -4,12 +4,14 @@ import { Text } from "@mdxserve/ui/primitives/Text";
 import { ServerRow } from "../../../src/servers/ServerRow";
 import { useServers } from "../../../src/servers/ServersProvider";
 import { useSideInsets } from "../../../src/side-insets";
+import { toolbarIcon, useToolbarColours } from "../../../src/toolbar";
 
 /** The reader's servers: each one's state, and the way to add, rename and remove them (C1, C4). */
 export default function Servers() {
 	const router = useRouter();
 	const { loaded, servers, problem } = useServers();
 	const sideInsets = useSideInsets();
+	const toolbarColours = useToolbarColours();
 	return (
 		<ScrollView
 			contentInsetAdjustmentBehavior="automatic"
@@ -17,9 +19,9 @@ export default function Servers() {
 			testID="servers-content"
 		>
 			<Stack.Screen options={{ title: "Servers" }} />
-			<Stack.Toolbar placement="right">
+			<Stack.Toolbar placement="right" {...toolbarColours}>
 				<Stack.Toolbar.Button
-					icon="plus"
+					icon={toolbarIcon("plus", "plus")}
 					accessibilityLabel="Add server"
 					onPress={() => router.push("/servers/add")}
 				/>

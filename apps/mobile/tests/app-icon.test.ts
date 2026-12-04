@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -84,11 +84,12 @@ describe("the launch screen", () => {
 			"assets/mark.png",
 			"assets/opening-light.png",
 			"assets/opening-dark.png",
-			...["library", "search", "servers", "settings"].flatMap((tab) => [
-				`assets/tabs/${tab}.png`,
-				`assets/tabs/${tab}@2x.png`,
-				`assets/tabs/${tab}@3x.png`,
-			]),
+			...[
+				...["library", "search", "servers", "settings"].map((tab) => `assets/tabs/${tab}`),
+				...readdirSync(path.join(mobileRoot, "assets/toolbar"))
+					.filter((name) => !name.includes("@"))
+					.map((name) => `assets/toolbar/${name.replace(/\.png$/, "")}`),
+			].flatMap((base) => [`${base}.png`, `${base}@2x.png`, `${base}@3x.png`]),
 		]) {
 			const committed = await pixels(path.join(mobileRoot, file));
 			const fresh = await pixels(path.join(generated, file));
