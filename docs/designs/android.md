@@ -1,0 +1,166 @@
+# The app on Android
+
+Status: in progress, on branch `android-compat`, one pull request.
+
+## The problem
+
+The app (`apps/mobile/`) was written for iPhone and iPad. On 2026-12-04 it was built for Android
+for the first time and run on an emulator (Pixel 9, Android 17, API 37). It compiled without a
+change, and then:
+
+| #   | What the reader saw                                                                                               | Cause found                                                                                           |
+| --- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| B1  | A blank screen at launch                                                                                          | `Stack.Toolbar` throws on Android without the `@expo/ui` package                                      |
+| B2  | The app closes when a document with a Mermaid block opens                                                         | `dataDetectorTypes="none"` in `src/diagram/DiagramWebView.tsx`: Android's WebView takes an array      |
+| B3  | On every screen the first lines sit under the status bar and the header, washed out                               | `headerTransparent: true` (`src/header.tsx`) with `contentInsetAdjustmentBehavior`, which is iOS only |
+| B4  | The tab bar has no icons, and only the selected tab has a label                                                   | `NativeTabs` icons are SF Symbols only                                                                |
+| B5  | Header buttons are missing: add a server, the search filter, a document's, a diagram's                            | `Stack.Toolbar.Button` and `.Menu` take an image on Android, not an SF Symbol                         |
+| B6  | The folder's sort button does nothing                                                                             | `ActionSheetIOS` (`src/library/SortButton.tsx`)                                                       |
+| B7  | The diagram layout control uses the same API (not reached in the test)                                            | `ActionSheetIOS` (`src/diagram/DiagramActions.tsx`)                                                   |
+| B8  | Touch and hold on a table cell does nothing                                                                       | `src/table-menu/CellMenu.tsx` returns the bare cell when `Platform.OS !== "ios"`                      |
+| B9  | Every Mermaid block says "The diagram could not be drawn."                                                        | Not found yet. The page is the local `assets/generated/diagram.html`                                  |
+| B10 | No text can be selected, so no comment thread can be started                                                      | `modules/selectable-text` is Swift only                                                               |
+| B11 | Add a server says "Finding servers on this network needs the full mdxserve app"                                   | `modules/bonjour-browser` is Swift only                                                               |
+| B12 | The development build asks to "find, connect to, and determine the relative position of nearby devices" at launch | Not found yet. Possibly `expo-dev-client` only                                                        |
+
+Worked in that test: the setup screen, the sample server, folder listings, moving between
+screens, document text, callouts, task lists, highlighted code, tables, charts, comment
+highlights and the comments sheet with a thread in it.
+
+Not tested: a real server (pairing by code, by address, plain HTTP on a LAN or a tailnet), the
+camera scanner, Tailscale, dark appearance, the diagram's full screen view, the keyboard over
+the comments sheet, the system back gesture, a release build.
+
+## Requirements
+
+"The reader" is a person using the app on an Android phone. "The iPhone reader" is a person
+using it on an iPhone or iPad.
+
+### User requirements
+
+| ID  | Requirement                                                                                                                               | Priority |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| U1  | The reader shall be able to open the app and reach each of its four tabs without an error screen.                                         | P0       |
+| U2  | The reader shall be able to read every line of every screen: no content is drawn under the status bar, the header or the tab bar.         | P0       |
+| U3  | The reader shall be able to tell the four tabs apart by an icon and a label on each.                                                      | P0       |
+| U4  | The reader shall be able to use every header action the iPhone reader has, each shown as an icon or a label.                              | P0       |
+| U5  | The reader shall be able to choose a folder's sort order.                                                                                 | P0       |
+| U6  | The reader shall be able to open, from a touch and hold on a table cell, the same actions the iPhone reader gets without the native menu. | P0       |
+| U7  | The reader shall be able to see a Mermaid block as a drawn diagram.                                                                       | P0       |
+| U8  | The reader shall be able to open a diagram full screen, zoom it, change its layout and close it.                                          | P0       |
+| U9  | The reader shall be able to pair with a server by its address over plain HTTP on the local network.                                       | P0       |
+| U10 | The reader shall be able to pair with a server by scanning its pairing code.                                                              | P0       |
+| U11 | The reader shall be able to read every screen in the dark appearance with the same contrast as in the light one.                          | P0       |
+| U12 | The reader shall be able to go back from any screen, and close any sheet, with the system back gesture.                                   | P0       |
+| U13 | The reader shall be able to type a reply in the comments sheet and see the reply field above the keyboard.                                | P0       |
+| U14 | The reader shall be asked for no permission at launch in a release build.                                                                 | P0       |
+| U15 | The reader shall be able to select text in a paragraph and start a comment thread on it.                                                  | P1       |
+| U16 | The reader shall be able to copy selected text.                                                                                           | P1       |
+| U17 | The reader shall be able to see the servers on their Wi-Fi network listed in Add a server.                                                | P1       |
+| U18 | The iPhone reader shall see no change on any screen.                                                                                      | P0       |
+
+### System requirements
+
+| ID  | Requirement                                                                                                                                                       | Traces to  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| S1  | `yarn mobile expo run:android` shall build the app and open it on an emulator with no red error screen and no native crash in `adb logcat -b crash`.              | U1         |
+| S2  | Opening `sample-server/01-example-plan.mdx` shall leave the app's process running.                                                                                | U1, U7     |
+| S3  | On each screen, the top of the first content element shall be at or below the bottom of the header when the screen is scrolled to its top.                        | U2         |
+| S4  | On each screen, the last content element shall be scrollable to above the tab bar and the system navigation bar.                                                  | U2         |
+| S5  | The tab bar shall show an icon and a label for Library, Search, Servers and Settings, selected or not.                                                            | U3         |
+| S6  | Every `Stack.Toolbar` item shall be visible on Android and run the same handler as on iOS.                                                                        | U4         |
+| S7  | Metro shall log no "requires an ImageSourcePropType icon" warning on any screen.                                                                                  | U4         |
+| S8  | No code path on Android shall call `ActionSheetIOS`.                                                                                                              | U5, U6, U8 |
+| S9  | The sort button, the diagram layout control and a touch and hold on a table cell shall each open a list of the same items the iOS action sheet shows.             | U5, U6, U8 |
+| S10 | The diagram WebView shall draw the example plan's flowchart on Android under the page's existing Content-Security-Policy rules: scripts by hash, no network.      | U7         |
+| S11 | The Android build shall allow plain HTTP to the hosts the iOS build allows: local addresses, `.local` names, `*.ts.net`, 100.64.0.0/10 and `fd7a:115c:a1e0::/48`. | U9         |
+| S12 | The Android build shall declare only the permissions it uses, each with the reason recorded in `app.config.ts`.                                                   | U14        |
+| S13 | Every theme token shall resolve in the dark appearance on Android: no screen shows light surfaces when the system is dark.                                        | U11        |
+| S14 | The app shall draw edge to edge with status bar and navigation bar icons that contrast with the surface behind them in both appearances.                          | U2, U11    |
+| S15 | An Android local module shall follow the rule of the Swift ones: `index.ts` looks it up with `requireOptionalNativeModule` and exports null when it is absent.    | U15, U17   |
+| S16 | The same JavaScript bundle shall run in Expo Go on Android, with the behaviour from before each local module.                                                     | U15, U17   |
+| S17 | No file under `apps/mobile/modules/*/ios/` shall change.                                                                                                          | U18        |
+| S18 | Every change that affects iOS at run time shall be behind a platform check or in a platform file (`Name.android.tsx`).                                            | U18        |
+| S19 | `yarn mobile test`, `yarn mobile typecheck`, `yarn mobile doctor`, `yarn lint`, `yarn deadcode` and `yarn mobile expo export --platform ios` shall pass.          | U18        |
+| S20 | The `Mobile` CI job shall also bundle the app for Android (`yarn mobile expo export --platform android`).                                                         | U1         |
+
+### Constraints
+
+- C1. The work is one branch, `android-compat`, and one pull request. One commit per task below.
+- C2. iOS behaviour does not change (U18). The App Store screenshots are not recaptured for
+  this work, so a change the iPhone reader can see is a defect.
+- C3. A new package must be one Expo Go ships (Expo SDK 58's `bundledNativeModules.json`), and
+  no config plugin may need a native build to keep Expo Go working (`AGENTS.md`, Working on the
+  app).
+- C4. The diagram WebView loads only `assets/generated/diagram.html`, which is never committed.
+- C5. Icons on Android come from the icon set the app already draws (`lucide-react-native`,
+  through `@mdxserve/ui/primitives/Icon`) where an image is needed, so both platforms show the
+  same shapes where iOS does not use an SF Symbol.
+- C6. `apps/mobile/android/` is generated and gitignored. Never commit it.
+- C7. No screenshot is committed. Screenshots for the pull request are uploaded to GitHub.
+
+### Out of scope
+
+- A Google Play listing, its screenshots, an EAS `android` build profile and any `eas build` or
+  `eas submit` run. They follow in their own pull request once this one is merged.
+- Tablets and foldables on Android.
+- A native context menu on table cells (the iOS `modules/context-menu`). U6 asks for the
+  action list only.
+
+## Tools
+
+- The Android toolchain is on the external drive: `source "/Volumes/External flash/android/env.sh"`
+  sets the JDK, the SDK and `adb`. Never install another SDK or JDK.
+- The emulator runs under `oxmgr` as `mdxserve-android-emulator` (AVD `mdxserve`). Metro and the
+  development build run as `mdxserve-android-run` (`yarn mobile expo run:android`). Check
+  `oxmgr list` before starting either. A JavaScript change reaches the app by fast refresh; a
+  new native dependency, a change to `app.config.ts` or a new local module needs
+  `oxmgr restart mdxserve-android-run`, which rebuilds (about 4 minutes).
+- Drive the emulator with `adb shell input tap|swipe|keyevent`, read the screen with
+  `adb exec-out screencap -p`, and read errors from `adb logcat -b crash` and the Metro log
+  (`oxmgr logs mdxserve-android-run`). `adb shell cmd uimode night yes|no` switches the
+  appearance. Keep screenshots in `/tmp/android-shots/`.
+- From the emulator, the Mac's loopback is `10.0.2.2`. A real server for T8 is `yarn dev`
+  through `oxmgr` (`AGENTS.md`).
+
+## Tasks
+
+Do the tasks in order, one at a time. For each: make the change, check its "Done when" on the
+emulator, run `yarn mobile typecheck` and the tests that cover the files touched, tick the task,
+add a Changelog line, commit, and stop to report. Report what was changed, what was checked and
+how, and anything found that this document does not list. Add a new finding to the bug table
+and to Tasks before fixing it.
+
+- [ ] **T1. Launch (B1, B2).** Keep `@expo/ui` as a dependency at the version Expo SDK 58 pins
+      and confirm C3. Fix `dataDetectorTypes` so both platforms get a valid value. The scratch
+      edit in the working tree (`dataDetectorTypes={["none"]}`) is a guess: confirm what iOS and
+      Android each take. Done when: S1, S2.
+- [ ] **T2. Header and status bar (B3).** Done when: S3 and S4 hold on every route under
+      `app/`, in both appearances, and iOS is unchanged (S18).
+- [ ] **T3. Tab bar (B4).** Done when: S5.
+- [ ] **T4. Header actions (B5).** Done when: S6, S7, C5.
+- [ ] **T5. Action lists (B6, B7, B8).** One Android replacement for the three `ActionSheetIOS`
+      call sites. Done when: S8, S9.
+- [ ] **T6. Diagrams (B9).** Find why the page fails in Android's WebView, fix it, then check
+      the full screen view (`app/diagram.tsx`): zoom, layout, close. Done when: S10, U8.
+- [ ] **T7. Appearance, system bars, back, keyboard.** Go through every screen in the dark
+      appearance. Check the back gesture on each screen and sheet, and the reply field over the
+      keyboard. Done when: S13, S14, U12, U13.
+- [ ] **T8. A real server and permissions (B12).** Pair with a `yarn dev` server by address
+      over plain HTTP and by pairing code. Check the camera scanner opens and asks for the
+      camera with the app's own text. Find what asks for nearby devices and whether a release
+      variant asks too (`yarn mobile expo run:android --variant release`). Check live updates
+      reach an open document. Done when: S11, S12, U9, U10, U14.
+- [ ] **T9. Servers on this network (B11).** An Android implementation of
+      `modules/bonjour-browser` with the same events as the Swift one. Done when: U17, S15, S16.
+- [ ] **T10. Select, copy, comment (B10).** An Android implementation of
+      `modules/selectable-text` that takes the same `runs` format, with Copy and Comment.
+      Done when: U15, U16, S15, S16.
+- [ ] **T11. Checks and docs.** Add the Android bundle to the `Mobile` CI job. Update
+      `AGENTS.md` (Working on the app) with how to build and run on Android and what differs
+      from iOS. Run everything in S19. Done when: S19, S20.
+
+## Changelog
+
+- 2026-12-04: First Android build and emulator test; this document written. `@expo/ui` added
+  and `dataDetectorTypes` edited in the working tree to get past B1 and B2, not yet committed.
