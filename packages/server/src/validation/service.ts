@@ -4,6 +4,7 @@ import { validateSource, type ValidationResult } from "./validate.js";
 import { resolveDocPath } from "../roots/paths.js";
 import type { RootInfo } from "../roots/root-info.js";
 import type { Registry } from "../components/registry.js";
+import type { ApiSpecsService } from "../api-specs/service.js";
 
 export type ValidateDocResult =
 	| { kind: "ok"; result: ValidationResult }
@@ -25,6 +26,8 @@ export class ValidationService {
 		private readonly rootInfos: RootInfo[],
 		private readonly registry: Registry,
 		private readonly metadata: MetadataPort,
+		/** Checks the spec files `ApiExplorer` blocks name; without it they are not checked. */
+		private readonly apiSpecs?: Pick<ApiSpecsService, "checkDocument">,
 	) {}
 
 	/**
@@ -55,6 +58,7 @@ export class ValidationService {
 			source: input.source,
 			path: input.absPath,
 			registry: this.registry,
+			apiSpecs: this.apiSpecs,
 		});
 	}
 }

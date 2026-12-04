@@ -236,7 +236,7 @@ const tabNodeSchema: z.ZodType<TabNode> = z.object({
 	},
 });
 
-const blockNodeSchema: z.ZodType<BlockNode> = z.lazy(() =>
+export const blockNodeSchema: z.ZodType<BlockNode> = z.lazy(() =>
 	z.union([
 		z.object({
 			type: z.literal("section"),

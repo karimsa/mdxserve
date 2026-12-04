@@ -33,7 +33,8 @@ add clarity, and prefer features that degrade gracefully everywhere else.
    error on them, and they draw data, which is `<Chart>`'s job (or a table). Mermaid is for a
    flow or a shape, not a dataset.
 4. **Builtin components** (`<Callout>`, `<Tabs>`, `<Badge>`, `<Tooltip>`, `<Diff>`, `<Card>`,
-   `<Kbd>`, `<FileTree>`, `<DataTable>`, `<Chart>` (bar, line, area, histogram), `<Sparkline>`, `<Screenshot>`) only when they make
+   `<Kbd>`, `<FileTree>`, `<DataTable>`, `<Chart>` (bar, line, area, histogram), `<Sparkline>`, `<Screenshot>`,
+   `<ApiExplorer>`) only when they make
    the content clearer: a warning a person must not miss, per-OS or per-language variants of the
    same instructions, a status label, a small dataset that's clearer as a shape than a table.
    Outside mdxserve these show as raw tags, so use them sparingly and never for decoration.
@@ -156,8 +157,8 @@ Components contain ordinary Markdown: a `Tab` can hold lists, paragraphs, and co
 Leave a blank line between a component tag and a Markdown block inside it so the block is
 parsed as Markdown.
 
-`Tabs`, `DataTable`, `Diff`, `FileTree`, `Chart`, `Screenshot` and `<details>` keep the person's
-state, so each needs an `id`: short, descriptive, unique in the document, starting with a
+`Tabs`, `DataTable`, `Diff`, `FileTree`, `Chart`, `Screenshot`, `ApiExplorer` and `<details>` keep
+the person's state, so each needs an `id`: short, descriptive, unique in the document, starting with a
 letter and using only letters, digits, `-` and `_` (`id="install-tabs"`). It must not equal a
 heading's node id (the heading's slug, so not `id="install"` next to `## Install`). Keep the
 `id` when you edit the component. Give sibling headings distinct text: two `## Steps` under the
@@ -238,6 +239,35 @@ are all different when there is one. People see the table either way, but fix th
   ranks, or ambiguous measurements. Each column has its own zero-inclusive scale, fixed
   across sorting/filtering; negative values extend left of zero. Equal bar lengths across
   different columns do not imply equal quantities.
+
+## APIs: show the spec, never redraw it
+
+When a document proposes or changes an API, write the spec as an OpenAPI 3.0 or 3.1 file (YAML
+or JSON) beside the document and show it with `<ApiExplorer>`. The reader gets every operation
+with its parameters, request body and responses, each shape as a field tree, an example and an
+interface in several languages, and, against a before spec, what changed and which clients it
+breaks. Never paste a spec as a code block, and never redraw its operations, parameters or
+shapes as tables or lists: they go stale against the file and say nothing about compatibility.
+
+```mdx
+<ApiExplorer id="photos-api" spec="./openapi.yaml" />
+<ApiExplorer id="photos-api" spec="./openapi.yaml" before="./openapi-v1.yaml" />
+<ApiExplorer id="photos-api" spec="./openapi.yaml" before="./openapi.yaml@main" />
+<ApiExplorer id="photos-api" spec="./openapi.yaml" before={null} />
+```
+
+- `spec` is a path relative to the document, inside the same root, at most 5 MB. Swagger 2.0
+  is not read: convert it to OpenAPI 3 first.
+- `before` is the spec the change replaces. Point it at the earlier file, or at a file in a git
+  commit or ref with `path@ref` (`./openapi.yaml@main` compares with everything the branch
+  changes).
+- Leave `before` out when the spec is tracked in git and the change is not yet committed: the
+  explorer compares with the spec as last committed (`@HEAD`), and shows it plain once the
+  change is committed. Write `before={null}` to show a spec with no comparison.
+- Put the prose in the spec's own `description` fields (Markdown works there) and the reasons
+  for the change in the document around the block.
+- `mdxserve validate` checks the files `spec` and `before` name while a server is running; with
+  no server it cannot, and says nothing about them.
 
 ## Plan files
 
@@ -366,7 +396,10 @@ the document-rule errors above such as `esm-not-supported`, `non-literal-express
 `unknown-component` and `unsupported-attribute`, `invalid-prop` for a prop value of the wrong
 type, the id errors `missing-id`, `invalid-id`, `duplicate-id`, `id-conflicts-with-heading`,
 `duplicate-heading`, `duplicate-tab-value`, `invalid-tab-default` and `invalid-tabs-structure`,
-and the `DataTable` row key errors `missing-row-key`, `invalid-row-key` and `duplicate-row-key`)
+the `DataTable` row key errors `missing-row-key`, `invalid-row-key` and `duplicate-row-key`, and
+the `ApiExplorer` spec errors `api-spec-missing`, `api-spec-too-large`, `api-spec-unparseable` and
+`api-spec-unsupported`), every `api-before-unavailable` warning (the before spec could not be read,
+so no differences are shown)
 and any `unknown-prop` warning where a real prop was intended, then re-run until the first line is `OK` with only intended warnings. The
 exit code is 1 when any error was reported. A syntax error shows its whole `#`/`##` section as
 source instead of content, and the other errors silently drop what they name — invisible until
@@ -391,7 +424,9 @@ silently.
 - No raw HTML beyond the supported elements, no `className` or `style`, no imports or exports,
   no custom components, and only literal values in braces.
 - Any builtin component used was checked with `components show` and genuinely clarifies.
-- Every `Tabs`, `DataTable`, `Diff`, `FileTree`, `Chart`, `Screenshot` and `<details>` has a
-  unique `id`, and no two sibling headings share their text.
+- Every `Tabs`, `DataTable`, `Diff`, `FileTree`, `Chart`, `Screenshot`, `ApiExplorer` and
+  `<details>` has a unique `id`, and no two sibling headings share their text.
+- Every API the document proposes or changes is a spec file shown with `<ApiExplorer>`, not a
+  pasted spec or a table of endpoints.
 - The file still reads well as plain text.
 - `mdxserve validate` printed `OK`.

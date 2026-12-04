@@ -8,7 +8,7 @@ import {
 
 type Event = Parameters<FileWatcher["on"]>[0];
 
-function setup() {
+function setup(specDocuments?: (changedPath: string) => string[]) {
 	const listeners = new Map<Event, Array<(changedPath: string) => void>>();
 	const watcher: FileWatcher = {
 		on(event, listener) {
@@ -16,7 +16,12 @@ function setup() {
 		},
 	};
 	const liveUpdates = { docChanged: vi.fn(), listingChanged: vi.fn() };
-	const stop = signalFileChanges(watcher, () => [{ name: "docs", dir: "/r" }], liveUpdates);
+	const stop = signalFileChanges(
+		watcher,
+		() => [{ name: "docs", dir: "/r" }],
+		liveUpdates,
+		specDocuments,
+	);
 	const fire = (event: Event, changedPath: string) => {
 		for (const listener of listeners.get(event) ?? []) listener(changedPath);
 	};
@@ -65,6 +70,20 @@ describe("signalFileChanges", () => {
 		fire("add", "/r/c.md");
 		vi.advanceTimersByTime(SIGNAL_DEBOUNCE_MS);
 		expect(liveUpdates.listingChanged).toHaveBeenCalledTimes(2);
+	});
+
+	it("signals the rooms of the documents that name a changed, added or removed spec file (S25)", () => {
+		const naming: Record<string, string[]> = {
+			"/r/openapi.yaml": ["/r/a.md", "/r/b.md"],
+			"/r/common.json": ["/r/a.md"],
+		};
+		const { liveUpdates, fire } = setup((changedPath) => naming[changedPath] ?? []);
+		fire("change", "/r/openapi.yaml");
+		fire("unlink", "/r/common.json");
+		fire("add", "/r/common.json");
+		fire("change", "/r/other.yaml");
+		vi.advanceTimersByTime(SIGNAL_DEBOUNCE_MS);
+		expect(liveUpdates.docChanged.mock.calls).toEqual([["/r/a.md"], ["/r/b.md"]]);
 	});
 
 	it("drops pending signals when stopped", () => {

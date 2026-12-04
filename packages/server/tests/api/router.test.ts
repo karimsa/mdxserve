@@ -73,6 +73,7 @@ const procedureKeys: Array<keyof AppRouter["_def"]["procedures"]> = [
 	"openDocument",
 	"revokeSessions",
 	"rotateSigningKey",
+	"getApiExplorer",
 ];
 
 describe("procedure descriptions", () => {

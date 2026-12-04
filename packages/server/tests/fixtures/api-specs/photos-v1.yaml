@@ -1,0 +1,240 @@
+openapi: 3.0.3
+info:
+  title: Photo Library API
+  version: 1.4.0
+  description: |
+    Store, list and organise photos.
+
+    ## Rate limits
+
+    Each client may make **600** requests a minute.
+tags:
+  - name: Photos
+    description: Upload and read photos.
+  - name: Albums
+    description: Group photos into albums.
+paths:
+  /photos:
+    get:
+      operationId: listPhotos
+      summary: List photos
+      tags: [Photos]
+      parameters:
+        - name: albumId
+          in: query
+          description: Only photos in this album.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: page
+          in: query
+          description: The page to read, from 1.
+          schema:
+            type: integer
+            minimum: 1
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, oldest, popular]
+      responses:
+        "200":
+          description: A page of photos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotoPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: uploadPhoto
+      summary: Upload a photo
+      tags: [Photos]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadPhotoRequest"
+      responses:
+        "201":
+          description: The photo, as stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "400":
+          description: The upload was refused.
+          content:
+            application/json:
+              schema:
+                $ref: "./common.yaml#/components/schemas/Error"
+  /photos/{photoId}:
+    parameters:
+      - $ref: "#/components/parameters/PhotoId"
+    get:
+      operationId: getPhoto
+      summary: Read a photo
+      tags: [Photos]
+      responses:
+        "200":
+          description: The photo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Photo"
+        "404":
+          description: No such photo.
+          content:
+            application/json:
+              schema:
+                $ref: "./common.yaml#/components/schemas/Error"
+  /photos/{photoId}/thumbnail:
+    parameters:
+      - $ref: "#/components/parameters/PhotoId"
+    get:
+      operationId: getThumbnail
+      summary: Read a photo's thumbnail
+      tags: [Photos]
+      responses:
+        "200":
+          description: The thumbnail image.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+  /albums:
+    get:
+      operationId: listAlbums
+      summary: List albums
+      tags: [Albums]
+      responses:
+        "200":
+          description: Every album.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Album"
+  /albums/{albumId}:
+    get:
+      operationId: getAlbum
+      summary: Read an album
+      tags: [Albums]
+      parameters:
+        - name: albumId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The album.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Album"
+components:
+  parameters:
+    PhotoId:
+      name: photoId
+      in: path
+      required: true
+      description: The photo's id.
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: The request carried no valid token.
+      content:
+        application/json:
+          schema:
+            $ref: "./common.yaml#/components/schemas/Error"
+  schemas:
+    PhotoBase:
+      type: object
+      required: [id, width, height]
+      properties:
+        id:
+          type: string
+          example: ph_8f2a
+        width:
+          type: integer
+          minimum: 1
+        height:
+          type: integer
+          minimum: 1
+    Photo:
+      allOf:
+        - $ref: "#/components/schemas/PhotoBase"
+        - type: object
+          required: [url, status]
+          properties:
+            url:
+              type: string
+              format: uri
+            legacyUrl:
+              type: string
+              format: uri
+              description: The address photos had before the move to the CDN.
+            takenAt:
+              type: string
+              format: date-time
+            status:
+              type: string
+              enum: [processing, ready]
+            source:
+              $ref: "#/components/schemas/UploadSource"
+    PhotoPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Photo"
+        page:
+          type: integer
+    UploadSource:
+      oneOf:
+        - type: object
+          required: [url]
+          properties:
+            url:
+              type: string
+              format: uri
+        - type: object
+          required: [uploadId]
+          properties:
+            uploadId:
+              type: string
+    UploadPhotoRequest:
+      type: object
+      properties:
+        albumId:
+          type: string
+        caption:
+          type: string
+          maxLength: 500
+        source:
+          $ref: "#/components/schemas/UploadSource"
+    Album:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        photoCount:
+          type: string
+        parent:
+          $ref: "#/components/schemas/Album"

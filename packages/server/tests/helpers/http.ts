@@ -9,6 +9,7 @@ import type { Registry } from "../../src/components/registry.js";
 import { DocCache } from "../../src/docs/doc-cache.js";
 import { SearchService } from "../../src/search/service.js";
 import { DocsService } from "../../src/docs/service.js";
+import { ApiSpecsService } from "../../src/api-specs/service.js";
 import { RootsService } from "../../src/roots/service.js";
 import { testServerInfo } from "./server-info.js";
 import { trustingAuth } from "./auth.js";
@@ -60,13 +61,15 @@ export function makeRequestContext(
 	const docCache = new DocCache();
 	const search = new SearchService(docCache);
 	const roots = overrides.roots ?? new RootsService(fixtureDir, os.homedir(), [fixtureDir]);
+	const docs = overrides.docs ?? new DocsService(roots, registry);
 	return {
 		roots,
 		registry,
 		client: testClientBundle(),
 		docCache,
 		search,
-		docs: new DocsService(roots, registry),
+		docs,
+		apiSpecs: new ApiSpecsService(roots, docs, registry),
 		serverInfo: testServerInfo(),
 		hostCheck: loopbackHostCheck(),
 		auth: trustingAuth(),

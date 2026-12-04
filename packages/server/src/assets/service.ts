@@ -32,7 +32,7 @@ function isDeniedName(name: string): boolean {
 }
 
 /** Whether every segment of `relative` may be served, with full permissions or restricted ones. */
-function segmentsAllowed(relative: string, restrictedPaths: boolean): boolean {
+export function segmentsAllowed(relative: string, restrictedPaths: boolean): boolean {
 	const segments = relative.split(path.sep).filter(Boolean);
 	return segments.every(
 		(segment) => !isDeniedName(segment) && (!restrictedPaths || isServable(segment)),

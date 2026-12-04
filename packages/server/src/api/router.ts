@@ -10,6 +10,7 @@ import { commentsController } from "../comments/controller.js";
 import { serverInfoController } from "../server-info/controller.js";
 import { authController } from "../auth/controller.js";
 import { openRequestController } from "../open-request/controller.js";
+import { apiSpecsController } from "../api-specs/controller.js";
 
 import { diagramsController } from "../diagrams/controller.js";
 
@@ -26,6 +27,7 @@ export const appRouter = router({
 	...serverInfoController,
 	...authController,
 	...openRequestController,
+	...apiSpecsController,
 });
 
 export type AppRouter = typeof appRouter;

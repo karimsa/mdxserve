@@ -28,6 +28,7 @@ import { ServerLock } from "../servers/server-lock.js";
 import { DocCache } from "../docs/doc-cache.js";
 import { SearchService } from "../search/service.js";
 import { DocsService } from "../docs/service.js";
+import { ApiSpecsService } from "../api-specs/service.js";
 import { HighlightingService } from "../highlighting/service.js";
 import { DocumentService } from "../document/service.js";
 import { assetUrl } from "../assets/url.js";
@@ -288,6 +289,8 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	// Per-process state: Shiki, its loaded grammars and the token cache, for clients
 	// that ask getDocument for highlighting.
 	const docs = new DocsService(rootsService, registry, new HighlightingService());
+	// Per-process state: the parsed-spec cache and which documents name which spec files.
+	const apiSpecs = new ApiSpecsService(rootsService, docs, registry);
 	const httpServer = http.createServer();
 
 	// One watcher over every mounted root drives the live update signals. It
@@ -359,6 +362,7 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 			docCache,
 			search,
 			docs,
+			apiSpecs,
 			diagrams,
 			permissions,
 			serverInfo,
@@ -393,7 +397,12 @@ export async function startServer(options: StartServerOptions): Promise<StartOut
 	});
 
 	// Auto-refresh open listings and docs.
-	const stopFileSignals = signalFileChanges(watcher, () => rootsService.list(), liveUpdates);
+	const stopFileSignals = signalFileChanges(
+		watcher,
+		() => rootsService.list(),
+		liveUpdates,
+		(changedPath) => apiSpecs.documentsNaming(changedPath),
+	);
 
 	// Move the watcher with the mounted set. By the time this runs the set has
 	// already changed, so nothing in here may reject: a failure would surface
