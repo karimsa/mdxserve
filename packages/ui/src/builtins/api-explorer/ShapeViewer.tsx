@@ -39,7 +39,7 @@ export interface ShapeViewerProps {
  * The one viewer for parameters, a request body and a response body (S40): a bar with the
  * label, Previous / Diff / Current when both specs have the shape and the cog's menu of Schema,
  * Example and Code (S41); the chosen view; and a footer with the "Compatibility notes" switch
- * and, in Code, the language menu and Copy (S43).
+ * and, in Code, the language menu (S43).
  */
 export function ShapeViewer({
 	label,
