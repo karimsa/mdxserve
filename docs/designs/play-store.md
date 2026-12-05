@@ -6,15 +6,15 @@ listing, a store build, and a closed test that testers can join. It mirrors what
 
 ## Decisions (Karim, 2026-12-05)
 
-| Question                     | Decision                                                                                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Play Console account         | Exists. The app has not been created in it yet                                                                                                                            |
-| How the store build is made  | EAS Build, as on iOS                                                                                                                                                      |
-| How the listing reaches Play | Scripted now, with fastlane supply, mirroring the App Store sync                                                                                                          |
-| Where the listing lives      | A new workspace, `apps/play-store/`                                                                                                                                       |
-| Account type                 | Personal, created after 2023-11-13: the closed test needs 12 testers opted in for 14 days in a row before production                                                      |
-| Category                     | `Productivity` for now (readers and editors of Markdown and notes sit there; terminal-style utilities sit in Tools). This is a recommendation, not yet Karim's final word |
-| Contact email                | The one the App Store listing uses (`hey@karim.build`)                                                                                                                    |
+| Question                     | Decision                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Play Console account         | Exists. The app has not been created in it yet                                                                                              |
+| How the store build is made  | EAS Build, as on iOS                                                                                                                        |
+| How the listing reaches Play | Scripted now, with fastlane supply, mirroring the App Store sync                                                                            |
+| Where the listing lives      | A new workspace, `apps/play-store/`                                                                                                         |
+| Account type                 | Personal, created after 2023-11-13: the closed test needs 12 testers opted in for 14 days in a row before production                        |
+| Category                     | `Productivity`, decided by Karim on 2026-12-05 (readers and editors of Markdown and notes sit there; terminal-style utilities sit in Tools) |
+| Contact email                | The one the App Store listing uses (`hey@karim.build`)                                                                                      |
 
 ## What Google requires
 
@@ -244,7 +244,7 @@ The implementer may instead move the shared code to a small private package if e
 | Target audience               | 18 and over (a developer tool)                                                     |
 | Data safety                   | Collects and shares no data; pairing credentials stay on the phone                 |
 | Government, financial, health | None                                                                               |
-| Category                      | Productivity, or Tools: Karim chooses                                              |
+| Category                      | Productivity (decided by Karim, 2026-12-05)                                        |
 
 ## PR split (proposed, not opened)
 
@@ -269,7 +269,7 @@ PR 1 is independent. PR 3 builds on PR 2.
       S10, with the four captures looked at.
 - [x] **T5. Export.** The shot set, the feature graphic and icon stories, `scripts/export.ts`,
       the committed images. Done when: S11 to S16, U3, U4.
-- [ ] **T6. Console answers.** `apps/play-store/console.md`. Done when: U9, U14.
+- [x] **T6. Console answers.** `apps/play-store/console.md`. Done when: U9, U14.
 - [ ] **T7. Upload.** `metadata`, `upload`, `supply.ts`, the `Gemfile`, their tests. Done
       when: S17 to S22, checked against Google Play with `validate_only` once the app exists.
 - [ ] **T8. Workflow and submit.** `play-store-sync.yml`, `eas.json`'s Android submit entry.
@@ -317,3 +317,5 @@ PR 1 is independent. PR 3 builds on PR 2.
   graphic (the launch image's lockup, `apps/mobile/assets/opening-dark.png`, and the listing's
   line) and the icon (`apps/mobile/assets/icon.png`, the full-bleed square the app icon is
   rendered as) to `screenshots/`.
+- 2026-12-05: Karim decided the category: `Productivity`. T6 done: `apps/play-store/console.md`
+  gives each Play Console form's answer and reason, checked against the code.
