@@ -24,7 +24,7 @@ export function Privacy() {
 			</h1>
 			<p className="text-[19px] text-text-muted">
 				mdxserve has no accounts, no analytics, no telemetry, no ads and no tracking. That is true
-				of this website, the server, the command line tool and the iPhone app.
+				of this website, the server, the command line tool and the iPhone and Android apps.
 			</p>
 			<p className="text-sm text-text-muted">
 				Effective November 30, 2026. Published by Karim Alibhai.
@@ -75,22 +75,27 @@ export function Privacy() {
 				</p>
 			</Section>
 
-			<Section title="The iPhone app">
+			<Section title="The iPhone and Android apps">
 				<p>
 					The app keeps your list of servers on the device and its pairing with each server in the
-					iOS keychain. Removing a server ends that pairing.
+					iOS keychain, or on Android in storage encrypted with a key held in the Android Keystore.
+					Removing a server ends that pairing.
 				</p>
 				<p>
-					It asks for Local Network access to find servers on your Wi-Fi, and for the camera to scan
-					a pairing code. No image is kept or sent.
+					On iPhone it asks for Local Network access to find servers on your Wi-Fi. On Android it
+					finds them without asking, and Android 17 and later lets you turn that off under Nearby
+					devices in Settings. On both it asks for the camera when you open the scanner, to scan a
+					pairing code. No image is kept or sent. On Android it also has permission to use the
+					internet and to read the state of the network and Wi-Fi, to reach your servers.
 				</p>
 				<p>
-					If you add a Tailscale API key, it is kept in the iOS keychain and sent only to
-					api.tailscale.com.
+					If you add a Tailscale API key, it is kept in the iOS keychain, or on Android in the same
+					Keystore-backed storage, and sent only to api.tailscale.com.
 				</p>
 				<p>
-					Apple gives app developers totals for installs and crashes from people who chose to share
-					them with developers. We receive those totals and nothing that identifies you.
+					Apple and Google give app developers totals for installs and crashes from people who chose
+					to share them with developers. We receive those totals and nothing that identifies you.
+					The app itself contains no analytics, ads or crash reporting.
 				</p>
 			</Section>
 
