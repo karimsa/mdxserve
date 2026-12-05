@@ -265,9 +265,9 @@ PR 1 is independent. PR 3 builds on PR 2.
       same files), C2.
 - [x] **T3. Copy.** `apps/play-store/listing.md`, `src/listing.ts`, the limit tests. Draft the
       copy from the App Store listing. Done when: S1 to S7. Karim approves the words.
-- [ ] **T4. Capture.** `scripts/capture.ts` and the Android Maestro flows. Done when: S8 to
+- [x] **T4. Capture.** `scripts/capture.ts` and the Android Maestro flows. Done when: S8 to
       S10, with the four captures looked at.
-- [ ] **T5. Export.** The shot set, the feature graphic and icon stories, `scripts/export.ts`,
+- [x] **T5. Export.** The shot set, the feature graphic and icon stories, `scripts/export.ts`,
       the committed images. Done when: S11 to S16, U3, U4.
 - [ ] **T6. Console answers.** `apps/play-store/console.md`. Done when: U9, U14.
 - [ ] **T7. Upload.** `metadata`, `upload`, `supply.ts`, the `Gemfile`, their tests. Done
@@ -305,3 +305,15 @@ PR 1 is independent. PR 3 builds on PR 2.
   the App Store listing's. PR split approved as written.
 - 2026-12-05: T3 done. `apps/play-store/` holds `listing.md`, `src/listing.ts` and the limit
   tests; it reads the listing with the parser `@mdxserve/app-store` exports.
+- 2026-12-05: T4 done. `yarn play-store capture` builds the release APK with Gradle (or reuses
+  it), picks one emulator (`--serial`, the only running one, or the AVD `mdxserve`), refuses
+  anything that is not an emulator, sets the dark appearance and Android's demo mode (9:41, full
+  Wi-Fi, full battery, no notifications; the mobile signal is hidden because the emulator's own
+  radio shows a "3G" that demo mode cannot change), and runs `maestro/phone.yaml`. The shared
+  `Frame` gained an optional `drawn` style (corner radii, padding, a punch-hole camera) with
+  defaults that leave the App Store images byte-identical (re-checked with its captures and
+  bezels).
+- 2026-12-05: T5 done. `yarn play-store export` writes the four phone shots, the feature
+  graphic (the launch image's lockup, `apps/mobile/assets/opening-dark.png`, and the listing's
+  line) and the icon (`apps/mobile/assets/icon.png`, the full-bleed square the app icon is
+  rendered as) to `screenshots/`.
