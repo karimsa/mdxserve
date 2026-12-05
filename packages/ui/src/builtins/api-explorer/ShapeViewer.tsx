@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { Difference, DifferenceAt } from "@mdxserve/client/api-explorer/model";
 import { schemaRows } from "@mdxserve/client/api-explorer/schema-tree";
@@ -42,6 +42,26 @@ export interface ShapeViewerProps {
 	differences: readonly Difference[];
 	settings: ApiExplorerSettings;
 	onSettingsChange(change: Partial<ApiExplorerSettings>): void;
+	/** Drawn in the bar in place of the label: an accordion row's own header (TS22). */
+	header?: ReactNode;
+	/**
+	 * Set when the viewer is a row of an accordion, which draws the frame around every row: it
+	 * then has no border of its own, and rounds only the corners it shares with the frame.
+	 */
+	inFrame?: FramePlace;
+}
+
+/** Where a row sits in a frame of rows: which of the frame's rounded corners it reaches. */
+export interface FramePlace {
+	first: boolean;
+	last: boolean;
+}
+
+/** The classes of a shape's bar, which an accordion's closed row draws too. */
+export function shapeBarClass(place: FramePlace): string {
+	return `min-h-9 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 bg-surface-sunken py-1 pr-1.5 pl-3 ${
+		place.first ? "rounded-t-[7px]" : ""
+	} ${place.last ? "rounded-b-[7px]" : ""}`;
 }
 
 /**
@@ -61,6 +81,8 @@ export function ShapeViewer({
 	differences,
 	settings,
 	onSettingsChange,
+	header,
+	inFrame,
 }: ShapeViewerProps) {
 	const both = Boolean(before && after);
 	const oneSided = comparing && !both;
@@ -85,11 +107,15 @@ export function ShapeViewer({
 		CODE_LANGUAGES.find((language) => language.value === settings.language)?.label ?? "";
 	const footer = both || view === "code";
 	const panelId = useId();
+	const first = !inFrame || inFrame.first;
+	const last = !inFrame || inFrame.last;
 
 	return (
-		<View className="rounded-lg border border-border-default native:overflow-hidden">
-			<View className="min-h-9 flex-row flex-wrap items-center gap-x-2 gap-y-1.5 rounded-t-[7px] border-b border-border-default bg-surface-sunken py-1 pr-1.5 pl-3">
-				<Eyebrow>{label}</Eyebrow>
+		<View
+			className={inFrame ? "" : "rounded-lg border border-border-default native:overflow-hidden"}
+		>
+			<View className={`${shapeBarClass({ first, last: false })} border-b border-border-default`}>
+				{header ?? <Eyebrow>{label}</Eyebrow>}
 				{mediaType && !isJson(mediaType) ? <Chip>{mediaType}</Chip> : null}
 				<View className="ml-auto flex-row items-center gap-1.5">
 					{both ? (
@@ -118,7 +144,7 @@ export function ShapeViewer({
 				aria-label={
 					both ? `${name}, ${SPEC_SIDES.find((option) => option.value === side)?.label}` : undefined
 				}
-				className={`overflow-hidden ${footer ? "" : "rounded-b-[7px]"}`}
+				className={`overflow-hidden ${footer || !last ? "" : "rounded-b-[7px]"}`}
 			>
 				{content.kind === "schema" ? (
 					<SchemaTree rows={content.rows} notes={notes} />
@@ -132,7 +158,9 @@ export function ShapeViewer({
 				)}
 			</View>
 			{footer ? (
-				<View className="min-h-[34px] flex-row items-center gap-2 rounded-b-[7px] border-t border-border-default bg-surface-sunken py-1 pr-1.5 pl-2.5">
+				<View
+					className={`min-h-[34px] flex-row items-center gap-2 border-t border-border-default bg-surface-sunken py-1 pr-1.5 pl-2.5 ${last ? "rounded-b-[7px]" : ""}`}
+				>
 					{both ? (
 						<Switch
 							label="Compatibility notes"

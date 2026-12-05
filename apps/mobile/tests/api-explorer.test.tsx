@@ -11,6 +11,7 @@ import { SelectableBlockContext } from "@mdxserve/ui/document/text-runs";
 import {
 	photoResult,
 	photoResultAlone,
+	photoResultResponses,
 } from "../../../packages/client/tests/api-explorer/photo-api";
 import { ApiExplorerBlock, ApiExplorerHostContext } from "../src/document/ApiExplorerBlock";
 import type { SavedServer } from "../src/servers/store";
@@ -259,5 +260,70 @@ describe("the ApiExplorer block in the app", () => {
 		// anywhere outside lands on the layer behind it.
 		await press(screen.getByLabelText("Close", { includeHiddenElements: true }));
 		expect(screen.queryByText("Compared with openapi-v1.yaml")).toBeNull();
+	});
+
+	describe("an operation's responses, as an accordion", () => {
+		const openReadPhoto = () =>
+			press(screen.getByLabelText(/^GET \/photos\/\{photoId\}, Read a photo/));
+		const responseRow = (status: string) =>
+			screen.getByRole("button", { name: new RegExp(`^${status},`) });
+		const expanded = () =>
+			screen
+				.queryAllByRole("button", { name: /^\d{3},/, expanded: true })
+				.map((element) => String(element.props.accessibilityLabel).split(",")[0]);
+		const viewer = (status: string) => screen.queryByLabelText(`${status} response body, code`);
+
+		beforeEach(() => {
+			mockAnswers.set("responses", photoResultResponses);
+		});
+
+		it("lists the 2xx responses first, each with its description and what changed", async () => {
+			await show("responses");
+			await openReadPhoto();
+			expect(
+				screen.getAllByLabelText(/^\d{3}, /).map((element) => element.props.accessibilityLabel),
+			).toEqual([
+				"200, The photo., Changed",
+				"404, No photo has this id.",
+				"410, The photo was deleted., Added",
+				"500, The store is down., Removed",
+			]);
+		});
+
+		it("draws a response with no body as a row that cannot open", async () => {
+			await show("responses");
+			await openReadPhoto();
+			expect(screen.getByLabelText("410, The photo was deleted., Added")).toBeOnTheScreen();
+			expect(screen.queryByRole("button", { name: /^410,/ })).toBeNull();
+		});
+
+		it("opens the first response with a body, and one at a time", async () => {
+			await show("responses");
+			await openReadPhoto();
+			expect(expanded()).toEqual(["200"]);
+			expect(viewer("200")).toBeOnTheScreen();
+
+			await press(responseRow("404"));
+			expect(expanded()).toEqual(["404"]);
+			expect(viewer("200")).toBeNull();
+			expect(viewer("404")).toBeOnTheScreen();
+		});
+
+		it("closes the open row, leaving none open, and keeps that while the operation closes and opens", async () => {
+			await show("responses");
+			await openReadPhoto();
+			await press(responseRow("200"));
+			expect(expanded()).toEqual([]);
+			expect(viewer("200")).toBeNull();
+
+			await openReadPhoto();
+			await openReadPhoto();
+			expect(expanded()).toEqual([]);
+			await press(responseRow("500"));
+			expect(expanded()).toEqual(["500"]);
+			await openReadPhoto();
+			await openReadPhoto();
+			expect(expanded()).toEqual(["500"]);
+		});
 	});
 });

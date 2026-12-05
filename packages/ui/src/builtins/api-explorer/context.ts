@@ -13,6 +13,13 @@ export interface ExplorerData {
 	portal: ((popover: ReactNode) => ReactNode) | undefined;
 	/** Keeps each operation row's element, which a link from Release notes or the chart reveals. */
 	registerRow(operation: string, element: unknown): void;
+	/**
+	 * The response row the reader last opened in each operation, by operation key: null when they
+	 * closed it, absent before any pick (TS24). Kept while the document is open, never saved, so
+	 * it outlives the operation being closed and opened again.
+	 */
+	openResponses: ReadonlyMap<string, string | null>;
+	onOpenResponse(operation: string, status: string | null): void;
 }
 
 export const ExplorerContext = createContext<ExplorerData | null>(null);

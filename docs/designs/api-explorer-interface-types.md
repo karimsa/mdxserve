@@ -4,7 +4,8 @@ Terms: **API explorer**, **Spec**, **Interface type**, **Before spec**, **Operat
 **Annotation**, **Shape**, **Type** and **Compatibility note** in [`GLOSSARY.md`](../../GLOSSARY.md).
 Decision record:
 [`0003-code-interfaces-are-written-as-openapi.md`](../adr/0003-code-interfaces-are-written-as-openapi.md).
-Status: pull request 1 (the prop) implemented; 2 to 5 not started.
+Status: pull requests 1 (the prop) and 2 (the result accordion, for `http`) implemented; 3 to 5
+not started.
 
 This design changes the builtin described in [`api-explorer.md`](api-explorer.md). Everything that
 document says still holds unless this one says otherwise. Requirement ids here carry a `T` so they
@@ -311,8 +312,8 @@ No release is cut between 4 and 5.
 
 ### 2. The result accordion
 
-- [ ] `ResponseAccordion` in `@mdxserve/ui`; `OperationDetail` uses it
-- [ ] Tests in the web client and the app
+- [x] `ResponseAccordion` in `@mdxserve/ui`; `OperationDetail` uses it
+- [x] Tests in the web client and the app
 
 ### 3. The Types section
 
@@ -345,6 +346,24 @@ No release is cut between 4 and 5.
   at run time the block is read as `http` and not drawn as an error block.
 
 ## Changelog of implementation
+
+- 2026-12-04: Pull request 2, the result accordion, for `http`.
+  - `@mdxserve/client/api-explorer/operations` gains `responseRows` (the rows in order, `2xx`
+    first, each marked added, removed or changed), `hasBody` and `openResponse` (which row is
+    open, from the reader's last pick for the operation).
+  - `ResponseAccordion` (`packages/ui/src/builtins/api-explorer/ResponseAccordion.tsx`) draws
+    the rows in one frame. A row's label, detail and status dot are data, so the `code` rows of
+    pull request 4 ("Returns", "Throws") are other data. An open row is its shape viewer with
+    the row's header in place of the viewer's label, so the header and the viewer's Previous /
+    Diff / Current and cog share one bar; a closed row is that bar alone. `ShapeViewer` takes
+    the header (`header`) and its place in the frame (`inFrame`), and then draws no border.
+  - A row is labelled with its status and its description as plain text: a link or code in a
+    response's description is drawn as its text. Added, removed and changed are a pill with the
+    word. A removed response no longer says "No longer answered": its row is marked Removed.
+  - Which row is open lives in the explorer's state (`openResponses` in its context), beside
+    which operations are open: it outlives closing the operation, is lost when the document
+    closes, and is never saved.
+  - Not checked visually in a browser or on a device.
 
 - 2026-12-04: Pull request 1, the prop.
   - `apiExplorerProps` requires `interfaceType`; a missing or other value gets the `invalid-prop`

@@ -6,6 +6,7 @@ import type {
 	OperationVerdict,
 	ShapeNode,
 } from "./model";
+import type { LineMark } from "./lines";
 
 /** One row of the explorer: an operation of the spec, or one only the before spec has. */
 export interface ExplorerOperation {
@@ -222,7 +223,7 @@ function shapesUsed(
  * Whether anything differs in one part of an operation: a difference at the part itself, or in
  * a named shape it uses on either side.
  */
-export function partDiffers(
+function partDiffers(
 	differences: readonly Difference[],
 	operation: string,
 	part: OperationPart,
@@ -235,4 +236,86 @@ export function partDiffers(
 			? used.has(difference.at.shape)
 			: difference.at.operation === operation && difference.at.part === part,
 	);
+}
+
+type Response = Operation["responses"][number];
+
+/** One response of an opened operation, as a row of its accordion. */
+export interface ResponseRow {
+	/** As the spec writes it: `200`, `4XX`, `default`. */
+	status: string;
+	/** The spec's response of this status; null for one only the before spec has. */
+	current: Response | null;
+	/** The before spec's response of this status; null without one. */
+	previous: Response | null;
+	/** Added or removed when only one spec has it, changed when its body differs. */
+	mark: LineMark;
+}
+
+const isSuccess = (status: string) => status.startsWith("2");
+
+/**
+ * An operation's responses as the rows of its accordion (TS16): the spec's in its order, then
+ * those only the before spec has, with every `2xx` response moved ahead of the rest. Each is
+ * marked against the before spec when there is one (TS23).
+ */
+export function responseRows(
+	operation: string,
+	current: Operation | null,
+	previous: Operation | null,
+	compared: { differences: readonly Difference[]; spec: ApiModel; before: ApiModel | null },
+): ResponseRow[] {
+	// With a before spec, a response of an operation only one spec has is added or removed too.
+	const comparing = compared.before !== null;
+	const now = current?.responses ?? [];
+	const then = previous?.responses ?? [];
+	const statuses = [
+		...now.map((response) => response.status),
+		...then
+			.map((response) => response.status)
+			.filter((status) => !now.some((response) => response.status === status)),
+	];
+	const ordered = [
+		...statuses.filter((status) => isSuccess(status)),
+		...statuses.filter((status) => !isSuccess(status)),
+	];
+	return ordered.map((status) => {
+		const currentResponse = now.find((response) => response.status === status) ?? null;
+		const previousResponse = then.find((response) => response.status === status) ?? null;
+		const mark = ((): LineMark => {
+			if (!comparing) return "same";
+			if (!previousResponse) return "added";
+			if (!currentResponse) return "removed";
+			const bodyDiffers = partDiffers(compared.differences, operation, `response:${status}`, [
+				currentResponse.body
+					? { node: currentResponse.body.shape.root, shapes: compared.spec.shapes }
+					: null,
+				previousResponse.body
+					? { node: previousResponse.body.shape.root, shapes: compared.before?.shapes ?? {} }
+					: null,
+			]);
+			return bodyDiffers ? "changed" : "same";
+		})();
+		return { status, current: currentResponse, previous: previousResponse, mark };
+	});
+}
+
+/** Whether either spec's response of a row has a body, so whether the row opens (TS21). */
+export function hasBody(row: ResponseRow): boolean {
+	return Boolean(row.current?.body ?? row.previous?.body);
+}
+
+/**
+ * The status of the open row (TS19, TS20). `chosen` is what the reader last picked for the
+ * operation: undefined before any pick, which opens the first row with a body; null when they
+ * closed the open row. A pick no row can open any longer counts as no pick.
+ */
+export function openResponse(
+	rows: readonly ResponseRow[],
+	chosen: string | null | undefined,
+): string | null {
+	if (chosen === null) return null;
+	const openable = rows.filter((row) => hasBody(row));
+	if (chosen !== undefined && openable.some((row) => row.status === chosen)) return chosen;
+	return openable[0]?.status ?? null;
 }

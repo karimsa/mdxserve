@@ -465,7 +465,10 @@ View as [API explorer ▾]
   "or". A tag's count follows "Changed only".
 - **Operation list.** Grouped by tag, each a collapsible row (S39). A removed operation's path is
   struck through. An opened operation shows its rendered description, then Parameters, Request
-  body and Responses (one tab per status), each drawn by the shape viewer.
+  body and Responses (one tab per status), each drawn by the shape viewer. The status tabs are
+  replaced by the result accordion of
+  [`api-explorer-interface-types.md`](api-explorer-interface-types.md) (TS16 to TS24): one row
+  per response, at most one open, the open row's header holding its shape viewer's bar.
 - **Empty states.** No operation matches the filter; nothing differs (S7).
 
 #### The shape viewer
@@ -643,6 +646,9 @@ builtin no reader can draw.
 - [ ] Checked in the development build, on an iPad and with VoiceOver
 
 ## Changelog of design
+
+- 2026-12-04: The response status tabs are replaced by an accordion, one row per response, by
+  [`api-explorer-interface-types.md`](api-explorer-interface-types.md) (TS16 to TS24).
 
 - 2026-12-04: `interfaceType`, a required prop, added by
   [`api-explorer-interface-types.md`](api-explorer-interface-types.md) (TS1). S1 is replaced there.
