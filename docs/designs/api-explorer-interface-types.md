@@ -4,8 +4,8 @@ Terms: **API explorer**, **Spec**, **Interface type**, **Before spec**, **Operat
 **Annotation**, **Shape**, **Type** and **Compatibility note** in [`GLOSSARY.md`](../../GLOSSARY.md).
 Decision record:
 [`0003-code-interfaces-are-written-as-openapi.md`](../adr/0003-code-interfaces-are-written-as-openapi.md).
-Status: pull requests 1 (the prop), 2 (the result accordion, for `http`) and 3 (the Types
-section, for `http`) implemented; 4 and 5 not started.
+Status: pull requests 1 (the prop), 2 (the result accordion, for `http`), 3 (the Types section,
+for `http`) and 4 (code interfaces) implemented; 5 (the skill) not started.
 
 This design changes the builtin described in [`api-explorer.md`](api-explorer.md). Everything that
 document says still holds unless this one says otherwise. Requirement ids here carry a `T` so they
@@ -324,18 +324,68 @@ No release is cut between 4 and 5.
 
 ### 4. Code interfaces
 
-- [ ] `annotations.ts`, `convention.ts`; the reader in `code`; model fields
-- [ ] `api-spec-convention` diagnostic; `docs/document-spec.md`
-- [ ] `signature` in five languages; the wording table
-- [ ] `code` rows, group headers, signature, Input and Result in `@mdxserve/ui`
-- [ ] An example document and spec for a code interface
-- [ ] Tests, property tests included
+- [x] `annotations.ts`, `convention.ts`; the reader in `code`; model fields
+- [x] `api-spec-convention` diagnostic; `docs/document-spec.md`
+- [x] `signature` in five languages; the wording table
+- [x] `code` rows, group headers, signature, Input and Result in `@mdxserve/ui`
+- [x] An example document and spec for a code interface
+- [x] Tests, property tests included
 
 ### 5. The skill
 
 - [ ] `CODE-INTERFACES.md`; the pointer and rule in `SKILL.md`
 
 ## Changelog of design
+
+- 2026-12-04: Decisions for code interfaces (pull request 4) the design left open.
+  - **Input.** In `code` the operation's `parameters` is the method's input (TS7): the JSON
+    request body's fields, then the fields of any `parameters`, every `place` null (TS34), named
+    `<Service><Method>Input`; `request` is always null. So the input is one part, `parameters`,
+    which `diff.ts` already compares and `compatibility.ts` already counts as the request. A body
+    that is one `$ref` with no `parameters` keeps that named shape as the input's root and name,
+    so a type is compared once. A body that is no object is one parameter, `input`.
+  - **Errors.** Each error is a response of its own whose `status` is its key: `default:<Type>`
+    for an alternative of the `default` response (its `$ref`'s name, else the generated
+    `<Service><Method>Error`, or `<Service><Method>Error<n>` counting from 1 when there are
+    several), `default` for a `default` with no body, and the status as written for any other
+    response; a key met twice gets `~2`. `label` is the body's shape name (null with no body),
+    on the result too. Responses are in the order: `2xx`, the `default` errors, the others. A
+    `null` alternative is no error. A `default` whose schema is a `$ref` to a `oneOf` is one error
+    of that type: only a `oneOf` written in the response is split.
+  - Another non-`2xx` response's inline body is `<Service><Method>Error<Status>`; a second `2xx`
+    (against the convention) is `<Service><Method>Result<Status>` and drawn as another "Returns" row.
+  - **TS6.** An `operationId` is split at its last dot, so a service named `billing.Invoices` works.
+  - **TS15.** A method that does not fit TS6 has `name` = its `operationId` (or `POST /path`) and a
+    null `service`, and is listed under each of its tags as an operation is.
+  - **Annotations.** Names are matched case-sensitively; text after the word on the same line does
+    not stop a line being the annotation (`@static  ` and `@trait objects` are read); a line inside
+    a fenced code block is never one. A tag reads only kind annotations and an operation only
+    `@static`, so `@static` on a tag stays in its description.
+  - **TS14.** Only the spec is checked, never the before spec, and only when it could be read. The
+    warning names each operation by its `operationId` (or method and path) followed by its reasons,
+    then each tag with two kinds. `parseOpenApi` returns the model and the facts the check reads
+    (`convention`, null in `http`); `ApiSpecsService` caches the check with the model.
+  - **Method row.** The result's type is written in the reader's Code language, like the signature
+    (`→ Invite`, `→ list[Invite]`). A method that returns nothing says that language's word
+    (`void`, `None`, `()`); in Go, which has none, the arrow is left out. The row keeps the
+    operation's summary, as an HTTP row does.
+  - **Signature.** One parameter per line whenever it has one. Python writes `self` first in an
+    instance method; Go writes a receiver (`func (i *InviteService) Invite(`) and a static method as
+    a plain function; a method's and a parameter's name follow the language's casing, as the Code
+    view's fields do (Go Pascal case, Rust snake case, Java camel case). No language states the
+    errors: they are the Result's Throws rows. The signature has a bar of its own with the Code
+    language menu. A changed signature is always drawn as its diff (the Previous / Diff / Current
+    choice belongs to shapes), with no compatibility notes. Type names in it are links to the Types
+    section, as in the Code view.
+  - **Result rows.** "Returns" is followed by the row's result type ("nothing" for Go's void);
+    "Throws" by the error's `label`. Returns has the `2xx` dot, Throws the `4xx` dot.
+  - **TS35 and words.** Beside "callers" and "the implementation", a code interface says "method"
+    where an HTTP API says "operation": the difference counts, the chart's column and messages,
+    the filter's name and empty messages, "unchanged methods are hidden", and a type with no use.
+    Release notes name a parameter, `Input`, the result and `error <Type>` where an HTTP API names
+    a parameter's place, the request body and a status, and say "Method added". The tag chips are
+    named "Limit to services". "Used by" chips say `input`, `result` or the error's type.
+  - The filter matches a method's name and its service as well as its summary.
 
 - 2026-12-04: Decisions for the Types section (pull request 3) the design left open.
   - `ApiModel.types` is a list of `{ name, description }`, not of names: TS26 needs the schema's
@@ -367,6 +417,24 @@ No release is cut between 4 and 5.
   at run time the block is read as `http` and not drawn as an error block.
 
 ## Changelog of implementation
+
+- 2026-12-04: Pull request 4, code interfaces.
+  - Server: `api-specs/annotations.ts` (`takeAnnotations`), `api-specs/convention.ts`
+    (`methodOf`, `checkConvention`, `conventionMessage`), the `code` reader in
+    `formats/openapi.ts` (`methodOperationOf`, `inputOf`, `errorsOf`), the model's tag `kind`,
+    operation `name`, `service`, `isStatic` and response `label`, and the `api-spec-convention`
+    warning from `ApiSpecsService.checkDocument`. `diff.ts` and `compatibility.ts` are unchanged.
+  - Client package: `api-explorer/signature.ts` (`signature`, `signatureDiff`, `methodRow`,
+    `methodLabel`) on the code generator's type writers, `api-explorer/wording.ts` (TS35),
+    `whereUsed` for "Used by", and the filter, groups and Release notes sentences for `code`.
+  - `@mdxserve/ui`: service headers with their kind, method rows, `OperationName` for chips and
+    the chart, the signature block, Input and the Result accordion's Returns and Throws rows, and
+    `useWording` wherever the explorer says clients or the server.
+  - The example: `invites-v1.yaml` and `invites-v2.yaml` in the server tests' fixtures, which the
+    app's developer checks copy, and an `interfaceType="code"` block in
+    `apps/mobile/sample-server/checks/api-explorer.mdx`. Two agent-written specs from the
+    evaluation are fixtures in `packages/server/tests/fixtures/code-interfaces/`.
+  - Not checked visually in a browser or on a device.
 
 - 2026-12-04: Pull request 3, the Types section, for `http`.
   - `parseOpenApi` names every schema of `components.schemas` first (in the file's order) and

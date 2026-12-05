@@ -9,7 +9,8 @@ const BOXED: Readonly<Record<string, string>> = {
 	boolean: "Boolean",
 };
 
-const boxed = (written: string) => BOXED[written] ?? written;
+/** A primitive's boxed type (`long` → `Long`); any other type as it is. */
+export const boxed = (written: string) => BOXED[written] ?? written;
 
 function type(ref: TypeRef): string {
 	switch (ref.kind) {

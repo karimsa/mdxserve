@@ -63,8 +63,15 @@ export function describeDifference(
 	const { part } = difference.at;
 	if (part === "operation") {
 		if (difference.kind !== "changed")
-			return { subject: null, text: `Operation ${difference.kind}`, place: null };
+			return {
+				subject: null,
+				text: `${spec.interfaceType === "code" ? "Method" : "Operation"} ${difference.kind}`,
+				place: null,
+			};
 		return { subject: null, text: capitalize(verb(difference)), place: null };
+	}
+	if (spec.interfaceType === "code" && part !== "request") {
+		return codeSentence(difference, trail, [spec, before]);
 	}
 	if (part === "parameters") {
 		if (!trail) return { subject: "parameters", text: verb(difference), place: null };
@@ -81,6 +88,36 @@ export function describeDifference(
 	const status = part.slice("response:".length);
 	if (!trail) return { subject: null, text: `${status} response ${verb(difference)}`, place: null };
 	return { subject: trail, text: verb(difference), place: `${status} response` };
+}
+
+/**
+ * A difference in a method's input or a response, as a code interface says it (TS35): a
+ * parameter, the result, or an error named by its type.
+ */
+function codeSentence(
+	difference: Difference,
+	trail: string,
+	models: ReadonlyArray<ApiModel | null>,
+): DifferenceSentence {
+	if (!("operation" in difference.at)) throw new Error("not an operation's part");
+	const { operation, part } = difference.at;
+	if (part === "parameters") {
+		if (!trail) return { subject: null, text: `Input ${verb(difference)}`, place: null };
+		return {
+			subject: trail,
+			text: verb(difference),
+			place: difference.trail.length === 1 ? "parameter" : "input",
+		};
+	}
+	const status = part.slice("response:".length);
+	const label = models
+		.flatMap((model) => model?.operations.find((candidate) => candidate.key === operation) ?? [])
+		.flatMap((candidate) => candidate.responses)
+		.find((response) => response.status === status)?.label;
+	const where = status.startsWith("2") ? "result" : `error ${label ?? status}`;
+	if (!trail)
+		return { subject: null, text: `${capitalize(where)} ${verb(difference)}`, place: null };
+	return { subject: trail, text: verb(difference), place: where };
 }
 
 function capitalize(text: string): string {

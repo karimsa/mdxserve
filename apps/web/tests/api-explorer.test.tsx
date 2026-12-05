@@ -12,6 +12,10 @@ import {
 	photoResultResponses,
 	scalar,
 } from "../../../packages/client/tests/api-explorer/photo-api";
+import {
+	invitesAlone,
+	invitesResult,
+} from "../../../packages/client/tests/api-explorer/invites-api";
 
 /** What `getApiExplorer` answers, by block id; a missing id never answers (still loading). */
 const answers = new Map<string, unknown>();
@@ -517,6 +521,105 @@ describe("the ApiExplorer block in the browser", () => {
 				// The fixture's types differ too (two changed, four added, one removed): none is counted.
 				"Differences from the before spec: 5 operations added, 1 operation removed, 4 operations changed",
 			);
+		});
+	});
+
+	describe("a code interface", () => {
+		const methodRow = (pattern: RegExp) =>
+			[...host.querySelectorAll<HTMLElement>("button[aria-expanded]")].find((element) =>
+				pattern.test(element.textContent ?? ""),
+			);
+		const openInvite = () => press(methodRow(/^invite\(team_id, email, role\) → Invite/));
+
+		it("groups methods by service with its kind, and draws no HTTP method, path or status", async () => {
+			answers.set("code", invitesAlone);
+			await show("code");
+			const headings = [...host.querySelectorAll('[role="heading"][aria-level="3"]')].map(
+				(element) => element.textContent,
+			);
+			expect(headings).toEqual(["Invites", "trait Mailer", "class InviteService", "Types"]);
+			expect(methodRow(/^send\(to, subject, body\) → void/)).toBeTruthy();
+			expect(methodRow(/^static normalize_email\(email\) → string/)).toBeTruthy();
+			expect(methodRow(/^static new\(mailer\) → InviteServiceHandle/)).toBeTruthy();
+			expect(host.textContent).not.toMatch(/POST|\/InviteService\/|application\/json/);
+			expect(host.querySelector('[aria-label="Limit to services"]')).toBeTruthy();
+		});
+
+		it("opens a method to its signature, Input and the Result accordion of Returns and Throws", async () => {
+			answers.set("code", invitesAlone);
+			await show("code");
+			await openInvite();
+			const titles = [...host.querySelectorAll('[role="heading"][aria-level="4"]')].map(
+				(element) => element.textContent,
+			);
+			expect(titles).toEqual(["Input", "Result"]);
+			const signature = host.querySelector('[aria-label="Signature, TypeScript"]');
+			expect(signature?.textContent).toContain("invite(");
+			expect(signature?.textContent).toContain("role?: Role,");
+			expect(signature?.textContent).toContain("): Invite;");
+			expect(signature?.textContent).not.toMatch(/async|Promise/);
+			// The type names in the signature are links to the Types section, as in the Code view.
+			expect(signature?.querySelector('[aria-label="Go to type Invite"]')).toBeTruthy();
+			expect(host.querySelector('[aria-label="Input, code"]')?.textContent).toContain(
+				"team_id: number;",
+			);
+			const rows = [...host.querySelectorAll<HTMLElement>("button[aria-expanded]")]
+				.map((element) => element.getAttribute("aria-label") ?? "")
+				.filter((label) => /^(Returns|Throws)/.test(label));
+			expect(rows).toEqual(["Returns, Invite", "Throws, InviteError", "Throws, MailError"]);
+			expect(host.textContent).not.toMatch(/\bquery\b|\bdefault\b|200/);
+		});
+
+		it("writes the signature in the Code language and follows that setting", async () => {
+			answers.set("code", invitesAlone);
+			await show("code");
+			await openInvite();
+			await press(button(/^Language: TypeScript$/));
+			await press(button(/^Python$/));
+			const signature = host.querySelector('[aria-label="Signature, Python"]');
+			expect(signature?.textContent).toContain("def invite(");
+			expect(signature?.textContent).toContain("role: Role | None = None,");
+			expect(localStorage.getItem("mdxserve.api-explorer.language")).toBe('"python"');
+			expect(methodRow(/^invite\(team_id, email, role\) → Invite/)).toBeTruthy();
+		});
+
+		it("draws a changed signature as a line diff", async () => {
+			answers.set("code", invitesResult);
+			await show("code");
+			await openInvite();
+			const signature = host.querySelector('[aria-label="Signature, TypeScript"]');
+			expect(signature?.querySelectorAll('[aria-label="Removed"]')).toHaveLength(1);
+			expect(signature?.querySelectorAll('[aria-label="Added"]')).toHaveLength(1);
+			expect(signature?.textContent).toContain("team_id: string,");
+			expect(signature?.textContent).toContain("team_id: number,");
+		});
+
+		it("says callers and the implementation in its notes, Release notes and chart", async () => {
+			answers.set("code", invitesResult);
+			await show("code");
+			expect(host.textContent).toContain("unchanged methods are hidden");
+			await openInvite();
+			expect(host.querySelector('[aria-label="breaks existing callers"]')).toBeTruthy();
+			expect(host.querySelector('[aria-label="needs the new implementation"]')).toBeTruthy();
+			await press(button(/^Show as$/));
+			await press(button(/^Schema$/));
+			expect(host.textContent).toContain("← breaks existing callers");
+			expect(host.textContent).not.toMatch(/clients?\b|server\b/i);
+			await press(button(/^View as$/));
+			await press(button(/^Release notes$/));
+			expect(host.textContent).toContain("Breaks existing callers");
+			expect(host.textContent).toContain("Needs the new implementation");
+			expect(host.textContent).toContain("Error MailError added");
+			expect(
+				host.querySelector('[aria-label="Open InviteService.revoke in the API explorer"]')
+					?.textContent,
+			).toBe("InviteService.revoke");
+			await press(button(/^View as$/));
+			await press(button(/^Compatibility chart$/));
+			expect(host.textContent).toContain("Implementation ships first");
+			expect(host.textContent).toContain("Callers ship first");
+			expect(host.textContent).toContain("Caller 1 · implementation 2");
+			expect(host.textContent).not.toMatch(/clients?\b|server\b/i);
 		});
 	});
 });

@@ -3,11 +3,10 @@ import { Platform, Text, View } from "react-native";
 import type { DifferenceCounts as Counts } from "@mdxserve/client/api-explorer/operations";
 import { Icon } from "../../primitives/Icon";
 import { Pressable } from "../../primitives/Pressable";
+import { useWording } from "./context";
 import { useDismiss } from "./dismiss";
 import { Popover } from "./Popover";
 import { DIRECTIONS } from "./parts";
-
-const plural = (count: number, word: string) => `${word}${count === 1 ? "" : "s"}`;
 
 /**
  * The difference counts at the top right of the card (S36): an icon and up to three numbers.
@@ -34,6 +33,8 @@ export function DifferenceCounts({
 		setClosedUnderMouse(hovered);
 	};
 	useDismiss(open, [container, layer], close);
+	const words = useWording();
+	const plural = (count: number) => (count === 1 ? words.operation : words.operations);
 
 	const numbers = [
 		{ count: counts.added, sign: "+", tone: "text-status-ok-fg", word: "added" },
@@ -41,7 +42,7 @@ export function DifferenceCounts({
 		{ count: counts.changed, sign: "~", tone: "text-status-warn-fg", word: "changed" },
 	];
 	const summary = numbers
-		.map((number) => `${number.count} ${plural(number.count, "operation")} ${number.word}`)
+		.map((number) => `${number.count} ${plural(number.count)} ${number.word}`)
 		.join(", ");
 
 	return (
@@ -94,19 +95,19 @@ export function DifferenceCounts({
 								key={number.word}
 								value={`${number.sign}${number.count}`}
 								tone={number.tone}
-								text={`${plural(number.count, "operation")} ${number.word}`}
+								text={`${plural(number.count)} ${number.word}`}
 							/>
 						))}
 						<View className="my-0.5 h-px bg-border-default" />
 						<CardLine
 							value={`${DIRECTIONS.breaks.arrow} ${counts.breakExistingClients}`}
 							tone={DIRECTIONS.breaks.tone}
-							text={DIRECTIONS.breaks.plural}
+							text={words.breaksPlural}
 						/>
 						<CardLine
 							value={`${DIRECTIONS.needs.arrow} ${counts.needNewServer}`}
 							tone={DIRECTIONS.needs.tone}
-							text={DIRECTIONS.needs.plural}
+							text={words.needsPlural}
 						/>
 					</View>
 				</Popover>

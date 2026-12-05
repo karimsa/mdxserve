@@ -1,14 +1,45 @@
 import { Platform, Text, View } from "react-native";
 import { groupByTag, type ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
+import { methodRow, type MethodRow } from "@mdxserve/client/api-explorer/signature";
 import { Pressable } from "../../primitives/Pressable";
 import { webProps } from "../../primitives/web-props";
-import { useExplorer } from "./context";
+import { useExplorer, useWording } from "./context";
 import { OperationDetail } from "./OperationDetail";
-import { Arrows, Description, DIRECTIONS, MethodBadge, PathText, Disclosure } from "./parts";
+import { Arrows, Description, MethodBadge, PathText, Disclosure } from "./parts";
 
 /** The DOM id of an operation's row, which Release notes and the chart scroll to. */
 export function operationRowId(blockId: string, operation: string): string {
 	return `~api-${blockId}-${operation.replace(/[^A-Za-z0-9]+/g, "-")}`;
+}
+
+/**
+ * A code interface's method as its row says it (TS30): `static`, its name, its parameters' names
+ * and its result's type, with no HTTP method, path or status.
+ */
+function MethodText({ method, removed }: { method: MethodRow; removed: boolean }) {
+	return (
+		<Text
+			className={`min-w-0 shrink font-mono leading-[1.4] text-[length:13px] web:[overflow-wrap:anywhere] ${
+				removed ? "text-text-subtle line-through" : "text-text-muted"
+			}`}
+		>
+			{method.isStatic ? <Text className="text-text-accent">static </Text> : null}
+			<Text className={`font-semibold ${removed ? "" : "text-text-heading"}`}>{method.name}</Text>
+			{`(${method.parameters.join(", ")})`}
+			{method.result ? (
+				<>
+					<Text className="text-text-subtle">{" → "}</Text>
+					<Text className={removed ? "" : "text-text-body"}>{method.result}</Text>
+				</>
+			) : null}
+		</Text>
+	);
+}
+
+/** What VoiceOver reads for a method's row: its text, with the arrow in words. */
+function spokenMethod(method: MethodRow): string {
+	const call = `${method.isStatic ? "static " : ""}${method.name}(${method.parameters.join(", ")})`;
+	return method.result ? `${call} returns ${method.result}` : call;
 }
 
 function OperationRow({
@@ -22,18 +53,24 @@ function OperationRow({
 	open: boolean;
 	onToggle(): void;
 }) {
-	const { settings, registerRow } = useExplorer();
+	const { settings, registerRow, spec, before } = useExplorer();
+	const words = useWording();
 	const removed = row.verdict?.status === "removed";
+	// A code interface's method, read from the spec it came from (the before spec when removed).
+	const method =
+		row.operation.name === null
+			? null
+			: methodRow(row.operation, removed ? (before ?? spec) : spec, settings.language);
 	const rowId = operationRowId(blockId, row.key);
 	const arrows = settings.compatibilityNotes && row.verdict ? row.verdict : null;
 	// What VoiceOver reads for the row in the app: what the web's row says in its text, with the
 	// arrows in words. The summary is read even where the row has no room to show it.
 	const spoken = [
-		`${row.operation.method} ${row.operation.path}`,
+		method ? spokenMethod(method) : `${row.operation.method} ${row.operation.path}`,
 		row.operation.summary,
 		removed ? "removed" : null,
-		arrows?.breaksExistingClients ? DIRECTIONS.breaks.text : null,
-		arrows?.needsNewServer ? DIRECTIONS.needs.text : null,
+		arrows?.breaksExistingClients ? words.breaks : null,
+		arrows?.needsNewServer ? words.needs : null,
 	]
 		.filter(Boolean)
 		.join(", ");
@@ -50,12 +87,18 @@ function OperationRow({
 					open ? "bg-surface-sunken" : ""
 				}`}
 			>
-				<MethodBadge method={row.operation.method} />
-				<PathText
-					path={row.operation.path}
-					removed={removed}
-					className="shrink text-[length:13px]"
-				/>
+				{method ? (
+					<MethodText method={method} removed={removed} />
+				) : (
+					<>
+						<MethodBadge method={row.operation.method} />
+						<PathText
+							path={row.operation.path}
+							removed={removed}
+							className="shrink text-[length:13px]"
+						/>
+					</>
+				)}
 				<Text
 					numberOfLines={1}
 					className="min-w-0 flex-1 font-sans font-normal text-[length:13.5px] text-text-muted max-sm:hidden"
@@ -76,7 +119,7 @@ function OperationRow({
 
 /**
  * The API explorer view's list: the operations grouped by tag, each a row that opens to its
- * detail (S39).
+ * detail (S39). In a code interface a group is a service, with its kind when it has one (TS29).
  */
 export function OperationList({
 	blockId,
@@ -100,6 +143,9 @@ export function OperationList({
 							aria-level={3}
 							className="font-sans font-bold leading-[1.3] text-[length:14px] text-text-heading"
 						>
+							{group.kind ? (
+								<Text className="font-mono font-medium text-[length:12.5px] text-text-accent">{`${group.kind} `}</Text>
+							) : null}
 							{group.name}
 						</Text>
 						<Description

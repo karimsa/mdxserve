@@ -13,6 +13,10 @@ import {
 	photoResultAlone,
 	photoResultResponses,
 } from "../../../packages/client/tests/api-explorer/photo-api";
+import {
+	invitesAlone,
+	invitesResult,
+} from "../../../packages/client/tests/api-explorer/invites-api";
 import { ApiExplorerBlock, ApiExplorerHostContext } from "../src/document/ApiExplorerBlock";
 import type { SavedServer } from "../src/servers/store";
 import type { KeyValueStorage } from "../src/servers/storage";
@@ -409,6 +413,63 @@ describe("the ApiExplorer block in the app", () => {
 			).toBe(
 				"Differences from the before spec: 5 operations added, 1 operation removed, 4 operations changed",
 			);
+		});
+	});
+
+	describe("a code interface", () => {
+		const openInvite = () =>
+			press(screen.getByLabelText(/^invite\(team_id, email, role\) returns Invite, /));
+
+		it("groups methods by service with its kind, and draws no HTTP method, path or status", async () => {
+			mockAnswers.set("code", invitesAlone);
+			await show("code");
+			expect(screen.getByRole("heading", { name: "trait Mailer" })).toBeOnTheScreen();
+			expect(screen.getByRole("heading", { name: "class InviteService" })).toBeOnTheScreen();
+			expect(
+				screen.getByLabelText(/^static normalize_email\(email\) returns string, /),
+			).toBeOnTheScreen();
+			expect(screen.getByLabelText(/^send\(to, subject, body\) returns void, /)).toBeOnTheScreen();
+			expect(hasText(/POST|\/InviteService\//)).toBe(false);
+		});
+
+		it("opens a method to its signature, Input and Returns and Throws rows", async () => {
+			mockAnswers.set("code", invitesAlone);
+			await show("code");
+			await openInvite();
+			expect(screen.getByLabelText("Signature, TypeScript")).toBeOnTheScreen();
+			expect(hasText(/role\?: Role,/)).toBe(true);
+			expect(hasText("Input")).toBe(true);
+			expect(hasText("Result")).toBe(true);
+			expect(screen.getByLabelText("Returns, Invite")).toBeOnTheScreen();
+			expect(screen.getByLabelText("Throws, InviteError")).toBeOnTheScreen();
+			expect(screen.getByLabelText("Throws, MailError")).toBeOnTheScreen();
+			expect(hasText(/application\/json|\bdefault\b/)).toBe(false);
+		});
+
+		it("writes the signature in the Code language chosen in its bar", async () => {
+			mockAnswers.set("code", invitesAlone);
+			await show("code");
+			await openInvite();
+			await press(screen.getAllByLabelText("Language: TypeScript")[0]!);
+			await choose("Language", "Rust");
+			expect(screen.getByLabelText("Signature, Rust")).toBeOnTheScreen();
+			expect(hasText(/pub fn invite\(/)).toBe(true);
+			expect(storage.values.get("mdxserve.api-explorer.language")).toBe('"rust"');
+		});
+
+		it("says callers and the implementation in Release notes and the chart", async () => {
+			mockAnswers.set("code", invitesResult);
+			await show("code");
+			expect(hasText(/unchanged methods are hidden/)).toBe(true);
+			await press(screen.getByLabelText("View as"));
+			await choose("View as", "Release notes");
+			expect(screen.getByText("Breaks existing callers")).toBeOnTheScreen();
+			expect(screen.getByText("Needs the new implementation")).toBeOnTheScreen();
+			await press(screen.getByLabelText("View as"));
+			await choose("View as", "Compatibility chart");
+			expect(screen.getByText("Implementation ships first")).toBeOnTheScreen();
+			expect(screen.getByText("Callers ship first")).toBeOnTheScreen();
+			expect(hasText(/clients?\b|server\b/i)).toBe(false);
 		});
 	});
 });

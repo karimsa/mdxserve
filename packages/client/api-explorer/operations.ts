@@ -75,7 +75,10 @@ export function versionsDiffer(spec: ApiModel, before: ApiModel | null): boolean
 }
 
 export interface OperationFilter {
-	/** Matched, case ignored, against method, path and summary; every word must match. */
+	/**
+	 * Matched, case ignored, against method, path and summary, and a code interface's method name
+	 * and service; every word must match.
+	 */
 	text: string;
 	/** Joined with "or"; none chosen means every tag. */
 	tags: readonly string[];
@@ -86,9 +89,8 @@ export interface OperationFilter {
 function matchesText(row: ExplorerOperation, text: string): boolean {
 	const words = text.toLowerCase().split(/\s+/).filter(Boolean);
 	if (words.length === 0) return true;
-	const haystack = [row.operation.method, row.operation.path, row.operation.summary ?? ""]
-		.join(" ")
-		.toLowerCase();
+	const { method, path, summary, name, service } = row.operation;
+	const haystack = [method, path, summary ?? "", name ?? "", service ?? ""].join(" ").toLowerCase();
 	return words.every((word) => haystack.includes(word));
 }
 
@@ -111,6 +113,8 @@ const UNTAGGED = "Other";
 export interface TagGroup {
 	name: string;
 	description: Operation["description"];
+	/** A code interface's service's kind (TS29); null in `http` and for a service with none. */
+	kind: ApiModel["tags"][number]["kind"];
 	operations: ExplorerOperation[];
 }
 
@@ -128,6 +132,7 @@ export function groupByTag(
 		.map((tag) => ({
 			name: tag.name,
 			description: tag.description,
+			kind: tag.kind,
 			operations: rows.filter((row) =>
 				tag.name === UNTAGGED && !tag.declared
 					? row.operation.tags.length === 0
@@ -140,21 +145,25 @@ export function groupByTag(
 interface TagInfo {
 	name: string;
 	description: Operation["description"];
+	kind: TagGroup["kind"];
 	declared: boolean;
 }
 
 function allTags(spec: ApiModel, before: ApiModel | null): TagInfo[] {
 	const tags: TagInfo[] = [];
 	const seen = new Set<string>();
-	const add = (name: string, description: Operation["description"], declared: boolean) => {
-		if (seen.has(name)) return;
-		seen.add(name);
-		tags.push({ name, description, declared });
+	const add = (tag: TagInfo) => {
+		if (seen.has(tag.name)) return;
+		seen.add(tag.name);
+		tags.push(tag);
 	};
-	for (const tag of [...spec.tags, ...(before?.tags ?? [])]) add(tag.name, tag.description, true);
+	for (const tag of [...spec.tags, ...(before?.tags ?? [])]) add({ ...tag, declared: true });
 	const operations = [...spec.operations, ...(before?.operations ?? [])];
-	for (const operation of operations) for (const tag of operation.tags) add(tag, null, false);
-	if (operations.some((operation) => operation.tags.length === 0)) add(UNTAGGED, null, false);
+	for (const operation of operations)
+		for (const tag of operation.tags)
+			add({ name: tag, description: null, kind: null, declared: false });
+	if (operations.some((operation) => operation.tags.length === 0))
+		add({ name: UNTAGGED, description: null, kind: null, declared: false });
 	return tags;
 }
 

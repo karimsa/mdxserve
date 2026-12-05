@@ -70,6 +70,7 @@ const uuid = scalar("string", { format: "uuid" });
 
 const errorResponse = (status: string, description: string) => ({
 	status,
+	label: null,
 	description: text(description),
 	body: { mediaType: "application/json", shape: { name: "Error", root: named("Error") } },
 });
@@ -79,26 +80,33 @@ const json = (name: string, root: ShapeNode) => ({
 	shape: { name, root },
 });
 
+type Response = Operation["responses"][number];
+
 function operation(
 	method: string,
 	path: string,
-	rest: Partial<Omit<Operation, "key" | "method" | "path" | "description">> & {
+	rest: Partial<Omit<Operation, "key" | "method" | "path" | "description" | "responses">> & {
 		description?: string;
+		/** As an HTTP API's: no `label`. */
+		responses?: Omit<Response, "label">[];
 	},
 ): Operation {
-	const { description, ...others } = rest;
+	const { description, responses = [], ...others } = rest;
 	return {
 		key: `${method} ${path}`,
 		method,
 		path,
+		name: null,
+		service: null,
+		isStatic: false,
 		summary: null,
 		description: description ? text(description) : null,
 		tags: [],
 		deprecated: false,
 		parameters: null,
 		request: null,
-		responses: [],
 		...others,
+		responses: responses.map((response) => ({ ...response, label: null })),
 	};
 }
 
@@ -417,9 +425,9 @@ export const photoSpec: ApiModel = {
 	version: "2.0.0-draft",
 	description: text("Resumable uploads, the photos they produce and the albums that hold them."),
 	tags: [
-		{ name: "Uploads", description: text("Sessions that receive a photo in parts") },
-		{ name: "Photos", description: text("Stored photos and their resized variants") },
-		{ name: "Albums", description: text("Named groups of photos") },
+		{ name: "Uploads", description: text("Sessions that receive a photo in parts"), kind: null },
+		{ name: "Photos", description: text("Stored photos and their resized variants"), kind: null },
+		{ name: "Albums", description: text("Named groups of photos"), kind: null },
 	],
 	operations: [...uploadOperations, ...photoOperations(2), ...albumOperations],
 	shapes: {
@@ -722,11 +730,21 @@ export const photoResultResponses: ApiExplorerResult = {
 	operations: photoVerdicts,
 	spec: withReadPhotoResponses(photoSpec, [
 		errorResponse("404", "No photo has this id."),
-		{ status: "200", description: text("The photo."), body: json("Photo", named("Photo")) },
-		{ status: "410", description: text("The photo was deleted."), body: null },
+		{
+			status: "200",
+			label: null,
+			description: text("The photo."),
+			body: json("Photo", named("Photo")),
+		},
+		{ status: "410", label: null, description: text("The photo was deleted."), body: null },
 	]),
 	before: withReadPhotoResponses(photoBefore, [
-		{ status: "200", description: text("The photo."), body: json("Photo", named("Photo")) },
+		{
+			status: "200",
+			label: null,
+			description: text("The photo."),
+			body: json("Photo", named("Photo")),
+		},
 		errorResponse("404", "No photo has this id."),
 		errorResponse("500", "The store is down."),
 	]),

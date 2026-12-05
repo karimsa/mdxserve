@@ -144,6 +144,26 @@ export function usedBy(model: ApiModel, name: string): TypeUse[] {
 	return uses;
 }
 
+/**
+ * Where an operation uses a type, as its "Used by" chip says (TS26): "request", "200",
+ * "parameters, 404" for an HTTP API; "input", "result", "InviteError" for a code interface,
+ * whose errors are named by their type.
+ */
+export function whereUsed(use: TypeUse, model: ApiModel): string {
+	const code = model.interfaceType === "code";
+	const operation = model.operations.find((candidate) => candidate.key === use.operation);
+	return use.parts
+		.map((part) => {
+			if (!part.startsWith("response:")) return code && part === "parameters" ? "input" : part;
+			const status = part.slice("response:".length);
+			if (!code) return status;
+			if (status.startsWith("2")) return "result";
+			const response = operation?.responses.find((candidate) => candidate.status === status);
+			return response?.label ?? status;
+		})
+		.join(", ");
+}
+
 /** A piece of a line of text: plain, or the name of a type as written, which is a link (TS28). */
 interface TextPiece {
 	text: string;
