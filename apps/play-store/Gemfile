@@ -1,0 +1,6 @@
+# fastlane for `yarn play-store upload` in CI (the Play Store sync workflow runs it with
+# `bundle exec`). Locally the upload runs whichever fastlane is on the PATH. The version is the
+# App Store workspace's: keep the two Gemfiles equal.
+source "https://rubygems.org"
+
+gem "fastlane", "2.242.0"
