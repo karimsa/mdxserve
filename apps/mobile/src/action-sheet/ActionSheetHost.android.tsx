@@ -2,7 +2,12 @@ import { Host, ListItem, ModalBottomSheet, Text } from "@expo/ui/jetpack-compose
 import { clickable } from "@expo/ui/jetpack-compose/modifiers";
 import { useCallback, useState, type ReactNode } from "react";
 import { useResolveClassNames } from "uniwind";
-import { ActionSheetContext, type ActionSheetRequest, type ShowActionSheet } from "./action-sheet";
+import {
+	ActionSheetContext,
+	ActionSheetShownContext,
+	type ActionSheetRequest,
+	type ShowActionSheet,
+} from "./action-sheet";
 
 type Shown = ActionSheetRequest & { onChoice: (index: number) => void; key: number };
 
@@ -27,7 +32,7 @@ export function ActionSheetHost({ children }: { children: ReactNode }) {
 	};
 	return (
 		<ActionSheetContext value={show}>
-			{children}
+			<ActionSheetShownContext value={shown !== null}>{children}</ActionSheetShownContext>
 			{shown ? (
 				<Host matchContents={true} key={shown.key}>
 					<ModalBottomSheet

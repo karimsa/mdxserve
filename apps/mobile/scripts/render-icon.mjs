@@ -17,9 +17,7 @@ import { __iconNode as plusGlyph } from "lucide-react/dist/esm/icons/plus.mjs";
 import { __iconNode as minusGlyph } from "lucide-react/dist/esm/icons/minus.mjs";
 import { __iconNode as xGlyph } from "lucide-react/dist/esm/icons/x.mjs";
 import { __iconNode as scanGlyph } from "lucide-react/dist/esm/icons/scan.mjs";
-import { __iconNode as listGlyph } from "lucide-react/dist/esm/icons/list.mjs";
 import { __iconNode as listFilterGlyph } from "lucide-react/dist/esm/icons/list-filter.mjs";
-import { __iconNode as messageSquareTextGlyph } from "lucide-react/dist/esm/icons/message-square-text.mjs";
 import { __iconNode as arrowDownGlyph } from "lucide-react/dist/esm/icons/arrow-down.mjs";
 import { __iconNode as arrowUpGlyph } from "lucide-react/dist/esm/icons/arrow-up.mjs";
 import { __iconNode as arrowRightGlyph } from "lucide-react/dist/esm/icons/arrow-right.mjs";
@@ -114,9 +112,7 @@ const LUCIDE = {
 	minus: minusGlyph,
 	x: xGlyph,
 	scan: scanGlyph,
-	list: listGlyph,
 	"list-filter": listFilterGlyph,
-	"message-square-text": messageSquareTextGlyph,
 	"arrow-down": arrowDownGlyph,
 	"arrow-up": arrowUpGlyph,
 	"arrow-right": arrowRightGlyph,
@@ -158,9 +154,7 @@ const TOOLBAR_GLYPHS = [
 	"minus",
 	"x",
 	"scan",
-	"list",
 	"list-filter",
-	"message-square-text",
 	"arrow-down",
 	"arrow-up",
 	"arrow-right",

@@ -16,10 +16,7 @@ const GLYPHS = {
 	minus: require("../assets/toolbar/minus.png") as ImageSourcePropType,
 	x: require("../assets/toolbar/x.png") as ImageSourcePropType,
 	scan: require("../assets/toolbar/scan.png") as ImageSourcePropType,
-	list: require("../assets/toolbar/list.png") as ImageSourcePropType,
 	"list-filter": require("../assets/toolbar/list-filter.png") as ImageSourcePropType,
-	"message-square-text":
-		require("../assets/toolbar/message-square-text.png") as ImageSourcePropType,
 	"arrow-down": require("../assets/toolbar/arrow-down.png") as ImageSourcePropType,
 	"arrow-up": require("../assets/toolbar/arrow-up.png") as ImageSourcePropType,
 	"arrow-right": require("../assets/toolbar/arrow-right.png") as ImageSourcePropType,

@@ -75,7 +75,7 @@ import { RowMarker } from "../comments/RowMarker";
 import { useCommentsViews, type CommentsView } from "../comments/sheet";
 import { appDocumentEnvironment } from "../document-environment";
 import { CONTENT_UNDER_BAR } from "../header";
-import { toolbarIcon, useToolbarColours } from "../toolbar";
+import { useToolbarColours } from "../toolbar";
 import {
 	ApiExplorerBlock,
 	ApiExplorerHostContext,
@@ -115,6 +115,8 @@ import { createTabSelection, TabSelectionContext } from "./tab-selection";
 import { DocumentTaskBox, TaskTogglesProvider, useTaskToggles } from "./task-toggles";
 import { holdsSession } from "../servers/pairing-kind";
 import { tocLines, useContentsViews } from "./contents";
+import { ACTIONS_CLEARANCE, ACTIONS_IN_HEADER, DocumentActions } from "./DocumentActions";
+import { commentsLabel } from "./document-actions";
 
 /** The Library tab's route for a document; another tab's stack passes its own. */
 const LIBRARY_DOCUMENT_ROUTE = "/s/[serverId]/doc/[...path]";
@@ -196,16 +198,17 @@ function Header({
 		<>
 			<Stack.Screen options={{ title }} />
 			<Stack.Toolbar placement="right" {...toolbarColours}>
-				{comments ? (
+				{/* iOS only (ACTIONS_IN_HEADER), so SF Symbols: Android's are the floating menu. */}
+				{comments && ACTIONS_IN_HEADER ? (
 					<Stack.Toolbar.Button
-						icon={toolbarIcon("text.bubble", "message-square-text")}
-						accessibilityLabel={`Comments, ${comments.open} open`}
+						icon="text.bubble"
+						accessibilityLabel={commentsLabel(comments.open)}
 						onPress={comments.onPress}
 					/>
 				) : null}
-				{onContents ? (
+				{onContents && ACTIONS_IN_HEADER ? (
 					<Stack.Toolbar.Button
-						icon={toolbarIcon("list.bullet", "list")}
+						icon="list.bullet"
 						accessibilityLabel="Table of contents"
 						onPress={onContents}
 					/>
@@ -870,6 +873,20 @@ function DocumentReader({
 		paneWidth - sideInsets.paddingLeft - (column ? COLUMN_GUTTER : sideInsets.paddingRight),
 	);
 
+	// The document's Comments and Contents: header buttons on iOS, a floating menu on Android.
+	const contentsAction = lines.length > 0 ? openContents : undefined;
+	const commentsAction = commentsAvailable
+		? {
+				open: model.grouped.open.length + model.grouped.detached.length,
+				// Opens the comments, or closes them: the column from here, and the sheet (the top
+				// route while it is up) by going back from it.
+				onPress: () => {
+					if (sheetKey !== null) router.back();
+					else model.setOpen(!model.open);
+				},
+			}
+		: undefined;
+
 	return (
 		<DocumentEnvironmentProvider value={environment}>
 			<BlockStateStorageContext value={tableStorage}>
@@ -886,20 +903,8 @@ function DocumentReader({
 													<Header
 														title={title}
 														server={server}
-														onContents={lines.length > 0 ? openContents : undefined}
-														comments={
-															commentsAvailable
-																? {
-																		open: model.grouped.open.length + model.grouped.detached.length,
-																		// Opens the comments, or closes them: the column from here, and the
-																		// sheet (the top route while it is up) by going back from it.
-																		onPress: () => {
-																			if (sheetKey !== null) router.back();
-																			else model.setOpen(!model.open);
-																		},
-																	}
-																: undefined
-														}
+														onContents={contentsAction}
+														comments={commentsAction}
 													/>
 													<KeyboardAvoidingView
 														behavior="padding"
@@ -941,7 +946,7 @@ function DocumentReader({
 																			? { paddingRight: PANEL_WIDTH + COLUMN_GUTTER }
 																			: {}),
 																		paddingTop: DOCUMENT_TOP_PADDING,
-																		paddingBottom: 32,
+																		paddingBottom: 32 + ACTIONS_CLEARANCE,
 																	}}
 																	refreshControl={
 																		<RefreshControl
@@ -964,6 +969,11 @@ function DocumentReader({
 															/>
 														</CommentsDock>
 													</KeyboardAvoidingView>
+													<DocumentActions
+														comments={commentsAction}
+														onContents={contentsAction}
+														inFront={focused}
+													/>
 												</CellMenuContext>
 											</SelectableBlockContext>
 										</DocumentSelectionContext>

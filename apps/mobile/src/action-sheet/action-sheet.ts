@@ -28,3 +28,15 @@ export const ActionSheetContext = createContext<ShowActionSheet>(showWithActionS
 export function useActionSheet(): ShowActionSheet {
 	return use(ActionSheetContext);
 }
+
+/**
+ * Whether a list of choices is showing over the app: Android's host says so, for what must not
+ * show under it (a document's floating button). iOS's action sheet is the system's, and nothing
+ * there asks.
+ */
+export const ActionSheetShownContext = createContext(false);
+
+/** Whether a list of choices is showing. */
+export function useActionSheetShown(): boolean {
+	return use(ActionSheetShownContext);
+}
