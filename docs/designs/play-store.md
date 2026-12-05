@@ -227,8 +227,8 @@ The implementer may instead move the shared code to a small private package if e
 - Karim uploads the first `.aab` by hand to the closed testing track. That fixes the package
   name and turns on the API.
 - Later builds go up with `eas submit --platform android`, as iOS builds do. `eas.json` gets
-  `submit.production.android` with the closed testing track and `releaseStatus: "draft"`, and
-  reads the same service account key.
+  `submit.production.android` with the `internal` testing track (to be confirmed by Karim; closed
+  testing is `alpha`) and `releaseStatus: "draft"`, and reads the same service account key.
 - The listing goes up with fastlane supply, with every binary, track and changelog option
   turned off (S18, S19). fastlane is pinned in a `Gemfile`, as in `apps/app-store`.
 
@@ -270,27 +270,47 @@ PR 1 is independent. PR 3 builds on PR 2.
 - [x] **T5. Export.** The shot set, the feature graphic and icon stories, `scripts/export.ts`,
       the committed images. Done when: S11 to S16, U3, U4.
 - [x] **T6. Console answers.** `apps/play-store/console.md`. Done when: U9, U14.
-- [ ] **T7. Upload.** `metadata`, `upload`, `supply.ts`, the `Gemfile`, their tests. Done
+- [x] **T7. Upload.** `metadata`, `upload`, `supply.ts`, the `Gemfile`, their tests. Done
       when: S17 to S22, checked against Google Play with `validate_only` once the app exists.
-- [ ] **T8. Workflow and submit.** `play-store-sync.yml`, `eas.json`'s Android submit entry.
+- [x] **T8. Workflow and submit.** `play-store-sync.yml`, `eas.json`'s Android submit entry.
       Done when: S23 to S27.
-- [ ] **T9. Docs.** `AGENTS.md`: a "Play Store listing" section, the workspace table, and the
+- [x] **T9. Docs.** `AGENTS.md`: a "Play Store listing" section, the workspace table, and the
       app's row no longer saying iOS only. Done when: U16.
 
 ### For Karim
 
+In order. Each box is a step only you can take.
+
+- [ ] Decide the testing track. `eas.json` submits to `internal` (up to 100 testers, none of
+      Google's 12-tester rule) and `yarn play-store upload` reads the release on the same
+      track (`TRACK` in `apps/play-store/src/supply.ts`). With three testers, `internal` fits.
+      To move to closed testing later, change `track` in `apps/mobile/eas.json` to `alpha` and
+      `TRACK` to match: a test fails until both agree. The 12 testers for 14 days still have to
+      be on a closed test before production access, so line them up before starting that clock.
 - [ ] Create the app in Play Console: name `mdxserve`, app, free.
 - [ ] Say when to run the first `eas build --platform android --profile production`, and
       answer its keystore prompt.
-- [ ] Upload that `.aab` by hand to the closed testing track.
+- [ ] Upload that `.aab` by hand to the track you chose (Testing, then Internal testing, create a
+      release). Exactly one release on that track: supply refuses a track with none or several.
 - [ ] Fill in Play Console's forms from `console.md`.
-- [ ] Create a Google Cloud service account, invite it in Play Console (Users and
-      permissions), and save its key at `~/.googleplay/service-account.json`.
-- [ ] Add the key as the `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY` secret in a GitHub environment
-      named `play-store`.
-- [ ] Add the testers (an email list or a Google Group) and send the closed test for review.
-      The account is personal and newer than 2023-11-13, so production access needs 12 testers
-      opted in for 14 days in a row: line up at least 12 before starting the clock.
+- [ ] Create the service account: Google Cloud console, the project linked to Play Console (or a
+      new one), IAM and admin, Service accounts, create one, then Keys, add key, JSON. Enable
+      the Google Play Android Developer API on that project.
+- [ ] Invite the service account's email in Play Console, Users and permissions, with access to
+      this app and the permissions "Edit store listing, pricing and distribution" (what the
+      listing upload needs) and "Release to testing tracks" (what `eas submit` needs to put a
+      draft on the track). It can take a while to start working after the invitation.
+- [ ] Save the key at `~/.googleplay/service-account.json`.
+- [ ] Add the key's contents as the `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY` secret in a GitHub
+      environment named `play-store`.
+- [ ] Run `yarn play-store upload`. It validates with Google Play, shows what it will send and
+      asks. It was not run against Google Play while it was written (no key, no app): if it fails,
+      supply's message is printed as it came.
+- [ ] Later builds: `eas build --platform android --profile production`, then
+      `eas submit --platform android --profile production` (a draft release on the track).
+- [ ] Add the testers (an email list or a Google Group) and send the test for review. The account
+      is personal and newer than 2023-11-13, so production access needs 12 testers opted in for
+      14 days in a row on a closed test.
 
 ## Changelog
 
@@ -322,3 +342,19 @@ PR 1 is independent. PR 3 builds on PR 2.
 - 2026-12-05: Capture snoozes every active notification for an hour after entering demo mode and
   unsnoozes them on exit: demo mode does not hide Android 17's Safety Center "no screen lock"
   icon. Screenshots recaptured without it.
+- 2026-12-05: T7 done. `yarn play-store metadata` writes supply's folder
+  (`fastlane-metadata/android/en-US/`: three texts, icon, feature graphic, four numbered phone
+  screenshots) and `yarn play-store upload` runs `fastlane supply` with the binary, changelog,
+  track and release options off or absent (`src/supply.ts`, with its tests). A listing-only
+  supply run still looks up a release on a track (supply's `perform_upload_meta`), so it names
+  the `internal` track, which a test keeps equal to `eas.json`'s. The app-not-created case is
+  `Package not found: co.alibhai.mdxserve` in supply's output. Not run against Google Play: no
+  key, no app.
+- 2026-12-05: T8 done. `.github/workflows/play-store-sync.yml` mirrors the App Store's, with the
+  `play-store` environment and the `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY` secret. `eas.json`'s
+  `production` build has `android.buildType: app-bundle` (the default for a store build, made
+  explicit) and `submit.production.android` sends to `internal` as a `draft`, reading the key at
+  `$HOME/.googleplay/service-account.json` (outside the repository); both parse with the
+  installed eas-cli's `eas-json`.
+- 2026-12-05: T9 done. `AGENTS.md` has a "Play Store listing" section; the workspace table, the
+  app's row and "Working on the app" no longer say iOS only or that Android has no EAS profile.

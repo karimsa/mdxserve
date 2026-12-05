@@ -21,9 +21,9 @@
 | `packages/ui/`     | `@mdxserve/ui` (private)                    | components the web client and the app both render (`src/`)                      |
 | `apps/web/`        | `@mdxserve/web` (private)                   | the browser client (`src/`) and its tests                                       |
 | `apps/site/`       | `@mdxserve/site` (private)                  | the project website, deployed to Vercel, built from the reader's own components |
-| `apps/mobile/`     | `@mdxserve/mobile` (private)                | the Expo iOS app (`app/` routes, `src/`) and its tests                          |
+| `apps/mobile/`     | `@mdxserve/mobile` (private)                | the Expo iOS and Android app (`app/` routes, `src/`) and its tests              |
 | `apps/app-store/`  | `@mdxserve/app-store` (private)             | the App Store listing: its copy (`listing.md`), screenshots, upload             |
-| `apps/play-store/` | `@mdxserve/play-store` (private)            | the Google Play listing: its copy (`listing.md`)                                |
+| `apps/play-store/` | `@mdxserve/play-store` (private)            | the Google Play listing: its copy (`listing.md`), screenshots, upload           |
 
 The root holds the shared tooling, `scripts/dev.ts` and `scripts/changelog.ts`.
 A workspace depends on another with a `workspace:*` range. The server's esbuild bundle inlines
@@ -44,8 +44,9 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   needs a JDK and the Android SDK (`JAVA_HOME`, `ANDROID_HOME`, `adb` on the `PATH`), builds a
   debug APK with Gradle, installs it on the running emulator or a connected phone, and starts
   Metro. A JavaScript change reaches it by fast refresh; a new native dependency, a change to
-  `app.config.ts` or a local module's Kotlin needs the command again (a full Gradle build). There
-  is no EAS `android` profile. Some behaviour only exists in a development build: Expo Go
+  `app.config.ts` or a local module's Kotlin needs the command again (a full Gradle build). The
+  EAS `development` profile has no Android build; the `production` profile builds the Android
+  store build (see "Play Store listing"). Some behaviour only exists in a development build: Expo Go
   58.0.5 has no `ExpoStatusBar` native module, so `verticalBarBehaviorIOS` (iPhone Duo's top bar
   when unfolded) does nothing in Expo Go
 - A debug build on Android 17 asks for nearby devices (`ACCESS_LOCAL_NETWORK`) at launch: React
@@ -223,6 +224,10 @@ React single-page app that Vercel builds with `yarn workspace @mdxserve/site bui
 
 `apps/app-store/` holds everything App Store Connect shows: the copy and the images.
 
+- The generic parser, frame and export code is shared with the Play workspace
+  (`apps/play-store/`, see "Play Store listing") through this package's `exports`
+  (`listing-parser`, `frame-geometry`, `frame`, `export-frames`, `store.css`). Keep it free of
+  Apple's devices, and keep `yarn app-store test` and `yarn play-store test` passing together
 - `apps/app-store/listing.md` is the only copy of the listing's text: name, subtitle,
   keywords, description, an optional promotional text (left out today: App Store Connect shows
   it directly above the description, so it is for news), each screenshot's headline and subtitle, URLs,
@@ -304,9 +309,92 @@ React single-page app that Vercel builds with `yarn workspace @mdxserve/site bui
   full screen view, the table and its menu) means running `yarn app-store capture` and
   `yarn app-store export` again, checking the images and committing `screenshots/`
 
+## Play Store listing
+
+`apps/play-store/` holds everything Google Play shows: the copy and the images. It mirrors
+`apps/app-store/`, and imports the generic parser, frame and export code from it through
+`@mdxserve/app-store`'s `exports` (`listing-parser`, `frame-geometry`, `frame`, `export-frames`,
+`store.css`), so a change there reaches both stores: check both workspaces' tests.
+
+- `apps/play-store/listing.md` is the only copy of the listing's text: app name, short and full
+  description, each screenshot's headline and subtitle, the feature graphic's line, URLs,
+  category and contact email. `src/listing.ts` reads it, so edit the copy there and nowhere
+  else. Prettier leaves it alone: its values go to Google Play byte for byte. `yarn play-store test`
+  checks Google's length limits (name 30, short description 80, full description 4,000), that no
+  value names an Apple device or store, that every shot has copy and that each committed image has
+  its exact size and no alpha channel (the icon may have one)
+- `apps/play-store/console.md` gives the answer to each Play Console form (app access, ads,
+  content rating, target audience, data safety, category) with its reason. Play Console has no
+  API for them, so a person fills them in from it. Change it when the app's behaviour changes
+- `yarn play-store capture` builds a release build of the app (`EXPO_PUBLIC_APP_VARIANT=release`)
+  with Gradle, installs it on one Android emulator (dark, 9:41, full Wi-Fi and battery: Android's
+  demo mode) and runs `maestro/phone.yaml`, which adds the sample server and opens the example
+  plan (its shared steps come from `apps/app-store/maestro`). It writes
+  `apps/play-store/captures/<shot>.png`. It needs a JDK, the Android SDK (`ANDROID_HOME`, `adb`,
+  `emulator`), an AVD named `mdxserve` (a Pixel-class phone, 1080×2424) and Maestro, so it runs
+  locally, never in CI. It uses the only running emulator, else starts that AVD; `--serial
+<emulator-id>` picks one, and it refuses a serial that is not an emulator, so a phone on adb is
+  never touched. `--skip-build` reuses the last APK
+- The set (`apps/play-store/src/shots.ts`) is four phone screenshots (reader, comments, diagram,
+  data) on a 1320×2868 canvas, the App Store's layout with a drawn Android phone (no device
+  artwork is licensed), the feature graphic (1024×500) and the icon (512×512, from
+  `apps/mobile/assets/icon.png`). Tablet screenshots are left out: Android tablets are untried
+- `yarn play-store export` builds the Storybook and writes each image at its exact size to
+  `apps/play-store/screenshots/` (no alpha channel but for the icon's). Those are committed:
+  they are what goes to Google Play. A phone shot whose capture is missing goes to the
+  gitignored `out/` instead and never overwrites `screenshots/`. `yarn play-store storybook`
+  shows the frames. Any change to a screen the set shows means running `capture` and `export`
+  again, checking the images and committing `screenshots/`
+- `yarn play-store metadata` writes fastlane supply's folder, `fastlane-metadata/android/en-US/`,
+  from `listing.md` and `screenshots/` with no network: `title.txt`, `short_description.txt`,
+  `full_description.txt` and `images/` (`icon.png`, `featureGraphic.png`,
+  `phoneScreenshots/<position>_<shot>.png`, numbered `01_` to keep supply's string sort in the
+  set's order). It checks each image's size and alpha channel and clears the folder first
+- `yarn play-store upload` runs `metadata`, then `fastlane supply` (`src/supply.ts` builds its
+  arguments and says why each option is off). It sends the listing's text, icon, feature graphic
+  and phone screenshots and nothing else: it never uploads a build, never creates or changes a
+  release or a track, and never writes a changelog. The edit is saved with
+  `changes_not_sent_for_review`, so a live app's changes wait in Play Console's Publishing
+  overview until a person sends them. It reads the service account key at
+  `~/.googleplay/service-account.json` (or `GOOGLE_PLAY_KEY_PATH`) and runs the fastlane on the
+  `PATH`. Locally it first has Google Play validate the edit (`validate_only`), prints the text
+  lengths and the image list and asks `Send it to Google Play? [y/N]` before it sends. Never run
+  it unasked
+- supply must find a release to attach the edit to, on the track it names (`internal`, the one
+  `eas.json` submits to): the app needs exactly one release there, and a track with none, or
+  with several, fails the run with supply's own message
+- The `Play Store sync` workflow (`.github/workflows/play-store-sync.yml`) runs
+  `yarn play-store upload` with `PLAY_STORE_CI=1` (`bundle exec fastlane`, pinned in
+  `apps/play-store/Gemfile` to the App Store's version, which asks nothing) on every push to
+  `main` that changes the listing, the images or the scripts and modules it runs, and on demand.
+  Its one secret, `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY` (the JSON key's contents), is in the GitHub
+  environment `play-store`; the workflow writes it to a 0600 file and removes it afterwards.
+  Without it the workflow skips with a notice
+- The Google Play API works only after one build has been uploaded by hand in Play Console. Until
+  then Google answers `Package not found: co.alibhai.mdxserve` and the upload prints a notice and
+  exits 0, sending nothing (the same answer comes when the service account was never invited, so
+  check that first when it persists). The package name `co.alibhai.mdxserve` never changes: Google
+  fixes it at the first upload
+- The store build is `eas build --platform android --profile production`: an Android App Bundle
+  (`android.buildType` in `eas.json`) of the release variant, with the permissions
+  `app.config.ts` leaves (camera, internet, network state, Wi-Fi state). The first build asks
+  EAS to create the upload keystore, and a person answers that prompt. Later builds go up with
+  `eas submit --platform android --profile production`, which sends them to the `internal` testing
+  track as a `draft` release, with the service account key at `$HOME/.googleplay/service-account.json`
+  (`submit.production.android` in `eas.json`; the key is never in the repository). No agent runs
+  `eas build` or `eas submit` unasked
+- The track: the personal Play Console account was created after 2023-11-13, so production
+  access needs a closed test with 12 testers opted in for 14 days in a row. Internal testing
+  takes up to 100 testers and has no such rule, so builds go there first. Moving to closed
+  testing is changing `track` in `eas.json` from `internal` to `alpha` (and `TRACK` in
+  `apps/play-store/src/supply.ts`, which a test keeps equal to it)
+- `captures/`, `out/`, `fastlane-metadata/` and `storybook-static/` are generated and
+  gitignored: never commit them. Commit `screenshots/` whenever export changes it. Never commit a
+  service account key: the repository is public
+
 ## Architecture
 
-The backend (`packages/server`) is hexagonal: domain modules in the middle, adapters at the
+(`packages/server`) is hexagonal: domain modules in the middle, adapters at the
 edges. An adapter only ever reaches the domain through a service, and a service never knows
 which adapter is calling it. Paths in this section are relative to `packages/server/`.
 
