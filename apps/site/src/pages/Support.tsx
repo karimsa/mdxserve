@@ -11,8 +11,9 @@ const PROBLEMS: { question: string; answer: ReactNode }[] = [
 		answer: (
 			<>
 				Check that the phone is on the same Wi-Fi and that the app has Local Network access in iOS
-				Settings. Or run <InlineCode>mdxserve pair</InlineCode> on your computer and scan the QR
-				code.
+				Settings. On Android, tap Allow Nearby devices on the Add a server screen, or turn on Nearby
+				devices for mdxserve in Settings; Android versions before 17 need nothing allowed. Or run{" "}
+				<InlineCode>mdxserve pair</InlineCode> on your computer and scan the QR code.
 			</>
 		),
 	},
