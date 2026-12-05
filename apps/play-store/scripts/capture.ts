@@ -155,6 +155,32 @@ function enterDemoMode(serial: string): void {
 	demo(serial, "notifications", "-e", "visible", "false");
 }
 
+/** The keys of the notifications the system has posted and not snoozed. */
+function activeNotificationKeys(serial: string): string[] {
+	const dump = adb(serial, "shell", "dumpsys", "notification", "--noredact");
+	return [...dump.matchAll(/NotificationRecord\([^\n]*? key=(\S+?): /g)].map((match) => match[1]);
+}
+
+/**
+ * Snoozes every active notification for an hour and returns their keys. Demo mode's
+ * `notifications visible false` does not hide Android 17's Safety Center "no screen lock"
+ * icon, but a snoozed notification has none. The keys hold `|` and `=`, so each goes to the
+ * device's shell quoted, whole.
+ */
+function snoozeNotifications(serial: string): string[] {
+	const keys = activeNotificationKeys(serial);
+	for (const key of keys) {
+		adb(serial, "shell", `cmd notification snooze --for 3600000 '${key}'`);
+	}
+	const left = activeNotificationKeys(serial);
+	if (left.length > 0) {
+		throw new Error(
+			`Notifications are still active after snoozing, so their icons would show: ${left.join(", ")}`,
+		);
+	}
+	return keys;
+}
+
 /** A Gradle release build of the app, in apps/mobile/android. */
 function buildApp(): void {
 	const env = { ...process.env, ...BUILD_ENV };
@@ -243,12 +269,15 @@ async function main() {
 	const { serial, stop } = await pickEmulator();
 	console.log(`Capturing on ${serial}`);
 	const appearance = nightMode(serial);
+	let snoozed: string[] = [];
 	try {
 		adb(serial, "shell", "cmd", "uimode", "night", "yes");
 		enterDemoMode(serial);
 		install(serial);
+		snoozed = snoozeNotifications(serial);
 		await runFlow(serial, "phone.yaml", SHOT_IDS);
 	} finally {
+		for (const key of snoozed) adb(serial, "shell", `cmd notification unsnooze '${key}'`);
 		demo(serial, "exit");
 		adb(serial, "shell", "settings", "put", "global", "sysui_demo_allowed", "0");
 		adb(serial, "shell", "cmd", "uimode", "night", appearance);

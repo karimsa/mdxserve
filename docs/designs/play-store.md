@@ -319,3 +319,6 @@ PR 1 is independent. PR 3 builds on PR 2.
   rendered as) to `screenshots/`.
 - 2026-12-05: Karim decided the category: `Productivity`. T6 done: `apps/play-store/console.md`
   gives each Play Console form's answer and reason, checked against the code.
+- 2026-12-05: Capture snoozes every active notification for an hour after entering demo mode and
+  unsnoozes them on exit: demo mode does not hide Android 17's Safety Center "no screen lock"
+  icon. Screenshots recaptured without it.
