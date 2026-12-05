@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { BackHandler, StyleSheet } from "react-native";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import "../src/global.css";
 import { ActionSheetShownContext } from "../src/action-sheet/action-sheet";
 import * as android from "../src/document/DocumentActions.android";
@@ -56,6 +57,21 @@ describe("a document's floating actions on Android", () => {
 		expect(StyleSheet.flatten(dim.props.style).backgroundColor).toMatch(/^(#|rgb)/);
 		await act(async () => fireEvent.press(button()));
 		expect(screen.queryByTestId("document-actions-dim")).toBeNull();
+	});
+
+	it("starts the dimming where the document starts, at the header's height", async () => {
+		await render(
+			<HeaderHeightContext value={110}>
+				<DocumentActions
+					comments={{ open: 0, onPress: jest.fn() }}
+					onContents={jest.fn()}
+					inFront={true}
+				/>
+			</HeaderHeightContext>,
+		);
+		await act(async () => fireEvent.press(button()));
+		const style = StyleSheet.flatten(screen.getByTestId("document-actions-dim").props.style);
+		expect(style).toMatchObject({ top: 110, bottom: 0, left: 0, right: 0 });
 	});
 
 	it("closes on a tap outside, on the button again and on back, which goes no further", async () => {

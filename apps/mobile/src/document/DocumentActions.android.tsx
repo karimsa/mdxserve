@@ -65,8 +65,10 @@ export function DocumentActions({ comments, onContents, inFront }: DocumentActio
 	const keyboardShown = useKeyboardShown();
 	const reducedMotion = useReducedMotion();
 	const actionSheetShown = useActionSheetShown();
-	// The screen runs up under the header, whose items draw above anything here and whose
-	// background does not: the scrim starts below it, so the header stays whole.
+	// The view this is drawn in starts at the window's top even with Android's opaque header: the
+	// stack offsets the screen's content by the header's height (`HeaderHeightContext`, status bar
+	// included), so the document starts there. The scrim starts there too: a scrim from the top
+	// would dim the header's background but not its items, which draw above it.
 	const headerHeight = useContext(HeaderHeightContext) ?? 0;
 	const shown = inFront && !keyboardShown && !actionSheetShown;
 

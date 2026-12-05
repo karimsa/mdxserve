@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Dimensions, Pressable, Text as NativeText, View } from "react-native";
@@ -73,8 +73,8 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 		}) {
 			sheetProps.push({ scrimColor: props.scrimColor });
 			const sizeChanged = props.modifiers?.find((modifier) => modifier.sizeChanged)?.sizeChanged;
-			// As Compose reports it: once laid out.
-			useLayoutReport(() => sizeChanged?.({ width: 400, height: mockSheet.height }), [sizeChanged]);
+			// As Compose reports it: once laid out, and not again for a render that changes no size.
+			useLayoutReport(() => sizeChanged?.({ width: 400, height: mockSheet.height }), []);
 			return (
 				<Box testID="sheet">
 					<Press testID="sheet-outside" onPress={props.onDismissRequest} />
@@ -149,6 +149,11 @@ function Opener({
 }
 
 describe("Android's list of choices about a table cell", () => {
+	// Here, not at the end of each test, so a failing test leaves the next one real timers.
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
 	it("dims the screen around the cell while it shows, and stops when it closes", async () => {
 		jest.useFakeTimers();
 		sheetProps.length = 0;
@@ -193,7 +198,6 @@ describe("Android's list of choices about a table cell", () => {
 		expect(
 			screen.queryByTestId("action-sheet-spotlight", { includeHiddenElements: true }),
 		).toBeNull();
-		jest.useRealTimers();
 	});
 
 	it("scrolls a cell the sheet would cover clear of it, and picks it out where it comes to rest", async () => {
@@ -209,6 +213,7 @@ describe("Android's list of choices about a table cell", () => {
 					box.y -= span.bottom - limit;
 				}),
 			);
+			return true;
 		});
 		await render(
 			<ActionSheetHost>
@@ -226,7 +231,6 @@ describe("Android's list of choices about a table cell", () => {
 		expect(screen.getByTestId("action-sheet-subject", { includeHiddenElements: true })).toHaveStyle(
 			{ top: sheetTop - 61, height: 49 },
 		);
-		jest.useRealTimers();
 	});
 
 	it("picks a covered cell out where it is when nothing can scroll it", async () => {
@@ -249,7 +253,116 @@ describe("Android's list of choices about a table cell", () => {
 		expect(screen.getByTestId("action-sheet-subject", { includeHiddenElements: true })).toHaveStyle(
 			{ top: sheetTop - 20 },
 		);
-		jest.useRealTimers();
+	});
+
+	it("picks a covered cell out at once when its scroller cannot move it", async () => {
+		jest.useFakeTimers();
+		mockSheet.height = 300;
+		const sheetTop = Dimensions.get("window").height - 300;
+		// Already as high as it may go: the document asks its list for nothing.
+		const keepAbove = jest.fn<KeepAbove>(() => false);
+		await render(
+			<ActionSheetHost>
+				<Opener
+					subject={{ view: element({ x: 40, y: sheetTop - 20, width: 96, height: 49 }), keepAbove }}
+					onChoice={jest.fn()}
+				/>
+			</ActionSheetHost>,
+		);
+		// The frames a scroll is waited for (whenMoved) are not waited for.
+		const frames = jest.spyOn(globalThis, "requestAnimationFrame");
+		await act(async () => fireEvent.press(screen.getByTestId("opener")));
+		await settle();
+		expect(keepAbove).toHaveBeenCalledTimes(1);
+		expect(frames).not.toHaveBeenCalled();
+		frames.mockRestore();
+		expect(screen.getByTestId("action-sheet-subject", { includeHiddenElements: true })).toHaveStyle(
+			{ top: sheetTop - 20 },
+		);
+	});
+
+	it("keeps the cell picked out where it was while a submenu's list replaces this one", async () => {
+		jest.useFakeTimers();
+		mockSheet.height = 200;
+		const box = { x: 120, y: 300, width: 96, height: 49 };
+		const cell = { view: element(box), keepAbove: jest.fn<KeepAbove>(() => false) };
+		const onSubmenu = jest.fn();
+		function SubmenuOpener() {
+			const show = useActionSheet();
+			return (
+				<Pressable
+					testID="opener"
+					onPress={() =>
+						show(
+							{ options: ["Change unit", "Cancel"], cancelButtonIndex: 1 },
+							(index) => {
+								if (index === 0)
+									show(
+										{ options: ["Metres", "Feet", "Cancel"], cancelButtonIndex: 2 },
+										onSubmenu,
+										cell,
+									);
+							},
+							cell,
+						)
+					}
+				>
+					<NativeText>Open</NativeText>
+				</Pressable>
+			);
+		}
+		await render(
+			<ActionSheetHost>
+				<SubmenuOpener />
+			</ActionSheetHost>,
+		);
+		await act(async () => fireEvent.press(screen.getByTestId("opener")));
+		await settle();
+		const ring = () =>
+			screen.queryByTestId("action-sheet-subject", { includeHiddenElements: true });
+		expect(ring()).toHaveStyle({ left: 120, top: 300 });
+
+		// The choice closes the first list and shows the second in the same update.
+		await act(async () => fireEvent.press(screen.getAllByTestId("sheet-option")[0]));
+		expect(screen.getByText("Metres")).toBeTruthy();
+		// Before the second list's height is known the cell stays picked out where it was.
+		expect(ring()).toHaveStyle({ left: 120, top: 300 });
+		await settle();
+		expect(ring()).toHaveStyle({ left: 120, top: 300 });
+
+		// A list about the same cell opened afresh, after one closed, starts dimmed whole.
+		await act(async () => fireEvent.press(screen.getByTestId("sheet-outside")));
+		expect(onSubmenu).toHaveBeenLastCalledWith(2);
+		await act(async () => fireEvent.press(screen.getByTestId("opener")));
+		expect(ring()).toBeNull();
+	});
+
+	it("places the cell again when the window changes size", async () => {
+		jest.useFakeTimers();
+		mockSheet.height = 200;
+		const box = { x: 120, y: 300, width: 96, height: 49 };
+		await render(
+			<ActionSheetHost>
+				<Opener subject={{ view: element(box), keepAbove: null }} onChoice={jest.fn()} />
+			</ActionSheetHost>,
+		);
+		await act(async () => fireEvent.press(screen.getByTestId("opener")));
+		await settle();
+		const ring = () => screen.getByTestId("action-sheet-subject", { includeHiddenElements: true });
+		expect(ring()).toHaveStyle({ left: 120, top: 300 });
+
+		// A split screen or a fold lays the document out again, and the cell with it.
+		box.x = 60;
+		box.y = 180;
+		const window = Dimensions.get("window");
+		await act(async () => {
+			Dimensions.set({ window: { ...window, width: window.width + 1 } });
+		});
+		await settle();
+		expect(ring()).toHaveStyle({ left: 60, top: 180 });
+		await act(async () => {
+			Dimensions.set({ window });
+		});
 	});
 
 	it("keeps Material's scrim and dims nothing itself for a list about no view", async () => {

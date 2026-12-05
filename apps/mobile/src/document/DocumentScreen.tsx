@@ -271,6 +271,8 @@ function CommentsDock({ open, children }: { open: boolean; children: ReactNode }
 
 /** The space above the document's first line, below the bar. */
 const DOCUMENT_TOP_PADDING = 8;
+/** Room under the document's last line, and under the floating button where there is one. */
+const DOCUMENT_BOTTOM_PADDING = 32 + ACTIONS_CLEARANCE;
 
 /**
  * Keeps `target` at the bar's height, for scrolling a row below the bar. A component of its own
@@ -572,17 +574,27 @@ function DocumentReader({
 	/**
 	 * A table cell's list moves the cell clear of it (`SubjectScrollContext`): the list scrolls down
 	 * by as much as puts the span's bottom above `limit`, but never so far that its top goes above
-	 * the document's top edge. At the end of the document it stops where the list can.
+	 * the document's top edge, nor past the end of the document. A cell it cannot move (already as
+	 * high as it may go, or the document at its end) is left where it is, and no scroll is asked.
 	 */
 	const pane = useRef<HostInstance>(null);
 	const keepAbove = useCallback<KeepAbove>((span, limit, animated) => {
 		const list = listRef.current;
 		const paneTop = pane.current?.getBoundingClientRect().y;
-		if (!list || paneTop === undefined) return;
+		if (!list || paneTop === undefined) return false;
 		const top = paneTop + (CONTENT_UNDER_BAR ? headerHeight.current : 0);
-		const by = Math.min(span.bottom - limit, span.top - top);
-		if (by <= 0) return;
-		list.scrollToOffset({ offset: list.getAbsoluteLastScrollOffset() + by, animated });
+		const offset = list.getAbsoluteLastScrollOffset();
+		// The list's content is its first item's offset, its items and the bottom padding.
+		const end =
+			list.getFirstItemOffset() +
+			list.getChildContainerDimensions().height +
+			DOCUMENT_BOTTOM_PADDING -
+			list.getWindowSize().height;
+		const by = Math.min(span.bottom - limit, span.top - top, end - offset);
+		// Less than a point would not move the cell enough to be seen to come to rest.
+		if (by < 1) return false;
+		list.scrollToOffset({ offset: offset + by, animated });
+		return true;
 	}, []);
 	const explorerHost = useMemo<ApiExplorerHost>(
 		() => ({ server, reveal: revealExplorerRow }),
@@ -964,7 +976,7 @@ function DocumentReader({
 																				? { paddingRight: PANEL_WIDTH + COLUMN_GUTTER }
 																				: {}),
 																			paddingTop: DOCUMENT_TOP_PADDING,
-																			paddingBottom: 32 + ACTIONS_CLEARANCE,
+																			paddingBottom: DOCUMENT_BOTTOM_PADDING,
 																		}}
 																		refreshControl={
 																			<RefreshControl

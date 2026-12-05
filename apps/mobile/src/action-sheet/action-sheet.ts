@@ -23,9 +23,10 @@ interface Span {
 /**
  * Scrolls whatever holds a list's subject so that `span` ends above `limit` (where the list
  * starts), by no more than keeps `span`'s top inside the scroller; `animated` false jumps there.
- * It may get only part of the way, at the end of what it holds.
+ * It may get only part of the way, at the end of what it holds. Returns whether it asked its
+ * scroller to move: false when the span is already as high as it may go, or nothing scrolls.
  */
-export type KeepAbove = (span: Span, limit: number, animated: boolean) => void;
+export type KeepAbove = (span: Span, limit: number, animated: boolean) => boolean;
 
 /**
  * What a list of choices is about, which Android picks out on the dimmed screen while it shows

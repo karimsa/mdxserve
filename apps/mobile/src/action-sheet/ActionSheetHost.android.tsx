@@ -1,6 +1,6 @@
 import { Host, ListItem, ModalBottomSheet, Text } from "@expo/ui/jetpack-compose";
 import { clickable, onSizeChanged } from "@expo/ui/jetpack-compose/modifiers";
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Dimensions, StyleSheet, View, type HostInstance } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useResolveClassNames } from "uniwind";
@@ -169,14 +169,17 @@ export function ActionSheetHost({ children }: { children: ReactNode }) {
 		const key = keys.current;
 		// Without word of the sheet's height, the subject is picked out where it is.
 		if (subject) sheetHeightRef.current(key, null, NO_HEIGHT);
-		setShown((previous) => ({
+		// The list last drawn, read outside the update: a submenu's list is shown by the choice that
+		// closes its parent, whose `setShown(null)` is queued first, so an updater would see null.
+		const previous = shownRef.current;
+		setShown({
 			...request,
 			onChoice,
 			key,
 			subject: subject ?? null,
 			// A submenu's list over the same subject keeps it picked out until it is placed again.
 			hole: subject && previous?.subject?.view === subject.view ? previous.hole : null,
-		}));
+		});
 	}, []);
 	const setHole = (key: number, hole: Box | null) =>
 		setShown((previous) => (previous?.key === key ? { ...previous, hole } : previous));
@@ -191,25 +194,39 @@ export function ActionSheetHost({ children }: { children: ReactNode }) {
 		if (typeof view.getBoundingClientRect !== "function") return;
 		const box = view.getBoundingClientRect();
 		const limit = height === null ? Number.POSITIVE_INFINITY : sheetTop(height);
-		console.log("TMPPLACE", key, height, limit, JSON.stringify(box));
-		if (keepAbove && box.y + box.height + MARGIN > limit) {
-			setHole(key, null);
+		const scrolling =
+			keepAbove !== null &&
+			box.y + box.height + MARGIN > limit &&
 			keepAbove(
 				{ top: box.y - MARGIN, bottom: box.y + box.height + MARGIN },
 				limit,
 				!reducedMotion,
 			);
+		if (scrolling) {
+			// Dimmed whole while it moves, and picked out where it comes to rest.
+			setHole(key, null);
 			whenMoved(view, box.y, () => setHole(key, visibleBox(view)));
 		} else setHole(key, visibleBox(view));
 	};
+	/** The sheet's last reported height, to place the subject again when the window changes. */
+	const lastHeight = useRef<number | null>(null);
 	// The sheet reports its height a few times as it lays out; the last one is taken.
 	const sheetHeight = (key: number, height: number | null, wait: number) => {
-		console.log("TMPHEIGHT", key, height, wait);
+		lastHeight.current = height;
 		if (settle.current) clearTimeout(settle.current);
 		settle.current = setTimeout(() => place(key, height), wait);
 	};
 	const sheetHeightRef = useRef(sheetHeight);
 	sheetHeightRef.current = sheetHeight;
+	// A window that changes size (split screen, a fold) moves the subject: it is placed again.
+	const placedKey = shown?.subject ? shown.key : null;
+	useEffect(() => {
+		if (placedKey === null) return;
+		const subscription = Dimensions.addEventListener("change", () =>
+			sheetHeightRef.current(placedKey, lastHeight.current, SETTLE),
+		);
+		return () => subscription.remove();
+	}, [placedKey]);
 	const choose = (index: number) => {
 		if (!shown) return;
 		setShown(null);
@@ -218,7 +235,8 @@ export function ActionSheetHost({ children }: { children: ReactNode }) {
 	return (
 		<ActionSheetContext value={show}>
 			<ActionSheetShownContext value={shown !== null}>{children}</ActionSheetShownContext>
-			{/* Unkeyed, so a submenu's list over the same cell keeps the screen dimmed. */}
+			{/* Unkeyed, so a submenu's list over the same cell keeps the screen dimmed and the cell
+			    picked out where it was until the new list places it again. */}
 			{shown?.subject ? <Spotlight hole={shown.hole} /> : null}
 			{shown ? (
 				<Host matchContents={true} key={shown.key}>
