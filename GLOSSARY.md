@@ -184,24 +184,40 @@ _Avoid_: Orphaned, stale, lost
 ### APIs
 
 **API explorer**:
-The builtin that shows a spec inside a document so a person can review the API it describes. It never sends a request.
+The builtin that shows a spec inside a document so a person can review the interface it describes. It never sends a request.
 _Avoid_: API console, playground, Swagger
 
 **Spec**:
-A file that describes an API: its operations and their shapes.
+A file that describes an interface: its operations and their shapes.
 _Avoid_: Schema (for the whole file), API definition, contract
+
+**Interface type**:
+What a spec describes: an HTTP API, or a code interface such as the public methods of a service class.
+_Avoid_: Spec kind, mode, format (which is the notation a spec is written in)
 
 **Before spec**:
 The earlier spec an API explorer compares its spec with, to show what was added, removed and changed.
 _Avoid_: Old spec, base spec, previous version
 
 **Operation**:
-One thing an API can be asked to do, named by its method and path. Two specs have the same operation when both name it so.
-_Avoid_: Endpoint, route, method (alone)
+One thing an interface can be asked to do. In an HTTP API it is named by its HTTP method and path; in a code interface it is a method of a service. Two specs have the same operation when both name it so.
+_Avoid_: Endpoint, route, function
+
+**Service**:
+A named group of operations in a code interface: a class, an interface, a trait or a protocol.
+_Avoid_: Module, namespace, tag (which is how a spec file groups operations of either interface type)
+
+**Annotation**:
+A line in a description that starts with `@` and a word, stating something about a service or an operation that the spec cannot otherwise say.
+_Avoid_: Tag (which groups operations), decorator, directive
 
 **Shape**:
 The structure of the data one part of an operation carries: its parameters, its request body, or one of its response bodies.
-_Avoid_: Schema (for one part), payload, type
+_Avoid_: Schema (for one part), payload
+
+**Type**:
+A shape a spec declares once under a name, so several operations can use it.
+_Avoid_: Schema, model, named shape (the model's own word for it)
 
 **Compatibility note**:
 The mark on a difference between two specs that says who it breaks: a client built for the before spec, or a client built for the spec that meets a server still on the before spec.
