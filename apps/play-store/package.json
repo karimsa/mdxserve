@@ -1,0 +1,17 @@
+{
+	"name": "@mdxserve/play-store",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@mdxserve/app-store": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "26.2.0",
+		"typescript": "7.0.2",
+		"vitest": "4.1.10"
+	}
+}

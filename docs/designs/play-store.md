@@ -6,12 +6,15 @@ listing, a store build, and a closed test that testers can join. It mirrors what
 
 ## Decisions (Karim, 2026-12-05)
 
-| Question                     | Decision                                                         |
-| ---------------------------- | ---------------------------------------------------------------- |
-| Play Console account         | Exists. The app has not been created in it yet                   |
-| How the store build is made  | EAS Build, as on iOS                                             |
-| How the listing reaches Play | Scripted now, with fastlane supply, mirroring the App Store sync |
-| Where the listing lives      | A new workspace, `apps/play-store/`                              |
+| Question                     | Decision                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Play Console account         | Exists. The app has not been created in it yet                                                                                                                            |
+| How the store build is made  | EAS Build, as on iOS                                                                                                                                                      |
+| How the listing reaches Play | Scripted now, with fastlane supply, mirroring the App Store sync                                                                                                          |
+| Where the listing lives      | A new workspace, `apps/play-store/`                                                                                                                                       |
+| Account type                 | Personal, created after 2023-11-13: the closed test needs 12 testers opted in for 14 days in a row before production                                                      |
+| Category                     | `Productivity` for now (readers and editors of Markdown and notes sit there; terminal-style utilities sit in Tools). This is a recommendation, not yet Karim's final word |
+| Contact email                | The one the App Store listing uses (`hey@karim.build`)                                                                                                                    |
 
 ## What Google requires
 
@@ -260,7 +263,7 @@ PR 1 is independent. PR 3 builds on PR 2.
 - [x] **T2. Shared code.** Split the generic parts of `apps/app-store` from Apple's and export
       them. Done when: C1 (its tests pass unchanged and `yarn app-store metadata` writes the
       same files), C2.
-- [ ] **T3. Copy.** `apps/play-store/listing.md`, `src/listing.ts`, the limit tests. Draft the
+- [x] **T3. Copy.** `apps/play-store/listing.md`, `src/listing.ts`, the limit tests. Draft the
       copy from the App Store listing. Done when: S1 to S7. Karim approves the words.
 - [ ] **T4. Capture.** `scripts/capture.ts` and the Android Maestro flows. Done when: S8 to
       S10, with the four captures looked at.
@@ -286,14 +289,8 @@ PR 1 is independent. PR 3 builds on PR 2.
 - [ ] Add the key as the `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY` secret in a GitHub environment
       named `play-store`.
 - [ ] Add the testers (an email list or a Google Group) and send the closed test for review.
-
-## Open questions
-
-1. Is the Play Console account a personal one created after 2023-11-13? If so, the closed
-   test needs 12 testers for 14 days before production.
-2. Category: Productivity or Tools?
-3. Is the contact email on the listing the same one the App Store listing uses? Google shows
-   it publicly.
+      The account is personal and newer than 2023-11-13, so production access needs 12 testers
+      opted in for 14 days in a row: line up at least 12 before starting the clock.
 
 ## Changelog
 
@@ -303,3 +300,8 @@ PR 1 is independent. PR 3 builds on PR 2.
   (`listing-parser`, `frame-geometry`, `frame`, `export-frames`, `store.css`); no separate
   package was needed. `yarn app-store test` passes unchanged and `yarn app-store metadata`
   writes byte-identical files.
+- 2026-12-05: Karim answered the open questions (see Decisions): personal account, so the
+  12-tester, 14-day closed test applies; category `Productivity` for now; the contact email is
+  the App Store listing's. PR split approved as written.
+- 2026-12-05: T3 done. `apps/play-store/` holds `listing.md`, `src/listing.ts` and the limit
+  tests; it reads the listing with the parser `@mdxserve/app-store` exports.

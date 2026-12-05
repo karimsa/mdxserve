@@ -3113,7 +3113,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@mdxserve/app-store@workspace:apps/app-store":
+"@mdxserve/app-store@workspace:*, @mdxserve/app-store@workspace:apps/app-store":
   version: 0.0.0-use.local
   resolution: "@mdxserve/app-store@workspace:apps/app-store"
   dependencies:
@@ -3212,6 +3212,17 @@ __metadata:
     typescript: "npm:7.0.2"
     uniwind: "npm:1.14.0"
     zod: "npm:4.4.3"
+  languageName: unknown
+  linkType: soft
+
+"@mdxserve/play-store@workspace:apps/play-store":
+  version: 0.0.0-use.local
+  resolution: "@mdxserve/play-store@workspace:apps/play-store"
+  dependencies:
+    "@mdxserve/app-store": "workspace:*"
+    "@types/node": "npm:26.2.0"
+    typescript: "npm:7.0.2"
+    vitest: "npm:4.1.10"
   languageName: unknown
   linkType: soft
 

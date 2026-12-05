@@ -153,6 +153,11 @@ const config: KnipConfig = {
 			// `yarn app-store upload` runs the owner's fastlane, installed outside the repository.
 			ignoreBinaries: ["fastlane"],
 		},
+		"apps/play-store": {
+			// The Google Play listing's reader; its scripts and frames come with the capture and export.
+			entry: ["src/listing.ts!"],
+			project: ["src/**/*.{ts,tsx,css}!", "tests/**/*.ts"],
+		},
 		"apps/site": {
 			// The page Vite builds loads src/main.tsx; `yarn site capture` writes the screenshots
 			// the pages import and public/og-image.png.
