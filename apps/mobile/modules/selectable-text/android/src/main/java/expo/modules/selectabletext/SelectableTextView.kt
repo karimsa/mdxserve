@@ -28,9 +28,11 @@ import android.view.GestureDetector
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
+import android.view.View
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.view.ViewCompat
 import com.facebook.react.common.assets.ReactFontManager
+import com.facebook.react.uimanager.PixelUtil
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
@@ -158,6 +160,24 @@ private class RunTextView(context: Context, private val owner: SelectableTextVie
     taps.onTouchEvent(event)
     return super.onTouchEvent(event)
   }
+
+  /**
+   * A selection starts by taking focus (the editor's long press asks for it), and every scrolling
+   * ancestor then scrolls the focused view into view: `ReactScrollView.requestChildFocus` scrolls
+   * the whole text view on screen, so a block partly under the header moved the document, and the
+   * long press went on to select the moved text. Focus here is only for the selection, so each
+   * ancestor is put back where it was, before anything is drawn.
+   */
+  override fun requestFocus(direction: Int, previouslyFocusedRect: Rect?): Boolean {
+    val ancestors = generateSequence(parent as? View) { it.parent as? View }.toList()
+    val offsets = ancestors.map { it.scrollX to it.scrollY }
+    val focused = super.requestFocus(direction, previouslyFocusedRect)
+    ancestors.forEachIndexed { index, ancestor ->
+      val (x, y) = offsets[index]
+      if (ancestor.scrollX != x || ancestor.scrollY != y) ancestor.scrollTo(x, y)
+    }
+    return focused
+  }
 }
 
 /**
@@ -229,17 +249,21 @@ class SelectableTextView(context: Context, appContext: AppContext) : ExpoView(co
     reportedError = null
   }
 
-  /** Builds the spanned text from the runs, as React Native builds a `Text`'s on Android. */
+  /**
+   * Builds the spanned text from the runs, as React Native builds a `Text`'s on Android. Sizes,
+   * line heights and letter spacing go from points to pixels as React Native's text attributes
+   * convert them (`PixelUtil.toPixelFromSP`): Android 14 and later scale text non-linearly, large
+   * sizes less than small ones, so multiplying by `fontScale` drew larger than `Text` (B24).
+   * `fontScale` is still a prop: a change to it rebuilds the text.
+   */
   fun rebuild() {
-    val scale = if (fontScale > 0) fontScale.toFloat() else 1f
-    val px = density * scale
     val text = SpannableStringBuilder()
     /** Each chip's range and look; a chip is the run or runs `rounded` marks. */
     val chips = mutableListOf<Triple<Int, Int, RunStyle>>()
     var blockFace: Pair<Typeface, Float>? = null
     runs.forEachIndexed { index, styled ->
       val run = styles[styled.style]
-      val size = ceil(run.fontSize * px).toFloat()
+      val size = ceil(sp(run.fontSize)).toFloat()
       val face = typeface(run.fontFamily, run.fontWeight, run.italic)
       if (!run.rounded && blockFace == null) blockFace = face to size
       val start = text.length
@@ -265,9 +289,9 @@ class SelectableTextView(context: Context, appContext: AppContext) : ExpoView(co
       if (run.strikethrough) text.setSpan(StrikethroughSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       if (run.underline) text.setSpan(UnderlineSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
-    val padding = CHIP_PADDING * px
+    val padding = sp(CHIP_PADDING.toDouble())
     for ((start, end, run) in chips) {
-      val size = ceil(run.fontSize * px).toFloat()
+      val size = ceil(sp(run.fontSize)).toFloat()
       val face = typeface(run.fontFamily, run.fontWeight, run.italic)
       val chip = ChipSpan(
         face,
@@ -281,7 +305,7 @@ class SelectableTextView(context: Context, appContext: AppContext) : ExpoView(co
       blockFace?.let { around -> chip.lift = chipLift(around, face, size) }
       text.setSpan(chip, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
-    val line = (lineHeight * px).toFloat()
+    val line = sp(lineHeight)
     if (line > 0 && text.isNotEmpty()) {
       text.setSpan(LineHeight(line), 0, text.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
     }
@@ -301,6 +325,9 @@ class SelectableTextView(context: Context, appContext: AppContext) : ExpoView(co
     reportedHeight = -1f
     layoutText()
   }
+
+  /** Points to pixels at the reader's text size, as React Native's `Text` converts them. */
+  private fun sp(points: Double): Float = PixelUtil.toPixelFromSP(points.toFloat())
 
   /**
    * How far a chip's code rises above the line's baseline: half the difference of the two

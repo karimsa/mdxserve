@@ -117,7 +117,9 @@ interface SelectableCodeProps {
  *
  * Code never wraps and has a fixed line height, so its height is known before it is drawn
  * (lines × line height × the reader's text size) and the list row never moves. Its width comes
- * from the native view, which reports the longest line's.
+ * from the native view, which reports the longest line's. Android scales text non-linearly at a
+ * raised text size (large sizes less), which no JavaScript API gives, so there the computed height
+ * is a first guess and the native view's own height replaces it once reported.
  */
 function SelectableCode({ node, value, tokens, fallback }: SelectableCodeProps) {
 	const selection = useContext(DocumentSelectionContext);
@@ -171,7 +173,10 @@ function SelectableCode({ node, value, tokens, fallback }: SelectableCodeProps) 
 			<View style={{ padding: CODE_PADDING }} testID="selectable-code">
 				<NativeText
 					style={{
-						height: Math.max(computed, size?.height ?? 0),
+						height:
+							Platform.OS === "android" && size
+								? size.height
+								: Math.max(computed, size?.height ?? 0),
 						width: Math.max(viewport - CODE_PADDING * 2, size?.width ?? 0),
 					}}
 					runs={runs}
