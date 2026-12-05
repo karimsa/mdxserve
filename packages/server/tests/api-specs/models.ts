@@ -88,5 +88,6 @@ export function model(operations: Operation[], shapes: Record<string, ShapeNode>
 		tags: [],
 		operations,
 		shapes,
+		types: [],
 	};
 }

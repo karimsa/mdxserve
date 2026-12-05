@@ -125,6 +125,10 @@ function decodePointerSegment(segment: string): string {
 	return decoded.replace(/~1/g, "/").replace(/~0/g, "~");
 }
 
+function encodePointerSegment(segment: string): string {
+	return segment.replace(/~/g, "~0").replace(/\//g, "~1");
+}
+
 /** `ListPhotos` from `listPhotos`, `GetPhotosId` from `get /photos/{id}`. */
 function pascal(value: string): string {
 	return value
@@ -651,6 +655,17 @@ export function parseOpenApi(
 	const document = isRecord(root) ? root : {};
 	const info = isRecord(document.info) ? document.info : {};
 
+	// The declared types are named first, so each keeps the name the spec gives it, ahead of a
+	// shape of the same name in another file, and is in the model even when nothing uses it.
+	const components = isRecord(document.components) ? document.components : {};
+	const declared = isRecord(components.schemas) ? components.schemas : {};
+	const typeNames: { name: string; schema: Json }[] = [];
+	for (const [key, schema] of Object.entries(declared)) {
+		if (!isRecord(schema)) continue;
+		const node = reader.named(`#/components/schemas/${encodePointerSegment(key)}`, spec.main);
+		if (node.kind === "named") typeNames.push({ name: node.name, schema });
+	}
+
 	const operations: Operation[] = [];
 	if (isRecord(document.paths)) {
 		for (const [path, entry] of Object.entries(document.paths)) {
@@ -684,6 +699,11 @@ export function parseOpenApi(
 	}
 
 	reader.convertNamed();
+	// Described last, so the descriptions read before keep the ids they had.
+	const types = typeNames.map(({ name, schema }) => ({
+		name,
+		description: reader.description(schema.description, spec.main),
+	}));
 
 	return {
 		format: "openapi",
@@ -694,5 +714,6 @@ export function parseOpenApi(
 		tags,
 		operations,
 		shapes: reader.shapes,
+		types,
 	};
 }

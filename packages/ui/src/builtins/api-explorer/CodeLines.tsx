@@ -1,7 +1,14 @@
 import { Text, View } from "react-native";
 import type { DiffLine } from "@mdxserve/client/api-explorer/lines";
 import { CodeScroller, Pinned } from "./CodeScroller";
-import { DIRECTIONS, MARK_LABELS, MARK_SIGNS, MARK_TEXT } from "./parts";
+import {
+	DIRECTIONS,
+	MARK_LABELS,
+	MARK_SIGNS,
+	MARK_TEXT,
+	LinkedText,
+	type SpelledLinks,
+} from "./parts";
 
 const ROW_TINTS = {
 	same: "",
@@ -30,7 +37,7 @@ const TONES = [
 ];
 
 /** A line of code or JSON with its keys, strings, keywords and numbers in the syntax colours. */
-function Painted({ text }: { text: string }) {
+function Painted({ text, links }: { text: string; links: SpelledLinks | null }) {
 	const pieces: Array<{ text: string; tone: string | null }> = [];
 	let last = 0;
 	for (const match of text.matchAll(TOKEN)) {
@@ -46,10 +53,10 @@ function Painted({ text }: { text: string }) {
 			{pieces.map((piece, index) =>
 				piece.tone ? (
 					<Text key={index} className={piece.tone}>
-						{piece.text}
+						<LinkedText text={piece.text} links={links} />
 					</Text>
 				) : (
-					piece.text
+					<LinkedText key={index} text={piece.text} links={links} />
 				),
 			)}
 		</>
@@ -107,6 +114,7 @@ export function CodeLines({
 	notes,
 	marked,
 	label,
+	links = null,
 }: {
 	lines: readonly DiffLine[];
 	/** Whether compatibility notes show (S49). */
@@ -114,6 +122,8 @@ export function CodeLines({
 	/** Whether the lines carry marks (the Diff view): the gutter is drawn only then. */
 	marked: boolean;
 	label: string;
+	/** The declared type names that are links (TS28): the Code view's, never the Example's. */
+	links?: SpelledLinks | null;
 }) {
 	return (
 		<CodeScroller label={label}>
@@ -129,7 +139,7 @@ export function CodeLines({
 									</Pinned>
 								) : null}
 								<Text className="pl-1 font-mono font-normal leading-[1.62] text-[length:12.5px] text-syntax-punct web:whitespace-pre [tab-size:4]">
-									{line.text ? <Painted text={line.text} /> : " "}
+									{line.text ? <Painted text={line.text} links={links} /> : " "}
 								</Text>
 								{note ? (
 									<Text

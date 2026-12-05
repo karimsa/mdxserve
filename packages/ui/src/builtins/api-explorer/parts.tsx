@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { Platform, Text, View } from "react-native";
 import type { DescriptionNodes } from "@mdxserve/client/api-explorer/model";
 import type { LineMark } from "@mdxserve/client/api-explorer/lines";
+import { linkPieces } from "@mdxserve/client/api-explorer/types";
 import { CompactTextContext } from "../../document/compact-text";
 import { NodeList } from "../../document/nodes";
 import { Icon } from "../../primitives/Icon";
@@ -129,6 +130,82 @@ export const MARK_LABELS: Readonly<Record<LineMark, string>> = {
 	removed: "Removed",
 	changed: "Changed",
 };
+
+const MARK_PILLS: Readonly<Record<LineMark, string>> = {
+	same: "",
+	added: "bg-status-ok-bg text-status-ok-fg",
+	removed: "bg-status-danger-bg text-status-danger-fg",
+	changed: "bg-status-warn-bg text-status-warn-fg",
+};
+
+/** Added, Removed or Changed as a pill with the word; nothing for a row that is the same. */
+export function MarkPill({ mark }: { mark: LineMark }) {
+	if (mark === "same") return null;
+	return (
+		<Text
+			className={`rounded-full px-[7px] py-[3px] font-mono font-semibold leading-[1.2] text-[length:11px] ${MARK_PILLS[mark]}`}
+		>
+			{MARK_LABELS[mark]}
+		</Text>
+	);
+}
+
+/** Where a shape's declared type names are links (TS28): the types, and what opens one. */
+export interface TypeLinks {
+	/** The types whose names are links: every declared type but the one being shown. */
+	types: readonly string[];
+	onOpen(type: string): void;
+}
+
+/** How a view writes the type names that are links (`typeSpellings`), and what opens one. */
+export interface SpelledLinks {
+	spellings: ReadonlyMap<string, string>;
+	onOpen(type: string): void;
+}
+
+/** Text with each declared type's name in it a `TypeLink`, when `links` allows (TS28). */
+export function LinkedText({ text, links }: { text: string; links: SpelledLinks | null }) {
+	if (!links) return text;
+	return (
+		<>
+			{linkPieces(text, links.spellings).map((piece, index) =>
+				piece.type ? (
+					<TypeLink key={index} type={piece.type} onOpen={links.onOpen}>
+						{piece.text}
+					</TypeLink>
+				) : (
+					piece.text
+				),
+			)}
+		</>
+	);
+}
+
+/**
+ * A declared type's name in the Schema or Code view, which opens that type's row in the Types
+ * section and scrolls to it (TS28): a button inside the text on the web, pressable text in the
+ * app.
+ */
+function TypeLink({
+	type,
+	children,
+	onOpen,
+}: {
+	type: string;
+	children: string;
+	onOpen(type: string): void;
+}) {
+	return (
+		<Text
+			role="button"
+			aria-label={`Go to type ${type}`}
+			onPress={() => onOpen(type)}
+			className="text-text-link underline web:cursor-pointer web:hover:text-text-link-hover"
+		>
+			{children}
+		</Text>
+	);
+}
 
 /** The two directions a difference can be incompatible in, as the explorer writes them. */
 export const DIRECTIONS = {

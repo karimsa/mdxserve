@@ -194,7 +194,9 @@ describe("parseOpenApi on the fixture", () => {
 		expect(photo.width.required).toBe(true);
 		expect(photo.url.required).toBe(true);
 		expect(photo.takenAt.required).toBe(false);
-		expect(model.shapes.PhotoBase).toBeUndefined();
+		// PhotoBase is merged into Photo, never named by it; it is still a declared type (TS25).
+		expect(JSON.stringify(model.shapes.Photo)).not.toContain('"PhotoBase"');
+		expect(model.types.map((type) => type.name)).toContain("PhotoBase");
 	});
 
 	it("keeps oneOf as alternatives (S18)", () => {
@@ -417,6 +419,82 @@ describe("parseOpenApi", () => {
 			"a.yaml",
 		);
 		expect(Object.keys(model.shapes).sort()).toEqual(["Error", "Error2"]);
+	});
+});
+
+describe("the declared types (TS25)", () => {
+	const spec = `openapi: 3.1.0
+info: { title: T, version: "1" }
+paths:
+  /photos:
+    get:
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Photo" } }
+                  error: { $ref: "./common.yaml#/components/schemas/Error" }
+components:
+  schemas:
+    Zebra:
+      description: Declared first, used by nothing.
+      type: string
+      enum: [a, b]
+    Photo:
+      description: A stored photo.
+      type: object
+      properties:
+        id: { type: string }
+    Error: { type: integer }
+    a/b: { type: boolean }
+`;
+	const model = read(
+		{ "a.yaml": spec, "common.yaml": "components:\n  schemas:\n    Error: { type: string }\n" },
+		"a.yaml",
+	);
+
+	it("lists the schemas under components.schemas in the file's order, with their descriptions", () => {
+		expect(model.types.map((type) => type.name)).toEqual(["Zebra", "Photo", "Error", "a/b"]);
+		expect(model.types[0].description).toEqual([
+			{
+				type: "paragraph",
+				children: [{ type: "text", value: "Declared first, used by nothing." }],
+			},
+		]);
+		expect(model.types[2].description).toBeNull();
+	});
+
+	it("keeps the shape of a type no operation uses", () => {
+		expect(model.shapes.Zebra).toMatchObject({
+			kind: "scalar",
+			type: "string",
+			values: ["a", "b"],
+		});
+		expect(model.shapes["a/b"]).toMatchObject({ kind: "scalar", type: "boolean" });
+	});
+
+	it("gives a declared type its own name ahead of another file's shape of that name", () => {
+		expect(model.shapes.Error).toMatchObject({ kind: "scalar", type: "integer" });
+		expect(model.shapes.Error2).toMatchObject({ kind: "scalar", type: "string" });
+		expect(model.types.map((type) => type.name)).not.toContain("Error2");
+	});
+
+	it("leaves out a name made up for an inline shape", () => {
+		const shape = model.operations[0].responses[0].body?.shape;
+		expect(shape?.name).toBe("GetPhotosResponse");
+		expect(model.types.map((type) => type.name)).not.toContain("GetPhotosResponse");
+	});
+
+	it("is empty for a spec that declares none", () => {
+		const bare = read(
+			{ "b.yaml": `openapi: 3.0.3\ninfo: { title: T, version: "1" }\npaths: {}\n` },
+			"b.yaml",
+		);
+		expect(bare.types).toEqual([]);
 	});
 });
 

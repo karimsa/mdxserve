@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { ApiModel, Difference } from "@mdxserve/client/api-explorer/model";
 import type { ApiExplorerSettings } from "@mdxserve/client/api-explorer/settings";
+import type { TypeLinks } from "./parts";
 
 /** What every part of one explorer reads: the two specs, their differences and the settings. */
 export interface ExplorerData {
@@ -11,7 +12,10 @@ export interface ExplorerData {
 	onSettingsChange(change: Partial<ApiExplorerSettings>): void;
 	/** Where an open menu or card is mounted (the web's page body); see `ApiExplorerViewProps`. */
 	portal: ((popover: ReactNode) => ReactNode) | undefined;
-	/** Keeps each operation row's element, which a link from Release notes or the chart reveals. */
+	/**
+	 * Keeps each operation row's element (by its key) and each type row's (by `type:<name>`), which
+	 * a link reveals: from Release notes, the chart, a type's "Used by" or a type name.
+	 */
 	registerRow(operation: string, element: unknown): void;
 	/**
 	 * The response row the reader last opened in each operation, by operation key: null when they
@@ -20,6 +24,8 @@ export interface ExplorerData {
 	 */
 	openResponses: ReadonlyMap<string, string | null>;
 	onOpenResponse(operation: string, status: string | null): void;
+	/** Every row of the Types section, whose names are links in a shape's Schema and Code views (TS28). */
+	typeLinks: TypeLinks;
 }
 
 export const ExplorerContext = createContext<ExplorerData | null>(null);

@@ -4,8 +4,8 @@ Terms: **API explorer**, **Spec**, **Interface type**, **Before spec**, **Operat
 **Annotation**, **Shape**, **Type** and **Compatibility note** in [`GLOSSARY.md`](../../GLOSSARY.md).
 Decision record:
 [`0003-code-interfaces-are-written-as-openapi.md`](../adr/0003-code-interfaces-are-written-as-openapi.md).
-Status: pull requests 1 (the prop) and 2 (the result accordion, for `http`) implemented; 3 to 5
-not started.
+Status: pull requests 1 (the prop), 2 (the result accordion, for `http`) and 3 (the Types
+section, for `http`) implemented; 4 and 5 not started.
 
 This design changes the builtin described in [`api-explorer.md`](api-explorer.md). Everything that
 document says still holds unless this one says otherwise. Requirement ids here carry a `T` so they
@@ -317,10 +317,10 @@ No release is cut between 4 and 5.
 
 ### 3. The Types section
 
-- [ ] `ApiModel.types`; `typeRows`, `usedBy` in the client package
-- [ ] `TypesSection`, `TypeDetail`; type names as controls in Schema and Code
-- [ ] Filter and "Changed only" over type rows
-- [ ] Tests
+- [x] `ApiModel.types`; `typeRows`, `usedBy` in the client package
+- [x] `TypesSection`, `TypeDetail`; type names as controls in Schema and Code
+- [x] Filter and "Changed only" over type rows
+- [x] Tests
 
 ### 4. Code interfaces
 
@@ -337,6 +337,27 @@ No release is cut between 4 and 5.
 
 ## Changelog of design
 
+- 2026-12-04: Decisions for the Types section (pull request 3) the design left open.
+  - `ApiModel.types` is a list of `{ name, description }`, not of names: TS26 needs the schema's
+    description and the model carried none for a named shape.
+  - A type is a schema under `components.schemas` of the spec's first file. A schema declared
+    only in a file it references is a shape, not a type.
+  - Every declared type is in `ApiModel.shapes`, whether an operation uses it or not, and is
+    named before any operation is read, so it keeps its own name ahead of a same-named shape of
+    another file (which becomes `Error2`). The diff already compares every shape both models
+    have, so an unused declared type that differs gets differences that reach no operation:
+    Release notes, the chart and the counts never show them, and its row is marked changed.
+  - A type row is changed only by a difference in the type itself, not by one in a type it
+    uses (the change shows on that type's own row).
+  - The text filter matches a type's name. Tags leave the Types section alone: a type has no
+    tag. A description change alone does not mark a type, as the diff does not compare a named
+    shape's own description.
+  - "Used by" for a type only the before spec declares lists the before spec's operations.
+  - Type names are links in the Code view as the code generator spells them (Pascal case), so a
+    type whose name the generator changes (`upload_session`) is found as `UploadSession`.
+  - In the Schema view only the field's name opens its fields, no longer the whole line, so the
+    type after it can be a control of its own (a button cannot hold another on the web).
+
 - 2026-12-04: The web's block settings dialog (added to `api-explorer.md` while this design was
   written) gains an "Interface type" field, and the slash command's template writes
   `interfaceType="http"`.
@@ -346,6 +367,34 @@ No release is cut between 4 and 5.
   at run time the block is read as `http` and not drawn as an error block.
 
 ## Changelog of implementation
+
+- 2026-12-04: Pull request 3, the Types section, for `http`.
+  - `parseOpenApi` names every schema of `components.schemas` first (in the file's order) and
+    reads each one's description last, so the other descriptions keep their ids. A
+    declared schema merged by an `allOf` (the fixture's `PhotoBase`) is now a shape and a type;
+    the server fixture's differences gain `shape PhotoBase width`, which reaches nothing.
+  - `@mdxserve/client/api-explorer/types`: `typeRows`, `filterTypes`, `usedBy`, and
+    `typeSpellings` and `linkPieces`, which find the type names in a line of the Schema or Code
+    view.
+  - `TypesSection` (`packages/ui/src/builtins/api-explorer/TypesSection.tsx`) draws the group
+    after the operations and each opened type: its description, a shape viewer labelled
+    "Shape" (Previous / Diff / Current when both specs declare it, the cog's Schema / Example /
+    Code), and "Used by" as the Release notes' operation chips with where each uses the type
+    ("request", "201", "parameters, 404"). A type that no operation names directly says so.
+  - A row reads the name, a summary ("9 fields", "3 values", "string · uuid", "one of 2"), the
+    Added / Removed / Changed pill of the response rows (now `MarkPill` in `parts.tsx`) and the
+    chevron. A removed type's name is struck through.
+  - A type name is a `Text` with `role="button"` and the name "Go to type Photo": a `<button>`
+    inside the line on the web, pressable text in the app. `ShapeViewer` takes `typeLinks`; an
+    opened type passes every type but itself. The Example view has none.
+  - Going to a type clears the filter text when it hides the row, turns "Changed only" off when
+    the type is unchanged, opens the row and scrolls to it as an operation link does: the web
+    by the row's DOM id (`typeRowId`), the app through the same `reveal(element)` the document
+    screen gives operation rows. The rows' elements share one map, a type's under `type:<name>`.
+  - The filter field says "Filter by path, method, summary or type" and is named "Filter
+    operations and types". With nothing left in either list it says "No operation or type
+    matches".
+  - Not checked visually in a browser or on a device.
 
 - 2026-12-04: Pull request 2, the result accordion, for `http`.
   - `@mdxserve/client/api-explorer/operations` gains `responseRows` (the rows in order, `2xx`

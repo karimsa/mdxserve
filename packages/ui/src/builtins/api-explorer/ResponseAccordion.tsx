@@ -2,15 +2,8 @@ import type { ReactNode } from "react";
 import { Platform, Text, View } from "react-native";
 import type { LineMark } from "@mdxserve/client/api-explorer/lines";
 import { Pressable } from "../../primitives/Pressable";
-import { Disclosure, MARK_LABELS, SectionTitle } from "./parts";
+import { Disclosure, MARK_LABELS, MarkPill, SectionTitle } from "./parts";
 import { shapeBarClass, type FramePlace } from "./ShapeViewer";
-
-const MARK_PILLS: Readonly<Record<LineMark, string>> = {
-	same: "",
-	added: "bg-status-ok-bg text-status-ok-fg",
-	removed: "bg-status-danger-bg text-status-danger-fg",
-	changed: "bg-status-warn-bg text-status-warn-fg",
-};
 
 /** One row of the accordion: what its header says, and the shape viewer it holds when open. */
 export interface AccordionRow {
@@ -54,13 +47,7 @@ function RowHeader({
 					{row.detail}
 				</Text>
 			) : null}
-			{row.mark !== "same" ? (
-				<Text
-					className={`rounded-full px-[7px] py-[3px] font-mono font-semibold leading-[1.2] text-[length:11px] ${MARK_PILLS[row.mark]}`}
-				>
-					{MARK_LABELS[row.mark]}
-				</Text>
-			) : null}
+			<MarkPill mark={row.mark} />
 		</>
 	);
 	const className = "min-w-0 shrink grow flex-row items-center gap-2 py-1";

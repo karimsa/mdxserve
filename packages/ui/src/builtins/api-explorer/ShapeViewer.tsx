@@ -10,11 +10,12 @@ import {
 	type SpecSide,
 } from "@mdxserve/client/api-explorer/settings";
 import { shapeLines, type ShapeSide } from "@mdxserve/client/api-explorer/shape-lines";
+import { typeSpellings } from "@mdxserve/client/api-explorer/types";
 import { Icon } from "../../primitives/Icon";
 import { CodeLines } from "./CodeLines";
 import { Segmented, Switch } from "./controls";
 import { Menu } from "./Menu";
-import { Chip, Eyebrow } from "./parts";
+import { Chip, Eyebrow, type TypeLinks } from "./parts";
 import { SchemaTree } from "./SchemaTree";
 
 /** JSON, which a label leaves unsaid (S42). */
@@ -49,6 +50,8 @@ export interface ShapeViewerProps {
 	 * then has no border of its own, and rounds only the corners it shares with the frame.
 	 */
 	inFrame?: FramePlace;
+	/** The declared types whose names are links in the Schema and Code views (TS28). */
+	typeLinks?: TypeLinks;
 }
 
 /** Where a row sits in a frame of rows: which of the frame's rounded corners it reaches. */
@@ -83,6 +86,7 @@ export function ShapeViewer({
 	onSettingsChange,
 	header,
 	inFrame,
+	typeLinks,
 }: ShapeViewerProps) {
 	const both = Boolean(before && after);
 	const oneSided = comparing && !both;
@@ -102,6 +106,15 @@ export function ShapeViewer({
 		const input = { before, after, at, differences, view, language: settings.language, side };
 		return { kind: "lines" as const, lines: shapeLines({ ...input, comparing: oneSided }) };
 	}, [view, side, oneSided, before, after, at, differences, settings.language]);
+
+	// The Example view shows values, not types: its names are never links.
+	const links = useMemo(
+		() =>
+			typeLinks && view !== "example"
+				? { spellings: typeSpellings(typeLinks.types, view), onOpen: typeLinks.onOpen }
+				: null,
+		[typeLinks, view],
+	);
 
 	const languageLabel =
 		CODE_LANGUAGES.find((language) => language.value === settings.language)?.label ?? "";
@@ -147,13 +160,14 @@ export function ShapeViewer({
 				className={`overflow-hidden ${footer || !last ? "" : "rounded-b-[7px]"}`}
 			>
 				{content.kind === "schema" ? (
-					<SchemaTree rows={content.rows} notes={notes} />
+					<SchemaTree rows={content.rows} notes={notes} links={links} />
 				) : (
 					<CodeLines
 						lines={content.lines}
 						notes={notes}
 						marked={marked}
 						label={`${name}, ${view}`}
+						links={links}
 					/>
 				)}
 			</View>

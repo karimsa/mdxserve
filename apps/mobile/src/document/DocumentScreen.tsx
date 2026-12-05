@@ -534,10 +534,11 @@ function DocumentReader({
 	);
 
 	/**
-	 * An API explorer's operation row, revealed from its Release notes or Compatibility chart
-	 * (S53): the list scrolls by as much as puts the row's top below the bar, with the gap the
-	 * document's first line has there, and VoiceOver moves to it. The row is in the block being
-	 * read, so it is on screen and measured.
+	 * An API explorer's operation or type row, revealed from its Release notes or Compatibility
+	 * chart (S53), a type's "Used by" chip or a type's name (TS26, TS28): the list scrolls by as
+	 * much as puts the row's top below the bar, with the gap the document's first line has there,
+	 * and VoiceOver moves to it. The row is in the block being read, so it is on screen and
+	 * measured.
 	 */
 	const revealExplorerRow = useCallback(
 		(row: unknown) => {

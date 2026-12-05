@@ -509,6 +509,16 @@ export const photoSpec: ApiModel = {
 			}),
 		]),
 	},
+	types: [
+		{ name: "Photo", description: text("A stored photo, with a signed URL per variant.") },
+		{ name: "Variant", description: text("One stored size of a photo.") },
+		{ name: "PhotoPage", description: null },
+		{ name: "Album", description: null },
+		{ name: "UploadSession", description: null },
+		{ name: "CreateUploadRequest", description: null },
+		{ name: "ResizeOptions", description: null },
+		{ name: "Error", description: text("What every failed request answers.") },
+	],
 };
 
 export const photoBefore: ApiModel = {
@@ -551,7 +561,15 @@ export const photoBefore: ApiModel = {
 				example: 1284,
 			}),
 		]),
+		Thumbnail: object([field("url", scalar("string", { format: "uri" }), { required: true })]),
 	},
+	types: [
+		{ name: "Photo", description: text("A stored photo.") },
+		{ name: "PhotoPage", description: null },
+		{ name: "Album", description: null },
+		{ name: "Error", description: text("What every failed request answers.") },
+		{ name: "Thumbnail", description: text("A photo's small copy, no longer kept.") },
+	],
 };
 
 const PHOTO_USERS = [

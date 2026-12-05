@@ -70,6 +70,7 @@ function PartViewer({
 			onSettingsChange={explorer.onSettingsChange}
 			header={header}
 			inFrame={inFrame}
+			typeLinks={explorer.typeLinks}
 		/>
 	);
 }

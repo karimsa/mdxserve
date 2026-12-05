@@ -326,4 +326,89 @@ describe("the ApiExplorer block in the app", () => {
 			expect(expanded()).toEqual(["500"]);
 		});
 	});
+
+	describe("the Types section", () => {
+		const settle = () =>
+			act(async () => {
+				await new Promise((resolve) => setTimeout(resolve, 0));
+			});
+
+		it("draws a Types group after the last operation, one row per declared type", async () => {
+			mockAnswers.set("types", photoResultAlone);
+			await show("types");
+			expect(screen.getByText("Types")).toBeOnTheScreen();
+			const labels = screen
+				.getAllByRole("button")
+				.map((element) => String(element.props.accessibilityLabel ?? ""));
+			const lastOperation = labels.indexOf("POST /albums, Create an album");
+			const firstType = labels.indexOf("Photo, 9 fields");
+			expect(lastOperation).toBeGreaterThanOrEqual(0);
+			expect(firstType).toBeGreaterThan(lastOperation);
+			expect(labels.filter((label) => /^[A-Za-z]+, \d+ (fields?|values?)$/.test(label))).toEqual(
+				expect.arrayContaining(["Album, 5 fields", "Error, 3 fields"]),
+			);
+		});
+
+		it("opens a type to its description, its shape and the operations that use it", async () => {
+			mockAnswers.set("types", photoResultAlone);
+			await show("types");
+			await press(screen.getByLabelText("Photo, 9 fields"));
+			expect(screen.getByText("A stored photo, with a signed URL per variant.")).toBeOnTheScreen();
+			expect(screen.getByLabelText("Photo type, code")).toBeOnTheScreen();
+			expect(screen.getByText("Used by")).toBeOnTheScreen();
+			expect(
+				screen
+					.getAllByLabelText(/^Open .* in the API explorer$/)
+					.map((element) => element.props.accessibilityLabel ?? element.props["aria-label"]),
+			).toEqual([
+				"Open POST /uploads/{uploadId}/complete (200) in the API explorer",
+				"Open POST /photos (201) in the API explorer",
+				"Open GET /photos/{photoId} (200) in the API explorer",
+				"Open PATCH /photos/{photoId} (200) in the API explorer",
+			]);
+			expect(screen.queryByLabelText("Go to type Photo")).toBeNull();
+			expect(screen.getAllByLabelText("Go to type Variant").length).toBeGreaterThan(0);
+		});
+
+		it("opens an operation from a Used by chip and scrolls the document to it", async () => {
+			mockAnswers.set("types", photoResultAlone);
+			await show("types");
+			await press(screen.getByLabelText("Photo, 9 fields"));
+			expect(screen.queryByLabelText("Request body, code")).toBeNull();
+			await press(screen.getByLabelText("Open POST /photos (201) in the API explorer"));
+			await settle();
+			expect(screen.getByLabelText("Request body, code")).toBeOnTheScreen();
+			expect(reveal).toHaveBeenCalledTimes(1);
+			expect(reveal.mock.calls[0]![0]).toBeTruthy();
+		});
+
+		it("opens a type from its name in the Code view, clearing a filter that hides it", async () => {
+			mockAnswers.set("types", photoResultAlone);
+			await show("types");
+			const field = screen.getByLabelText("Filter operations and types");
+			await act(async () => fireEvent.changeText(field, "albums"));
+			expect(screen.queryByLabelText("Album, 5 fields")).toBeNull();
+			await press(screen.getByLabelText(/^GET \/albums, List albums/));
+			await press(screen.getAllByLabelText("Go to type Album")[0]!);
+			await settle();
+			expect(screen.getByLabelText("Filter operations and types").props.value).toBe("");
+			expect(screen.getByLabelText("Album type, code")).toBeOnTheScreen();
+			expect(reveal).toHaveBeenCalledTimes(1);
+			expect(reveal.mock.calls[0]![0]).toBeTruthy();
+		});
+
+		it("hides an unchanged type with Changed only, and keeps counting operations alone", async () => {
+			mockAnswers.set("types", photoResult);
+			await show("types");
+			expect(screen.queryByLabelText("Error, 3 fields")).toBeNull();
+			expect(screen.getByLabelText("Photo, 9 fields, Changed")).toBeOnTheScreen();
+			expect(screen.getByLabelText("Thumbnail, 1 field, Removed")).toBeOnTheScreen();
+			expect(
+				screen.getByLabelText(/^Differences from the before spec:/).props.accessibilityLabel ??
+					screen.getByLabelText(/^Differences from the before spec:/).props["aria-label"],
+			).toBe(
+				"Differences from the before spec: 5 operations added, 1 operation removed, 4 operations changed",
+			);
+		});
+	});
 });
