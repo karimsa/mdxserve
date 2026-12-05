@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { ApiModel, Difference } from "@mdxserve/client/api-explorer/model";
 import type { ApiExplorerSettings } from "@mdxserve/client/api-explorer/settings";
+import { wording, type Wording } from "@mdxserve/client/api-explorer/wording";
 import type { TypeLinks } from "./parts";
 
 /** What every part of one explorer reads: the two specs, their differences and the settings. */
@@ -29,6 +30,14 @@ export interface ExplorerData {
 }
 
 export const ExplorerContext = createContext<ExplorerData | null>(null);
+
+/**
+ * The words the explorer says who a difference breaks with (TS35): "clients" and "server", or a
+ * code interface's "callers" and "implementation". Outside an explorer, an HTTP API's.
+ */
+export function useWording(): Wording {
+	return wording(useContext(ExplorerContext)?.spec.interfaceType ?? "http");
+}
 
 export function useExplorer(): ExplorerData {
 	const data = useContext(ExplorerContext);

@@ -1,0 +1,412 @@
+openapi: 3.1.0
+info:
+  title: Sessions
+  version: "1"
+  description: "Authentication sessions: login, refresh, revocation and history."
+tags:
+  - { name: CredentialVerifier, x-kind: protocol }
+  - { name: SessionStore, x-kind: protocol }
+  - name: SessionService
+    x-kind: class
+    x-depends-on: [CredentialVerifier, SessionStore]
+    description: Creates and manages sessions on top of a verifier and a store.
+paths:
+  /CredentialVerifier/verify:
+    post:
+      operationId: CredentialVerifier.verify
+      tags: [CredentialVerifier]
+      summary: Return the user id the credential belongs to, or None.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credential]
+              properties:
+                credential: { $ref: "#/components/schemas/Credential" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { type: [string, "null"] }
+  /SessionStore/save:
+    post:
+      operationId: SessionStore.save
+      tags: [SessionStore]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session]
+              properties:
+                session: { $ref: "#/components/schemas/Session" }
+      responses:
+        "204": { description: Nothing }
+  /SessionStore/get:
+    post:
+      operationId: SessionStore.get
+      tags: [SessionStore]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id: { type: string }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Session"
+                  - type: "null"
+  /SessionStore/list_for_user:
+    post:
+      operationId: SessionStore.list_for_user
+      tags: [SessionStore]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string }
+                cursor: { type: [string, "null"], default: null }
+                limit: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PageOfSession" }
+  /SessionStore/append_event:
+    post:
+      operationId: SessionStore.append_event
+      tags: [SessionStore]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event]
+              properties:
+                event: { $ref: "#/components/schemas/AuditEvent" }
+      responses:
+        "204": { description: Nothing }
+  /SessionStore/events:
+    post:
+      operationId: SessionStore.events
+      tags: [SessionStore]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id: { type: string }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PageOfAuditEvent" }
+  /SessionService/__init__:
+    post:
+      operationId: SessionService.__init__
+      tags: [SessionService]
+      x-constructor: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verifier, store]
+              properties:
+                verifier: { $ref: "#/components/schemas/CredentialVerifier" }
+                store: { $ref: "#/components/schemas/SessionStore" }
+                ttl_minutes: { type: integer, default: 60 }
+      responses:
+        "204": { description: Nothing }
+  /SessionService/from_defaults:
+    post:
+      operationId: SessionService.from_defaults
+      tags: [SessionService]
+      x-classmethod: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verifier, store]
+              properties:
+                verifier: { $ref: "#/components/schemas/CredentialVerifier" }
+                store: { $ref: "#/components/schemas/SessionStore" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionService" }
+  /SessionService/is_expired:
+    post:
+      operationId: SessionService.is_expired
+      tags: [SessionService]
+      x-static: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session, now]
+              properties:
+                session: { $ref: "#/components/schemas/Session" }
+                now: { type: string, format: date-time }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { type: boolean }
+  /SessionService/login:
+    post:
+      operationId: SessionService.login
+      tags: [SessionService]
+      summary: Verify a credential and open a session.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [credential, device]
+              properties:
+                credential: { $ref: "#/components/schemas/Credential" }
+                device: { $ref: "#/components/schemas/Device" }
+                remember: { type: boolean, default: false, x-keyword-only: true }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/InvalidCredentials"
+                  - $ref: "#/components/schemas/RateLimited"
+  /SessionService/refresh:
+    post:
+      operationId: SessionService.refresh
+      tags: [SessionService]
+      summary: Extend an active session.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id: { type: string }
+                extend_minutes: { type: [integer, "null"], default: null }
+                now: { type: [string, "null"], format: date-time, default: null }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema: { oneOf: [{ $ref: "#/components/schemas/SessionNotFound" }] }
+  /SessionService/revoke:
+    post:
+      operationId: SessionService.revoke
+      tags: [SessionService]
+      summary: Revoke a session.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id: { type: string }
+                reason: { type: string, default: user_request }
+      responses:
+        "204": { description: Nothing }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema: { oneOf: [{ $ref: "#/components/schemas/SessionNotFound" }] }
+  /SessionService/list_sessions:
+    post:
+      operationId: SessionService.list_sessions
+      tags: [SessionService]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string }
+                cursor: { type: [string, "null"], default: null }
+                limit: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PageOfSession" }
+  /SessionService/history:
+    post:
+      operationId: SessionService.history
+      tags: [SessionService]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id]
+              properties:
+                session_id: { type: string }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PageOfAuditEvent" }
+components:
+  schemas:
+    SessionState:
+      type: string
+      enum: [active, expired, revoked]
+      x-enum-varnames: [ACTIVE, EXPIRED, REVOKED]
+    AuthError:
+      type: object
+      description: Base class for authentication failures.
+      x-extends: Exception
+      required: [type]
+      properties:
+        type: { const: AuthError }
+    InvalidCredentials:
+      type: object
+      description: The verifier did not recognise the credential.
+      x-extends: AuthError
+      required: [type]
+      properties:
+        type: { const: InvalidCredentials }
+    SessionNotFound:
+      type: object
+      x-extends: AuthError
+      required: [type, session_id]
+      properties:
+        type: { const: SessionNotFound }
+        session_id: { type: string }
+    RateLimited:
+      type: object
+      x-extends: Exception
+      required: [type, retry_after]
+      properties:
+        type: { const: RateLimited }
+        retry_after: { type: integer }
+    PasswordCredential:
+      type: object
+      x-frozen: true
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+    TokenCredential:
+      type: object
+      x-frozen: true
+      required: [token]
+      properties:
+        token: { type: string }
+        scopes: { type: array, items: { type: string }, default: [] }
+    OAuthCredential:
+      type: object
+      x-frozen: true
+      required: [provider, code]
+      properties:
+        provider: { type: string }
+        code: { type: string }
+        redirect_uri: { type: [string, "null"], default: null }
+    Credential:
+      oneOf:
+        - $ref: "#/components/schemas/PasswordCredential"
+        - $ref: "#/components/schemas/TokenCredential"
+        - $ref: "#/components/schemas/OAuthCredential"
+    Fingerprint:
+      type: object
+      required: [kind, value]
+      properties:
+        kind: { type: string }
+        value: { type: string }
+    Device:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        fingerprints:
+          type: array
+          items: { $ref: "#/components/schemas/Fingerprint" }
+          default: []
+        last_ip: { type: [string, "null"], default: null }
+    Session:
+      type: object
+      required: [id, user_id, state, device, created_at, expires_at]
+      properties:
+        id: { type: string }
+        user_id: { type: string }
+        state: { $ref: "#/components/schemas/SessionState" }
+        device: { $ref: "#/components/schemas/Device" }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+    AuditEvent:
+      type: object
+      required: [session_id, action, at]
+      properties:
+        session_id: { type: string }
+        action: { type: string }
+        at: { type: string, format: date-time }
+        detail: { type: [string, "null"], default: null }
+    PageOfSession:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Session" } }
+        total: { type: integer }
+        next_cursor: { type: [string, "null"], default: null }
+    PageOfAuditEvent:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AuditEvent" } }
+        total: { type: integer }
+        next_cursor: { type: [string, "null"], default: null }
+    CredentialVerifier:
+      description: Protocol; see tag CredentialVerifier.
+      x-kind: protocol
+      x-tag: CredentialVerifier
+    SessionStore:
+      description: Protocol; see tag SessionStore.
+      x-kind: protocol
+      x-tag: SessionStore
+    SessionService:
+      description: Class instance; see tag SessionService.
+      x-kind: class
+      x-tag: SessionService

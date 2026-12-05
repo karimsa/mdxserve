@@ -12,6 +12,7 @@ import { isDocFile } from "../roots/servable.js";
 import { rootInfoFor, type RootInfo } from "../roots/root-info.js";
 import { toPosix } from "../infra/paths.js";
 import { DescriptionParser } from "./descriptions.js";
+import { checkConvention, conventionMessage, type ConventionReport } from "./convention.js";
 import { diffModels } from "./diff.js";
 import { detectFormat, parseSpecText } from "./formats/detect.js";
 import {
@@ -31,6 +32,7 @@ export const API_SPEC_DIAGNOSTIC_CODES = [
 	"api-spec-unparseable",
 	"api-spec-unsupported",
 	"api-before-unavailable",
+	"api-spec-convention",
 ] as const;
 
 export interface ApiSpecDiagnostic {
@@ -59,7 +61,8 @@ interface Failure {
 	why: string;
 }
 
-type Loaded = { kind: "ok"; model: ApiModel } | Failure;
+/** A spec read: its model and, for a code interface, what it does against the convention (TS14). */
+type Loaded = { kind: "ok"; model: ApiModel; convention: ConventionReport | null } | Failure;
 
 /** A file a cached spec was read from, or found missing at (`size` -1). */
 interface FileStamp {
@@ -250,6 +253,17 @@ export class ApiSpecsService {
 					blockId: block.id,
 					prop: "spec",
 				});
+			} else {
+				// Only the spec's own convention is checked: the before spec is history (TS14).
+				const convention = loaded.spec.convention && conventionMessage(loaded.spec.convention);
+				if (convention !== null)
+					diagnostics.push({
+						severity: "warning",
+						code: "api-spec-convention",
+						message: `${subject("spec", props.spec)} of <ApiExplorer id="${block.id}" interfaceType="code"> does not follow the code interface convention; what it does not fit is drawn from the file as written. ${convention}`,
+						blockId: block.id,
+						prop: "spec",
+					});
 			}
 			const before = loaded.before;
 			if (before?.given && before.outcome.kind === "failed") {
@@ -524,9 +538,11 @@ export class ApiSpecsService {
 		}
 		const spec: SpecFiles = { main: mainId, files, resolve: resolveWrittenRef };
 		try {
+			const read = parseOpenApi(spec, this.describer(side, toFilePath), interfaceType);
 			return {
 				kind: "ok",
-				model: parseOpenApi(spec, this.describer(side, toFilePath), interfaceType),
+				model: read.model,
+				convention: read.convention && checkConvention(read.convention),
 			};
 		} catch (error) {
 			// The parser reads any shape of JSON without throwing; this is a last guard.

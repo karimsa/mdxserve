@@ -23,7 +23,7 @@ function type(ref: TypeRef): string {
 }
 
 /** A type that already has a zero value of "absent": a slice, a map, an interface. */
-function canBeNil(written: string): boolean {
+export function canBeNil(written: string): boolean {
 	return written.startsWith("[]") || written === "any" || written === "json.RawMessage";
 }
 

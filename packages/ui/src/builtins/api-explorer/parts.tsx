@@ -1,11 +1,13 @@
 import { Fragment, type ReactNode } from "react";
 import { Platform, Text, View } from "react-native";
-import type { DescriptionNodes } from "@mdxserve/client/api-explorer/model";
+import type { DescriptionNodes, Operation } from "@mdxserve/client/api-explorer/model";
+import { methodLabel } from "@mdxserve/client/api-explorer/signature";
 import type { LineMark } from "@mdxserve/client/api-explorer/lines";
 import { linkPieces } from "@mdxserve/client/api-explorer/types";
 import { CompactTextContext } from "../../document/compact-text";
 import { NodeList } from "../../document/nodes";
 import { Icon } from "../../primitives/Icon";
+import { useWording } from "./context";
 import { PathBreak } from "./path-break";
 
 /** Each HTTP method's badge colours; any other method is neutral. */
@@ -65,6 +67,39 @@ export function PathText({
 				),
 			)}
 		</Text>
+	);
+}
+
+/**
+ * How a chip or the chart names an operation: its method's badge and its path, or a code
+ * interface's `Service.method` with no HTTP word (TS30). Struck through when it was removed.
+ */
+export function OperationName({
+	operation,
+	removed = false,
+	small = false,
+	className = "",
+}: {
+	operation: Operation;
+	removed?: boolean;
+	small?: boolean;
+	className?: string;
+}) {
+	if (operation.name !== null)
+		return (
+			<Text
+				className={`min-w-0 font-mono font-medium leading-[1.4] web:[overflow-wrap:anywhere] ${
+					removed ? "text-text-subtle line-through" : "text-text-heading"
+				} ${className}`}
+			>
+				{methodLabel(operation)}
+			</Text>
+		);
+	return (
+		<>
+			<MethodBadge method={operation.method} small={small} />
+			<PathText path={operation.path} removed={removed} className={className} />
+		</>
 	);
 }
 
@@ -207,19 +242,18 @@ function TypeLink({
 	);
 }
 
-/** The two directions a difference can be incompatible in, as the explorer writes them. */
+/**
+ * The two directions a difference can be incompatible in, as the explorer draws them. Their words
+ * depend on the interface type: `useWording`.
+ */
 export const DIRECTIONS = {
 	breaks: {
 		arrow: "←",
-		text: "breaks existing clients",
-		plural: "break existing clients",
 		tone: "text-status-danger-fg",
 		soft: "bg-status-danger-bg text-status-danger-fg",
 	},
 	needs: {
 		arrow: "→",
-		text: "needs the new server",
-		plural: "need the new server",
 		tone: "text-status-info-fg",
 		soft: "bg-status-info-bg text-status-info-fg",
 	},
@@ -227,17 +261,18 @@ export const DIRECTIONS = {
 
 /** The ← and → of a difference or an operation, each in its colour. */
 export function Arrows({ breaks, needs }: { breaks: boolean; needs: boolean }) {
+	const words = useWording();
 	if (!breaks && !needs) return null;
 	return (
 		<Text className="font-mono font-semibold web:leading-none text-[length:var(--size-sm)]">
 			{breaks ? (
-				<Text className={DIRECTIONS.breaks.tone} aria-label={DIRECTIONS.breaks.text}>
+				<Text className={DIRECTIONS.breaks.tone} aria-label={words.breaks}>
 					{DIRECTIONS.breaks.arrow}
 				</Text>
 			) : null}
 			{breaks && needs ? " " : null}
 			{needs ? (
-				<Text className={DIRECTIONS.needs.tone} aria-label={DIRECTIONS.needs.text}>
+				<Text className={DIRECTIONS.needs.tone} aria-label={words.needs}>
 					{DIRECTIONS.needs.arrow}
 				</Text>
 			) : null}
@@ -245,22 +280,23 @@ export function Arrows({ breaks, needs }: { breaks: boolean; needs: boolean }) {
 	);
 }
 
-/** "← breaks existing clients" and "→ needs the new server" as chips. */
+/** "← breaks existing clients" and "→ needs the new server" (or a code interface's words) as chips. */
 export function CompatibilityChips({ breaks, needs }: { breaks: boolean; needs: boolean }) {
+	const words = useWording();
 	return (
 		<>
 			{breaks ? (
 				<Text
 					className={`rounded-[5px] px-1.5 py-0.5 font-mono font-medium leading-[1.3] text-[length:11.5px] ${DIRECTIONS.breaks.soft}`}
 				>
-					{`${DIRECTIONS.breaks.arrow} ${DIRECTIONS.breaks.text}`}
+					{`${DIRECTIONS.breaks.arrow} ${words.breaks}`}
 				</Text>
 			) : null}
 			{needs ? (
 				<Text
 					className={`rounded-[5px] px-1.5 py-0.5 font-mono font-medium leading-[1.3] text-[length:11.5px] ${DIRECTIONS.needs.soft}`}
 				>
-					{`${DIRECTIONS.needs.arrow} ${DIRECTIONS.needs.text}`}
+					{`${DIRECTIONS.needs.arrow} ${words.needs}`}
 				</Text>
 			) : null}
 		</>

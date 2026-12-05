@@ -19,3 +19,16 @@ The same spec alone, with nothing to compare.
 	spec="./api-specs/photos-v2.yaml"
 	before={null}
 />
+
+## A code interface
+
+A team invitation service and the mailer it sends through, written as an OpenAPI spec by the code
+interface convention: version 2 compared with version 1. Each service shows its kind, each method
+its signature in the Code language, its input and its result with the errors it throws.
+
+<ApiExplorer
+	id="invites"
+	interfaceType="code"
+	spec="./api-specs/invites-v2.yaml"
+	before="./api-specs/invites-v1.yaml"
+/>

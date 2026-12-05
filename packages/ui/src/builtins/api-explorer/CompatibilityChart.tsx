@@ -8,8 +8,8 @@ import {
 } from "@mdxserve/client/api-explorer/compatibility-chart";
 import { versionsDiffer, type ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
 import { Pressable } from "../../primitives/Pressable";
-import { useExplorer } from "./context";
-import { MethodBadge, PathText, Disclosure } from "./parts";
+import { useExplorer, useWording } from "./context";
+import { Disclosure, OperationName } from "./parts";
 import { DifferenceText, OperationChip } from "./ReleaseNotes";
 
 const VERDICTS = {
@@ -108,14 +108,16 @@ function ChartRowView({
 	onJump(operation: string): void;
 }) {
 	const { before, spec } = useExplorer();
+	const words = useWording();
 	const reasons = (verdict: PairingVerdict) => (verdict.kind === "breaks" ? verdict.reasons : []);
 	const told = versionsDiffer(spec, before);
 	const was = told ? (before?.version ?? "") : "old";
 	const now = told ? spec.version : "new";
+	const server = words.server.toLowerCase();
 	const why = (
 		[
-			[`Client ${was} against server ${now}`, chart.oldClientNewServer],
-			[`Client ${now} against server ${was}`, chart.newClientOldServer],
+			[`${words.client} ${was} against ${server} ${now}`, chart.oldClientNewServer],
+			[`${words.client} ${now} against ${server} ${was}`, chart.newClientOldServer],
 		] as const
 	).filter(([, verdict]) => reasons(verdict).length > 0);
 	return (
@@ -127,15 +129,21 @@ function ChartRowView({
 			>
 				<View className="min-w-0 flex-1 flex-row items-center gap-2 py-2 pr-2 pl-[18px] max-sm:basis-full max-sm:border-b max-sm:border-border-subtle">
 					<Disclosure open={open} size={12} />
-					<MethodBadge method={chart.row.operation.method} small />
-					<PathText
-						path={chart.row.operation.path}
+					<OperationName
+						operation={chart.row.operation}
 						removed={chart.row.verdict?.status === "removed"}
+						small
 						className="shrink text-[length:13px]"
 					/>
 				</View>
-				<VerdictCell verdict={chart.oldClientNewServer} label="Old client, new server" />
-				<VerdictCell verdict={chart.newClientOldServer} label="New client, old server" />
+				<VerdictCell
+					verdict={chart.oldClientNewServer}
+					label={`Old ${words.client.toLowerCase()}, new ${server}`}
+				/>
+				<VerdictCell
+					verdict={chart.newClientOldServer}
+					label={`New ${words.client.toLowerCase()}, old ${server}`}
+				/>
 			</Pressable>
 			{open ? (
 				<View className="gap-2 bg-surface-sunken px-[18px] pt-1 pb-3">
@@ -149,7 +157,7 @@ function ChartRowView({
 						<Text className="font-sans text-[length:13px] text-text-subtle">
 							{chart.row.verdict?.status === "same"
 								? "Nothing it depends on differs."
-								: "No client fails on it in either pairing."}
+								: words.noFailure}
 						</Text>
 					) : (
 						why.map(([title, verdict]) => (
@@ -195,6 +203,7 @@ export function CompatibilityChart({
 	onJump(operation: string): void;
 }) {
 	const { spec, before, differences } = useExplorer();
+	const words = useWording();
 	const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 	const all = chartRows(rows, differences);
 	const shown = changedOnly ? all.filter((chart) => !worksBothWays(chart)) : all;
@@ -204,6 +213,7 @@ export function CompatibilityChart({
 	const told = versionsDiffer(spec, before);
 	const was = told ? (before?.version ?? "") : "old";
 	const now = told ? spec.version : "new";
+	const server = words.server.toLowerCase();
 	const columnHead = "font-mono font-semibold text-center text-[length:11.5px] text-text-subtle";
 
 	return (
@@ -211,11 +221,11 @@ export function CompatibilityChart({
 			<View className="gap-2 px-[18px] pt-4 pb-3.5 max-sm:px-3">
 				<View className="flex-row gap-2">
 					<View className="w-[9ch]" />
-					<Text className={`flex-1 ${columnHead}`}>{`Server ${was}`}</Text>
-					<Text className={`flex-1 ${columnHead}`}>{`Server ${now}`}</Text>
+					<Text className={`flex-1 ${columnHead}`}>{`${words.server} ${was}`}</Text>
+					<Text className={`flex-1 ${columnHead}`}>{`${words.server} ${now}`}</Text>
 				</View>
 				<View className="flex-row items-stretch gap-2">
-					<Text className="w-[9ch] self-center font-mono font-semibold text-[length:11.5px] text-text-subtle">{`Client ${was}`}</Text>
+					<Text className="w-[9ch] self-center font-mono font-semibold text-[length:11.5px] text-text-subtle">{`${words.client} ${was}`}</Text>
 					<PairingCell
 						title="Today"
 						sub="both on the before spec"
@@ -224,17 +234,17 @@ export function CompatibilityChart({
 						fixed
 					/>
 					<PairingCell
-						title="Server ships first"
-						sub="an old client meets the new server"
+						title={words.serverFirst}
+						sub={words.serverFirstSub}
 						broken={broken((chart) => chart.oldClientNewServer)}
 						total={all.length}
 					/>
 				</View>
 				<View className="flex-row items-stretch gap-2">
-					<Text className="w-[9ch] self-center font-mono font-semibold text-[length:11.5px] text-text-subtle">{`Client ${now}`}</Text>
+					<Text className="w-[9ch] self-center font-mono font-semibold text-[length:11.5px] text-text-subtle">{`${words.client} ${now}`}</Text>
 					<PairingCell
-						title="Clients ship first"
-						sub="a new client meets an old server"
+						title={words.clientsFirst}
+						sub={words.clientsFirstSub}
 						broken={broken((chart) => chart.newClientOldServer)}
 						total={all.length}
 					/>
@@ -249,18 +259,18 @@ export function CompatibilityChart({
 			</View>
 			<View className="flex-row border-y border-border-default bg-surface-sunken">
 				<Text className="min-w-0 flex-1 py-2 pl-[18px] font-mono font-semibold uppercase tracking-[0.06em] text-[length:11px] text-text-subtle max-sm:hidden">
-					Operation
+					{words.operation}
 				</Text>
 				<Text className="w-[28%] px-3 py-2 font-mono font-semibold uppercase tracking-[0.06em] text-[length:11px] text-text-subtle max-sm:w-1/2 max-sm:pl-[18px]">
-					{`Client ${was} · server ${now}`}
+					{`${words.client} ${was} · ${server} ${now}`}
 				</Text>
 				<Text className="w-[28%] px-3 py-2 font-mono font-semibold uppercase tracking-[0.06em] text-[length:11px] text-text-subtle max-sm:w-1/2">
-					{`Client ${now} · server ${was}`}
+					{`${words.client} ${now} · ${server} ${was}`}
 				</Text>
 			</View>
 			{shown.length === 0 ? (
 				<Text className="px-[18px] py-5 font-sans text-[length:var(--size-sm)] text-text-muted">
-					Every operation works with an old client and with an old server.
+					{words.allWork}
 				</Text>
 			) : (
 				shown.map((chart) => (

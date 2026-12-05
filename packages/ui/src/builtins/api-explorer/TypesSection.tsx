@@ -1,10 +1,10 @@
 import { useMemo } from "react";
 import { Platform, Text, View } from "react-native";
 import type { ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
-import { usedBy, type TypeRow, type TypeUse } from "@mdxserve/client/api-explorer/types";
+import { usedBy, whereUsed, type TypeRow } from "@mdxserve/client/api-explorer/types";
 import { Pressable } from "../../primitives/Pressable";
 import { webProps } from "../../primitives/web-props";
-import { useExplorer } from "./context";
+import { useExplorer, useWording } from "./context";
 import { Description, Disclosure, Eyebrow, MARK_LABELS, MarkPill } from "./parts";
 import { OperationChip } from "./ReleaseNotes";
 import { ShapeViewer } from "./ShapeViewer";
@@ -20,13 +20,6 @@ export function typeRowId(blockId: string, type: string): string {
 		(character) => `_${character.codePointAt(0)?.toString(16)}_`,
 	);
 	return `~api-${blockId}-type-${encoded}`;
-}
-
-/** Where an operation uses a type, as its chip says: "request", "200", "parameters, 404". */
-function whereText(use: TypeUse): string {
-	return use.parts
-		.map((part) => (part.startsWith("response:") ? part.slice("response:".length) : part))
-		.join(", ");
 }
 
 /**
@@ -55,7 +48,9 @@ function TypeDetail({
 		}),
 		[explorer.typeLinks, row.name],
 	);
-	const uses = usedBy(row.current ? spec : (before ?? spec), row.name);
+	const words = useWording();
+	const model = row.current ? spec : (before ?? spec);
+	const uses = usedBy(model, row.name);
 	const chips = uses.flatMap((use) => {
 		const operation = operations.find((candidate) => candidate.key === use.operation);
 		return operation ? [{ use, operation }] : [];
@@ -85,13 +80,13 @@ function TypeDetail({
 								key={use.operation}
 								row={operation}
 								onJump={onJump}
-								detail={whereText(use)}
+								detail={whereUsed(use, model)}
 							/>
 						))}
 					</View>
 				) : (
 					<Text className="font-sans text-[length:13px] text-text-subtle">
-						No operation uses it directly.
+						{`No ${words.operation} uses it directly.`}
 					</Text>
 				)}
 			</View>

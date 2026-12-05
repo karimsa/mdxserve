@@ -1,6 +1,8 @@
 import { Text, View } from "react-native";
 import type { DiffLine } from "@mdxserve/client/api-explorer/lines";
+import type { Wording } from "@mdxserve/client/api-explorer/wording";
 import { CodeScroller, Pinned } from "./CodeScroller";
+import { useWording } from "./context";
 import {
 	DIRECTIONS,
 	MARK_LABELS,
@@ -67,16 +69,14 @@ function Painted({ text, links }: { text: string; links: SpelledLinks | null }) 
  * What changed on a line and its compatibility notes. With the notes switched off (S49) a line
  * carries no note at all: only its mark and tint say it changed.
  */
-function noteOf(line: DiffLine, notes: boolean) {
+function noteOf(line: DiffLine, notes: boolean, wording: Wording) {
 	if (!notes) return null;
 	const breaks = line.breaksExistingClients;
 	const needs = line.needsNewServer;
 	const words =
 		line.details.length > 0
 			? line.details.join(", ")
-			: [breaks ? DIRECTIONS.breaks.text : null, needs ? DIRECTIONS.needs.text : null]
-					.filter(Boolean)
-					.join(" · ");
+			: [breaks ? wording.breaks : null, needs ? wording.needs : null].filter(Boolean).join(" · ");
 	if (!words && !breaks && !needs) return null;
 	return (
 		<>
@@ -125,11 +125,12 @@ export function CodeLines({
 	/** The declared type names that are links (TS28): the Code view's, never the Example's. */
 	links?: SpelledLinks | null;
 }) {
+	const words = useWording();
 	return (
 		<CodeScroller label={label}>
 			<View className="min-w-full py-1.5 web:w-max native:grow">
 				{lines.map((line, index) => {
-					const note = marked ? noteOf(line, notes) : null;
+					const note = marked ? noteOf(line, notes, words) : null;
 					return (
 						<View key={index} className={ROW_TINTS[line.mark]}>
 							<View className={`flex-row items-baseline pr-3 ${marked ? "" : "pl-3"}`}>

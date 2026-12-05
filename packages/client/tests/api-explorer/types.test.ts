@@ -132,6 +132,7 @@ describe("usedBy (TS26)", () => {
 					responses: [
 						{
 							status: "200",
+							label: null,
 							description: null,
 							body: {
 								mediaType: "application/json",

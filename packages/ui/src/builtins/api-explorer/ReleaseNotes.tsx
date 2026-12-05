@@ -1,6 +1,8 @@
 import { Text, View } from "react-native";
 import type { Difference } from "@mdxserve/client/api-explorer/model";
 import { versionsDiffer, type ExplorerOperation } from "@mdxserve/client/api-explorer/operations";
+import { methodLabel } from "@mdxserve/client/api-explorer/signature";
+import type { Wording } from "@mdxserve/client/api-explorer/wording";
 import {
 	describeDifference,
 	releaseNotes,
@@ -8,8 +10,8 @@ import {
 } from "@mdxserve/client/api-explorer/release-notes";
 import { Pressable } from "../../primitives/Pressable";
 import { webProps } from "../../primitives/web-props";
-import { useExplorer } from "./context";
-import { DIRECTIONS, MARK_LABELS, MARK_SIGNS, MARK_TEXT, MethodBadge, PathText } from "./parts";
+import { useExplorer, useWording } from "./context";
+import { DIRECTIONS, MARK_LABELS, MARK_SIGNS, MARK_TEXT, OperationName } from "./parts";
 
 /** A chip naming an operation; pressing it opens the operation in the API explorer (S53). */
 export function OperationChip({
@@ -25,14 +27,14 @@ export function OperationChip({
 	return (
 		<Pressable
 			role="link"
-			aria-label={`Open ${row.key}${detail ? ` (${detail})` : ""} in the API explorer`}
+			aria-label={`Open ${row.operation.name === null ? row.key : methodLabel(row.operation)}${detail ? ` (${detail})` : ""} in the API explorer`}
 			onPress={() => onJump(row.key)}
 			className="flex-row items-center gap-1.5 rounded-md border border-border-default py-[3px] pr-2 pl-[3px] web:hover:border-border-strong web:hover:bg-surface-hover"
 		>
-			<MethodBadge method={row.operation.method} small />
-			<PathText
-				path={row.operation.path}
+			<OperationName
+				operation={row.operation}
 				removed={row.verdict?.status === "removed"}
+				small
 				className="text-[length:12px]"
 			/>
 			{detail ? (
@@ -64,7 +66,8 @@ export function DifferenceText({ difference }: { difference: Difference }) {
 	);
 }
 
-const HEADINGS: Record<
+/** Each group's heading, in the words of the spec's interface type (TS35). */
+function headings(words: Wording): Record<
 	ReleaseNotesGroupKind,
 	{
 		arrow: string;
@@ -73,29 +76,31 @@ const HEADINGS: Record<
 		title: string;
 		sub(before: string, now: string): string;
 	}
-> = {
-	breaks: {
-		arrow: DIRECTIONS.breaks.arrow,
-		tone: DIRECTIONS.breaks.tone,
-		edge: "border-l-[3px] border-l-status-danger-fg",
-		title: "Breaks existing clients",
-		sub: (before, now) => `A client built for ${before} fails against ${now}.`,
-	},
-	needs: {
-		arrow: DIRECTIONS.needs.arrow,
-		tone: DIRECTIONS.needs.tone,
-		edge: "border-l-[3px] border-l-status-info-fg",
-		title: "Needs the new server",
-		sub: (before, now) => `A client built for ${now} fails against a server still on ${before}.`,
-	},
-	none: {
-		arrow: "·",
-		tone: "text-text-subtle",
-		edge: "",
-		title: "No client impact",
-		sub: () => "Deprecations, descriptions and other changes no client notices.",
-	},
-};
+> {
+	return {
+		breaks: {
+			arrow: DIRECTIONS.breaks.arrow,
+			tone: DIRECTIONS.breaks.tone,
+			edge: "border-l-[3px] border-l-status-danger-fg",
+			title: words.breaksTitle,
+			sub: words.breaksSub,
+		},
+		needs: {
+			arrow: DIRECTIONS.needs.arrow,
+			tone: DIRECTIONS.needs.tone,
+			edge: "border-l-[3px] border-l-status-info-fg",
+			title: words.needsTitle,
+			sub: words.needsSub,
+		},
+		none: {
+			arrow: "·",
+			tone: "text-text-subtle",
+			edge: "",
+			title: words.noImpactTitle,
+			sub: () => words.noImpactSub,
+		},
+	};
+}
 
 /**
  * Release notes (S50): the differences in three groups, by who they break, each with a chip
@@ -112,6 +117,7 @@ export function ReleaseNotes({
 	const byKey = new Map(rows.map((row) => [row.key, row]));
 	const groups = releaseNotes(differences, new Set(byKey.keys()));
 	const told = versionsDiffer(spec, before);
+	const groupHeadings = headings(useWording());
 	if (groups.length === 0)
 		return (
 			<Text className="px-[18px] py-5 font-sans text-[length:var(--size-sm)] text-text-muted">
@@ -121,7 +127,7 @@ export function ReleaseNotes({
 	return (
 		<>
 			{groups.map((group) => {
-				const heading = HEADINGS[group.kind];
+				const heading = groupHeadings[group.kind];
 				return (
 					<View
 						key={group.kind}

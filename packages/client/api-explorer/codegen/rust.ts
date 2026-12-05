@@ -59,12 +59,18 @@ const KEYWORDS = new Set([
 	"while",
 ]);
 
+/** A name in snake case, a keyword written raw (`r#type`). */
+export function rustName(name: string): string {
+	const snake = snakeCase(name);
+	return KEYWORDS.has(snake) ? `r#${snake}` : snake;
+}
+
 /** Rust: a serde struct, `Option<...>` when optional or nullable, `snake_case` names with `rename`. */
 export const rust: Dialect = {
 	type,
 	field({ field, type: ref }) {
 		const snake = snakeCase(field.name);
-		const name = KEYWORDS.has(snake) ? `r#${snake}` : snake;
+		const name = rustName(field.name);
 		const written = type(ref);
 		const optional = !field.required || field.nullable;
 		const line = `    pub ${name}: ${optional ? `Option<${written}>` : written},`;

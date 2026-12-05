@@ -11,6 +11,7 @@ import {
 } from "@mdxserve/client/api-explorer/operations";
 import type { ApiExplorerSettings } from "@mdxserve/client/api-explorer/settings";
 import { filterTypes, typeRows } from "@mdxserve/client/api-explorer/types";
+import { wording } from "@mdxserve/client/api-explorer/wording";
 import { useBlockState, useDocumentBlockScope } from "../block-state/useBlockState";
 import { Icon } from "../primitives/Icon";
 import { Pressable } from "../primitives/Pressable";
@@ -101,6 +102,8 @@ export default function ApiExplorer({
 }: ApiExplorerViewProps) {
 	const { spec, before } = data;
 	const comparing = before !== null;
+	const code = spec.interfaceType === "code";
+	const words = wording(spec.interfaceType);
 	const scope = useDocumentBlockScope({ kind: "api-explorer", version: 1, blockId: id });
 	const [state, setState] = useBlockState(scope, {
 		schema: blockStateSchema,
@@ -248,14 +251,15 @@ export default function ApiExplorer({
 
 	const empty = (() => {
 		if (shown.length > 0 || shownTypes.length > 0 || view !== "explorer") return null;
+		const groups = code ? "services" : "tags";
 		if (text.trim())
-			return `No operation${types.length > 0 ? " or type" : ""} matches “${text.trim()}”.`;
+			return `No ${words.operation}${types.length > 0 ? " or type" : ""} matches “${text.trim()}”.`;
 		if (tags.length > 0)
 			return changedOnly
-				? "No operation with the chosen tags differs between the two specs."
-				: "No operation has the chosen tags.";
+				? `No ${words.operation} with the chosen ${groups} differs between the two specs.`
+				: `No ${words.operation} has the chosen ${groups}.`;
 		if (changedOnly) return "Nothing differs between the two specs.";
-		return "This spec has no operations.";
+		return `This spec has no ${words.operations}.`;
 	})();
 
 	return (
@@ -312,14 +316,18 @@ export default function ApiExplorer({
 							<SearchField
 								value={text}
 								onChange={setText}
-								placeholder="Filter by path, method, summary or type"
-								label="Filter operations and types"
+								placeholder={
+									code
+										? "Filter by method, service, summary or type"
+										: "Filter by path, method, summary or type"
+								}
+								label={`Filter ${words.operations} and types`}
 							/>
 						</View>
 						<View className="flex-row flex-wrap items-center gap-x-3 gap-y-2">
 							<View
 								role="group"
-								aria-label="Limit to tags"
+								aria-label={code ? "Limit to services" : "Limit to tags"}
 								className="min-w-0 flex-1 flex-row flex-wrap gap-1.5"
 							>
 								{chips.map((chip) => {
@@ -393,7 +401,7 @@ export default function ApiExplorer({
 						)}
 						{view === "explorer" && changedOnly && unchangedHidden > 0 && !text.trim() ? (
 							<Text className="border-t border-border-subtle px-[18px] py-2.5 font-sans text-[length:13px] text-text-subtle">
-								{`${unchangedHidden} unchanged operation${unchangedHidden === 1 ? " is" : "s are"} hidden.`}
+								{`${unchangedHidden} unchanged ${unchangedHidden === 1 ? `${words.operation} is` : `${words.operations} are`} hidden.`}
 							</Text>
 						) : null}
 					</View>

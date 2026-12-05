@@ -11,6 +11,11 @@ import { typescript } from "./typescript";
 
 const DIALECTS: Readonly<Record<CodeLanguage, Dialect>> = { typescript, python, go, rust, java };
 
+/** How `language` writes a type, as the Code view's declarations do. */
+export function typeWriter(language: CodeLanguage): Dialect["type"] {
+	return DIALECTS[language].type;
+}
+
 /**
  * The Code view's items for a shape in one language: one group per declaration, keyed by its
  * place (`Declaration.key`), holding one item per field, keyed by the field's name.
