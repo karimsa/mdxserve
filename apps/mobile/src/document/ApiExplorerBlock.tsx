@@ -38,7 +38,6 @@ const UNAVAILABLE: Readonly<Record<SpecUnavailableReason, string>> = {
 	"too-large": "The spec file is too large to show",
 	unparseable: "The spec file could not be read",
 	"unsupported-format": "The spec's format is not supported",
-	"invalid-prop": "This API explorer has no valid interface type",
 };
 
 /**

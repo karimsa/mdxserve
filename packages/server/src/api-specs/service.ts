@@ -55,8 +55,7 @@ export type ExploreResult =
  */
 interface Failure {
 	kind: "failed";
-	/** `invalid-prop` is decided from the block's props before any file is read. */
-	reason: Exclude<SpecUnavailableReason, "invalid-prop">;
+	reason: SpecUnavailableReason;
 	why: string;
 }
 
@@ -71,8 +70,8 @@ interface FileStamp {
 
 interface BlockProps {
 	spec: string | undefined;
-	/** Undefined when missing or not one of its values: the prop check has already dropped it (TS2). */
-	interfaceType: InterfaceType | undefined;
+	/** `http` when missing or not one of its values: the prop check reports it, the block is still drawn (TS2). */
+	interfaceType: InterfaceType;
 	/** A string as written, null for `{null}`, undefined when omitted. */
 	before: string | null | undefined;
 }
@@ -100,7 +99,7 @@ function remember<Value>(cache: Map<string, Value>, key: string, value: Value): 
 	if (cache.size > MAX_CACHED_SPECS) cache.delete(cache.keys().next().value as string);
 }
 
-function failed(reason: Failure["reason"], why: string): Failure {
+function failed(reason: SpecUnavailableReason, why: string): Failure {
 	return { kind: "failed", reason, why };
 }
 
@@ -124,7 +123,7 @@ function propsOf(block: ComponentNode): BlockProps {
 	const checked = apiExplorerProps.shape.interfaceType.safeParse(interfaceType);
 	return {
 		spec: typeof spec === "string" && spec !== "" ? spec : undefined,
-		interfaceType: checked.success ? checked.data : undefined,
+		interfaceType: checked.success ? checked.data : "http",
 		before: typeof before === "string" || before === null ? before : undefined,
 	};
 }
@@ -182,12 +181,6 @@ export class ApiSpecsService {
 		if (!block) return { kind: "no-block" };
 
 		const props = propsOf(block);
-		if (props.interfaceType === undefined)
-			return {
-				kind: "spec-unavailable",
-				reason: "invalid-prop",
-				message: `<ApiExplorer id="${id}"> needs an \`interfaceType\` prop, "http" or "code", so it reads no spec.`,
-			};
 		const loaded = await this.loadBlock(
 			located.abs,
 			id,
@@ -241,8 +234,7 @@ export class ApiSpecsService {
 		for (const block of blocks) {
 			if (block.id === null) continue;
 			const props = propsOf(block);
-			// The prop check already reports a missing `spec` or `interfaceType`.
-			if (props.spec === undefined || props.interfaceType === undefined) continue;
+			if (props.spec === undefined) continue; // The prop check already reports a missing `spec`.
 			const loaded = await this.loadBlock(
 				docAbs,
 				block.id,

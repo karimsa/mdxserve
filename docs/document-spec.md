@@ -50,7 +50,7 @@ interfaceType="http" spec="./openapi.yaml" />`. Its `interfaceType` prop is requ
 what the spec describes: `"http"` for an HTTP API, or `"code"` for a code interface (a service
 class's public methods, for example) written as an OpenAPI spec by convention. A block with
 `interfaceType` missing or holding any other value gets the `invalid-prop` error any builtin gets
-for an invalid prop, and draws an error in its place; the server reads no spec for it. Its
+for an invalid prop, and is drawn as an HTTP API. Its
 `before` prop names the before spec to compare with: a file
 path, a file path followed by `@` and a git commit or ref (`./openapi.yaml@main`; the text after
 the last `@` is the ref only when no file exists at the whole value), or `{null}` for none.

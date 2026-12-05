@@ -131,7 +131,6 @@ describe("the ApiExplorer block in the app", () => {
 		["too-large", "The spec file is too large to show"],
 		["unparseable", "The spec file could not be read"],
 		["unsupported-format", "The spec's format is not supported"],
-		["invalid-prop", "This API explorer has no valid interface type"],
 	])("says why a spec cannot be shown: %s", async (reason, title) => {
 		mockAnswers.set("broken", {
 			kind: "spec-unavailable",

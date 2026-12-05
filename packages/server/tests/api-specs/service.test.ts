@@ -168,17 +168,12 @@ describe("ApiSpecsService.explore", () => {
 	});
 
 	describe("the interface type (TS2, TS4)", () => {
-		it("reads no spec for a block whose interfaceType is missing or not one of its values", async () => {
+		it("reads a block whose interfaceType is missing or not one of its values as an HTTP API", async () => {
 			const subject = service();
 			for (const attribute of ["", 'interfaceType="grpc"', "interfaceType={1}"]) {
 				const abs = path.join(root, "doc.md");
 				await fs.writeFile(abs, `<ApiExplorer id="api" ${attribute} spec="./photos-v2.yaml" />\n`);
-				expect(await subject.explore(abs, "api", false)).toEqual({
-					kind: "spec-unavailable",
-					reason: "invalid-prop",
-					message:
-						'<ApiExplorer id="api"> needs an `interfaceType` prop, "http" or "code", so it reads no spec.',
-				});
+				expect(ok(await subject.explore(abs, "api", false)).spec.interfaceType).toBe("http");
 				// The prop check reports it (invalid-prop); the spec check adds nothing.
 				expect(await diagnostics(subject, abs)).toEqual([]);
 			}

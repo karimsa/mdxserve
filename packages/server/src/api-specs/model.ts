@@ -218,8 +218,6 @@ const specUnavailableReasonSchema = z.enum([
 	"too-large",
 	"unparseable",
 	"unsupported-format",
-	/** The block's `interfaceType` is missing or not one of its values, so no spec is read (TS2). */
-	"invalid-prop",
 ]);
 export type SpecUnavailableReason = z.infer<typeof specUnavailableReasonSchema>;
 

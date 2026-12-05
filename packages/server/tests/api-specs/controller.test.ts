@@ -127,10 +127,10 @@ describe("getApiExplorer", () => {
 });
 
 describe("an ApiExplorer without an interfaceType (TS2)", () => {
-	it("answers spec-unavailable with the reason invalid-prop", async () => {
+	it("is read as an HTTP API", async () => {
 		expect(await caller().getApiExplorer({ path: docPath, id: "untyped" })).toMatchObject({
-			kind: "spec-unavailable",
-			reason: "invalid-prop",
+			kind: "ok",
+			spec: { interfaceType: "http" },
 		});
 	});
 

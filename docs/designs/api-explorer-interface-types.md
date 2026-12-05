@@ -55,7 +55,7 @@ Users: the **author** (the person or agent writing the document) and the **reade
 | ID  | Requirement                                                                                                                                                                                        | Traces to |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | TS1 | `ApiExplorer` shall require a prop `interfaceType` whose value is `"http"` or `"code"`. This replaces S1 of `api-explorer.md`: the props are `id`, `spec`, `interfaceType`, `before` and `format`. | TU1       |
-| TS2 | An `ApiExplorer` with `interfaceType` missing or holding any other value shall get the diagnostic every builtin gets for an invalid prop, and shall be drawn as an error block.                    | TU1       |
+| TS2 | An `ApiExplorer` with `interfaceType` missing or holding any other value shall get the diagnostic every builtin gets for an invalid prop, and shall be read and drawn as if it said `"http"`.      | TU1       |
 | TS3 | With `interfaceType="http"` the explorer shall read and draw a spec exactly as it did before this design, except for TS16 to TS27.                                                                 | TU1       |
 | TS4 | The before spec shall be read with the same interface type as the spec.                                                                                                                            | TU13      |
 
@@ -341,16 +341,17 @@ No release is cut between 4 and 5.
   `interfaceType="http"`.
 - 2026-12-04: Written from `docs/brainstorms/interfaceexplorer.md`.
 
+- 2026-12-04: TS2 changed. A missing or invalid `interfaceType` is still a validation error, but
+  at run time the block is read as `http` and not drawn as an error block.
+
 ## Changelog of implementation
 
 - 2026-12-04: Pull request 1, the prop.
   - `apiExplorerProps` requires `interfaceType`; a missing or other value gets the `invalid-prop`
     error from the document's prop check, as any builtin does.
-  - **Error block**: the server decides it. `getApiExplorer` answers a block with no valid
-    `interfaceType` with `spec-unavailable` and a new reason, `invalid-prop`, without reading a
-    file; both clients draw it as the danger message they draw for any other reason ("This API
-    explorer has no valid interface type"). The spec checks of `validateDoc` skip such a block,
-    since the prop check already reports it. A client never checks the prop itself.
+  - **Missing prop**: the server reads a block with no valid `interfaceType` as `http`, so it is
+    still drawn; the prop check alone reports it. (First built as an error block with a new
+    `invalid-prop` reason on `getApiExplorer`; removed the same day.)
   - `parseOpenApi` takes the interface type and puts it on the model; `code` is read as `http`
     for now. The spec and the before spec are read with the block's interface type, and both
     parsed-spec caches (disk and git) key on it.
