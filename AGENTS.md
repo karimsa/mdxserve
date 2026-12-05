@@ -35,45 +35,74 @@ output. The web client's build writes into the server package's `dist/`.
 scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CLI command:
 
 - The app runs in two hosts. `yarn mobile start --go` starts Metro for Expo Go: scan its QR
-  code on an iPhone on the same network. `yarn mobile start` (no flag) starts it for the
+  code on a phone on the same network. `yarn mobile start` (no flag) starts it for the
   development build, because `expo-dev-client` is installed
-- The development build is the app with its own native code, installed on a registered device
-  from the EAS `development` profile (`developmentClient: true`, internal distribution). Some
-  behaviour only exists there: Expo Go 58.0.5 has no `ExpoStatusBar` native module, so
-  `verticalBarBehaviorIOS` (iPhone Duo's top bar when unfolded) does nothing in Expo Go
-- The app runs on iPhone and iPad (`supportsTablet: true`); its layouts were designed for iPhone
+- The development build is the app with its own native code. On iOS it is installed on a
+  registered device from the EAS `development` profile (`developmentClient: true`, internal
+  distribution). On Android it is built locally: `yarn mobile android` (`expo run:android`)
+  needs a JDK and the Android SDK (`JAVA_HOME`, `ANDROID_HOME`, `adb` on the `PATH`), builds a
+  debug APK with Gradle, installs it on the running emulator or a connected phone, and starts
+  Metro. A JavaScript change reaches it by fast refresh; a new native dependency, a change to
+  `app.config.ts` or a local module's Kotlin needs the command again (a full Gradle build). There
+  is no EAS `android` profile. Some behaviour only exists in a development build: Expo Go
+  58.0.5 has no `ExpoStatusBar` native module, so `verticalBarBehaviorIOS` (iPhone Duo's top bar
+  when unfolded) does nothing in Expo Go
+- A debug build on Android 17 asks for nearby devices (`ACCESS_LOCAL_NETWORK`) at launch: React
+  Native and expo-dev-launcher ask for it to reach Metro. A release build neither declares nor
+  asks for it
+- The app runs on iPhone and iPad (`supportsTablet: true`) and on Android phones; its layouts
+  were designed for iPhone. Android tablets and foldables are untried
 - A release build is one from the EAS `preview` or `production` profile, which set
   `EXPO_PUBLIC_APP_VARIANT=release` in `eas.json` (`development` sets `development`; Metro for
-  Expo Go has none). It has no component gallery (`src/gallery/`, with the selection and table
-  menu checks): no Settings row, and its route redirects to Settings. Test the variable inline
+  Expo Go has none). On Android,
+  `EXPO_PUBLIC_APP_VARIANT=release yarn mobile android --variant release` builds and installs
+  one locally, which runs without Metro. A release build has no Developer checks: the sample server's `Developer checks` root (`development: true` in
+  `sample-server/roots.ts`, from `sample-server/checks/`: the Selection check, tables, diagrams,
+  the API explorer) is left out of its bundle (`src/sample-server/data.ts`), and About cannot
+  replay the opening. Test the variable inline
   (`process.env.EXPO_PUBLIC_APP_VARIANT === "release"`), never through an imported constant,
   so Metro folds it and leaves developer-only code out of the release bundle
 - Keep the app runnable in Expo Go: of the packages, use only modules Expo Go ships (Expo SDK
   58's `bundledNativeModules.json`) and no config plugin that needs a native build
 - The app's own native code is local Expo modules in `apps/mobile/modules/<name>/`
-  (`expo-module.config.json`, `ios/*.podspec` and Swift, an `index.ts`), which autolinking
-  builds into the development build only. Each `index.ts` looks its module up with
+  (`expo-module.config.json`, `ios/*.podspec` and Swift, `android/build.gradle` and Kotlin for a
+  module that has an Android side, an `index.ts`), which autolinking builds into the
+  development build only. Each `index.ts` looks its module up with
   `requireOptionalNativeModule` before asking for its view, and exports null when it is absent,
   so the same bundle runs in Expo Go and the tests with the behaviour from before the module.
-  Never let a missing module throw at import
+  Never let a missing module throw at import. `bonjour-browser` and `selectable-text` exist on
+  both platforms, with one name, one set of props and events, and one `index.ts`;
+  `context-menu` and `sheet-vertical-bar` are iOS only (`"platforms": ["apple"]`, and their
+  `index.ts` looks them up on iOS only)
+- `modules/bonjour-browser` lists the servers on this network in Add a server: `NWBrowser` on
+  iOS, `NsdManager` on Android (`BonjourBrowserModule.kt`). Android does not resolve `.local`
+  names, so there the advert's `lan` origin gets the resolved IPv4 address in its place. With
+  Nearby devices turned off for the app, Android reports the browse as `denied`
 - `modules/selectable-text` is the document's selectable text: in the development build a
-  paragraph, heading, tight list item, quoted paragraph or code block is a `UITextView` the
-  reader selects in, whose menu has Copy and Comment (`src/selection/`); a Mermaid block's
-  source has Copy only, and Copy from code is plain text. In Expo Go those blocks are `Text`, no
-  text can be selected, and no thread can be started. Its Swift cannot be built or run without
-  the development build: check it in the gallery's "Selection check" on a device
-- The module's `runs` prop is versioned: `RUNS_FORMAT` in its `index.ts` and `runsFormat` in
-  its Swift. Change both together whenever the JSON changes, so a development build made before
-  the change draws `Text` rather than blank text
-- `modules/context-menu` gives a table cell the system context menu: a touch and hold lifts the
+  paragraph, heading, tight list item, quoted paragraph or code block is a `UITextView` on iOS
+  and an `AppCompatTextView` on Android (`SelectableTextView.kt`) the reader selects in, whose
+  menu has Copy and Comment (`src/selection/`); a Mermaid block's source has Copy only, and Copy
+  from code is plain text. In Expo Go those blocks are `Text`, no text can be selected, and no
+  thread can be started. The Android view builds its text as React Native builds a `Text`:
+  faces from `ReactFontManager`, sizes through `PixelUtil.toPixelFromSP` (Android 14 scales
+  font sizes non-linearly), React Native's line height rule. On Android a selection focuses the
+  view, so it puts every ancestor's scroll position back (`requestFocus`) and a code block's
+  scroll view sets `scrollsChildToFocus={false}`: never let focus scroll the document. Its native
+  code cannot be built or run without the development build: check it in the Developer checks'
+  "Selection check" on a device or the emulator
+- The module's `runs` prop is versioned: `RUNS_FORMAT` in its `index.ts`, `runsFormat` in its
+  Swift and `RUNS_FORMAT` in `SelectableTextModule.kt`. Change all three together whenever the
+  JSON changes, so a development build made before the change draws `Text` rather than blank
+  text
+- `modules/context-menu` gives a table cell the system context menu on iOS: a touch and hold lifts the
   cell (`UIContextMenuInteraction`) and the menu acts on the whole cell, never part of it: Copy
   as shown, the value's other forms, links, the sort orders on a header, and Comment on any cell
   or header with a value, anchored by its row and column (`src/table-menu/`, items from
   `@mdxserve/ui/data-table/cell-menu`, anchors from `@mdxserve/client/comments/cells`; a server
   without `cellAnchors` gets the older text anchor, on a Markdown cell drawn as written only). A
   cell with threads is drawn in the highlight's colour and a tap on it opens them. Without the
-  module (Expo Go, an older build) a long press on a body cell shows the same items in an action
-  sheet. Table cells are never selectable text
+  module (Android, Expo Go, an older build) a long press on a body cell or a header shows the
+  same items in an action sheet. Table cells are never selectable text
 - `modules/sheet-vertical-bar` is an empty view the comments sheet renders (`app/comments.tsx`).
   Lifted to full height, or by the keyboard (which iOS reports as no new height), the sheet's
   own view controllers answer `disabled` for `preferredVerticalBarBehavior`, so a folded Duo
@@ -85,10 +114,39 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   needs Xcode and an iOS simulator runtime
 - Test anything that touches the local network on a device: the iOS simulator does not enforce
   local network privacy
+- An Android-only piece is a `Name.android.tsx` beside `Name.tsx`, which Metro picks on Android
+  (`src/document/DocumentActions.android.tsx`, `src/action-sheet/ActionSheetHost.android.tsx`);
+  anything else Android does differently sits behind `Platform.OS`. Neither may change what iOS
+  draws or does
+- `apps/mobile/android/` (written by `expo run:android`) and `modules/*/android/build/` (Gradle's
+  output) are generated and gitignored: never commit them
+- A header's toolbar items take an SF Symbol on iOS and an image on Android:
+  `toolbarIcon(symbol, glyph)` (`src/toolbar.ts`) gives each its own, and `useToolbarColours`
+  gives an Android toolbar the theme's colours. The tab bar does the same with images in
+  `assets/tabs/`. The images are the lucide glyphs `yarn mobile icon` renders into
+  `assets/toolbar/` and `assets/tabs/`: add a glyph there before an Android item uses it. The
+  diagram's full screen view uses them too on Android, where there is no vertical bar
+- A list of choices (a folder's sort, a diagram's layout, a table cell's menu) goes through
+  `useActionSheet()` (`src/action-sheet/`): `ActionSheetIOS` on iOS, and on Android
+  `ActionSheetHost.android.tsx`'s Material bottom sheet (`@expo/ui`), which has no Cancel row (a
+  swipe, a tap outside or back cancels). Never call `ActionSheetIOS` directly
+- On Android a document's Comments and Contents are a floating menu at its bottom right
+  (`DocumentActions.android.tsx`), not header buttons (`ACTIONS_IN_HEADER`); with one of them it
+  is that action alone. It hides while a sheet, an action sheet, the diagram's full screen view
+  or the keyboard is up, and the document has `ACTIONS_CLEARANCE` more bottom padding for it
+- On Android the header is opaque (`CONTENT_UNDER_BAR` false in `src/header.tsx`), so every
+  screen starts below it; iOS draws content under a transparent bar. The wordmark is the
+  header's `headerLeft` on Android, which draws no `unstable_headerLeftItems`. A form sheet has
+  no grabber or app bar on Android, so the sheets draw their own (`src/sheet-grabber.tsx`) and
+  Contents its title
+- Fonts: iOS loads each face under its own name (`Manrope_400Regular`); Android's
+  `ReactFontManager` finds a family only by the name it was registered under, so on Android
+  `src/fonts.ts` loads each family whole ("Manrope", "JetBrains Mono") with its faces by
+  weight. Expo Go on Android needs expo-font 58.0.1 or later for that
 - `yarn mobile test` runs the jest-expo component tests in `apps/mobile/tests/`; the root
   `yarn test` runs them too. `yarn mobile typecheck` and `yarn mobile doctor` (Expo Doctor)
-  check the rest. The `Mobile` CI job runs those three and bundles the app for iOS
-  (`yarn mobile expo export --platform ios`)
+  check the rest. The `Mobile` CI job runs those three and bundles the app for iOS and Android
+  (`yarn mobile expo export --platform ios`, `--platform android`)
 - Every workspace uses the React version the Expo SDK pins, and `yarn constraints` fails when
   they disagree. Upgrade React only together with the Expo SDK
 - `yarn mobile doctor` compares the app's packages with the newest patch of its Expo SDK, so it
@@ -101,12 +159,24 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   `scripts/diagram-page/page.js`, under a Content-Security-Policy that allows those scripts by
   hash and no network. `scripts/diagram-page/build.js` writes it; `metro.config.js` and jest's
   global setup call it, so it exists before Metro or the tests need it. It is gitignored: never
-  commit it, and never load anything else in that WebView
+  commit it, and never load anything else in that WebView. Android's WebView refuses its own
+  `file://` page unless `allowFileAccess` is on, so `DiagramWebView` sets it on Android only;
+  `allowFileAccessFromFileURLs` and `allowUniversalAccessFromFileURLs` stay off
 - A diagram's full screen view (`app/diagram.tsx`) shows its controls as native bar items with
-  SF Symbols, so a folded Duo puts them in its vertical bar. An item with an image icon stays
-  across the top instead, so keep them symbols
-- `app.config.ts` holds the app's identity: bundle identifier, Apple team, Expo account and
-  EAS project. Never run `eas build` or `eas submit` unasked
+  SF Symbols on iOS, so a folded Duo puts them in its vertical bar. An item with an image icon
+  stays across the top instead, so keep them symbols there (`toolbarIcon` gives Android its
+  image)
+- `app.config.ts` holds the app's identity: bundle identifier and Android package, Apple team,
+  Expo account and EAS project. Never run `eas build` or `eas submit` unasked
+- `app.config.ts`'s Android settings: `usesCleartextTraffic` (an Android-only manifest plugin)
+  allows plain HTTP to any host, since Android's network security config cannot name address
+  ranges; that is wider than iOS's local and tailnet exceptions, and the app still warns before
+  plain HTTP to another machine (`src/servers/plain-http.ts`). `blockedPermissions` removes the
+  permissions the app never uses; add a permission only with its reason there. Android 12 and
+  later crop the launch image to a circle, so Android's is the tile alone
+  (`assets/opening-mark.png`, from `yarn mobile icon`) and a cold start's opening
+  (`src/opening/`) starts without the wordmark. `cameraPermission` is iOS only: Android asks
+  with its own text
 
 ## Website
 

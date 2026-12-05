@@ -218,9 +218,39 @@ and to Tasks before fixing it.
       in the document moves nothing.
 - [ ] **T10d. Line breaks at a raised font size (B27).** Open: decide whether to pursue (the
       twin's layout, or the native view taking the twin's line breaks) or accept.
-- [ ] **T11. Checks and docs.** Add the Android bundle to the `Mobile` CI job. Update
+- [x] **T11. Checks and docs.** Add the Android bundle to the `Mobile` CI job. Update
       `AGENTS.md` (Working on the app) with how to build and run on Android and what differs
       from iOS. Run everything in S19. Done when: S19, S20.
+
+### Open for the user
+
+Decisions:
+
+- B16: a checked item in a header menu (Search's server filter) is Material's light lavender,
+  in the dark appearance too. No fix keeps `isOn`: expo-router's toolbar takes no colours for it.
+- S11a: Android allows plain HTTP to any host (`usesCleartextTraffic`), wider than iOS's local
+  and tailnet exceptions. Accept, or find a narrower setting.
+- The diagram's full screen view on Android has both the header's back arrow and its Done
+  item, which do the same thing. Keep both, or drop one on Android.
+- B27 (T10d): at 130% font size 7 of 75 blocks break lines elsewhere than their `Text` twin,
+  3 a line taller. Pursue or accept.
+- B18 is the same on iOS and out of scope here.
+
+Not verified on Android in any task:
+
+- TalkBack speech (the accessibility tree has the labels, headings, actions and expanded
+  state).
+- A pinch to zoom a diagram (adb has no two-finger input).
+- Scanning a real pairing code with the camera (the AVD's camera is emulated).
+- Pairing by a tailnet address, and Tailscale generally.
+- Servers on this network on Android 13 and older (`resolveService`, one at a time).
+- Expo Go on Android (S16 is checked by the module lookup returning null, not in Expo Go).
+- A highlight in code drawn by the selectable view.
+
+Found in T11, predating this branch: comments in `app.config.ts`, `src/clipboard.ts`,
+`src/selection/SelectableBlock.tsx`, `src/document/tab-selection.tsx` and
+`src/servers/add-routes.ts` still name the component gallery, which is now the sample server's
+Developer checks. Left alone.
 
 ## Changelog
 
@@ -434,3 +464,24 @@ and to Tasks before fixing it.
   75th, a line of long inline code, is the same arithmetic as before this change); at 130% in 68
   of 75, with the same heights in the plan and the tour and 3 blocks of Builtin components a line
   taller than the twin (B27). The headings B24 named now break alike.
+- 2026-12-04: T11 done. S20: the `Mobile` job bundles for Android after iOS
+  (`yarn mobile expo export --platform android`, into the runner's temp folder); it bundled
+  locally. `apps/mobile/package.json` has `yarn mobile android` (`expo run:android`) beside
+  `ios`. `AGENTS.md`, Working on the app, now covers Android: building and running it, the
+  modules' Android sides and `runsFormat` in Kotlin, toolbar glyphs, the action sheet, the
+  floating menu, the opaque header, fonts by family, `allowFileAccess`, the manifest settings,
+  the launch image, `Name.android.tsx`, and the generated folders; it no longer describes a
+  `src/gallery/` (the Developer checks replaced it). S19: `yarn mobile typecheck`,
+  `EXPO_OFFLINE=1 yarn mobile doctor`, `yarn constraints`, `yarn deadcode`, oxlint and prettier
+  on the branch's files, and the iOS export pass. `yarn mobile test`: 1271 of 1322 passed in the
+  full run and the 51 others timed out at 20 s with the machine's load average at 43 (the
+  emulator restarted under the same load); the 20 suites they were in pass, 279 of 279, with two
+  workers. `yarn lint`, the repository-wide typecheck and `yarn test` are left to CI. Release
+  build (`EXPO_PUBLIC_APP_VARIANT=release yarn mobile expo run:android --variant release`,
+  data kept): cold starts recorded in light and dark go from the launch screen straight into the
+  opening with no blank frame and nothing cropped, the tile at x 202–337, y 493–628 of 540×1212
+  on the launch screen and in the opening until it animates; the Library has no Developer
+  checks; the plan draws in Manrope and JetBrains Mono, the floating menu opens Table of
+  contents, a long press selects a word with Comment and Copy (Copy put it on the clipboard,
+  Comment opened the composer on it), and the plan's diagram draws and opens full screen. The
+  development build was then put back (`oxmgr restart mdxserve-android-run`).
