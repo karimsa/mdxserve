@@ -125,8 +125,9 @@ function decodePointerSegment(segment: string): string {
 	return decoded.replace(/~1/g, "/").replace(/~0/g, "~");
 }
 
+/** A key as a segment of a `$ref`'s pointer, which `lookup` URI-decodes: `%` is escaped too. */
 function encodePointerSegment(segment: string): string {
-	return segment.replace(/~/g, "~0").replace(/\//g, "~1");
+	return segment.replace(/%/g, "%25").replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
 /** `ListPhotos` from `listPhotos`, `GetPhotosId` from `get /photos/{id}`. */

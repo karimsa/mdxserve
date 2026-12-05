@@ -451,6 +451,7 @@ components:
         id: { type: string }
     Error: { type: integer }
     a/b: { type: boolean }
+    "Foo%2FBar": { type: number }
 `;
 	const model = read(
 		{ "a.yaml": spec, "common.yaml": "components:\n  schemas:\n    Error: { type: string }\n" },
@@ -458,7 +459,13 @@ components:
 	);
 
 	it("lists the schemas under components.schemas in the file's order, with their descriptions", () => {
-		expect(model.types.map((type) => type.name)).toEqual(["Zebra", "Photo", "Error", "a/b"]);
+		expect(model.types.map((type) => type.name)).toEqual([
+			"Zebra",
+			"Photo",
+			"Error",
+			"a/b",
+			"Foo%2FBar",
+		]);
 		expect(model.types[0].description).toEqual([
 			{
 				type: "paragraph",
@@ -475,6 +482,8 @@ components:
 			values: ["a", "b"],
 		});
 		expect(model.shapes["a/b"]).toMatchObject({ kind: "scalar", type: "boolean" });
+		// A key that reads as a URI escape is still its own type, not the key it would decode to.
+		expect(model.shapes["Foo%2FBar"]).toMatchObject({ kind: "scalar", type: "number" });
 	});
 
 	it("gives a declared type its own name ahead of another file's shape of that name", () => {

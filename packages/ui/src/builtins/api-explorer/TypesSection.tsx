@@ -9,9 +9,17 @@ import { Description, Disclosure, Eyebrow, MARK_LABELS, MarkPill } from "./parts
 import { OperationChip } from "./ReleaseNotes";
 import { ShapeViewer } from "./ShapeViewer";
 
-/** The DOM id of a type's row, which a type name in a Schema or Code view scrolls to (TS28). */
+/**
+ * The DOM id of a type's row, which a type name in a Schema or Code view scrolls to (TS28).
+ * Every character that is not a letter or digit is written as its code point, so two names
+ * (`Foo-Bar`, `Foo.Bar`) never share an id.
+ */
 export function typeRowId(blockId: string, type: string): string {
-	return `~api-${blockId}-type-${type.replace(/[^A-Za-z0-9]+/g, "-")}`;
+	const encoded = type.replace(
+		/[^A-Za-z0-9]/gu,
+		(character) => `_${character.codePointAt(0)?.toString(16)}_`,
+	);
+	return `~api-${blockId}-type-${encoded}`;
 }
 
 /** Where an operation uses a type, as its chip says: "request", "200", "parameters, 404". */
