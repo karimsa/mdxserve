@@ -26,6 +26,7 @@ import {
 	ScrollView,
 	useWindowDimensions,
 	View,
+	type HostInstance,
 } from "react-native";
 import Animated, {
 	runOnJS,
@@ -107,6 +108,7 @@ import {
 	selectableBlock,
 	type DocumentSelection,
 } from "../selection/SelectableBlock";
+import { SubjectScrollContext, type KeepAbove } from "../action-sheet/action-sheet";
 import { CellMenu } from "../table-menu/CellMenu";
 import { useSideInsets } from "../side-insets";
 import { resolveLink } from "./links";
@@ -567,6 +569,21 @@ function DocumentReader({
 		},
 		[reducedMotion],
 	);
+	/**
+	 * A table cell's list moves the cell clear of it (`SubjectScrollContext`): the list scrolls down
+	 * by as much as puts the span's bottom above `limit`, but never so far that its top goes above
+	 * the document's top edge. At the end of the document it stops where the list can.
+	 */
+	const pane = useRef<HostInstance>(null);
+	const keepAbove = useCallback<KeepAbove>((span, limit, animated) => {
+		const list = listRef.current;
+		const paneTop = pane.current?.getBoundingClientRect().y;
+		if (!list || paneTop === undefined) return;
+		const top = paneTop + (CONTENT_UNDER_BAR ? headerHeight.current : 0);
+		const by = Math.min(span.bottom - limit, span.top - top);
+		if (by <= 0) return;
+		list.scrollToOffset({ offset: list.getAbsoluteLastScrollOffset() + by, animated });
+	}, []);
 	const explorerHost = useMemo<ApiExplorerHost>(
 		() => ({ server, reveal: revealExplorerRow }),
 		[server, revealExplorerRow],
@@ -899,81 +916,83 @@ function DocumentReader({
 										<DocumentSelectionContext value={selection}>
 											<SelectableBlockContext value={selectableBlock}>
 												<CellMenuContext value={CellMenu}>
-													<HeaderHeightInto target={headerHeight} />
-													<Header
-														title={title}
-														server={server}
-														onContents={contentsAction}
-														comments={commentsAction}
-													/>
-													<KeyboardAvoidingView
-														behavior="padding"
-														style={{ flex: 1 }}
-														onLayout={(event) => setMeasuredArea(event.nativeEvent.layout.width)}
-													>
-														{/* The list keeps the area's whole width, and room for the column is padding inside
+													<SubjectScrollContext value={keepAbove}>
+														<HeaderHeightInto target={headerHeight} />
+														<Header
+															title={title}
+															server={server}
+															onContents={contentsAction}
+															comments={commentsAction}
+														/>
+														<KeyboardAvoidingView
+															behavior="padding"
+															style={{ flex: 1 }}
+															onLayout={(event) => setMeasuredArea(event.nativeEvent.layout.width)}
+														>
+															{/* The list keeps the area's whole width, and room for the column is padding inside
 													    it: the list lays its rows out at their final width in the same render the
 													    column opens or closes in, so the text wraps once. The column is drawn over
 													    that padding and slides on its own. */}
-														<View style={{ flex: 1 }} testID="document-pane">
-															<ColumnWidthContext value={columnWidth}>
-																<FlashList
-																	ref={listRef}
-																	data={items}
-																	keyExtractor={(item) =>
-																		item.kind === "row" ? item.row.key : "~footnotes"
-																	}
-																	getItemType={(item) =>
-																		item.kind === "row" ? rowType(item.row) : "footnotes"
-																	}
-																	renderItem={({ item, index: position }) =>
-																		item.kind === "row" ? (
-																			<RowView
-																				nodes={item.row.nodes}
-																				row={position}
-																				store={model.store}
+															<View ref={pane} style={{ flex: 1 }} testID="document-pane">
+																<ColumnWidthContext value={columnWidth}>
+																	<FlashList
+																		ref={listRef}
+																		data={items}
+																		keyExtractor={(item) =>
+																			item.kind === "row" ? item.row.key : "~footnotes"
+																		}
+																		getItemType={(item) =>
+																			item.kind === "row" ? rowType(item.row) : "footnotes"
+																		}
+																		renderItem={({ item, index: position }) =>
+																			item.kind === "row" ? (
+																				<RowView
+																					nodes={item.row.nodes}
+																					row={position}
+																					store={model.store}
+																				/>
+																			) : index ? (
+																				<Footnotes index={index} />
+																			) : null
+																		}
+																		ListHeaderComponent={header}
+																		contentInsetAdjustmentBehavior="automatic"
+																		contentContainerStyle={{
+																			...sideInsets,
+																			// Beside the panel the document keeps a gutter from it, not from the window.
+																			...(column
+																				? { paddingRight: PANEL_WIDTH + COLUMN_GUTTER }
+																				: {}),
+																			paddingTop: DOCUMENT_TOP_PADDING,
+																			paddingBottom: 32 + ACTIONS_CLEARANCE,
+																		}}
+																		refreshControl={
+																			<RefreshControl
+																				refreshing={pull.refreshing}
+																				onRefresh={pull.onRefresh}
 																			/>
-																		) : index ? (
-																			<Footnotes index={index} />
-																		) : null
-																	}
-																	ListHeaderComponent={header}
-																	contentInsetAdjustmentBehavior="automatic"
-																	contentContainerStyle={{
-																		...sideInsets,
-																		// Beside the panel the document keeps a gutter from it, not from the window.
-																		...(column
-																			? { paddingRight: PANEL_WIDTH + COLUMN_GUTTER }
-																			: {}),
-																		paddingTop: DOCUMENT_TOP_PADDING,
-																		paddingBottom: 32 + ACTIONS_CLEARANCE,
-																	}}
-																	refreshControl={
-																		<RefreshControl
-																			refreshing={pull.refreshing}
-																			onRefresh={pull.onRefresh}
-																		/>
-																	}
-																	scrollIndicatorInsets={{ right: column ? PANEL_WIDTH : 0 }}
-																	testID="document-content"
+																		}
+																		scrollIndicatorInsets={{ right: column ? PANEL_WIDTH : 0 }}
+																		testID="document-content"
+																	/>
+																</ColumnWidthContext>
+															</View>
+															<CommentsDock open={column}>
+																<CommentsColumn
+																	model={model}
+																	loading={sheetView.loading}
+																	failure={sheetView.failure}
+																	onRetry={sheetView.onRetry}
+																	actions={sheetView.actions}
 																/>
-															</ColumnWidthContext>
-														</View>
-														<CommentsDock open={column}>
-															<CommentsColumn
-																model={model}
-																loading={sheetView.loading}
-																failure={sheetView.failure}
-																onRetry={sheetView.onRetry}
-																actions={sheetView.actions}
-															/>
-														</CommentsDock>
-													</KeyboardAvoidingView>
-													<DocumentActions
-														comments={commentsAction}
-														onContents={contentsAction}
-														inFront={focused}
-													/>
+															</CommentsDock>
+														</KeyboardAvoidingView>
+														<DocumentActions
+															comments={commentsAction}
+															onContents={contentsAction}
+															inFront={focused}
+														/>
+													</SubjectScrollContext>
 												</CellMenuContext>
 											</SelectableBlockContext>
 										</DocumentSelectionContext>

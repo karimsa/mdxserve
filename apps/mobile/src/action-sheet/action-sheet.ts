@@ -8,24 +8,50 @@ export type ActionSheetRequest = {
 	cancelButtonIndex: number;
 };
 
+/** A view on screen, read through React Native's element API: its box and its parent. */
+export interface SubjectView {
+	getBoundingClientRect(): { x: number; y: number; width: number; height: number };
+	readonly parentElement: SubjectView | null;
+}
+
+/** A stretch of the screen from top to bottom, in points from the root view's top. */
+interface Span {
+	top: number;
+	bottom: number;
+}
+
+/**
+ * Scrolls whatever holds a list's subject so that `span` ends above `limit` (where the list
+ * starts), by no more than keeps `span`'s top inside the scroller; `animated` false jumps there.
+ * It may get only part of the way, at the end of what it holds.
+ */
+export type KeepAbove = (span: Span, limit: number, animated: boolean) => void;
+
 /**
  * What a list of choices is about, which Android picks out on the dimmed screen while it shows
- * (a table cell): a host view, read through React Native's element API. iOS ignores it.
+ * (a table cell): its view, and how to scroll it clear of the list (`SubjectScrollContext`, where
+ * one is provided). iOS ignores it.
  */
 export interface SheetSubject {
-	getBoundingClientRect(): { x: number; y: number; width: number; height: number };
-	readonly parentElement: SheetSubject | null;
+	view: SubjectView;
+	keepAbove: KeepAbove | null;
 }
 
 /**
  * Shows `request` and calls back with the index chosen; cancelling chooses `cancelButtonIndex`.
- * `subject` is the view the list is about, if any.
+ * `subject` is what the list is about, if anything.
  */
 export type ShowActionSheet = (
 	request: ActionSheetRequest,
 	onChoice: (index: number) => void,
 	subject?: SheetSubject | null,
 ) => void;
+
+/**
+ * How the scroller a list's subject sits in moves it clear of the list: set by whatever scrolls
+ * (a document), read by the subject's owner (a table cell's menu). None elsewhere.
+ */
+export const SubjectScrollContext = createContext<KeepAbove | null>(null);
 
 /** iOS's own action sheet, looked up when it is shown so the app calls it exactly as before. */
 const showWithActionSheetIOS: ShowActionSheet = (request, onChoice) =>

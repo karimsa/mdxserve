@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { Pressable, Text as NativeText, View } from "react-native";
+import { Dimensions, Pressable, Text as NativeText, View } from "react-native";
 import "../src/global.css";
 import { collectTreeBlocks } from "@mdxserve/client/comments/tree-blocks";
 import type { BlockNode, DocumentTree, TreeNode } from "@mdxserve/client/document/tree-types";
@@ -12,9 +12,12 @@ import { DocumentEnvironmentProvider } from "@mdxserve/ui/document/environment";
 import { NodeList } from "@mdxserve/ui/document/nodes";
 import {
 	ActionSheetContext,
+	SubjectScrollContext,
 	useActionSheet,
+	type KeepAbove,
 	type SheetSubject,
 	type ShowActionSheet,
+	type SubjectView,
 } from "../src/action-sheet/action-sheet";
 import { ActionSheetHost } from "../src/action-sheet/ActionSheetHost.android";
 import { visibleBox } from "../src/action-sheet/subject-box";
@@ -33,6 +36,8 @@ jest.mock("expo-haptics", () => ({
 
 /** What the Material sheet was last drawn with. */
 const sheetProps: { scrimColor?: unknown }[] = [];
+/** The height the stand-in sheet reports once it is laid out, in points. */
+const mockSheet = { height: 200 };
 
 // Compose views have no stand-in under jest: plain views that keep the sheet's props and run a
 // list item's `clickable` on a press.
@@ -42,6 +47,7 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 		View: Box,
 		Text: Words,
 	} = jest.requireActual<typeof import("react-native")>("react-native");
+	const { useEffect: useLayoutReport } = jest.requireActual<typeof import("react")>("react");
 	const ListItem = ({
 		children,
 		modifiers,
@@ -59,12 +65,16 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 	ListItem.HeadlineContent = ({ children }: { children: ReactNode }) => <Box>{children}</Box>;
 	return {
 		Host: ({ children }: { children: ReactNode }) => <Box>{children}</Box>,
-		ModalBottomSheet: (props: {
+		ModalBottomSheet: function Sheet(props: {
 			children: ReactNode;
 			scrimColor?: unknown;
 			onDismissRequest: () => void;
-		}) => {
+			modifiers?: { sizeChanged?: (size: { width: number; height: number }) => void }[];
+		}) {
 			sheetProps.push({ scrimColor: props.scrimColor });
+			const sizeChanged = props.modifiers?.find((modifier) => modifier.sizeChanged)?.sizeChanged;
+			// As Compose reports it: once laid out.
+			useLayoutReport(() => sizeChanged?.({ width: 400, height: mockSheet.height }), [sizeChanged]);
 			return (
 				<Box testID="sheet">
 					<Press testID="sheet-outside" onPress={props.onDismissRequest} />
@@ -78,14 +88,24 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 });
 jest.mock("@expo/ui/jetpack-compose/modifiers", () => ({
 	clickable: (onPress: () => void) => ({ onPress }),
+	onSizeChanged: (sizeChanged: (size: { width: number; height: number }) => void) => ({
+		sizeChanged,
+	}),
 }));
 
 /** An element as React Native's element API gives it: its box and its parent. */
 function element(
 	box: { x: number; y: number; width: number; height: number },
-	parentElement: SheetSubject | null = null,
-): SheetSubject {
+	parentElement: SubjectView | null = null,
+): SubjectView {
 	return { getBoundingClientRect: () => box, parentElement };
+}
+
+/** Lets the sheet's height settle, and the frames a scroll takes run. */
+async function settle() {
+	await act(async () => {
+		jest.advanceTimersByTime(1000);
+	});
 }
 
 describe("the part of a list's subject on screen", () => {
@@ -103,7 +123,7 @@ describe("the part of a list's subject on screen", () => {
 	});
 
 	it("is unknown without the element API", () => {
-		expect(visibleBox({ parentElement: null } as unknown as SheetSubject)).toBeNull();
+		expect(visibleBox({ parentElement: null } as unknown as SubjectView)).toBeNull();
 	});
 });
 
@@ -130,9 +150,12 @@ function Opener({
 
 describe("Android's list of choices about a table cell", () => {
 	it("dims the screen around the cell while it shows, and stops when it closes", async () => {
+		jest.useFakeTimers();
 		sheetProps.length = 0;
+		mockSheet.height = 200;
 		const onChoice = jest.fn();
-		const cell = element({ x: 120, y: 300, width: 96, height: 49 });
+		const keepAbove = jest.fn<KeepAbove>();
+		const cell = { view: element({ x: 120, y: 300, width: 96, height: 49 }), keepAbove };
 		await render(
 			<ActionSheetHost>
 				<Opener subject={cell} onChoice={onChoice} />
@@ -144,6 +167,13 @@ describe("Android's list of choices about a table cell", () => {
 		expect(
 			screen.getByTestId("action-sheet-spotlight", { includeHiddenElements: true }),
 		).toBeTruthy();
+		// Until the sheet's height is known the whole screen is dimmed.
+		expect(
+			screen.queryByTestId("action-sheet-subject", { includeHiddenElements: true }),
+		).toBeNull();
+		await settle();
+		// Clear of the sheet: nothing scrolls.
+		expect(keepAbove).not.toHaveBeenCalled();
 		const ring = screen.getByTestId("action-sheet-subject", { includeHiddenElements: true });
 		expect(ring).toHaveStyle({ left: 120, top: 300, width: 96, height: 49 });
 		// The sheet's own scrim would dim the cell too.
@@ -163,6 +193,63 @@ describe("Android's list of choices about a table cell", () => {
 		expect(
 			screen.queryByTestId("action-sheet-spotlight", { includeHiddenElements: true }),
 		).toBeNull();
+		jest.useRealTimers();
+	});
+
+	it("scrolls a cell the sheet would cover clear of it, and picks it out where it comes to rest", async () => {
+		jest.useFakeTimers();
+		mockSheet.height = 300;
+		const screenHeight = Dimensions.get("window").height;
+		const sheetTop = screenHeight - 300;
+		const box = { x: 40, y: sheetTop - 20, width: 96, height: 49 };
+		// The scroller moves the cell up a few frames after it is asked, as a list does.
+		const keepAbove = jest.fn<KeepAbove>((span, limit) => {
+			requestAnimationFrame(() =>
+				requestAnimationFrame(() => {
+					box.y -= span.bottom - limit;
+				}),
+			);
+		});
+		await render(
+			<ActionSheetHost>
+				<Opener subject={{ view: element(box), keepAbove }} onChoice={jest.fn()} />
+			</ActionSheetHost>,
+		);
+		await act(async () => fireEvent.press(screen.getByTestId("opener")));
+		await settle();
+		expect(keepAbove).toHaveBeenCalledTimes(1);
+		const [span, limit, animated] = keepAbove.mock.calls[0];
+		expect(limit).toBe(sheetTop);
+		expect(span).toEqual({ top: sheetTop - 32, bottom: sheetTop + 41 });
+		expect(animated).toBe(true);
+		// Measured where the cell came to rest: its bottom 12 points above the sheet.
+		expect(screen.getByTestId("action-sheet-subject", { includeHiddenElements: true })).toHaveStyle(
+			{ top: sheetTop - 61, height: 49 },
+		);
+		jest.useRealTimers();
+	});
+
+	it("picks a covered cell out where it is when nothing can scroll it", async () => {
+		jest.useFakeTimers();
+		mockSheet.height = 300;
+		const sheetTop = Dimensions.get("window").height - 300;
+		await render(
+			<ActionSheetHost>
+				<Opener
+					subject={{
+						view: element({ x: 40, y: sheetTop - 20, width: 96, height: 49 }),
+						keepAbove: null,
+					}}
+					onChoice={jest.fn()}
+				/>
+			</ActionSheetHost>,
+		);
+		await act(async () => fireEvent.press(screen.getByTestId("opener")));
+		await settle();
+		expect(screen.getByTestId("action-sheet-subject", { includeHiddenElements: true })).toHaveStyle(
+			{ top: sheetTop - 20 },
+		);
+		jest.useRealTimers();
 	});
 
 	it("keeps Material's scrim and dims nothing itself for a list about no view", async () => {
@@ -204,26 +291,31 @@ describe("a touch and hold on a table cell", () => {
 		const tick = jest.mocked(longPressTick);
 		tick.mockClear();
 		const show = jest.fn<ShowActionSheet>();
+		const keepAbove = jest.fn<KeepAbove>();
 		await render(
 			<ActionSheetContext value={show}>
-				<BlockStateStorageContext value={createMemoryBlockStorage()}>
-					<DocumentEnvironmentProvider value={appDocumentEnvironment}>
-						<DocumentSelectionContext
-							value={{ blocks: collectTreeBlocks(TREE), startThread: jest.fn() }}
-						>
-							<CellMenuContext value={CellMenu}>
-								<NodeList nodes={TREE.children as TreeNode[]} />
-							</CellMenuContext>
-						</DocumentSelectionContext>
-					</DocumentEnvironmentProvider>
-				</BlockStateStorageContext>
+				<SubjectScrollContext value={keepAbove}>
+					<BlockStateStorageContext value={createMemoryBlockStorage()}>
+						<DocumentEnvironmentProvider value={appDocumentEnvironment}>
+							<DocumentSelectionContext
+								value={{ blocks: collectTreeBlocks(TREE), startThread: jest.fn() }}
+							>
+								<CellMenuContext value={CellMenu}>
+									<NodeList nodes={TREE.children as TreeNode[]} />
+								</CellMenuContext>
+							</DocumentSelectionContext>
+						</DocumentEnvironmentProvider>
+					</BlockStateStorageContext>
+				</SubjectScrollContext>
 			</ActionSheetContext>,
 		);
 		const cells = screen.getAllByTestId("cell-menu", { includeHiddenElements: true });
 		await fireEvent(cells[0], "longPress");
 		expect(tick).toHaveBeenCalledTimes(1);
 		expect(show).toHaveBeenCalledTimes(1);
-		expect(show.mock.calls[0]?.[2]).toBeTruthy();
+		// The cell's own view, with the document's way of scrolling it clear of the list.
+		expect(show.mock.calls[0]?.[2]?.view).toBeTruthy();
+		expect(show.mock.calls[0]?.[2]?.keepAbove).toBe(keepAbove);
 		// An empty cell with nothing to offer has no menu and no long press.
 		expect(cells).toHaveLength(1);
 	});

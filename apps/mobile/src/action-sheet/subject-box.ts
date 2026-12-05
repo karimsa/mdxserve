@@ -1,4 +1,4 @@
-import type { SheetSubject } from "./action-sheet";
+import type { SubjectView } from "./action-sheet";
 
 /** A rectangle on screen, in points from the app's root view. */
 export interface Box {
@@ -14,7 +14,7 @@ export interface Box {
  * document's list, is only the part the reader sees. Null when nothing of it shows, or when
  * the element API is absent (a renderer without it, as in the tests' stand-ins).
  */
-export function visibleBox(subject: SheetSubject): Box | null {
+export function visibleBox(subject: SubjectView): Box | null {
 	if (typeof subject.getBoundingClientRect !== "function") return null;
 	const own = subject.getBoundingClientRect();
 	let left = own.x;

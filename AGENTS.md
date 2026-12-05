@@ -133,7 +133,10 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   view passes it as the third argument (a table cell's menu does): on Android the sheet then
   draws no scrim of its own and the host dims the screen around that view, measured with React
   Native's element API (`getBoundingClientRect`, cut by each ancestor's box), in an accent ring,
-  under the sheet's window so it takes no touch. A cell's long press also gives Android's
+  under the sheet's window so it takes no touch. When the sheet (its height from
+  `onSizeChanged`) would cover the view, the host first asks the subject's `keepAbove` (a
+  document's, through `SubjectScrollContext`) to scroll it clear, and picks it out once it rests.
+  A cell's long press also gives Android's
   long-press tick (`src/haptics.android.ts`, expo-haptics' `performAndroidHapticsAsync`, which
   needs no `VIBRATE`; never use its vibrator-based calls, which do)
 - On Android a document's Comments and Contents are a floating menu at its bottom right
