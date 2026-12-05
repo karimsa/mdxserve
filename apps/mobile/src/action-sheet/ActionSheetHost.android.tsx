@@ -11,6 +11,7 @@ import {
 	type ActionSheetRequest,
 	type ShowActionSheet,
 } from "./action-sheet";
+import { SCRIM } from "../scrim";
 import { visibleBox, type Box } from "./subject-box";
 
 type Shown = ActionSheetRequest & {
@@ -35,7 +36,7 @@ const REACH = 4000;
  * so it takes no touch: a tap outside, a swipe or back reaches the sheet as before.
  */
 function Spotlight({ subject }: { subject: Box }) {
-	const scrim = useResolveClassNames("bg-[var(--scrim)]").backgroundColor;
+	const scrim = useResolveClassNames(SCRIM).backgroundColor;
 	const ring = useResolveClassNames("border-border-accent").borderColor;
 	const reducedMotion = useReducedMotion();
 	const frame = useRef<HostInstance>(null);

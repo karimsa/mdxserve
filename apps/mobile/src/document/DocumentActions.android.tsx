@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { BackHandler, Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { HeaderHeightContext } from "expo-router/react-navigation";
 import Animated, { FadeIn, FadeOut, Keyframe, useReducedMotion } from "react-native-reanimated";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { DURATIONS } from "@mdxserve/ui/tokens/springs";
 import { useActionSheetShown } from "../action-sheet/action-sheet";
+import { SCRIM } from "../scrim";
 import { commentsLabel, type DocumentActionsProps } from "./document-actions";
 
 /** Android shows a document's Comments and Contents in a floating menu, not in its header. */
@@ -33,7 +35,8 @@ const ENTER = new Keyframe({
 	100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] },
 }).duration(DURATIONS.base);
 const EXIT = FadeOut.duration(DURATIONS.fast);
-const ENTER_REDUCED = FadeIn.duration(DURATIONS.base);
+/** A fade alone: the small buttons with reduced motion, and the scrim always. */
+const FADE_IN = FadeIn.duration(DURATIONS.base);
 
 /** Whether the keyboard is up: the floating button never sits over it. */
 function useKeyboardShown(): boolean {
@@ -62,6 +65,9 @@ export function DocumentActions({ comments, onContents, inFront }: DocumentActio
 	const keyboardShown = useKeyboardShown();
 	const reducedMotion = useReducedMotion();
 	const actionSheetShown = useActionSheetShown();
+	// The screen runs up under the header, whose items draw above anything here and whose
+	// background does not: the scrim starts below it, so the header stays whole.
+	const headerHeight = useContext(HeaderHeightContext) ?? 0;
 	const shown = inFront && !keyboardShown && !actionSheetShown;
 
 	useEffect(() => {
@@ -104,21 +110,31 @@ export function DocumentActions({ comments, onContents, inFront }: DocumentActio
 	};
 	return (
 		<>
+			{/* The document dimmed behind the open menu; a tap on it closes the menu. It covers the
+			    document only: the header and the tab bar stay as they are. */}
 			{open ? (
-				<Pressable
-					style={StyleSheet.absoluteFill}
-					onPress={() => setOpen(false)}
-					accessible={false}
-					importantForAccessibility="no"
-					testID="document-actions-scrim"
-				/>
+				<Animated.View
+					entering={FADE_IN}
+					exiting={EXIT}
+					style={[StyleSheet.absoluteFill, { top: headerHeight }]}
+					className={SCRIM}
+					testID="document-actions-dim"
+				>
+					<Pressable
+						style={StyleSheet.absoluteFill}
+						onPress={() => setOpen(false)}
+						accessible={false}
+						importantForAccessibility="no"
+						testID="document-actions-scrim"
+					/>
+				</Animated.View>
 			) : null}
 			<View pointerEvents="box-none" className="absolute right-4 bottom-4 items-end">
 				{open
 					? actions.map((action) => (
 							<Animated.View
 								key={action.key}
-								entering={reducedMotion ? ENTER_REDUCED : ENTER}
+								entering={reducedMotion ? FADE_IN : ENTER}
 								exiting={EXIT}
 								className="mr-2 mb-4"
 							>

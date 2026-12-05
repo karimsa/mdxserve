@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { BackHandler } from "react-native";
+import { BackHandler, StyleSheet } from "react-native";
 import "../src/global.css";
 import { ActionSheetShownContext } from "../src/action-sheet/action-sheet";
 import * as android from "../src/document/DocumentActions.android";
@@ -47,9 +47,21 @@ describe("a document's floating actions on Android", () => {
 		expect(screen.queryByTestId("document-action-contents")).toBeNull();
 	});
 
+	it("dims the document behind the open menu in the theme's scrim, and not when closed", async () => {
+		await draw();
+		expect(screen.queryByTestId("document-actions-dim")).toBeNull();
+		await act(async () => fireEvent.press(button()));
+		const dim = screen.getByTestId("document-actions-dim");
+		// The theme's `--scrim`, resolved by Uniwind: a colour, not the transparent layer it was.
+		expect(StyleSheet.flatten(dim.props.style).backgroundColor).toMatch(/^(#|rgb)/);
+		await act(async () => fireEvent.press(button()));
+		expect(screen.queryByTestId("document-actions-dim")).toBeNull();
+	});
+
 	it("closes on a tap outside, on the button again and on back, which goes no further", async () => {
 		await draw();
 		await act(async () => fireEvent.press(button()));
+		expect(screen.getByTestId("document-actions-dim")).toBeOnTheScreen();
 		await act(async () => fireEvent.press(screen.getByTestId("document-actions-scrim")));
 		expect(screen.queryByTestId("document-action-comments")).toBeNull();
 

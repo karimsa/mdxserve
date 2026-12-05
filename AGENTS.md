@@ -138,7 +138,9 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
   needs no `VIBRATE`; never use its vibrator-based calls, which do)
 - On Android a document's Comments and Contents are a floating menu at its bottom right
   (`DocumentActions.android.tsx`), not header buttons (`ACTIONS_IN_HEADER`); with one of them it
-  is that action alone. It hides while a sheet, an action sheet, the diagram's full screen view
+  is that action alone. Open, it dims the document below the header in `SCRIM` (`src/scrim.ts`,
+  the theme's `--scrim`, shared with a table cell's list: keep one scrim). It hides while a
+  sheet, an action sheet, the diagram's full screen view
   or the keyboard is up, and the document has `ACTIONS_CLEARANCE` more bottom padding for it
 - On Android the header is opaque (`CONTENT_UNDER_BAR` false in `src/header.tsx`), so every
   screen starts below it; iOS draws content under a transparent bar. The wordmark is the
