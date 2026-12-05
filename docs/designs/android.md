@@ -40,6 +40,12 @@ change, and then:
 | B28 | A touch and hold on a table cell opens its list with no haptic, and the cell is dimmed with the rest of the screen, so it is not clear which cell the list is about (the user, 2026-12-04, on a phone)                                                                              | React Native's long press gives no haptic on Android; Material's `ModalBottomSheet` draws its scrim in its own window, over the whole app, cell included                                                                                                                                |
 | B29 | A cell low on the screen is under the sheet while its list is open, so it cannot be seen picked out                                                                                                                                                                                 | The sheet rises over the bottom of the screen (up to about half of it for a header's unit list) and the cell stays where it is; iOS's context menu moves its preview instead                                                                                                            |
 | B30 | The document's floating menu opens over the document at full brightness, so its buttons and words compete with the text behind them (the user, 2026-12-04)                                                                                                                          | Its tap-outside layer (`document-actions-scrim`) is transparent                                                                                                                                                                                                                         |
+| B31 | Before Android 14, a server on the network whose resolve fails once is never listed in Add a server until Android reports it lost and found again (a review, 2026-12-04)                                                                                                            | `found()` marks the name as seen and returns early for it ever after; `onResolveFailed` only moved on. A failure can be passing, or `FAILURE_ALREADY_ACTIVE` while a stopped browse's resolve, which cannot be cancelled before Android 14, is still running                            |
+| B32 | Leaving Add a server just after opening it can leave discovery running, its listener registered (a review)                                                                                                                                                                          | `stop()` stopped discovery only once `onDiscoveryStarted` had set `discovering`, in a posted block that is dropped once the browse is stopped                                                                                                                                           |
+| B33 | Choosing a header's Change unit dims the header with the rest of the screen until the unit list has placed it again (a review)                                                                                                                                                      | A choice calls `setShown(null)` and then the submenu's `show`, whose state updater saw that queued null, so the carried hole was always null                                                                                                                                            |
+| B34 | A cell its list covers at the end of a document stays dimmed with everything else for about half a second before it is picked out (a review)                                                                                                                                        | The document was asked to scroll though it could not, and the host waits up to 30 frames for a cell that never moves                                                                                                                                                                    |
+| B35 | On Android 13 and later, a server seen on two networks at once (Wi-Fi and Ethernet) drops off the list when one of them loses it (a review)                                                                                                                                         | Android finds and loses a service once per network (`NsdManager.discoverServices`: "When a service was found on a network that disconnects, `onServiceLost` will be called"); the module kept one entry per name and removed it at the first loss                                       |
+| B36 | A window size change (split screen, a fold) while a table cell's list is open leaves the ring where the cell was (a review)                                                                                                                                                         | The hole is measured once, as the list opens                                                                                                                                                                                                                                            |
 
 Worked in that test: the setup screen, the sample server, folder listings, moving between
 screens, document text, callouts, task lists, highlighted code, tables, charts, comment
@@ -246,6 +252,24 @@ and to Tasks before fixing it.
       the unit submenu), in both appearances, scrolling the document as little as it can; iOS
       unchanged.
 
+- [x] **T14. Pre-merge review (B31 to B36).** Fix the review's confirmed findings:
+  - [x] Debug logging left in `ActionSheetHost.android.tsx` (`TMPPLACE`, `TMPHEIGHT`): deleted;
+        nothing else in the branch's diff (`console.`, `TMP`, `Log.d`, `println`).
+  - [x] B31: a failed resolve is tried again, twice, after 1 s and 2 s; then forgotten.
+  - [x] B32: discovery is stopped whenever `discoverServices` took the listener.
+  - [x] B33: a submenu's list keeps the cell picked out until it places it again.
+  - [x] B34: `keepAbove` says whether it asked for a scroll and stops at the document's end; a
+        cell it cannot move is picked out at once.
+  - [x] Whether the floating menu's scrim leaves an undimmed band below the header: measured, it
+        does not; the comment says why.
+  - [x] B36: the cell is placed again when the window changes size.
+  - [ ] The document behind the floating menu's scrim stays reachable by TalkBack: not a one-prop
+        change, left (Changelog).
+  - [x] The spotlight tests restore real timers in `afterEach`.
+  - [x] Comments naming the removed component gallery corrected.
+  - [x] The T1 Changelog line on `@expo/ui`'s version made accurate.
+  - [x] B35: checked against Android's documentation, real, fixed.
+
 ### Open for the user
 
 Decisions:
@@ -267,16 +291,18 @@ Not verified on Android in any task:
 - A pinch to zoom a diagram (adb has no two-finger input).
 - Scanning a real pairing code with the camera (the AVD's camera is emulated).
 - Pairing by a tailnet address, and Tailscale generally.
-- Servers on this network on Android 13 and older (`resolveService`, one at a time).
+- Servers on this network on Android 13 and older (`resolveService`, one at a time), and so B31's
+  retry: the emulator runs Android 17.
+- A server on two networks at once (B35).
+- With the floating menu open, TalkBack still reaches the document behind the scrim.
 - Expo Go on Android (S16 is checked by the module lookup returning null, not in Expo Go).
 - A highlight in code drawn by the selectable view.
 - The cell menu's haptic on a phone: the emulator records the call
   (`dumpsys vibrator_manager`: `performHapticFeedback(constant=0)` from the app) but cannot be felt.
 
-Found in T11, predating this branch: comments in `app.config.ts`, `src/clipboard.ts`,
-`src/selection/SelectableBlock.tsx`, `src/document/tab-selection.tsx` and
-`src/servers/add-routes.ts` still name the component gallery, which is now the sample server's
-Developer checks. Left alone.
+Found in T14, predating this branch: `DocumentSelection.onHeights` (`src/selection/`) has had no
+caller since the component gallery became the sample server's Developer checks (#169). Its
+comment now says so; deleting it is left for a change of its own.
 
 ## Changelog
 
@@ -284,7 +310,8 @@ Developer checks. Left alone.
   and `dataDetectorTypes` edited in the working tree to get past B1 and B2, not yet committed.
 - 2026-12-04: T1 done. `@expo/ui` pinned to `~58.0.29`, the version installed `expo` 58.0.26
   pins: `expo install` had picked `~58.1.0` from the online SDK list, which the offline
-  `yarn mobile doctor` in CI rejects. It is in `bundledNativeModules.json` and no config plugin
+  `yarn mobile doctor` in CI rejects. (Later made the exact `58.0.30`, the version installed,
+  which satisfies that pin: `yarn constraints` requires exact versions.) It is in `bundledNativeModules.json` and no config plugin
   is added (C3); only expo-router's `*.android.js` files load it. `dataDetectorTypes` is now
   `["none"]`: Android's native setter takes an array, and `WebView.ios.tsx` already wraps a
   string in one, so iOS gets the same native value as before.
@@ -533,7 +560,8 @@ Developer checks. Left alone.
   where it scrolls to, as a body cell is. Checked on the emulator, light and dark: a body cell, a
   header, a header cell half outside a sideways-scrolled table (the hole stops at the table's
   edge), a cell half under the header (the hole stops at the header), a Markdown table's cell,
-  the unit submenu (the scrim stays, no flash), and closing by a choice (Copy put the value on
+  the unit submenu (the scrim stays, no flash; but the header was dimmed with the rest until the
+  second list placed it, B33), and closing by a choice (Copy put the value on
   the clipboard), a tap outside, a swipe down and back, after each of which the screen is as
   before and the table still scrolls sideways. Ten long presses gave ten `performHapticFeedback`
   calls from the app in `dumpsys vibrator_manager`. The tab bar is always under the sheet, so its
@@ -578,3 +606,35 @@ Developer checks. Left alone.
   (nothing moved) and its unit submenu (moved 27 dp, the ring redrawn on the header where it came
   to rest), the last row of the last table at the document's end, and with the system's
   animations off (an immediate scroll).
+- 2026-12-04: T14 done, from a pre-merge review; B31 to B36 added. The debug logging left in the
+  action sheet host is gone, and the branch's diff has no other. Bonjour (one native rebuild,
+  `BonjourBrowserModule.kt`): before Android 14 a failed resolve is queued again after 1 s, then
+  2 s, cancelled by `stop()` or the server's loss, and after the second retry a server not yet
+  listed is forgotten, so Android finding it again starts over (B31); a failed info callback
+  registration on Android 14 and later is forgotten the same way. `stop()` stops discovery
+  whenever `discoverServices` returned without throwing, not only once it reported started
+  (B32). Each service is kept per network (`NsdServiceInfo.getNetwork`, Android 13 and later): it
+  stays listed until every network has lost it, and when the network its TXT record came from
+  loses it, it is followed or resolved again on another (B35). Action sheet: `show` reads the
+  list last drawn from a ref, not from a state updater that saw the parent's queued close, so a
+  submenu over the same cell keeps its ring until it places the cell again (B33); `keepAbove`
+  returns whether it asked to scroll, and asks for no more than the distance to the document's
+  end (its first item's offset, its items and its bottom padding, which match the scroll view's
+  content height exactly on the emulator), so a cell it cannot move is picked out at once and the
+  frames are waited only for a real scroll (B34); a window size change places the cell again,
+  with the sheet's last height (B36). The floating menu's scrim, measured with the menu open
+  (uiautomator): the layer it is drawn in spans [0,0][1080,2150], from the window's top under the
+  opaque header, and `document-actions-dim` and `document-pane` are both [0,289][1080,2150]: the
+  header (status bar included) is 289 px and the document starts below it. Pixels at x 540: 251
+  (the header's page colour) down to y 288, 165 (dimmed) from y 289. No band; the comment now says
+  why and a test holds the dim layer's top at `HeaderHeightContext`. Not done: hiding the document
+  from TalkBack while the menu is open, since the menu's open state lives in `DocumentActions`
+  and the pane in `DocumentScreen`, so it means lifting that state through a new prop, not one
+  prop on the pane. Checked on the emulator (Android 17), light: Add a server lists a `yarn dev`
+  server by its LAN address, and still does after leaving and coming back six times, twice
+  leaving 0.3 s after opening; a header's list (ring at once, nothing to scroll), Change unit
+  (the ring stayed on the header between the two lists and with the unit list open) and a unit
+  change; a low cell (scrolled clear, ring where it came to rest); the last table's cell at the
+  document's end under its list (no scroll asked, ring 2 ms after the sheet's height settled,
+  read from a temporary log). Not checkable here: the Android 13-and-older resolve path (B31) and
+  two networks at once (B35).

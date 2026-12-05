@@ -43,8 +43,9 @@ export interface DocumentSelection {
 	 */
 	cellAnchors?: boolean;
 	/**
-	 * Told each block's two heights, for the gallery's selection check: the `Text` layout's (a code
-	 * block's computed height) and the native text's, and a code block's native width.
+	 * Told each block's two heights: the `Text` layout's (a code block's computed height) and the
+	 * native text's, and a code block's native width. Nothing sets it now: the component gallery's
+	 * selection check, which did, became a document in the sample server's Developer checks.
 	 */
 	onHeights?: (block: object, heights: { layout: number; native: number; width?: number }) => void;
 }

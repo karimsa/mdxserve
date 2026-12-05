@@ -29,8 +29,9 @@ function sourceCommit(): string | undefined {
 /**
  * A release build (TestFlight, the App Store): eas.json sets `EXPO_PUBLIC_APP_VARIANT` to
  * "release" for the `preview` and `production` profiles. It leaves out what only developers use
- * (the component gallery, app/(tabs)/settings/gallery.tsx); Metro for Expo Go and the
- * `development` profile keep everything.
+ * (the sample server's Developer checks, which src/sample-server/data.ts leaves out of the
+ * bundle, and here the development build's URL scheme); Metro for Expo Go and the `development`
+ * profile keep everything.
  */
 const release = process.env.EXPO_PUBLIC_APP_VARIANT === "release";
 

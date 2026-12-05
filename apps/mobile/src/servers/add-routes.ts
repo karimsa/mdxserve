@@ -6,7 +6,8 @@ import { displayName, type SavedServer } from "./store";
  * Where the screens that add a server live. They are in two stacks: the Servers tab's, and the
  * Library tab's, for the home screen before any server is added. Each screen opens the next one,
  * and goes back when done, in the stack it was opened in, so Back returns where the reader came
- * from (the gallery's fix, #123, is the same rule: a screen belongs to the tab it opens from).
+ * from (#123 fixed the same for the component gallery, since replaced by the sample server's
+ * Developer checks: a screen belongs to the tab it opens from).
  */
 const IN_SERVERS = {
 	home: "/servers",
