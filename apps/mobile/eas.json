@@ -16,11 +16,19 @@
 		},
 		"production": {
 			"autoIncrement": true,
-			"env": { "EXPO_PUBLIC_APP_VARIANT": "release" }
+			"env": { "EXPO_PUBLIC_APP_VARIANT": "release" },
+			"android": { "buildType": "app-bundle" }
 		}
 	},
 	"submit": {
 		"preview": { "ios": { "ascAppId": "6840524669" } },
-		"production": { "ios": { "ascAppId": "6840524669" } }
+		"production": {
+			"ios": { "ascAppId": "6840524669" },
+			"android": {
+				"serviceAccountKeyPath": "$HOME/.googleplay/service-account.json",
+				"track": "internal",
+				"releaseStatus": "draft"
+			}
+		}
 	}
 }

@@ -1,0 +1,123 @@
+name: Play Store sync
+
+# Keeps the Google Play listing (apps/play-store/listing.md and the committed
+# apps/play-store/screenshots/) equal to main. It sends the listing's text, icon, feature graphic
+# and phone screenshots and nothing else: it never uploads a build, never creates or changes a
+# release or a track and never writes a changelog, and the edit waits in Play Console until a
+# person sends it for review. While the app does not exist on Google Play yet (no first build
+# has been uploaded by hand) it skips with a notice.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/play-store/listing.md
+      - apps/play-store/screenshots/**
+      - apps/play-store/scripts/metadata.ts
+      - apps/play-store/scripts/upload.ts
+      - apps/play-store/src/listing.ts
+      - apps/play-store/src/shots.ts
+      - apps/play-store/src/supply.ts
+      - apps/play-store/Gemfile
+      - apps/play-store/Gemfile.lock
+      - apps/app-store/src/listing-parser.ts
+      - .github/workflows/play-store-sync.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+
+jobs:
+  sync:
+    name: Sync the Google Play listing
+    runs-on: ubuntu-latest
+    # The secret lives in this environment, so the owner can add protection rules to it.
+    environment: play-store
+    timeout-minutes: 30
+
+    # One sync at a time. A newer push waits for the running one rather than cancelling it
+    # half way through an upload; a waiting one is replaced by the newest.
+    concurrency:
+      group: play-store-sync
+      cancel-in-progress: false
+
+    # No secret is in the job's environment: each step below names the ones it reads, so the
+    # steps that run other people's code (the dependency installs, the setup actions) see none.
+    steps:
+      # A fork, or this repository before the owner adds the secret, has none: skip cleanly.
+      - name: Check for the Google Play service account key
+        id: secrets
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+        run: |
+          if [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_KEY" ]; then
+            echo "::notice title=Play Store sync::Skipped: the play-store environment has no GOOGLE_PLAY_SERVICE_ACCOUNT_KEY (see AGENTS.md, Play Store listing)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@v6
+
+      - name: Set Node version
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+
+      - name: Enable Corepack
+        if: steps.secrets.outputs.ready == 'true'
+        run: corepack enable
+
+      - name: Restore Yarn cache
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: .yarn/cache
+          key: yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            yarn-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          yarn config set enableGlobalCache false
+          yarn --immutable
+
+      - name: Set up Ruby and fastlane
+        if: steps.secrets.outputs.ready == 'true'
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          working-directory: apps/play-store
+          bundler-cache: true
+
+      # The service account's JSON key, written from the secret with Node so nothing is echoed.
+      # Readable by the runner user only, and removed by the last step.
+      - name: Write the service account key
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+        run: |
+          key_path="$RUNNER_TEMP/google-play-service-account.json"
+          node -e '
+            const fs = require("node:fs");
+            fs.writeFileSync(process.argv[1], process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY, { mode: 0o600 });
+          ' "$key_path"
+          echo "GOOGLE_PLAY_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+
+      # `yarn play-store upload` writes supply's folder and runs supply unattended
+      # (PLAY_STORE_CI=1). It exits 0 with a notice when Google Play has no such app yet.
+      - name: Upload the listing and images
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          PLAY_STORE_CI: "1"
+        run: yarn play-store upload
+
+      - name: Remove the service account key
+        if: always() && steps.secrets.outputs.ready == 'true'
+        run: rm -f "$RUNNER_TEMP/google-play-service-account.json"
