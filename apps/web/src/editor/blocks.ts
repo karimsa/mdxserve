@@ -166,7 +166,7 @@ export const slashBlocks: SlashBlock[] = [
 	component(
 		"ApiExplorer",
 		"API spec for review",
-		'<ApiExplorer id="example-api" spec="./openapi.yaml" />',
+		'<ApiExplorer id="example-api" interfaceType="http" spec="./openapi.yaml" />',
 		["openapi", "endpoints", "rest"],
 	),
 ];

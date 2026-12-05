@@ -60,6 +60,9 @@ reviewing it in the web client or the app).
 
 #### The builtin
 
+S1 no longer holds as written: [`api-explorer-interface-types.md`](api-explorer-interface-types.md)
+added the required prop `interfaceType` (`"http"` or `"code"`), TS1 there.
+
 | ID  | Requirement                                                                                                                                                          | Traces to  |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | S1  | The builtin shall be `ApiExplorer` with the props `id` (required), `spec` (required), `before` (optional) and `format` (optional), and no others.                    | U1, U2     |
@@ -182,10 +185,20 @@ list of differences are the contract between the first pull request and the seco
 ### In a document
 
 ```mdx
-<ApiExplorer id="photos-api" spec="./openapi.yaml" />
-<ApiExplorer id="photos-api" spec="./openapi.yaml" before="./openapi-v1.yaml" />
-<ApiExplorer id="photos-api" spec="./openapi.yaml" before="./openapi.yaml@main" />
-<ApiExplorer id="photos-api" spec="./openapi.yaml" before={null} />
+<ApiExplorer id="photos-api" interfaceType="http" spec="./openapi.yaml" />
+<ApiExplorer
+	id="photos-api"
+	interfaceType="http"
+	spec="./openapi.yaml"
+	before="./openapi-v1.yaml"
+/>
+<ApiExplorer
+	id="photos-api"
+	interfaceType="http"
+	spec="./openapi.yaml"
+	before="./openapi.yaml@main"
+/>
+<ApiExplorer id="photos-api" interfaceType="http" spec="./openapi.yaml" before={null} />
 ```
 
 The first form compares with `./openapi.yaml@HEAD` when the file is tracked (S5), so a reader sees
@@ -630,6 +643,9 @@ builtin no reader can draw.
 - [ ] Checked in the development build, on an iPad and with VoiceOver
 
 ## Changelog of design
+
+- 2026-12-04: `interfaceType`, a required prop, added by
+  [`api-explorer-interface-types.md`](api-explorer-interface-types.md) (TS1). S1 is replaced there.
 
 - 2026-12-04: Karim found the inline editor awkward on an explorer. On the web the block has no pencil and no double-click editor, and a double-click inside it no longer opens its section's editor. A pencil button at the top right of the card (and of the message shown when the spec cannot be read) opens a dialog with the block's spec, before spec and id. The dialog has Save and Cancel, like every other edit of a document. The app has no button: it cannot edit.
 

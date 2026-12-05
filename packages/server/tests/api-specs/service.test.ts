@@ -37,7 +37,11 @@ function service(git?: GitRunner): ApiSpecsService {
 /** Write `doc.md` holding one `<ApiExplorer id="api">` with `attributes`, and return its path. */
 async function doc(attributes: string, name = "doc.md"): Promise<string> {
 	const abs = path.join(root, name);
-	await fs.writeFile(abs, `# Doc\n\nIntro.\n\n<ApiExplorer id="api" ${attributes} />\n`, "utf8");
+	await fs.writeFile(
+		abs,
+		`# Doc\n\nIntro.\n\n<ApiExplorer id="api" interfaceType="http" ${attributes} />\n`,
+		"utf8",
+	);
 	return abs;
 }
 
@@ -159,8 +163,48 @@ describe("ApiSpecsService.explore", () => {
 
 	it("answers not-found for a document outside every root", async () => {
 		const abs = path.join(outside, "doc.md");
-		await fs.writeFile(abs, '<ApiExplorer id="api" spec="./a.yaml" />\n');
+		await fs.writeFile(abs, '<ApiExplorer id="api" interfaceType="http" spec="./a.yaml" />\n');
 		expect((await service().explore(abs, "api", false)).kind).toBe("not-found");
+	});
+
+	describe("the interface type (TS2, TS4)", () => {
+		it("reads a block whose interfaceType is missing or not one of its values as an HTTP API", async () => {
+			const subject = service();
+			for (const attribute of ["", 'interfaceType="grpc"', "interfaceType={1}"]) {
+				const abs = path.join(root, "doc.md");
+				await fs.writeFile(abs, `<ApiExplorer id="api" ${attribute} spec="./photos-v2.yaml" />\n`);
+				expect(ok(await subject.explore(abs, "api", false)).spec.interfaceType).toBe("http");
+				// The prop check reports it (invalid-prop); the spec check adds nothing.
+				expect(await diagnostics(subject, abs)).toEqual([]);
+			}
+		});
+
+		it("puts the interface type on the spec and on the before spec", async () => {
+			const abs = path.join(root, "doc.md");
+			await fs.writeFile(
+				abs,
+				'<ApiExplorer id="api" interfaceType="code" spec="./photos-v2.yaml" before="./photos-v1.yaml" />\n',
+			);
+			const result = ok(await service().explore(abs, "api", false));
+			expect(result.spec.interfaceType).toBe("code");
+			expect(result.before?.interfaceType).toBe("code");
+		});
+
+		it("keeps one file read as http apart from the same file read as code", async () => {
+			const subject = service();
+			const abs = path.join(root, "doc.md");
+			const write = (interfaceType: string) =>
+				fs.writeFile(
+					abs,
+					`<ApiExplorer id="api" interfaceType="${interfaceType}" spec="./photos-v2.yaml" before={null} />\n`,
+				);
+			await write("http");
+			expect(ok(await subject.explore(abs, "api", false)).spec.interfaceType).toBe("http");
+			await write("code");
+			expect(ok(await subject.explore(abs, "api", false)).spec.interfaceType).toBe("code");
+			await write("http");
+			expect(ok(await subject.explore(abs, "api", false)).spec.interfaceType).toBe("http");
+		});
 	});
 
 	describe("a spec that cannot be shown (S14)", () => {
@@ -428,7 +472,7 @@ describe("before specs in git", () => {
 		const abs = path.join(root, "docs/doc.md");
 		await fs.writeFile(
 			abs,
-			'<ApiExplorer id="api" spec="./spec.yaml" before="../openapi.yaml@HEAD" />\n',
+			'<ApiExplorer id="api" interfaceType="http" spec="./spec.yaml" before="../openapi.yaml@HEAD" />\n',
 		);
 		expect(ok(await subject.explore(abs, "api", false)).before).toBeNull();
 		const [warning] = await diagnostics(subject, abs);

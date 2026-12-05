@@ -17,7 +17,7 @@ vi.mock("../src/api", () => ({
 }));
 vi.mock("../src/document/query", () => ({ invalidateDocument }));
 
-const SOURCE = '<ApiExplorer id="photo-api" spec="./openapi.yaml" />';
+const SOURCE = '<ApiExplorer id="photo-api" interfaceType="http" spec="./openapi.yaml" />';
 
 /** Stands in for the explorer: the settings button it draws when the block gives it one. */
 function Explorer() {
@@ -97,6 +97,10 @@ async function type(input: Element | null, value: string) {
 	});
 }
 
+const compareSelect = (dialog: Element) => dialog.querySelector('select[id$="-compare"]');
+const interfaceTypeSelect = (dialog: Element) =>
+	dialog.querySelector<HTMLSelectElement>('select[id$="-interface-type"]');
+
 const buttonNamed = (dialog: Element, name: string) =>
 	[...dialog.querySelectorAll("button")].find((button) => button.textContent === name)!;
 
@@ -116,10 +120,11 @@ it("opens the block's settings and saves only what changed", async () => {
 	const [spec, blockId] = dialog.querySelectorAll("input");
 	expect(spec!.value).toBe("./openapi.yaml");
 	expect(blockId!.value).toBe("photo-api");
-	expect(dialog.querySelector("select")!.value).toBe("commit");
+	expect(interfaceTypeSelect(dialog)!.value).toBe("http");
+	expect((compareSelect(dialog) as HTMLSelectElement).value).toBe("commit");
 
 	await type(spec!, "./v2.yaml");
-	await type(dialog.querySelector("select"), "named");
+	await type(compareSelect(dialog), "named");
 	await type(dialog.querySelector('[aria-label="Before spec"]'), "./openapi.yaml@main");
 	await act(async () => buttonNamed(dialog, "Save").click());
 
@@ -127,10 +132,49 @@ it("opens the block's settings and saves only what changed", async () => {
 		path: "/docs/plan.md",
 		id: "block",
 		version: "v1",
-		markdown: '<ApiExplorer id="photo-api" spec="./v2.yaml" before="./openapi.yaml@main" />',
+		markdown:
+			'<ApiExplorer id="photo-api" interfaceType="http" spec="./v2.yaml" before="./openapi.yaml@main" />',
 	});
 	expect(invalidateDocument).toHaveBeenCalledWith("/docs/plan.md");
 	await vi.waitFor(() => expect(document.querySelector("dialog")).toBeNull());
+});
+
+it("reads and writes the interface type, touching nothing else", async () => {
+	getNodeSource.mockResolvedValue({
+		markdown: '<ApiExplorer id="photo-api" spec="./openapi.yaml" interfaceType="code" />',
+		version: "v1",
+	});
+	await show();
+	const dialog = await openSettings();
+	const select = interfaceTypeSelect(dialog)!;
+	expect(select.value).toBe("code");
+	expect([...select.options].map((option) => option.textContent)).toEqual([
+		"HTTP API",
+		"Code interface",
+	]);
+	await type(select, "http");
+	await act(async () => buttonNamed(dialog, "Save").click());
+	expect(saveDocNode).toHaveBeenCalledWith(
+		expect.objectContaining({
+			markdown: '<ApiExplorer id="photo-api" spec="./openapi.yaml" interfaceType="http" />',
+		}),
+	);
+});
+
+it("adds the missing interface type, HTTP API, on Save", async () => {
+	getNodeSource.mockResolvedValue({
+		markdown: '<ApiExplorer id="photo-api" spec="./openapi.yaml" />',
+		version: "v1",
+	});
+	await show();
+	const dialog = await openSettings();
+	expect(interfaceTypeSelect(dialog)!.value).toBe("http");
+	await act(async () => buttonNamed(dialog, "Save").click());
+	expect(saveDocNode).toHaveBeenCalledWith(
+		expect.objectContaining({
+			markdown: '<ApiExplorer id="photo-api" spec="./openapi.yaml" interfaceType="http" />',
+		}),
+	);
 });
 
 it("writes nothing when nothing changed, or on Cancel", async () => {
@@ -156,14 +200,14 @@ it("keeps the dialog and what was typed when the save fails", async () => {
 
 it("shows the source when an attribute is not plain text", async () => {
 	getNodeSource.mockResolvedValue({
-		markdown: '<ApiExplorer id="photo-api" spec={specPath} />',
+		markdown: '<ApiExplorer id="photo-api" interfaceType="http" spec={specPath} />',
 		version: "v1",
 	});
 	await show();
 	const dialog = await openSettings();
 	expect(dialog.querySelector("input")).toBeNull();
 	expect(dialog.querySelector("textarea")!.value).toBe(
-		'<ApiExplorer id="photo-api" spec={specPath} />',
+		'<ApiExplorer id="photo-api" interfaceType="http" spec={specPath} />',
 	);
 });
 

@@ -89,7 +89,7 @@ function Providers({ children }: { children: ReactNode }) {
 async function show(id: string) {
 	const result = await render(
 		<Providers>
-			<ApiExplorerBlock id={id} spec="./openapi.yaml" />
+			<ApiExplorerBlock id={id} interfaceType="http" spec="./openapi.yaml" />
 		</Providers>,
 	);
 	// The stored settings and the answer arrive after the first render.

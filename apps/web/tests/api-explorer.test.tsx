@@ -64,7 +64,7 @@ async function show(id: string, onOpenSettings?: () => void) {
 			<QueryClientProvider client={queryClient}>
 				<DocContext value={{ path: "/docs/plan.md" }}>
 					<BlockSettingsContext value={onOpenSettings}>
-						<ApiExplorer id={id} spec="./openapi.yaml" />
+						<ApiExplorer id={id} interfaceType="http" spec="./openapi.yaml" />
 					</BlockSettingsContext>
 				</DocContext>
 			</QueryClientProvider>,

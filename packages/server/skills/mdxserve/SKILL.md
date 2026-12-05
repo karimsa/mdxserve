@@ -250,11 +250,13 @@ breaks. Never paste a spec as a code block, and never redraw its operations, par
 shapes as tables or lists: they go stale against the file and say nothing about compatibility.
 
 ```mdx
-<ApiExplorer id="photos-api" spec="./openapi.yaml" />
-<ApiExplorer id="photos-api" spec="./openapi.yaml" before="./openapi-v1.yaml" />
-<ApiExplorer id="photos-api" spec="./openapi.yaml" before="./openapi.yaml@main" />
-<ApiExplorer id="photos-api" spec="./openapi.yaml" before={null} />
+<ApiExplorer id="photos-api" interfaceType="http" spec="./openapi.yaml" />
+<ApiExplorer id="photos-api" interfaceType="http" spec="./openapi.yaml" before="./openapi-v1.yaml" />
+<ApiExplorer id="photos-api" interfaceType="http" spec="./openapi.yaml" before="./openapi.yaml@main" />
+<ApiExplorer id="photos-api" interfaceType="http" spec="./openapi.yaml" before={null} />
 ```
+
+- `interfaceType` is required: `"http"` for an HTTP API.
 
 - `spec` is a path relative to the document, inside the same root, at most 5 MB. Swagger 2.0
   is not read: convert it to OpenAPI 3 first.

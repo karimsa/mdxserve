@@ -1,0 +1,359 @@
+# `ApiExplorer`: interface types, the Types section and the result accordion
+
+Terms: **API explorer**, **Spec**, **Interface type**, **Before spec**, **Operation**, **Service**,
+**Annotation**, **Shape**, **Type** and **Compatibility note** in [`GLOSSARY.md`](../../GLOSSARY.md).
+Decision record:
+[`0003-code-interfaces-are-written-as-openapi.md`](../adr/0003-code-interfaces-are-written-as-openapi.md).
+Status: pull request 1 (the prop) implemented; 2 to 5 not started.
+
+This design changes the builtin described in [`api-explorer.md`](api-explorer.md). Everything that
+document says still holds unless this one says otherwise. Requirement ids here carry a `T` so they
+do not collide with that document's: `TU1`, `TS1`.
+
+The interface is "Design 1" of the mock at https://claude.ai/artifact/UmXn1fY57UdHdMfnRGiDh6. The
+mock is a drawing aid: where the two disagree, this document is right. In particular the mock
+shows "Depends on" chips and a "Throws" list of plain names, and this design has neither.
+
+## The problem
+
+A document that proposes or changes internal code (a service class, a trait, a protocol) has no
+way to show its interface. The reader wants what the API explorer already gives for an HTTP API:
+the signatures, the types going in and coming out, and what changed. They do not want method
+bodies.
+
+Two gaps in the explorer show up for HTTP specs as well. A reader cannot browse the types a spec
+declares, only meet them inside an operation. And an operation's responses are a row of status
+tabs, which reads worse than one result with its errors listed under it.
+
+## Requirements
+
+### User requirements
+
+Users: the **author** (the person or agent writing the document) and the **reader**.
+
+| ID   | Requirement                                                                                                                                                  | Priority |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| TU1  | The author shall say, on every API explorer, whether its spec describes an HTTP API or a code interface.                                                     | P0       |
+| TU2  | The author shall be able to show a code interface written in any programming language, without the server compiling, importing or running that code.         | P0       |
+| TU3  | The agent shall be told, by a skill, how to write a code interface as a spec.                                                                                | P0       |
+| TU4  | The author shall see a diagnostic naming each operation of a code interface's spec that the explorer cannot read as a method.                                | P1       |
+| TU5  | The reader of a code interface shall see each service with its methods, and each method as its name, its parameters and what it returns.                     | P0       |
+| TU6  | The reader of a code interface shall see no HTTP method, path, status code or media type.                                                                    | P0       |
+| TU7  | The reader of a code interface shall see whether a service is a class, an interface, a trait, a protocol, an abstract class or a struct, when the spec says. | P1       |
+| TU8  | The reader of a code interface shall see which methods are static.                                                                                           | P1       |
+| TU9  | The reader shall be able to read a method's signature in TypeScript, Python, Go, Rust or Java.                                                               | P1       |
+| TU10 | The reader shall see an operation's result and each of its errors as separate rows, and shall be able to open any one of them to read its shape.             | P0       |
+| TU11 | The reader shall be able to browse every type a spec declares, and see which operations use each one.                                                        | P0       |
+| TU12 | The reader shall be able to go from a type's name in a shape to that type.                                                                                   | P1       |
+| TU13 | The reader shall have, for a code interface, every view and comparison the explorer gives an HTTP API.                                                       | P0       |
+| TU14 | The reader using the app shall be able to do everything the reader using the web client can.                                                                 | P1       |
+
+### System requirements
+
+#### The prop
+
+| ID  | Requirement                                                                                                                                                                                        | Traces to |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| TS1 | `ApiExplorer` shall require a prop `interfaceType` whose value is `"http"` or `"code"`. This replaces S1 of `api-explorer.md`: the props are `id`, `spec`, `interfaceType`, `before` and `format`. | TU1       |
+| TS2 | An `ApiExplorer` with `interfaceType` missing or holding any other value shall get the diagnostic every builtin gets for an invalid prop, and shall be read and drawn as if it said `"http"`.      | TU1       |
+| TS3 | With `interfaceType="http"` the explorer shall read and draw a spec exactly as it did before this design, except for TS16 to TS27.                                                                 | TU1       |
+| TS4 | The before spec shall be read with the same interface type as the spec.                                                                                                                            | TU13      |
+
+#### Reading a code interface
+
+These hold only when `interfaceType="code"`.
+
+| ID   | Requirement                                                                                                                                                                                                                                                                                                                                                                                               | Traces to |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| TS5  | The spec shall be an OpenAPI 3.0 or 3.1 file read by the existing reader. No `x-` key shall change what is read or drawn.                                                                                                                                                                                                                                                                                 | TU2       |
+| TS6  | An operation whose `operationId` is `<Service>.<method>`, with `<Service>` among its tags, shall be a method named `<method>` of the service `<Service>`.                                                                                                                                                                                                                                                 | TU5       |
+| TS7  | A method's parameters shall be the properties of its JSON request body's object schema, in the file's order, followed by any `parameters` the operation declares.                                                                                                                                                                                                                                         | TU5       |
+| TS8  | A method's result shall be its first `2xx` response.                                                                                                                                                                                                                                                                                                                                                      | TU5       |
+| TS9  | A method's errors shall be: each alternative of the `default` response's top-level `oneOf` (or its one schema when there is no `oneOf`), then each other response that is not `2xx`.                                                                                                                                                                                                                      | TU10      |
+| TS10 | A line of a tag's or an operation's description that, trimmed, starts with `@` and a word shall be an annotation. It shall be removed from the description that is drawn when it is one the explorer reads, and kept otherwise.                                                                                                                                                                           | TU7, TU8  |
+| TS11 | On a tag, the annotations `@class`, `@interface`, `@trait`, `@protocol`, `@abstract` and `@struct` shall set the service's kind. With none, the service shall have no kind.                                                                                                                                                                                                                               | TU7       |
+| TS12 | With more than one kind annotation on a tag, the first in the description shall be the kind.                                                                                                                                                                                                                                                                                                              | TU7       |
+| TS13 | On an operation, the annotation `@static` shall mark the method static.                                                                                                                                                                                                                                                                                                                                   | TU8       |
+| TS14 | The server shall report one `api-spec-convention` warning per explorer, naming each operation that: has no `operationId` of the form `<Service>.<method>` with `<Service>` among its tags; is not a `post`; declares `parameters`; has no `2xx` response or more than one; or has a response other than one `2xx` and `default`. The same warning shall name each tag with more than one kind annotation. | TU4       |
+| TS15 | A spec with convention warnings shall still be drawn from what the file says: an operation TS6 does not fit is drawn as a method named by its `operationId`, or by its HTTP method and path when it has none, in a group per tag.                                                                                                                                                                         | TU4       |
+
+With `interfaceType="http"`, descriptions are not searched for annotations.
+
+#### The result accordion
+
+Both interface types.
+
+| ID   | Requirement                                                                                                                                                                                   | Traces to |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| TS16 | An operation's responses shall be drawn under one "Response" title (`http`) or "Result" title (`code`) as an accordion: one row per response, in the spec's order with `2xx` responses first. | TU10      |
+| TS17 | In `http` a row shall be one response, labelled with its status and its description. A `oneOf` inside it is drawn as alternatives, as today.                                                  | TU10      |
+| TS18 | In `code` the first row shall be the result, labelled "Returns" and the result's type, and each error (TS9) shall be a row labelled "Throws" and the error type's name.                       | TU10      |
+| TS19 | At most one row of an operation shall be open. Opening a row shall close the open one. An open row can be closed, leaving none open.                                                          | TU10      |
+| TS20 | When an operation is first drawn, its first row that has a body shall be open.                                                                                                                | TU10      |
+| TS21 | A response with no body shall be a row that cannot be opened.                                                                                                                                 | TU10      |
+| TS22 | An open row shall hold that response's shape viewer, with Previous / Diff / Current and Schema / Example / Code as today.                                                                     | TU13      |
+| TS23 | With a before spec, a row for a response only one spec has shall be marked added or removed.                                                                                                  | TU13      |
+| TS24 | Which row is open shall be kept per operation while the document stays open, and shall not be saved.                                                                                          | TU10      |
+
+#### The Types section
+
+Both interface types.
+
+| ID   | Requirement                                                                                                                                                                                                                                                                                                      | Traces to |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| TS25 | After the last group of operations the explorer shall draw a "Types" group with one row per schema the spec declares under `components.schemas`, in the file's order. With a before spec it also lists the schemas only the before spec declares. A name the reader generated for an inline shape is not a type. | TU11      |
+| TS26 | An opened type row shall hold the type's description, its shape viewer (TS22's controls), and "Used by": one chip per operation that names the type directly in its parameters, request, result or an error, saying which. Pressing a chip shall open and scroll to that operation.                              | TU11      |
+| TS27 | The text filter and "Changed only" shall apply to type rows as they do to operation rows. A type row shall carry an added, removed or changed mark. The header's counts shall count operations only.                                                                                                             | TU11      |
+| TS28 | In the Schema and Code views, the name of a declared type shall be a control that opens and scrolls to that type's row, clearing the filter and "Changed only" when they hide it.                                                                                                                                | TU12      |
+
+#### Drawing a code interface
+
+| ID   | Requirement                                                                                                                                                                                                                                                                  | Traces to     |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| TS29 | A group shall be a service: its kind when it has one, its name, and its description.                                                                                                                                                                                         | TU5, TU7      |
+| TS30 | A method's row shall read `<name>(<parameter names>) → <result type>`, with `static` before the name of a static method, and no HTTP method, path or status.                                                                                                                 | TU5, TU6, TU8 |
+| TS31 | An opened method shall show, in order: its description; its signature; "Input" with one shape viewer for its parameters; "Result" with the accordion.                                                                                                                        | TU5           |
+| TS32 | The signature shall be written in the reader's Code language and follow that setting. It shall state the method's name, each parameter with its type, optional parameters as optional, the result type, and `static`. It shall not state whether the method is asynchronous. | TU9           |
+| TS33 | With a before spec, a changed signature shall be drawn as a line diff of the before and current signatures, one parameter per line.                                                                                                                                          | TU13          |
+| TS34 | No media type shall be drawn. A parameter's place (query, path, header) shall not be drawn.                                                                                                                                                                                  | TU6           |
+| TS35 | Compatibility notes, the compatibility chart and the release notes view shall be drawn by the same rules as `http`, with "callers" where `http` says "clients" and "the implementation" where it says "server".                                                              | TU13          |
+| TS36 | A method's generated shape names shall be `<Service><Method>Input` and `<Service><Method>Result`, in Pascal case.                                                                                                                                                            | TU13          |
+
+### Descoped
+
+- A `defaultLanguage` prop. The Code language stays one per-reader setting.
+- A base URL prop. There is none today and none is added.
+- Reading source code, `.d.ts` files or a format of our own (ADR 0003).
+- OpenAPI 3.2, including its tag `parent` and `kind`.
+- Generics and overloads: the convention writes a type per use (`PageOfInvoice`) and an operation
+  per overload.
+- "Depends on": a constructor's parameters already show what a service is built from.
+- Reading `@throws` from a description. Errors come only from responses.
+
+## Solution
+
+### In a document
+
+```mdx
+<ApiExplorer id="photos-api" interfaceType="http" spec="./openapi.yaml" />
+<ApiExplorer id="refunds" interfaceType="code" spec="./refund-service.yaml" />
+```
+
+`apiExplorerProps` (`packages/shared/builtins/api-explorer.ts`) gains
+`interfaceType: z.enum(["http", "code"])`, required, with a description that says what each value
+is for. Every `<ApiExplorer>` in the repository gains `interfaceType="http"`: the example document,
+the app's sample document, the tests, `docs/document-spec.md` and the skill text.
+
+On the web, the block's settings dialog (`ApiExplorerSettingsDialog`) gains an "Interface type"
+choice, HTTP API or Code interface, that reads and writes the attribute like the dialog's other
+fields, writing it only when it changed. A block with no valid interface type opens with HTTP API
+chosen, so Save adds `interfaceType="http"`. The slash command's template writes
+`interfaceType="http"`.
+
+### The convention
+
+A code interface is this OpenAPI file:
+
+```yaml
+openapi: 3.1.0
+info: { title: Invites, version: "1" }
+tags:
+  - name: Mailer
+    description: |
+      Sends mail on behalf of a team.
+      @trait
+  - name: InviteService
+paths:
+  /InviteService/invite:
+    post:
+      operationId: InviteService.invite
+      tags: [InviteService]
+      summary: Invites someone to a team.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [team_id, email]
+              properties:
+                team_id: { type: integer }
+                email: { type: string }
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invite" }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/InviteError" }
+                  - { $ref: "#/components/schemas/MailError" }
+  /InviteService/normalize_email:
+    post:
+      operationId: InviteService.normalize_email
+      tags: [InviteService]
+      description: "@static"
+      …
+```
+
+The path is the file's key for the operation and is never drawn. Two specs have the same method
+when the HTTP method and path match, as for any operation, so differences are found as today. A
+method that returns nothing has a `204` response with no content. A constructor (`new`,
+`__init__`) is an operation like any other.
+
+### The server
+
+`ApiSpecsService` passes the block's `interfaceType` to the reader, and the parsed-spec cache key
+includes it, since one file can be read both ways.
+
+The model (`api-specs/model.ts`) gains:
+
+- `ApiModel.interfaceType`: `"http" | "code"`.
+- On a tag: `kind`, one of the six kinds or null.
+- On an operation: `name` (the method's name) and `service`, both null in `http`; `isStatic`.
+- On a response: `label`, null in `http`. In `code` the reader emits one response per error
+  (TS9), each with its own `status` key (`default:<TypeName>` for a `oneOf` alternative) so that
+  a difference's `response:<status>` part still names one row, and `label` holds the type's name.
+- `ApiModel.types`: the names of the schemas declared under `components.schemas`, in order. The
+  shapes themselves stay in `ApiModel.shapes`.
+
+`formats/openapi.ts` stays the only file that knows OpenAPI. A new `api-specs/annotations.ts`
+holds the pure function that takes a description's source text and returns the annotations found
+and the text without them; the reader calls it before a description is parsed as Markdown.
+`api-specs/convention.ts` holds the pure check behind TS14 and returns the offending operations
+with a reason each. `ValidationService` already asks `ApiSpecsService` for `api-spec-*`
+diagnostics and gets this one the same way.
+
+`diff.ts` and `compatibility.ts` do not change: they read the model, and an error that is its own
+response is an added or removed response to them.
+
+### The clients
+
+`@mdxserve/client/api-explorer` gains, DOM-free:
+
+- `signature(operation, model, language)`: the lines of a method's signature in each of the five
+  languages, built on the code generator's type writer.
+- `typeRows(model, before, differences)`: the Types section's rows with their marks.
+- `usedBy(model, typeName)`: the operations that name a type directly, and where.
+- The wording table for TS35.
+
+`@mdxserve/ui` changes:
+
+- `OperationDetail`: the response tabs become `ResponseAccordion` (TS16 to TS24). In `code` it
+  draws the signature and the "Input" and "Result" titles.
+- A `TypesSection` after the operation groups, and a `TypeDetail` that reuses `ShapeViewer`.
+- The operation row and the group header take their text from the model's `name`, `service` and
+  `kind` in `code`.
+- `ShapeViewer`'s Schema and Code views take an `onOpenType` callback and draw declared type names
+  as controls (TS28).
+
+The web wrapper and the app's `ApiExplorerBlock` pass the model through as they do today. The app
+gets the same components; the accordion and the Types section need no native twin.
+
+### The skill
+
+`packages/server/skills/mdxserve/` gains `CODE-INTERFACES.md`: the convention taught by one worked
+example (a short Rust source and the spec it becomes) and a few rules: public items only, names
+as the source spells them, declare every type mentioned, the annotations, and keep the generated
+spec beside the document and commit it so the default before spec (`@HEAD`) works the next time.
+`SKILL.md` gains one pointer line to it, the required `interfaceType` in its `ApiExplorer` text,
+and the rule that a document proposing or changing a code interface shows it with
+`<ApiExplorer interfaceType="code">`. The draft and the eval that tested it are in
+`docs/brainstorms/interface-eval/` (not committed).
+
+### Pull requests
+
+One worktree per pull request, stacked, in order:
+
+1. **The prop.** `interfaceType` required; `http` drawn as before; every document, test, the
+   document spec and the skill text updated; this design, the glossary and ADR 0003.
+2. **The result accordion**, for `http`.
+3. **The Types section**, for `http`, with type names as links.
+4. **Code interfaces.** The reader, annotations, the convention warning, and the `code`
+   presentation in the web client and the app.
+5. **The skill.** `CODE-INTERFACES.md` and the pointer.
+
+No release is cut between 4 and 5.
+
+### Risks and notes
+
+- A code spec is the agent's transcription. Nothing checks it against the code (ADR 0003).
+- `interfaceType` is a breaking change to a builtin that has only shipped in release candidates.
+  There is no fallback for a document without it.
+- An agent may write `@static` or a kind in the middle of a sentence. Only a line that starts
+  with the annotation is read (TS10).
+- A type used by most operations (`Money`) has a long "Used by" list. It wraps; it is not
+  truncated.
+
+### Tests
+
+- Server: the reader in `code` (methods, errors, annotations, static, kinds), the annotation
+  function and the convention check each with property tests, the cache keyed by interface type,
+  the new diagnostic, and that `http` output is unchanged apart from the new fields.
+- Client package: signatures in five languages, type rows, "Used by".
+- Web and app: the accordion's open and close rules, the Types section with filter and "Changed
+  only", type links, and the `code` rows and details.
+
+## Tasks
+
+### 1. The prop
+
+- [x] `interfaceType` in `apiExplorerProps`; passed to `getApiExplorer`'s reader; `ApiModel.interfaceType`
+- [x] Every `<ApiExplorer>` in documents, samples and tests gains `interfaceType="http"`
+- [x] `docs/document-spec.md`, the skill text, `api-explorer.md` S1 note
+- [x] Glossary, ADR 0003, this design
+- [x] The web settings dialog's "Interface type" field; the slash command's template
+
+### 2. The result accordion
+
+- [ ] `ResponseAccordion` in `@mdxserve/ui`; `OperationDetail` uses it
+- [ ] Tests in the web client and the app
+
+### 3. The Types section
+
+- [ ] `ApiModel.types`; `typeRows`, `usedBy` in the client package
+- [ ] `TypesSection`, `TypeDetail`; type names as controls in Schema and Code
+- [ ] Filter and "Changed only" over type rows
+- [ ] Tests
+
+### 4. Code interfaces
+
+- [ ] `annotations.ts`, `convention.ts`; the reader in `code`; model fields
+- [ ] `api-spec-convention` diagnostic; `docs/document-spec.md`
+- [ ] `signature` in five languages; the wording table
+- [ ] `code` rows, group headers, signature, Input and Result in `@mdxserve/ui`
+- [ ] An example document and spec for a code interface
+- [ ] Tests, property tests included
+
+### 5. The skill
+
+- [ ] `CODE-INTERFACES.md`; the pointer and rule in `SKILL.md`
+
+## Changelog of design
+
+- 2026-12-04: The web's block settings dialog (added to `api-explorer.md` while this design was
+  written) gains an "Interface type" field, and the slash command's template writes
+  `interfaceType="http"`.
+- 2026-12-04: Written from `docs/brainstorms/interfaceexplorer.md`.
+
+- 2026-12-04: TS2 changed. A missing or invalid `interfaceType` is still a validation error, but
+  at run time the block is read as `http` and not drawn as an error block.
+
+## Changelog of implementation
+
+- 2026-12-04: Pull request 1, the prop.
+  - `apiExplorerProps` requires `interfaceType`; a missing or other value gets the `invalid-prop`
+    error from the document's prop check, as any builtin does.
+  - **Missing prop**: the server reads a block with no valid `interfaceType` as `http`, so it is
+    still drawn; the prop check alone reports it. (First built as an error block with a new
+    `invalid-prop` reason on `getApiExplorer`; removed the same day.)
+  - `parseOpenApi` takes the interface type and puts it on the model; `code` is read as `http`
+    for now. The spec and the before spec are read with the block's interface type, and both
+    parsed-spec caches (disk and git) key on it.
+  - The web's settings dialog has the "Interface type" field; the slash template writes
+    `interfaceType="http"`.

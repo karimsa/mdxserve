@@ -81,6 +81,7 @@ export function exchange(request: ShapeNode | null, response: ShapeNode | null):
 export function model(operations: Operation[], shapes: Record<string, ShapeNode> = {}): ApiModel {
 	return {
 		format: "openapi",
+		interfaceType: "http",
 		title: "Test API",
 		version: "1",
 		description: null,

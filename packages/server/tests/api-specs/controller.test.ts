@@ -27,17 +27,22 @@ beforeAll(async () => {
 		[
 			"# Photos API",
 			"",
-			'<ApiExplorer id="photos" spec="./photos-v2.yaml" before="./photos-v1.yaml" />',
+			'<ApiExplorer id="photos" interfaceType="http" spec="./photos-v2.yaml" before="./photos-v1.yaml" />',
 			"",
-			'<ApiExplorer id="plain" spec="./photos-v2.yaml" before={null} />',
+			'<ApiExplorer id="plain" interfaceType="http" spec="./photos-v2.yaml" before={null} />',
 			"",
-			'<ApiExplorer id="broken" spec="./missing.yaml" />',
+			'<ApiExplorer id="broken" interfaceType="http" spec="./missing.yaml" />',
 			"",
-			'<ApiExplorer id="gone-before" spec="./photos-v2.yaml" before="./old.yaml" />',
+			'<ApiExplorer id="gone-before" interfaceType="http" spec="./photos-v2.yaml" before="./old.yaml" />',
+			"",
+			'<ApiExplorer id="untyped" spec="./photos-v2.yaml" />',
 			"",
 		].join("\n"),
 	);
-	await fs.writeFile(path.join(outside, "doc.md"), '<ApiExplorer id="x" spec="./a.yaml" />\n');
+	await fs.writeFile(
+		path.join(outside, "doc.md"),
+		'<ApiExplorer id="x" interfaceType="http" spec="./a.yaml" />\n',
+	);
 });
 
 afterAll(async () => {
@@ -118,6 +123,27 @@ describe("getApiExplorer", () => {
 				spec: "/etc/passwd",
 			} as unknown as { path: string; id: string }),
 		).resolves.toMatchObject({ kind: "ok", beforeLabel: "./photos-v1.yaml" });
+	});
+});
+
+describe("an ApiExplorer without an interfaceType (TS2)", () => {
+	it("is read as an HTTP API", async () => {
+		expect(await caller().getApiExplorer({ path: docPath, id: "untyped" })).toMatchObject({
+			kind: "ok",
+			spec: { interfaceType: "http" },
+		});
+	});
+
+	it("gets the invalid-prop diagnostic any builtin gets for a missing required prop", async () => {
+		const result = await caller({ isLoopback: true }).validateDoc({ path: docPath });
+		expect(result.diagnostics.filter((diagnostic) => diagnostic.code === "invalid-prop")).toEqual([
+			expect.objectContaining({
+				severity: "error",
+				line: 11,
+				component: "ApiExplorer",
+				prop: "interfaceType",
+			}),
+		]);
 	});
 });
 
