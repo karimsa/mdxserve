@@ -3220,8 +3220,18 @@ __metadata:
   resolution: "@mdxserve/play-store@workspace:apps/play-store"
   dependencies:
     "@mdxserve/app-store": "workspace:*"
+    "@storybook/react-vite": "npm:10.6.8"
+    "@tailwindcss/vite": "npm:4.3.3"
     "@types/node": "npm:26.2.0"
+    "@types/react": "npm:19.3.3"
+    "@types/react-dom": "npm:19.3.0"
+    react: "npm:19.3.0"
+    react-dom: "npm:19.3.0"
+    sharp: "npm:0.35.5"
+    storybook: "npm:10.6.8"
+    tsx: "npm:4.23.12"
     typescript: "npm:7.0.2"
+    vite: "npm:8.2.1"
     vitest: "npm:4.1.10"
   languageName: unknown
   linkType: soft

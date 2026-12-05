@@ -3,6 +3,10 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"storybook": "storybook dev -p 6107 --no-open",
+		"build-storybook": "storybook build -o storybook-static --quiet",
+		"capture": "tsx scripts/capture.ts",
+		"export": "tsx scripts/export.ts",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run"
 	},
@@ -10,8 +14,18 @@
 		"@mdxserve/app-store": "workspace:*"
 	},
 	"devDependencies": {
+		"@storybook/react-vite": "10.6.8",
+		"@tailwindcss/vite": "4.3.3",
 		"@types/node": "26.2.0",
+		"@types/react": "19.3.3",
+		"@types/react-dom": "19.3.0",
+		"react": "19.3.0",
+		"react-dom": "19.3.0",
+		"sharp": "0.35.5",
+		"storybook": "10.6.8",
+		"tsx": "4.23.12",
 		"typescript": "7.0.2",
+		"vite": "8.2.1",
 		"vitest": "4.1.10"
 	}
 }

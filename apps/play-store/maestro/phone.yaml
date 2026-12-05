@@ -1,0 +1,57 @@
+# The four Android phone shots (apps/play-store/src/shots.ts), from a fresh install: add the
+# sample server from the first screen, then open the example plan for each shot. `yarn
+# play-store capture` runs it and copies each `takeScreenshot` into captures/. The steps are the
+# App Store's iphone.yaml (shared steps come from apps/app-store/maestro), except where Android
+# differs: a document's Comments open from the floating menu, not the header.
+appId: co.alibhai.mdxserve
+---
+- runFlow: ../../app-store/maestro/add-sample.yaml
+
+# Reader: the top of the plan.
+- runFlow: open-plan.yaml
+- takeScreenshot: reader
+
+# Diagram: the flowchart full screen.
+- runFlow: ../../app-store/maestro/open-diagram.yaml
+- takeScreenshot: diagram
+- back
+- waitForAnimationToEnd
+
+# Data: Resized in KB, sorted largest first, and a cell's menu with its value in other units.
+# A touch and hold opens the menu as a bottom sheet list, with the same items as on iOS.
+- scrollUntilVisible:
+    element:
+      id: data-table-upload-measurements-header-2
+    direction: DOWN
+    centerElement: true
+    timeout: 20000
+- longPressOn:
+    id: data-table-upload-measurements-header-2
+- tapOn: "Change unit.*"
+- tapOn: "Show in KB"
+- waitForAnimationToEnd
+- tapOn:
+    id: data-table-upload-measurements-header-2
+- tapOn:
+    id: data-table-upload-measurements-header-2
+- waitForAnimationToEnd
+- longPressOn:
+    id: data-table-upload-measurements-cell-0-2
+- extendedWaitUntil:
+    visible: "Copy KB.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: data
+
+# Comments: the thread on "keeps the original on the device", with the agent's reply. They open
+# from the floating menu, not the header.
+- stopApp
+- runFlow: open-plan.yaml
+- tapOn:
+    id: document-actions
+- tapOn:
+    id: document-action-comments
+- tapOn:
+    id: thread-keep-originals
+- waitForAnimationToEnd
+- takeScreenshot: comments

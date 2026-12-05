@@ -102,9 +102,12 @@ export function glow(scale: number): string {
 	return `0 ${40 * scale}px ${160 * scale}px color-mix(in oklab, var(--teal-400) 22%, transparent)`;
 }
 
-/** The phone drawn with CSS: a rounded slab with the screen inset by its padding. */
+/**
+ * The phone drawn with CSS: a rounded slab with the screen inset by its padding, and the camera
+ * cut-out when the shot's `drawn` style has one.
+ */
 function DrawnPhone({ shot, children }: { shot: FrameShot; children: ReactNode }) {
-	const { phone, screen } = frameGeometry(shot);
+	const { phone, screen, camera } = frameGeometry(shot);
 	return (
 		<>
 			<div
@@ -134,6 +137,19 @@ function DrawnPhone({ shot, children }: { shot: FrameShot; children: ReactNode }
 			>
 				{children}
 			</div>
+			{camera ? (
+				<div
+					style={{
+						position: "absolute",
+						left: camera.x,
+						top: camera.y,
+						width: camera.width,
+						height: camera.height,
+						borderRadius: "50%",
+						background: "#000000",
+					}}
+				/>
+			) : null}
 		</>
 	);
 }

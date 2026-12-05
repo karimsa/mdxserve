@@ -1,0 +1,15 @@
+# Opens the example plan (apps/mobile/sample-server/01-example-plan.mdx) and waits for it.
+# Document rows hide their labels from the accessibility tree (expo-router's Link.Menu), so it is
+# opened by its deep link. Android asks nothing before opening it, but a link sent while the app
+# is still starting is lost: wait for the library first.
+appId: co.alibhai.mdxserve
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Examples"
+    timeout: 30000
+- openLink: "mdxserve://s/4d8f2a6e-1c3b-4e5f-9a7d-2b6c8e0f1a3d/doc/sample/Examples/01-example-plan.mdx"
+- extendedWaitUntil:
+    visible: "Plan: Resize photos before upload"
+    timeout: 30000
+- waitForAnimationToEnd

@@ -26,6 +26,19 @@ export interface FrameLayout {
 	phone: { x: number; y: number; width: number };
 }
 
+/**
+ * How the drawn phone differs from the default (an iPhone's: a thick slab with big corners and
+ * no camera). Lengths are on the approved canvas, before `FrameLayout.scale`, except the
+ * camera's, which are in the capture's own pixels (the camera sits over the capture).
+ */
+export interface DrawnPhoneStyle {
+	padding: number;
+	phoneRadius: number;
+	screenRadius: number;
+	/** A round camera cut-out, centred across the screen, over the capture. */
+	camera?: { diameter: number; top: number };
+}
+
 /** What a frame needs to know about a shot. */
 export interface FrameShot {
 	/** The story's export name, the capture's and the exported image's base name. */
@@ -34,6 +47,8 @@ export interface FrameShot {
 	canvas: Size;
 	device: { name: string; screen: Size };
 	layout: FrameLayout;
+	/** The drawn phone's look; without it, the default one. */
+	drawn?: DrawnPhoneStyle;
 }
 
 /** The approved canvas's lengths, in pixels, before `scale`. */
@@ -56,13 +71,28 @@ export interface FrameGeometry {
 	subtitle: { size: number };
 	phone: Rect & { padding: number; radius: number };
 	screen: Rect & { radius: number };
+	/** The drawn camera cut-out, in canvas pixels, when the phone has one. */
+	camera?: Rect;
 }
 
 export function frameGeometry(shot: FrameShot): FrameGeometry {
 	const { scale, phone } = shot.layout;
-	const padding = BASE.padding * scale;
+	const drawn = shot.drawn;
+	const padding = (drawn?.padding ?? BASE.padding) * scale;
 	const screenWidth = phone.width - 2 * padding;
 	const screenHeight = (screenWidth * shot.device.screen.height) / shot.device.screen.width;
+	const screenX = phone.x + padding;
+	const screenY = phone.y + padding;
+	// The capture is drawn at screenWidth / its own width of a canvas pixel per pixel.
+	const captureScale = screenWidth / shot.device.screen.width;
+	const camera = drawn?.camera
+		? {
+				x: screenX + screenWidth / 2 - (drawn.camera.diameter * captureScale) / 2,
+				y: screenY + drawn.camera.top * captureScale,
+				width: drawn.camera.diameter * captureScale,
+				height: drawn.camera.diameter * captureScale,
+			}
+		: undefined;
 	return {
 		text: {
 			top: BASE.textTop * scale,
@@ -77,14 +107,15 @@ export function frameGeometry(shot: FrameShot): FrameGeometry {
 			width: phone.width,
 			height: screenHeight + 2 * padding,
 			padding,
-			radius: BASE.phoneRadius * scale,
+			radius: (drawn?.phoneRadius ?? BASE.phoneRadius) * scale,
 		},
 		screen: {
-			x: phone.x + padding,
-			y: phone.y + padding,
+			x: screenX,
+			y: screenY,
 			width: screenWidth,
 			height: screenHeight,
-			radius: BASE.screenRadius * scale,
+			radius: (drawn?.screenRadius ?? BASE.screenRadius) * scale,
 		},
+		...(camera && { camera }),
 	};
 }
