@@ -63,6 +63,21 @@ the document's root that `getAsset` would serve, at most 5 MB each, a ref only t
 same rules. Descriptions in a spec are parsed as Markdown under these same document rules, with
 builtins dropped and no diagnostics; their node ids start with `~api-`, so none is a link target.
 
+A code interface (`interfaceType="code"`) is an OpenAPI file written by a convention (ADR 0003):
+each tag is a service and each operation a `post` method of one, with `operationId`
+`<Service>.<method>` and `<Service>` among its tags. The method's parameters are the properties
+of its JSON request body's object schema, in the file's order (then any `parameters`, which the
+convention does not use); its result is its first `2xx` response (a `204` with no content returns
+nothing); its errors are the alternatives of the `default` response's top-level `oneOf` (or its
+one schema), then any other non-`2xx` response. A line of a tag's or an operation's description
+that, trimmed, starts with an annotation sets what the explorer draws and is not drawn: on a tag
+`@class`, `@interface`, `@trait`, `@protocol`, `@abstract` or `@struct` says what the service is
+(the first wins), and on an operation `@static` marks the method static. Any other `@` line
+(`@deprecated`, `@since 2.0`) is drawn as text, and so is an annotation in the middle of a line or
+in a fenced code block. No `x-` key changes anything. What does not follow the convention is still
+drawn from the file as written: a method named by its `operationId`, or by its HTTP method and
+path, in a group per tag. With `interfaceType="http"` no description is searched for annotations.
+
 A literal in a prop reaches the component as is. In prose, a string or number shows as its
 text, an array or object as its `JSON.stringify` text, and `true`, `false` and `null` show
 nothing. An empty or comment-only expression such as `{/* note */}` is allowed and shows
@@ -309,13 +324,14 @@ Each `ApiExplorer`'s files are checked against the server's roots, so these are 
 running server (`mdxserve validate` with no server says nothing about them). Each message names
 the file and why it cannot be read:
 
-| Code                     | Level   | Raised for                                                                                                        | What renders                         |
-| ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `api-spec-missing`       | error   | No file at `spec`, or one outside the root or one `getAsset` would not serve                                      | An error block in place of the block |
-| `api-spec-too-large`     | error   | A `spec` or a given `before` over 5 MB                                                                            | An error block, or no before spec    |
-| `api-spec-unparseable`   | error   | A `spec` that is not JSON or YAML, or not an API spec                                                             | An error block in place of the block |
-| `api-spec-unsupported`   | error   | A `spec` in a format or version the server does not read, such as Swagger 2.0                                     | An error block in place of the block |
-| `api-before-unavailable` | warning | A given `before` that cannot be read: no file, no git, no repository, no such ref or path at the ref, unparseable | The explorer, with no before spec    |
+| Code                     | Level   | Raised for                                                                                                                                                                                                                                                                                                                                                                               | What renders                                 |
+| ------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `api-spec-missing`       | error   | No file at `spec`, or one outside the root or one `getAsset` would not serve                                                                                                                                                                                                                                                                                                             | An error block in place of the block         |
+| `api-spec-too-large`     | error   | A `spec` or a given `before` over 5 MB                                                                                                                                                                                                                                                                                                                                                   | An error block, or no before spec            |
+| `api-spec-unparseable`   | error   | A `spec` that is not JSON or YAML, or not an API spec                                                                                                                                                                                                                                                                                                                                    | An error block in place of the block         |
+| `api-spec-unsupported`   | error   | A `spec` in a format or version the server does not read, such as Swagger 2.0                                                                                                                                                                                                                                                                                                            | An error block in place of the block         |
+| `api-before-unavailable` | warning | A given `before` that cannot be read: no file, no git, no repository, no such ref or path at the ref, unparseable                                                                                                                                                                                                                                                                        | The explorer, with no before spec            |
+| `api-spec-convention`    | warning | A code interface's `spec` (`interfaceType="code"`) with an operation or a tag the convention does not allow: one warning per explorer naming each offender and why (no `<Service>.<method>` `operationId` with the service among its tags, not a `post`, `parameters`, no `2xx` response or more than one, a response other than a `2xx` and `default`; a tag with two kind annotations) | The explorer, drawn from the file as written |
 
 The default before spec (`@HEAD`) never raises one: a spec that is not tracked is simply shown
 with no comparison.

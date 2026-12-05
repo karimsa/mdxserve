@@ -42,7 +42,7 @@ function read(
 		files: parsed,
 		resolve: (from, written) => path.posix.join(path.posix.dirname(from), written),
 	};
-	const model = parseOpenApi(spec, describer, interfaceType);
+	const { model } = parseOpenApi(spec, describer, interfaceType);
 	apiExplorerResultSchema.parse({
 		kind: "ok",
 		spec: model,

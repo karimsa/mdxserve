@@ -19,7 +19,13 @@ beforeAll(async () => {
 	outside = await fs.realpath(
 		await fs.mkdtemp(path.join(os.tmpdir(), "mdxserve-api-specs-ctl-out-")),
 	);
-	for (const name of ["photos-v1.yaml", "photos-v2.yaml", "common.yaml"])
+	for (const name of [
+		"photos-v1.yaml",
+		"photos-v2.yaml",
+		"common.yaml",
+		"invites-v1.yaml",
+		"invites-v2.yaml",
+	])
 		await fs.copyFile(path.join(FIXTURES, name), path.join(root, name));
 	docPath = path.join(root, "doc.md");
 	await fs.writeFile(
@@ -167,5 +173,80 @@ describe("validateDoc with ApiExplorer blocks", () => {
 			}),
 		]);
 		expect(result.ok).toBe(false);
+	});
+});
+
+describe("an ApiExplorer of a code interface", () => {
+	let codePath: string;
+
+	beforeAll(async () => {
+		await fs.writeFile(
+			path.join(root, "odd.yaml"),
+			[
+				"openapi: 3.1.0",
+				"info: { title: Odd, version: '1' }",
+				"tags:",
+				'  - { name: Store, description: "@struct\\n@class" }',
+				"paths:",
+				"  /Store/get:",
+				"    get:",
+				"      operationId: Store.get",
+				"      tags: [Store]",
+				"      responses: { '200': { description: Thing } }",
+				"",
+			].join("\n"),
+		);
+		codePath = path.join(root, "code.md");
+		await fs.writeFile(
+			codePath,
+			[
+				"# A code interface",
+				"",
+				'<ApiExplorer id="invites" interfaceType="code" spec="./invites-v2.yaml" before="./invites-v1.yaml" />',
+				"",
+				'<ApiExplorer id="odd" interfaceType="code" spec="./odd.yaml" before={null} />',
+				"",
+				'<ApiExplorer id="odd-http" interfaceType="http" spec="./odd.yaml" before={null} />',
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("answers the spec and the before spec read as code, compared", async () => {
+		const result = await caller().getApiExplorer({ path: codePath, id: "invites" });
+		if (result.kind !== "ok") throw new Error(result.kind);
+		expect(result.spec.interfaceType).toBe("code");
+		expect(result.before?.interfaceType).toBe("code");
+		expect(result.spec.operations.map((operation) => operation.name)).toContain("invite");
+		expect(result.before?.operations.map((operation) => operation.service)).toContain(
+			"InviteService",
+		);
+		expect(result.differences).toContainEqual(
+			expect.objectContaining({ id: "POST /InviteService/invite response:default:MailError" }),
+		);
+	});
+
+	it("reads one file as code or as HTTP, as each block says", async () => {
+		const code = await caller().getApiExplorer({ path: codePath, id: "odd" });
+		const http = await caller().getApiExplorer({ path: codePath, id: "odd-http" });
+		expect(code).toMatchObject({ spec: { tags: [{ name: "Store", kind: "struct" }] } });
+		expect(http).toMatchObject({ spec: { tags: [{ name: "Store", kind: null }] } });
+	});
+
+	it("warns once per explorer that its spec does not follow the convention, naming each offender", async () => {
+		const result = await caller({ isLoopback: true }).validateDoc({ path: codePath });
+		const found = result.diagnostics.filter((diagnostic) => diagnostic.code.startsWith("api-"));
+		expect(found).toEqual([
+			expect.objectContaining({
+				code: "api-spec-convention",
+				severity: "warning",
+				line: 5,
+				component: "ApiExplorer",
+				prop: "spec",
+			}),
+		]);
+		expect(found[0]?.message).toContain("Store.get: it is a GET, not a POST.");
+		expect(found[0]?.message).toContain("Tag Store has more than one kind annotation");
+		expect(result.ok).toBe(true);
 	});
 });

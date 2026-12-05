@@ -1,0 +1,140 @@
+openapi: 3.1.0
+info:
+  title: Invites
+  version: "1"
+  description: The team invitation service and the mailer it sends through.
+tags:
+  - name: Mailer
+    description: |
+      Sends mail on behalf of a team.
+      @trait
+  - name: InviteService
+    description: |
+      Invites people to teams and keeps track of the invitations.
+      @class
+paths:
+  /Mailer/send:
+    post:
+      operationId: Mailer.send
+      tags: [Mailer]
+      summary: Sends one message.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, subject, body]
+              properties:
+                to: { type: string, format: email }
+                subject: { type: string }
+                body: { type: string }
+      responses:
+        "204": { description: Nothing }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailError" }
+  /InviteService/new:
+    post:
+      operationId: InviteService.new
+      tags: [InviteService]
+      summary: Builds the service on a mailer.
+      description: "@static"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mailer]
+              properties:
+                mailer: { $ref: "#/components/schemas/MailerHandle" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InviteServiceHandle" }
+  /InviteService/invite:
+    post:
+      operationId: InviteService.invite
+      tags: [InviteService]
+      summary: Invites someone to a team.
+      description: |
+        Sends the invitation at once.
+        @deprecated use invite_many for more than one address
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [team_id, email]
+              properties:
+                team_id: { type: string }
+                email: { type: string, format: email }
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invite" }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/InviteError" }
+  /InviteService/normalize_email:
+    post:
+      operationId: InviteService.normalize_email
+      tags: [InviteService]
+      summary: Lower-cases an address and trims it.
+      description: "@static"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { type: string }
+components:
+  schemas:
+    MailerHandle:
+      type: object
+      description: Any value that implements Mailer.
+    InviteServiceHandle:
+      type: object
+      description: Opaque; no public fields.
+    Role:
+      type: string
+      enum: [member, admin]
+    Invite:
+      type: object
+      required: [id, team_id, email, role, expires_at]
+      properties:
+        id: { type: string }
+        team_id: { type: integer }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/Role" }
+        expires_at: { type: string, format: date-time }
+    InviteError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, enum: [already_member, team_not_found] }
+        message: { type: string }
+    MailError:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        retry_after_seconds: { type: integer }

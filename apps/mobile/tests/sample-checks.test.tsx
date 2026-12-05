@@ -67,7 +67,7 @@ describe("the developer checks' documents", () => {
 		]);
 	});
 
-	it("answer getApiExplorer for the API explorer check, compared and alone", async () => {
+	it("answer getApiExplorer for the API explorer check, compared, alone and as code", async () => {
 		const client = apiClientFor(SAMPLE_ORIGIN);
 		const path = `${CHECKS}/api-explorer.mdx`;
 		const compared = await client.getApiExplorer.query({ path, id: "photos-api" });
@@ -78,6 +78,9 @@ describe("the developer checks' documents", () => {
 		expect(compared.differences?.length).toBeGreaterThan(0);
 		const alone = await client.getApiExplorer.query({ path, id: "photos-api-alone" });
 		expect(alone).toMatchObject({ kind: "ok", before: null });
+		const code = await client.getApiExplorer.query({ path, id: "invites" });
+		expect(code).toMatchObject({ kind: "ok", spec: { interfaceType: "code", title: "Invites" } });
+		if (code.kind === "ok") expect(code.differences?.length).toBeGreaterThan(0);
 		expect(await client.getApiExplorer.query({ path, id: "no-such-block" })).toEqual({
 			kind: "no-block",
 		});

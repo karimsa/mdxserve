@@ -124,8 +124,18 @@ const bodySchema = z.object({
 export type Body = z.infer<typeof bodySchema>;
 
 const responseSchema = z.object({
-	/** As the spec writes it: `200`, `4XX`, `default`. */
+	/**
+	 * As the spec writes it: `200`, `4XX`, `default`. In `code` each error of the `default`
+	 * response is a response of its own (TS9), keyed `default:<label>` (`default:InviteError`),
+	 * so a difference's `response:<status>` part still names one row.
+	 */
 	status: z.string(),
+	/**
+	 * `code` only, null in `http`: the name of the type the response carries (its body's shape
+	 * name: `Invite`, `InviteError`, or a generated `InviteServiceInviteResult`); null for a
+	 * response with no body.
+	 */
+	label: z.string().nullable(),
 	description: descriptionNodesSchema.nullable(),
 	body: bodySchema.nullable(),
 });
@@ -136,17 +146,37 @@ const operationSchema = z.object({
 	/** Upper case: `GET`, `POST`, … */
 	method: z.string(),
 	path: z.string(),
+	/**
+	 * `code` only, null in `http`: the method's name, `invite` of `InviteService.invite` (TS6).
+	 * An operation that does not follow the convention is named by its `operationId`, or by its
+	 * method and path when it has none (TS15).
+	 */
+	name: z.string().nullable(),
+	/** `code` only: the service the method belongs to (TS6); null in `http` and when it does not follow the convention. */
+	service: z.string().nullable(),
+	/** `code` only: whether the description has the `@static` annotation (TS13); false in `http`. */
+	isStatic: z.boolean(),
 	summary: z.string().nullable(),
 	description: descriptionNodesSchema.nullable(),
 	tags: z.array(z.string()),
 	deprecated: z.boolean(),
-	/** Path, query, header and cookie parameters as one object shape whose fields carry a `place`. */
+	/**
+	 * Path, query, header and cookie parameters as one object shape whose fields carry a `place`.
+	 * In `code` this is the method's input (TS7): the JSON request body's object, then any
+	 * `parameters`, named `<Service><Method>Input`, every field's `place` null.
+	 */
 	parameters: shapeSchema.nullable(),
+	/** Always null in `code`: the request body is part of `parameters`. */
 	request: bodySchema.nullable(),
 	/** In the spec's order. */
 	responses: z.array(responseSchema),
 });
 export type Operation = z.infer<typeof operationSchema>;
+
+/** What a service is, from its tag's annotation (TS11). */
+const serviceKindSchema = z.enum(["class", "interface", "trait", "protocol", "abstract", "struct"]);
+export type ServiceKind = z.infer<typeof serviceKindSchema>;
+export const SERVICE_KINDS: readonly ServiceKind[] = serviceKindSchema.options;
 
 /** What a spec describes, as its block's `interfaceType` prop says: an HTTP API or a code interface. */
 const interfaceTypeSchema = z.enum(["http", "code"]);
@@ -159,7 +189,14 @@ const apiModelSchema = z.object({
 	title: z.string(),
 	version: z.string(),
 	description: descriptionNodesSchema.nullable(),
-	tags: z.array(z.object({ name: z.string(), description: descriptionNodesSchema.nullable() })),
+	/** In `code` a tag is a service, and `kind` what it is (TS11); null in `http`. */
+	tags: z.array(
+		z.object({
+			name: z.string(),
+			description: descriptionNodesSchema.nullable(),
+			kind: serviceKindSchema.nullable(),
+		}),
+	),
 	/** In the spec's order: by path, then by method in `GET PUT POST DELETE OPTIONS HEAD PATCH TRACE` order. */
 	operations: z.array(operationSchema),
 	/** Named shapes, so a shape used twice is stored once and a recursive shape ends. */

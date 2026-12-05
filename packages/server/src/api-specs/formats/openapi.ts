@@ -1,3 +1,5 @@
+import { OPERATION_ANNOTATIONS, TAG_ANNOTATIONS, takeAnnotations } from "../annotations.js";
+import { methodOf, type ConventionFacts, type ConventionOperation } from "../convention.js";
 import type {
 	ApiModel,
 	Body,
@@ -6,6 +8,7 @@ import type {
 	InterfaceType,
 	Limits,
 	Operation,
+	ServiceKind,
 	Shape,
 	ShapeNode,
 } from "../model.js";
@@ -25,6 +28,11 @@ import type {
  * `additionalProperties` (an object with no properties but
  * `additionalProperties` is `any`), and a body's own `example`. A `$ref` that
  * cannot be resolved, or one to a file that could not be read, is `any`.
+ *
+ * A code interface (`interfaceType` `code`, TS5–TS15) is the same OpenAPI read another way: an
+ * operation is a method, its request body's fields and parameters its input, its first `2xx`
+ * response its result and its other responses its errors, and a tag a service. Annotations
+ * are taken out of tag and operation descriptions (`annotations.ts`). No `x-` key is read.
  */
 
 /** The files of one spec, already parsed. Ids are opaque to the parser. */
@@ -611,6 +619,7 @@ function operationOf(
 			if (firstSuccess) successNamed = true;
 			responses.push({
 				status,
+				label: null,
 				description: reader.description(resolved.value.description, resolved.fileId),
 				body: bodyOf(
 					reader,
@@ -625,11 +634,12 @@ function operationOf(
 		key: `${method.toUpperCase()} ${path}`,
 		method: method.toUpperCase(),
 		path,
+		name: null,
+		service: null,
+		isStatic: false,
 		summary: text(operation.summary)?.trim() ?? null,
 		description: reader.description(operation.description, fileId),
-		tags: Array.isArray(operation.tags)
-			? operation.tags.filter((tag): tag is string => typeof tag === "string")
-			: [],
+		tags: tagsOf(operation),
 		deprecated: operation.deprecated === true,
 		parameters: parametersOf(
 			reader,
@@ -645,12 +655,177 @@ function operationOf(
 	};
 }
 
+function tagsOf(operation: Json): string[] {
+	return Array.isArray(operation.tags)
+		? operation.tags.filter((tag): tag is string => typeof tag === "string")
+		: [];
+}
+
+/** A method's input (TS7): its request body's fields, then its parameters, none with a place (TS34). */
+function inputOf(
+	reader: OpenApiReader,
+	operation: Json,
+	pathItem: Json,
+	fileId: string,
+	name: string,
+): Shape | null {
+	const requestBody = reader.deref(operation.requestBody, fileId);
+	const content =
+		requestBody && isRecord(requestBody.value.content) ? requestBody.value.content : {};
+	const media = chooseMediaType(content)?.[1];
+	const bodyFile = requestBody?.fileId ?? fileId;
+	const parameters = parametersOf(reader, pathItem.parameters, operation.parameters, fileId, name);
+	if (parameters === null) {
+		if (media === undefined) return null;
+		// The body alone: a `$ref` keeps its name, so the diff compares that shape once.
+		const root = reader.node(media.schema, bodyFile);
+		return { name: root.kind === "named" ? root.name : name, root };
+	}
+	const fields: Field[] = [];
+	if (media !== undefined) {
+		const resolved = reader.deref(media.schema, bodyFile);
+		const node = resolved ? reader.node(resolved.value, resolved.fileId) : { kind: "any" as const };
+		// A body that is no object is one parameter, `input`.
+		if (node.kind === "object") fields.push(...node.fields);
+		else fields.push(reader.field("input", media.schema, true, bodyFile, 0));
+	}
+	const root = parameters.root;
+	if (root.kind === "object")
+		fields.push(...root.fields.map((field): Field => ({ ...field, place: null })));
+	return { name, root: { kind: "object", fields } };
+}
+
+/** `base`, or `base~2`, `base~3`, … when it is taken; the result is then taken too. */
+function unique(base: string, taken: Set<string>): string {
+	let name = base;
+	for (let suffix = 2; taken.has(name); suffix++) name = `${base}~${suffix}`;
+	taken.add(name);
+	return name;
+}
+
+/**
+ * The `default` response's errors (TS9): one per alternative of its schema's top-level `oneOf`,
+ * else its one schema, each keyed `default:<its type's name>`. With no body it is one error with
+ * no type, keyed `default`.
+ */
+function errorsOf(
+	reader: OpenApiReader,
+	content: unknown,
+	fileId: string,
+	base: string,
+	description: DescriptionNodes | null,
+	statuses: Set<string>,
+): Operation["responses"] {
+	const chosen = isRecord(content) ? chooseMediaType(content) : null;
+	const schema = chosen?.[1].schema;
+	const alternatives = isRecord(schema) && Array.isArray(schema.oneOf) ? schema.oneOf : [schema];
+	const members = alternatives.filter(
+		(member) => member !== undefined && !isNullSchema(reader.deref(member, fileId)?.value),
+	);
+	if (chosen === null || members.length === 0)
+		return [{ status: unique("default", statuses), label: null, description, body: null }];
+	return members.map((member, index) => {
+		const root = reader.node(member, fileId);
+		const name =
+			root.kind === "named" ? root.name : `${base}Error${members.length === 1 ? "" : index + 1}`;
+		return {
+			status: unique(`default:${name}`, statuses),
+			label: name,
+			description,
+			body: { mediaType: chosen[0], shape: { name, root } },
+		};
+	});
+}
+
+/** An operation of a code interface, read as a method (TS6–TS9, TS13, TS15, TS36). */
+function methodOperationOf(
+	reader: OpenApiReader,
+	method: string,
+	path: string,
+	operation: Json,
+	pathItem: Json,
+	fileId: string,
+): { operation: Operation; facts: ConventionOperation } {
+	const tags = tagsOf(operation);
+	const operationId = text(operation.operationId);
+	const fit = operationId === null ? null : methodOf(operationId, tags);
+	const label = operationId ?? `${method.toUpperCase()} ${path}`;
+	const base =
+		(fit && pascal(fit.service) + pascal(fit.method)) || baseName(operation, method, path);
+	const annotated = takeAnnotations(text(operation.description) ?? "", OPERATION_ANNOTATIONS);
+
+	const results: Operation["responses"] = [];
+	const thrown: Operation["responses"] = [];
+	const others: Operation["responses"] = [];
+	const statuses = new Set<string>();
+	if (isRecord(operation.responses)) {
+		for (const [status, entry] of Object.entries(operation.responses)) {
+			const resolved = reader.deref(entry, fileId);
+			if (!resolved) continue;
+			const description = reader.description(resolved.value.description, resolved.fileId);
+			const content = resolved.value.content;
+			if (status === "default") {
+				thrown.push(...errorsOf(reader, content, resolved.fileId, base, description, statuses));
+				continue;
+			}
+			const success = /^2/.test(status);
+			const fallback = success
+				? `${base}Result${results.length === 0 ? "" : pascal(status)}`
+				: `${base}Error${pascal(status)}`;
+			const body = bodyOf(reader, content, resolved.fileId, fallback);
+			(success ? results : others).push({
+				status: unique(status, statuses),
+				label: body?.shape.name ?? null,
+				description,
+				body,
+			});
+		}
+	}
+
+	return {
+		operation: {
+			key: `${method.toUpperCase()} ${path}`,
+			method: method.toUpperCase(),
+			path,
+			name: fit?.method ?? label,
+			service: fit?.service ?? null,
+			isStatic: annotated.annotations.includes("static"),
+			summary: text(operation.summary)?.trim() ?? null,
+			description: reader.description(annotated.text, fileId),
+			tags,
+			deprecated: operation.deprecated === true,
+			parameters: inputOf(reader, operation, pathItem, fileId, `${base}Input`),
+			request: null,
+			// The result, then the `default` response's errors, then the other responses (TS8, TS9).
+			responses: [...results, ...thrown, ...others],
+		},
+		facts: {
+			label,
+			operationId,
+			method: method.toUpperCase(),
+			tags,
+			declaresParameters: [pathItem.parameters, operation.parameters].some(
+				(list) => Array.isArray(list) && list.length > 0,
+			),
+			statuses: isRecord(operation.responses) ? Object.keys(operation.responses) : [],
+		},
+	};
+}
+
+/** What reading a spec gives: its model, and for a code interface what the convention check reads. */
+interface ParsedSpec {
+	model: ApiModel;
+	/** Null in `http`. */
+	convention: ConventionFacts | null;
+}
+
 /** Read a detected OpenAPI 3.0 or 3.1 document (`detectFormat`) into the neutral model. */
 export function parseOpenApi(
 	spec: SpecFiles,
 	describe: Describe,
 	interfaceType: InterfaceType,
-): ApiModel {
+): ParsedSpec {
+	const code = interfaceType === "code";
 	const reader = new OpenApiReader(spec, describe);
 	const root = spec.files.get(spec.main);
 	const document = isRecord(root) ? root : {};
@@ -668,34 +843,64 @@ export function parseOpenApi(
 	}
 
 	const operations: Operation[] = [];
+	const operationFacts: ConventionOperation[] = [];
 	if (isRecord(document.paths)) {
 		for (const [path, entry] of Object.entries(document.paths)) {
 			const pathItem = reader.deref(entry, spec.main);
 			if (!pathItem) continue;
 			for (const method of METHODS) {
 				const operation = pathItem.value[method];
-				if (isRecord(operation))
+				if (!isRecord(operation)) continue;
+				if (!code) {
 					operations.push(
 						operationOf(reader, method, path, operation, pathItem.value, pathItem.fileId),
 					);
+					continue;
+				}
+				const read = methodOperationOf(
+					reader,
+					method,
+					path,
+					operation,
+					pathItem.value,
+					pathItem.fileId,
+				);
+				operations.push(read.operation);
+				operationFacts.push(read.facts);
 			}
 		}
 	}
 
 	const tags: ApiModel["tags"] = [];
+	const tagKinds: ConventionFacts["tags"][number][] = [];
 	const tagNames = new Set<string>();
 	if (Array.isArray(document.tags)) {
 		for (const tag of document.tags) {
 			if (!isRecord(tag) || typeof tag.name !== "string" || tagNames.has(tag.name)) continue;
 			tagNames.add(tag.name);
-			tags.push({ name: tag.name, description: reader.description(tag.description, spec.main) });
+			if (!code) {
+				tags.push({
+					name: tag.name,
+					description: reader.description(tag.description, spec.main),
+					kind: null,
+				});
+				continue;
+			}
+			// The first kind annotation is the service's kind (TS11, TS12).
+			const annotated = takeAnnotations(text(tag.description) ?? "", TAG_ANNOTATIONS);
+			tags.push({
+				name: tag.name,
+				description: reader.description(annotated.text, spec.main),
+				kind: (annotated.annotations[0] as ServiceKind | undefined) ?? null,
+			});
+			tagKinds.push({ name: tag.name, kinds: annotated.annotations });
 		}
 	}
 	for (const operation of operations) {
 		for (const tag of operation.tags) {
 			if (tagNames.has(tag)) continue;
 			tagNames.add(tag);
-			tags.push({ name: tag, description: null });
+			tags.push({ name: tag, description: null, kind: null });
 		}
 	}
 
@@ -707,14 +912,17 @@ export function parseOpenApi(
 	}));
 
 	return {
-		format: "openapi",
-		interfaceType,
-		title: text(info.title)?.trim() ?? "Untitled API",
-		version: info.version === undefined ? "" : String(info.version),
-		description: reader.description(info.description, spec.main),
-		tags,
-		operations,
-		shapes: reader.shapes,
-		types,
+		model: {
+			format: "openapi",
+			interfaceType,
+			title: text(info.title)?.trim() ?? "Untitled API",
+			version: info.version === undefined ? "" : String(info.version),
+			description: reader.description(info.description, spec.main),
+			tags,
+			operations,
+			shapes: reader.shapes,
+			types,
+		},
+		convention: code ? { operations: operationFacts, tags: tagKinds } : null,
 	};
 }

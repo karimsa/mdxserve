@@ -33,7 +33,7 @@ export const validationResultSchema = z.object({
 });
 
 const validateDoc = procedure(
-	"Validates one .md/.mdx file with the same parse that builds the document tree: syntax errors per section, the document language rules, builtin component names, prop names and prop values against each builtin's schema, the `id` rules for stateful builtins and headings, the spec files each <ApiExplorer> names (api-spec-* errors, api-before-unavailable warnings), mermaid fences that draw charts (pie, xychart-beta, quadrantChart, sankey-beta — use <Chart> instead). Also returns `hints`: advisory guidance that never affects `ok`, e.g. a Markdown image that looks like a screenshot and would read better as the <Screenshot> builtin. Used by `mdxserve validate`.",
+	"Validates one .md/.mdx file with the same parse that builds the document tree: syntax errors per section, the document language rules, builtin component names, prop names and prop values against each builtin's schema, the `id` rules for stateful builtins and headings, the spec files each <ApiExplorer> names (api-spec-* errors, api-before-unavailable warnings, and api-spec-convention warnings for a code interface that does not follow the convention), mermaid fences that draw charts (pie, xychart-beta, quadrantChart, sankey-beta — use <Chart> instead). Also returns `hints`: advisory guidance that never affects `ok`, e.g. a Markdown image that looks like a screenshot and would read better as the <Screenshot> builtin. Used by `mdxserve validate`.",
 )
 	.input(validateDocInput)
 	.output(validationResultSchema)

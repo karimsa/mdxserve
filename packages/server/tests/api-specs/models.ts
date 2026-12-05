@@ -42,19 +42,30 @@ export function object(...fields: Field[]): ShapeNode {
 	return { kind: "object", fields };
 }
 
-export function operation(method: string, path: string, parts: Partial<Operation> = {}): Operation {
+type Response = Operation["responses"][number];
+
+/** An operation's parts, where a response's `label` may be left out (null, as in `http`). */
+type OperationParts = Partial<Omit<Operation, "responses">> & {
+	responses?: (Omit<Response, "label"> & Partial<Pick<Response, "label">>)[];
+};
+
+export function operation(method: string, path: string, parts: OperationParts = {}): Operation {
+	const { responses = [], ...rest } = parts;
 	return {
 		key: `${method} ${path}`,
 		method,
 		path,
+		name: null,
+		service: null,
+		isStatic: false,
 		summary: null,
 		description: null,
 		tags: [],
 		deprecated: false,
 		parameters: null,
 		request: null,
-		responses: [],
-		...parts,
+		...rest,
+		responses: responses.map((response) => ({ label: null, ...response })),
 	};
 }
 

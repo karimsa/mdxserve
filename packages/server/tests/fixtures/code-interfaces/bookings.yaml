@@ -1,0 +1,332 @@
+openapi: 3.1.0
+info: { title: Bookings, version: "1" }
+tags:
+  - { name: RoomCatalog, x-kind: trait, x-supertraits: [Send, Sync] }
+  - { name: BookingNotifier, x-kind: trait, x-supertraits: [Send, Sync] }
+  - { name: BookingService, x-kind: class, x-depends-on: [RoomCatalog, BookingNotifier] }
+paths:
+  /RoomCatalog/room:
+    post:
+      operationId: RoomCatalog.room
+      tags: [RoomCatalog]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/Room" }
+                  - { type: "null" }
+  /RoomCatalog/rooms:
+    post:
+      operationId: RoomCatalog.rooms
+      tags: [RoomCatalog]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                min_capacity: { type: integer }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Room" } }
+  /BookingNotifier/send:
+    post:
+      operationId: BookingNotifier.send
+      tags: [BookingNotifier]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [booking, template]
+              properties:
+                booking: { $ref: "#/components/schemas/Booking" }
+                template: { type: string }
+      responses:
+        "204": { description: Nothing }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema: { oneOf: [{ $ref: "#/components/schemas/NotifyError" }] }
+  /BookingService/new:
+    post:
+      operationId: BookingService.new
+      tags: [BookingService]
+      x-static: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [catalog, notifier]
+              properties:
+                catalog: { x-trait: RoomCatalog }
+                notifier: { x-trait: BookingNotifier }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingService" }
+  /BookingService/hours_between:
+    post:
+      operationId: BookingService.hours_between
+      tags: [BookingService]
+      x-static: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [window]
+              properties:
+                window: { $ref: "#/components/schemas/TimeWindow" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { type: integer }
+  /BookingService/available_rooms:
+    post:
+      operationId: BookingService.available_rooms
+      tags: [BookingService]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [window]
+              properties:
+                window: { $ref: "#/components/schemas/TimeWindow" }
+                min_capacity: { type: integer }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Room" } }
+  /BookingService/find_conflicts:
+    post:
+      operationId: BookingService.find_conflicts
+      tags: [BookingService]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [room_id, window]
+              properties:
+                room_id: { type: string }
+                window: { $ref: "#/components/schemas/TimeWindow" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Booking" } }
+  /BookingService/book:
+    post:
+      operationId: BookingService.book
+      tags: [BookingService]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request]
+              properties:
+                request: { $ref: "#/components/schemas/BookingRequest" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema: { oneOf: [{ $ref: "#/components/schemas/BookingError" }] }
+  /BookingService/confirm:
+    post:
+      operationId: BookingService.confirm
+      tags: [BookingService]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [booking_id]
+              properties:
+                booking_id: { type: string }
+      responses:
+        "204": { description: Nothing }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema: { oneOf: [{ $ref: "#/components/schemas/BookingError" }] }
+  /BookingService/cancel:
+    post:
+      operationId: BookingService.cancel
+      tags: [BookingService]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [booking_id, now]
+              properties:
+                booking_id: { type: string }
+                now: { type: string, format: date-time }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { type: integer }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema: { oneOf: [{ $ref: "#/components/schemas/BookingError" }] }
+  /BookingService/notify_guest:
+    post:
+      operationId: BookingService.notify_guest
+      tags: [BookingService]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [booking_id, template]
+              properties:
+                booking_id: { type: string }
+                template: { type: string }
+      responses:
+        "204": { description: Nothing }
+        default:
+          description: Errors
+          content:
+            application/json:
+              schema: { oneOf: [{ $ref: "#/components/schemas/NotifyError" }] }
+components:
+  schemas:
+    BookingService:
+      type: object
+      description: Opaque; no public fields.
+    BookingStatus: { type: string, enum: [Pending, Confirmed, Cancelled, NoShow] }
+    CancellationPolicy:
+      oneOf:
+        - type: object
+          required: [type]
+          properties:
+            type: { const: Flexible }
+        - type: object
+          required: [type, refund_percent]
+          properties:
+            type: { const: Partial }
+            refund_percent: { type: integer }
+        - type: object
+          required: [type, "0"]
+          description: Tuple variant Deposit(i64); "0" is the positional field.
+          properties:
+            type: { const: Deposit }
+            "0": { type: integer }
+        - type: object
+          required: [type]
+          properties:
+            type: { const: NonRefundable }
+    Amenity:
+      type: object
+      required: [code, label]
+      properties:
+        code: { type: string }
+        label: { type: string }
+    Room:
+      type: object
+      required: [id, name, capacity, hourly_rate_cents, amenities, policy]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        capacity: { type: integer }
+        hourly_rate_cents: { type: integer }
+        amenities: { type: array, items: { $ref: "#/components/schemas/Amenity" } }
+        policy: { $ref: "#/components/schemas/CancellationPolicy" }
+    TimeWindow:
+      type: object
+      required: [starts_at, ends_at]
+      properties:
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+    Booking:
+      type: object
+      required: [id, room, guest_name, guest_email, window, status]
+      properties:
+        id: { type: string }
+        room: { $ref: "#/components/schemas/Room" }
+        guest_name: { type: string }
+        guest_email: { type: string }
+        window: { $ref: "#/components/schemas/TimeWindow" }
+        status: { $ref: "#/components/schemas/BookingStatus" }
+        notes: { type: string }
+    BookingRequest:
+      type: object
+      required: [room_id, guest_name, guest_email, party_size, window]
+      properties:
+        room_id: { type: string }
+        guest_name: { type: string }
+        guest_email: { type: string }
+        party_size: { type: integer }
+        window: { $ref: "#/components/schemas/TimeWindow" }
+        notes: { type: string }
+    BookingError:
+      oneOf:
+        - type: object
+          required: [type, room_id]
+          properties:
+            type: { const: RoomNotFound }
+            room_id: { type: string }
+        - type: object
+          required: [type, booking_id]
+          properties:
+            type: { const: BookingNotFound }
+            booking_id: { type: string }
+        - type: object
+          required: [type, booking_id]
+          properties:
+            type: { const: Conflict }
+            booking_id: { type: string }
+        - type: object
+          required: [type, capacity, requested]
+          properties:
+            type: { const: CapacityExceeded }
+            capacity: { type: integer }
+            requested: { type: integer }
+        - type: object
+          required: [type]
+          properties:
+            type: { const: InvalidWindow }
+    NotifyError:
+      type: object
+      required: [channel, message]
+      properties:
+        channel: { type: string }
+        message: { type: string }
