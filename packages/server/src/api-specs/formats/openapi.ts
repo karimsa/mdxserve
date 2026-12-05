@@ -3,6 +3,7 @@ import type {
 	Body,
 	DescriptionNodes,
 	Field,
+	InterfaceType,
 	Limits,
 	Operation,
 	Shape,
@@ -640,7 +641,11 @@ function operationOf(
 }
 
 /** Read a detected OpenAPI 3.0 or 3.1 document (`detectFormat`) into the neutral model. */
-export function parseOpenApi(spec: SpecFiles, describe: Describe): ApiModel {
+export function parseOpenApi(
+	spec: SpecFiles,
+	describe: Describe,
+	interfaceType: InterfaceType,
+): ApiModel {
 	const reader = new OpenApiReader(spec, describe);
 	const root = spec.files.get(spec.main);
 	const document = isRecord(root) ? root : {};
@@ -682,6 +687,7 @@ export function parseOpenApi(spec: SpecFiles, describe: Describe): ApiModel {
 
 	return {
 		format: "openapi",
+		interfaceType,
 		title: text(info.title)?.trim() ?? "Untitled API",
 		version: info.version === undefined ? "" : String(info.version),
 		description: reader.description(info.description, spec.main),

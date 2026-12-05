@@ -412,6 +412,7 @@ const uploadOperations: Operation[] = [
 
 export const photoSpec: ApiModel = {
 	format: "openapi",
+	interfaceType: "http",
 	title: "Photo Library API",
 	version: "2.0.0-draft",
 	description: text("Resumable uploads, the photos they produce and the albums that hold them."),
@@ -512,6 +513,7 @@ export const photoSpec: ApiModel = {
 
 export const photoBefore: ApiModel = {
 	format: "openapi",
+	interfaceType: "http",
 	title: "Photo Library API",
 	version: "1.4.0",
 	description: photoSpec.description,

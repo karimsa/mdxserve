@@ -64,7 +64,7 @@ async function show(id: string, onOpenSettings?: () => void) {
 			<QueryClientProvider client={queryClient}>
 				<DocContext value={{ path: "/docs/plan.md" }}>
 					<BlockSettingsContext value={onOpenSettings}>
-						<ApiExplorer id={id} spec="./openapi.yaml" />
+						<ApiExplorer id={id} interfaceType="http" spec="./openapi.yaml" />
 					</BlockSettingsContext>
 				</DocContext>
 			</QueryClientProvider>,
@@ -106,6 +106,7 @@ describe("the ApiExplorer block in the browser", () => {
 		["too-large", "The spec file is too large to show"],
 		["unparseable", "The spec file could not be read"],
 		["unsupported-format", "The spec's format is not supported"],
+		["invalid-prop", "This API explorer has no valid interface type"],
 	])("says why a spec cannot be shown: %s", async (reason, title) => {
 		answers.set("broken", {
 			kind: "spec-unavailable",

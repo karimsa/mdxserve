@@ -148,8 +148,14 @@ const operationSchema = z.object({
 });
 export type Operation = z.infer<typeof operationSchema>;
 
+/** What a spec describes, as its block's `interfaceType` prop says: an HTTP API or a code interface. */
+const interfaceTypeSchema = z.enum(["http", "code"]);
+export type InterfaceType = z.infer<typeof interfaceTypeSchema>;
+
 const apiModelSchema = z.object({
 	format: z.literal("openapi"),
+	/** The block's `interfaceType`; a before spec is read with the spec's. */
+	interfaceType: interfaceTypeSchema,
 	title: z.string(),
 	version: z.string(),
 	description: descriptionNodesSchema.nullable(),
@@ -212,6 +218,8 @@ const specUnavailableReasonSchema = z.enum([
 	"too-large",
 	"unparseable",
 	"unsupported-format",
+	/** The block's `interfaceType` is missing or not one of its values, so no spec is read (TS2). */
+	"invalid-prop",
 ]);
 export type SpecUnavailableReason = z.infer<typeof specUnavailableReasonSchema>;
 

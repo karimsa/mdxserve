@@ -6,10 +6,16 @@ Schema, Example and Code, with Diff marks.
 
 <ApiExplorer
 	id="photos-api"
+	interfaceType="http"
 	spec="./api-specs/photos-v2.yaml"
 	before="./api-specs/photos-v1.yaml"
 />
 
 The same spec alone, with nothing to compare.
 
-<ApiExplorer id="photos-api-alone" spec="./api-specs/photos-v2.yaml" before={null} />
+<ApiExplorer
+	id="photos-api-alone"
+	interfaceType="http"
+	spec="./api-specs/photos-v2.yaml"
+	before={null}
+/>

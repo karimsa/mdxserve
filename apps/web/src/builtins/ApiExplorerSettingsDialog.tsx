@@ -10,6 +10,9 @@ import { Modal } from "../ui/Modal";
 /** What the before spec is: the default (the last commit), none (`{null}`), or one the document names. */
 type Compare = "commit" | "none" | "named";
 
+/** What the spec describes: the block's `interfaceType`. */
+type InterfaceType = "http" | "code";
+
 const FIELD =
 	"h-[34px] w-full rounded-md border border-border-default bg-surface-sunken px-2.5 text-[length:var(--size-sm)] text-text-body focus-visible:border-border-accent focus-visible:outline-none";
 
@@ -50,8 +53,10 @@ export interface ApiExplorerSettingsDialogProps {
 }
 
 /**
- * The settings of one `<ApiExplorer>` block: its spec, the before spec it is compared with and
- * its id, as a form over the block's attributes. Save writes them back to the document
+ * The settings of one `<ApiExplorer>` block: its spec, what the spec describes (an HTTP API or a
+ * code interface), the before spec it is compared with and its id, as a form over the block's
+ * attributes. A block with no valid interface type opens with "HTTP API" chosen, so Save adds
+ * one. Save writes them back to the document
  * (`saveDocNode`), touching nothing else in the block's source. A block the form cannot read
  * (an attribute holding an expression) shows its source to edit instead.
  */
@@ -63,11 +68,14 @@ export function ApiExplorerSettingsDialog({
 	onClose,
 }: ApiExplorerSettingsDialogProps) {
 	const initial = useMemo(
-		() => readAttributes(source, "ApiExplorer", ["id", "spec", "before"]),
+		() => readAttributes(source, "ApiExplorer", ["id", "spec", "interfaceType", "before"]),
 		[source],
 	);
 	const [blockId, setBlockId] = useState(initial?.id ?? "");
 	const [spec, setSpec] = useState(initial?.spec ?? "");
+	const [interfaceType, setInterfaceType] = useState<InterfaceType>(
+		initial?.interfaceType === "code" ? "code" : "http",
+	);
 	const [compare, setCompare] = useState<Compare>(
 		initial?.before === undefined ? "commit" : initial.before === null ? "none" : "named",
 	);
@@ -84,6 +92,7 @@ export function ApiExplorerSettingsDialog({
 		? writeAttributes(source, "ApiExplorer", {
 				...(blockId.trim() !== initial.id ? { id: blockId.trim() } : {}),
 				...(spec.trim() !== initial.spec ? { spec: spec.trim() } : {}),
+				...(interfaceType !== initial.interfaceType ? { interfaceType } : {}),
 				...(chosenBefore !== initial.before ? { before: chosenBefore } : {}),
 			})
 		: raw;
@@ -161,6 +170,25 @@ export function ApiExplorerSettingsDialog({
 									autoFocus
 									required
 								/>
+							</Field>
+							<Field
+								label="Interface type"
+								hint={
+									interfaceType === "http"
+										? "The spec describes an HTTP API."
+										: "The spec describes a code interface, such as a service class's public methods."
+								}
+								htmlFor={`${fieldId}-interface-type`}
+							>
+								<select
+									id={`${fieldId}-interface-type`}
+									className={`${FIELD} font-sans`}
+									value={interfaceType}
+									onChange={(event) => setInterfaceType(event.target.value as InterfaceType)}
+								>
+									<option value="http">HTTP API</option>
+									<option value="code">Code interface</option>
+								</select>
 							</Field>
 							<Field
 								label="Compare with"

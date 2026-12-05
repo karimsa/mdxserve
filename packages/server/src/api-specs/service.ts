@@ -1,5 +1,6 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { apiExplorerProps } from "@mdxserve/shared/builtins/api-explorer";
 import type { Registry } from "../components/registry.js";
 import type { DocsService } from "../docs/service.js";
 import type { BlockNode, ComponentNode, DocumentTree } from "../document/schema.js";
@@ -20,7 +21,7 @@ import {
 	type SpecFiles,
 } from "./formats/openapi.js";
 import { commitOf, processGitRunner, readBlob, repositoryOf, type GitRunner } from "./git.js";
-import type { ApiExplorerResult, ApiModel, SpecUnavailableReason } from "./model.js";
+import type { ApiExplorerResult, ApiModel, InterfaceType, SpecUnavailableReason } from "./model.js";
 import { MAX_SPEC_BYTES, readSpecFile, resolveWritten, splitBefore, within } from "./source.js";
 
 /** The diagnostics a document gets for its `ApiExplorer` blocks; `mdxserve validate` reports them. */
@@ -54,7 +55,8 @@ export type ExploreResult =
  */
 interface Failure {
 	kind: "failed";
-	reason: SpecUnavailableReason;
+	/** `invalid-prop` is decided from the block's props before any file is read. */
+	reason: Exclude<SpecUnavailableReason, "invalid-prop">;
 	why: string;
 }
 
@@ -69,6 +71,8 @@ interface FileStamp {
 
 interface BlockProps {
 	spec: string | undefined;
+	/** Undefined when missing or not one of its values: the prop check has already dropped it (TS2). */
+	interfaceType: InterfaceType | undefined;
 	/** A string as written, null for `{null}`, undefined when omitted. */
 	before: string | null | undefined;
 }
@@ -96,7 +100,7 @@ function remember<Value>(cache: Map<string, Value>, key: string, value: Value): 
 	if (cache.size > MAX_CACHED_SPECS) cache.delete(cache.keys().next().value as string);
 }
 
-function failed(reason: SpecUnavailableReason, why: string): Failure {
+function failed(reason: Failure["reason"], why: string): Failure {
 	return { kind: "failed", reason, why };
 }
 
@@ -116,9 +120,11 @@ function apiExplorerBlocks(tree: DocumentTree): ComponentNode[] {
 }
 
 function propsOf(block: ComponentNode): BlockProps {
-	const { spec, before } = block.props;
+	const { spec, before, interfaceType } = block.props;
+	const checked = apiExplorerProps.shape.interfaceType.safeParse(interfaceType);
 	return {
 		spec: typeof spec === "string" && spec !== "" ? spec : undefined,
+		interfaceType: checked.success ? checked.data : undefined,
 		before: typeof before === "string" || before === null ? before : undefined,
 	};
 }
@@ -176,7 +182,19 @@ export class ApiSpecsService {
 		if (!block) return { kind: "no-block" };
 
 		const props = propsOf(block);
-		const loaded = await this.loadBlock(located.abs, id, props, restrictedPaths);
+		if (props.interfaceType === undefined)
+			return {
+				kind: "spec-unavailable",
+				reason: "invalid-prop",
+				message: `<ApiExplorer id="${id}"> needs an \`interfaceType\` prop, "http" or "code", so it reads no spec.`,
+			};
+		const loaded = await this.loadBlock(
+			located.abs,
+			id,
+			props,
+			props.interfaceType,
+			restrictedPaths,
+		);
 		if (loaded.spec.kind === "failed")
 			return {
 				kind: "spec-unavailable",
@@ -223,8 +241,15 @@ export class ApiSpecsService {
 		for (const block of blocks) {
 			if (block.id === null) continue;
 			const props = propsOf(block);
-			if (props.spec === undefined) continue; // The prop check already reports a missing `spec`.
-			const loaded = await this.loadBlock(docAbs, block.id, props, restrictedPaths);
+			// The prop check already reports a missing `spec` or `interfaceType`.
+			if (props.spec === undefined || props.interfaceType === undefined) continue;
+			const loaded = await this.loadBlock(
+				docAbs,
+				block.id,
+				props,
+				props.interfaceType,
+				restrictedPaths,
+			);
 			if (loaded.spec.kind === "failed") {
 				diagnostics.push({
 					severity: "error",
@@ -286,6 +311,7 @@ export class ApiSpecsService {
 		docAbs: string,
 		blockId: string,
 		props: BlockProps,
+		interfaceType: InterfaceType,
 		restrictedPaths: boolean,
 	): Promise<LoadedBlock> {
 		const touched = new Set<string>();
@@ -300,9 +326,18 @@ export class ApiSpecsService {
 					spec: failed("outside-root", "it is outside every mounted root"),
 					before: null,
 				};
-			const spec = await this.loadFile(root, specAbs, "s", restrictedPaths, touched);
+			const spec = await this.loadFile(root, specAbs, "s", interfaceType, restrictedPaths, touched);
 			if (spec.kind === "failed") return { spec, before: null };
-			const before = await this.loadBefore(root, docAbs, props, specAbs, restrictedPaths, touched);
+			// The before spec is read as the same kind of interface (TS4).
+			const before = await this.loadBefore(
+				root,
+				docAbs,
+				props,
+				specAbs,
+				interfaceType,
+				restrictedPaths,
+				touched,
+			);
 			return { spec, before };
 		} finally {
 			let blocks = this.named.get(docAbs);
@@ -316,6 +351,7 @@ export class ApiSpecsService {
 		docAbs: string,
 		props: BlockProps,
 		specAbs: string,
+		interfaceType: InterfaceType,
 		restrictedPaths: boolean,
 		touched: Set<string>,
 	): Promise<LoadedBefore | null> {
@@ -325,7 +361,7 @@ export class ApiSpecsService {
 			return {
 				given: false,
 				label,
-				outcome: await this.loadAtRef(root, specAbs, "HEAD", restrictedPaths),
+				outcome: await this.loadAtRef(root, specAbs, "HEAD", interfaceType, restrictedPaths),
 			};
 		}
 		const wholeAbs = resolveWritten(docAbs, props.before);
@@ -338,9 +374,9 @@ export class ApiSpecsService {
 		let outcome: Loaded;
 		if (ref === null) {
 			touched.add(beforeAbs);
-			outcome = await this.loadFile(root, beforeAbs, "b", restrictedPaths, touched);
+			outcome = await this.loadFile(root, beforeAbs, "b", interfaceType, restrictedPaths, touched);
 		} else {
-			outcome = await this.loadAtRef(root, beforeAbs, ref, restrictedPaths);
+			outcome = await this.loadAtRef(root, beforeAbs, ref, interfaceType, restrictedPaths);
 		}
 		return { given: true, label: props.before, outcome };
 	}
@@ -355,10 +391,12 @@ export class ApiSpecsService {
 		root: RootInfo,
 		mainAbs: string,
 		side: "s" | "b",
+		interfaceType: InterfaceType,
 		restrictedPaths: boolean,
 		touched: Set<string>,
 	): Promise<Loaded> {
-		const key = [side, restrictedPaths, mainAbs].join("\u0000");
+		// One file can be read both ways, so the interface type is part of the key.
+		const key = [side, interfaceType, restrictedPaths, mainAbs].join("\u0000");
 		const cached = this.fileCache.get(key);
 		if (cached && (await stampsHold(cached.stamps))) {
 			for (const stamp of cached.stamps) touched.add(stamp.abs);
@@ -371,18 +409,25 @@ export class ApiSpecsService {
 		const stamps: FileStamp[] = [{ abs: main.abs, size: main.size, mtimeMs: main.mtimeMs }];
 		const resolveOnDisk = (from: string, written: string) =>
 			path.resolve(path.dirname(from), written.split("/").join(path.sep));
-		const outcome = await this.modelOf(mainAbs, main.text, side, resolveOnDisk, async (fileId) => {
-			touched.add(fileId);
-			const read = await readSpecFile(root, fileId, restrictedPaths);
-			if (read.kind !== "ok") {
-				// Kept, so the spec is read again once the file appears.
-				stamps.push({ abs: fileId, size: -1, mtimeMs: -1 });
-				return undefined;
-			}
-			touched.add(read.abs);
-			stamps.push({ abs: read.abs, size: read.size, mtimeMs: read.mtimeMs });
-			return read.text;
-		});
+		const reading = { side, interfaceType };
+		const outcome = await this.modelOf(
+			mainAbs,
+			main.text,
+			reading,
+			resolveOnDisk,
+			async (fileId) => {
+				touched.add(fileId);
+				const read = await readSpecFile(root, fileId, restrictedPaths);
+				if (read.kind !== "ok") {
+					// Kept, so the spec is read again once the file appears.
+					stamps.push({ abs: fileId, size: -1, mtimeMs: -1 });
+					return undefined;
+				}
+				touched.add(read.abs);
+				stamps.push({ abs: read.abs, size: read.size, mtimeMs: read.mtimeMs });
+				return read.text;
+			},
+		);
 		remember(this.fileCache, key, { stamps, outcome });
 		return outcome;
 	}
@@ -392,6 +437,7 @@ export class ApiSpecsService {
 		root: RootInfo,
 		abs: string,
 		ref: string,
+		interfaceType: InterfaceType,
 		restrictedPaths: boolean,
 	): Promise<Loaded> {
 		if (!within(root.dir, abs)) return failed("outside-root", "it is outside the document's root");
@@ -401,7 +447,7 @@ export class ApiSpecsService {
 		if (commit.kind === "failed") return failed("missing", commit.message);
 		const { top } = repository;
 		const relative = toPosix(path.relative(top, abs));
-		const key = [restrictedPaths, top, commit.commit, relative].join("\u0000");
+		const key = [interfaceType, restrictedPaths, top, commit.commit, relative].join("\u0000");
 		const cached = this.gitCache.get(key);
 		if (cached) return cached;
 
@@ -434,7 +480,7 @@ export class ApiSpecsService {
 		const outcome = await this.modelOf(
 			relative,
 			main.text,
-			"b",
+			{ side: "b", interfaceType },
 			resolveInRepository,
 			async (fileId) => {
 				const external = await read(fileId);
@@ -454,7 +500,7 @@ export class ApiSpecsService {
 	private async modelOf(
 		mainId: string,
 		text: string,
-		side: "s" | "b",
+		{ side, interfaceType }: { side: "s" | "b"; interfaceType: InterfaceType },
 		resolve: (from: string, written: string) => string,
 		readExternal: (fileId: string) => Promise<string | undefined>,
 		toFilePath: (fileId: string) => string = (fileId) => fileId,
@@ -486,7 +532,10 @@ export class ApiSpecsService {
 		}
 		const spec: SpecFiles = { main: mainId, files, resolve: resolveWrittenRef };
 		try {
-			return { kind: "ok", model: parseOpenApi(spec, this.describer(side, toFilePath)) };
+			return {
+				kind: "ok",
+				model: parseOpenApi(spec, this.describer(side, toFilePath), interfaceType),
+			};
 		} catch (error) {
 			// The parser reads any shape of JSON without throwing; this is a last guard.
 			const reason = error instanceof Error ? error.message : String(error);
@@ -519,7 +568,7 @@ async function stampsHold(stamps: FileStamp[]): Promise<boolean> {
 	return true;
 }
 
-function specCode(reason: SpecUnavailableReason): ApiSpecDiagnostic["code"] {
+function specCode(reason: Failure["reason"]): ApiSpecDiagnostic["code"] {
 	switch (reason) {
 		case "missing":
 		case "outside-root":

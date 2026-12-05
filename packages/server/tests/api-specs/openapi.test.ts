@@ -25,7 +25,12 @@ const plainDescribe: Describe = (markdown) => [
 	{ type: "paragraph", children: [{ type: "text", value: markdown }] },
 ];
 
-function read(files: Record<string, string>, main: string, describer = plainDescribe): ApiModel {
+function read(
+	files: Record<string, string>,
+	main: string,
+	describer = plainDescribe,
+	interfaceType: ApiModel["interfaceType"] = "http",
+): ApiModel {
 	const parsed = new Map<string, unknown>();
 	for (const [name, text] of Object.entries(files)) {
 		const result = parseSpecText(text);
@@ -37,7 +42,7 @@ function read(files: Record<string, string>, main: string, describer = plainDesc
 		files: parsed,
 		resolve: (from, written) => path.posix.join(path.posix.dirname(from), written),
 	};
-	const model = parseOpenApi(spec, describer);
+	const model = parseOpenApi(spec, describer, interfaceType);
 	apiExplorerResultSchema.parse({
 		kind: "ok",
 		spec: model,
@@ -430,7 +435,7 @@ describe("descriptions (S22)", () => {
 	it("drop builtins, so an explorer cannot nest", () => {
 		const descriptions = new DescriptionParser(parser, "b");
 		const nodes = descriptions.parse(
-			'Before.\n\n<ApiExplorer id="x" spec="./a.yaml" />\n\n<Callout>Note</Callout>\n\nAfter <Badge>new</Badge>.',
+			'Before.\n\n<ApiExplorer id="x" interfaceType="http" spec="./a.yaml" />\n\n<Callout>Note</Callout>\n\nAfter <Badge>new</Badge>.',
 			"/root/openapi.yaml",
 		);
 		expect(JSON.stringify(nodes)).not.toContain('"component"');

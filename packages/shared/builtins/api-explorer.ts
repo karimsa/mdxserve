@@ -8,6 +8,11 @@ export const apiExplorerProps = z.object({
 		.describe(
 			"Path of the spec file (OpenAPI 3.0 or 3.1, JSON or YAML), relative to the document like a Markdown image.",
 		),
+	interfaceType: z
+		.enum(["http", "code"])
+		.describe(
+			'What the spec describes: `"http"` for an HTTP API, `"code"` for a code interface, such as a service class\'s public methods, written as an OpenAPI spec by convention.',
+		),
 	before: z
 		.string()
 		.nullable()

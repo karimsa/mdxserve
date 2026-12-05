@@ -46,7 +46,12 @@ a `Screenshot` is a block.
 
 An `ApiExplorer` shows an API spec, an OpenAPI 3.0 or 3.1 file in JSON or YAML, that its `spec`
 prop names, relative to the document as an image's path is: `<ApiExplorer id="photos-api"
-spec="./openapi.yaml" />`. Its `before` prop names the before spec to compare with: a file
+interfaceType="http" spec="./openapi.yaml" />`. Its `interfaceType` prop is required and says
+what the spec describes: `"http"` for an HTTP API, or `"code"` for a code interface (a service
+class's public methods, for example) written as an OpenAPI spec by convention. A block with
+`interfaceType` missing or holding any other value gets the `invalid-prop` error any builtin gets
+for an invalid prop, and draws an error in its place; the server reads no spec for it. Its
+`before` prop names the before spec to compare with: a file
 path, a file path followed by `@` and a git commit or ref (`./openapi.yaml@main`; the text after
 the last `@` is the ref only when no file exists at the whole value), or `{null}` for none.
 Left out, the before spec is the spec as last committed (`@HEAD`) when the spec is tracked in
