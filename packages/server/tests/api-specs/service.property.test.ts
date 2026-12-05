@@ -243,6 +243,24 @@ describe("diffModels", () => {
 		);
 	});
 
+	it("lets a declared type no operation uses differ without reaching or changing any operation (TS25)", () => {
+		const withUnused = (source: ApiModel, node: ShapeNode): ApiModel => ({
+			...source,
+			shapes: { ...source.shapes, Unused: node },
+			types: [{ name: "Unused", description: null }],
+		});
+		fc.assert(
+			fc.property(modelArb, modelArb, nodeArb, nodeArb, (before, after, old, now) => {
+				const plain = diffModels(before, after);
+				const declared = diffModels(withUnused(before, old), withUnused(after, now));
+				expect(declared.operations).toEqual(plain.operations);
+				for (const difference of declared.differences)
+					if ("shape" in difference.at && difference.at.shape === "Unused")
+						expect(difference.reaches).toEqual([]);
+			}),
+		);
+	});
+
 	it("gives every difference a distinct id", () => {
 		fc.assert(
 			fc.property(modelArb, modelArb, (before, after) => {

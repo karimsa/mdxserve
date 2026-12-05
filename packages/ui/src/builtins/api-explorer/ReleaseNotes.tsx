@@ -15,14 +15,17 @@ import { DIRECTIONS, MARK_LABELS, MARK_SIGNS, MARK_TEXT, MethodBadge, PathText }
 export function OperationChip({
 	row,
 	onJump,
+	detail,
 }: {
 	row: ExplorerOperation;
 	onJump(operation: string): void;
+	/** Drawn after the path: where a type's "Used by" chip's operation uses the type (TS26). */
+	detail?: string;
 }) {
 	return (
 		<Pressable
 			role="link"
-			aria-label={`Open ${row.key} in the API explorer`}
+			aria-label={`Open ${row.key}${detail ? ` (${detail})` : ""} in the API explorer`}
 			onPress={() => onJump(row.key)}
 			className="flex-row items-center gap-1.5 rounded-md border border-border-default py-[3px] pr-2 pl-[3px] web:hover:border-border-strong web:hover:bg-surface-hover"
 		>
@@ -32,6 +35,11 @@ export function OperationChip({
 				removed={row.verdict?.status === "removed"}
 				className="text-[length:12px]"
 			/>
+			{detail ? (
+				<Text className="font-mono font-medium leading-[1.3] text-[length:11.5px] text-text-subtle">
+					{detail}
+				</Text>
+			) : null}
 		</Pressable>
 	);
 }

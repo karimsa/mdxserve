@@ -17,7 +17,7 @@ import { TaskTogglesProvider } from "./task-toggles";
 export interface ApiExplorerHost {
 	/** The server the document is read from, which the block asks for its spec. */
 	server: SavedServer;
-	/** Scrolls the document so an operation's row (its element) is at the top, below the bar. */
+	/** Scrolls the document so an operation's or a type's row (its element) is at the top. */
 	reveal(row: unknown): void;
 }
 

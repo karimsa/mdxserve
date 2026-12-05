@@ -133,7 +133,11 @@ describe("ApiSpecsService.explore", () => {
 			"shape UploadPhotoRequest title": "←→",
 			"shape UploadPhotoRequest caption": "←",
 			"shape Album photoCount": "←→",
+			// A declared type no operation names (Photo merges it): it reaches nothing, so no note.
+			"shape PhotoBase width": "",
 		});
+		const base = differences?.find((difference) => difference.id === "shape PhotoBase width");
+		expect(base?.reaches).toEqual([]);
 		const photo = differences?.find((difference) => difference.id === "shape Photo width");
 		expect(photo?.reaches).toEqual(["GET /photos", "POST /photos", "GET /photos/{photoId}"]);
 	});

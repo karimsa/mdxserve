@@ -10,6 +10,8 @@ import {
 	MARK_SIGNS,
 	MARK_TEXT,
 	Disclosure,
+	LinkedText,
+	type SpelledLinks,
 } from "./parts";
 
 const ROW_TINTS = {
@@ -24,10 +26,23 @@ function holdsMarks(row: SchemaRow): boolean {
 	return row.children.some((child) => child.mark !== "same" || holdsMarks(child));
 }
 
-function RowLine({ row, notes, open }: { row: SchemaRow; notes: boolean; open: boolean | null }) {
+function RowLine({
+	row,
+	notes,
+	open,
+	onToggle,
+	links,
+}: {
+	row: SchemaRow;
+	notes: boolean;
+	/** Null for a row with no fields under it, which does not open. */
+	open: boolean | null;
+	onToggle(): void;
+	links: SpelledLinks | null;
+}) {
 	const removed = row.mark === "removed";
-	return (
-		<View className="min-w-0 flex-row flex-wrap items-baseline gap-x-2.5 gap-y-1">
+	const head = (
+		<>
 			{open !== null ? <Disclosure open={open} size={12} className="self-center" /> : null}
 			{row.mark !== "same" ? (
 				<Text
@@ -42,10 +57,27 @@ function RowLine({ row, notes, open }: { row: SchemaRow; notes: boolean; open: b
 			>
 				{row.name}
 			</Text>
+		</>
+	);
+	return (
+		<View className="min-w-0 flex-row flex-wrap items-baseline gap-x-2.5 gap-y-1">
+			{/* Only the name opens the row, so a type name after it can be a control of its own. */}
+			{open !== null ? (
+				<Pressable
+					aria-expanded={open}
+					aria-label={`${row.name}, ${open ? "hide" : "show"} its fields`}
+					onPress={onToggle}
+					className="-mx-1 flex-row items-baseline gap-x-2.5 rounded px-1 web:hover:bg-surface-hover"
+				>
+					{head}
+				</Pressable>
+			) : (
+				head
+			)}
 			<Text
 				className={`font-mono font-medium leading-[1.4] text-[length:12px] text-syntax-keyword ${removed ? "line-through" : ""}`}
 			>
-				{row.type}
+				<LinkedText text={row.type} links={links} />
 				{row.nullable ? " | null" : ""}
 			</Text>
 			{row.place ? (
@@ -77,25 +109,27 @@ function RowLine({ row, notes, open }: { row: SchemaRow; notes: boolean; open: b
 	);
 }
 
-function RowView({ row, notes }: { row: SchemaRow; notes: boolean }) {
+function RowView({
+	row,
+	notes,
+	links,
+}: {
+	row: SchemaRow;
+	notes: boolean;
+	links: SpelledLinks | null;
+}) {
 	const expandable = row.children.length > 0;
 	const [open, setOpen] = useState(() => holdsMarks(row));
-	const line = <RowLine row={row} notes={notes} open={expandable ? open : null} />;
 	return (
 		<View>
 			<View className={`border-t border-border-subtle px-3 py-2 ${ROW_TINTS[row.mark]}`}>
-				{expandable ? (
-					<Pressable
-						aria-expanded={open}
-						aria-label={`${row.name}, ${open ? "hide" : "show"} its fields`}
-						onPress={() => setOpen((isOpen) => !isOpen)}
-						className="-mx-1 rounded px-1 web:hover:bg-surface-hover"
-					>
-						{line}
-					</Pressable>
-				) : (
-					line
-				)}
+				<RowLine
+					row={row}
+					notes={notes}
+					open={expandable ? open : null}
+					onToggle={() => setOpen((isOpen) => !isOpen)}
+					links={links}
+				/>
 				<Description nodes={row.description} className="mt-0.5 max-w-[62ch]" />
 				{row.facts.length > 0 ? (
 					<View className="mt-1 flex-row flex-wrap gap-1">
@@ -113,7 +147,7 @@ function RowView({ row, notes }: { row: SchemaRow; notes: boolean }) {
 			{expandable && open ? (
 				<View className="ml-3 border-l-2 border-l-border-default">
 					{row.children.map((child) => (
-						<RowView key={child.key} row={child} notes={notes} />
+						<RowView key={child.key} row={child} notes={notes} links={links} />
 					))}
 				</View>
 			) : null}
@@ -122,11 +156,20 @@ function RowView({ row, notes }: { row: SchemaRow; notes: boolean }) {
 }
 
 /** The Schema view: a shape's fields as a tree, with each difference marked in Diff (S44). */
-export function SchemaTree({ rows, notes }: { rows: readonly SchemaRow[]; notes: boolean }) {
+export function SchemaTree({
+	rows,
+	notes,
+	links = null,
+}: {
+	rows: readonly SchemaRow[];
+	notes: boolean;
+	/** The declared type names that are links in a field's type (TS28); none when null. */
+	links?: SpelledLinks | null;
+}) {
 	return (
 		<View className="bg-surface-card [&>*:first-child>*:first-child]:border-t-0">
 			{rows.map((row) => (
-				<RowView key={row.key} row={row} notes={notes} />
+				<RowView key={row.key} row={row} notes={notes} links={links} />
 			))}
 		</View>
 	);

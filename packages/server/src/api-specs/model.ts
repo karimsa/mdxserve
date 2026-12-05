@@ -164,6 +164,13 @@ const apiModelSchema = z.object({
 	operations: z.array(operationSchema),
 	/** Named shapes, so a shape used twice is stored once and a recursive shape ends. */
 	shapes: z.record(z.string(), shapeNodeSchema),
+	/**
+	 * The types the spec declares (`components.schemas` of its first file), in the file's order
+	 * (TS25): each one's shape is in `shapes` under `name`, even when no operation uses it, with
+	 * the schema's own description. A shape named for an inline schema
+	 * (`ListPhotosResponse`) or found only in another file is not a type.
+	 */
+	types: z.array(z.object({ name: z.string(), description: descriptionNodesSchema.nullable() })),
 });
 export type ApiModel = z.infer<typeof apiModelSchema>;
 

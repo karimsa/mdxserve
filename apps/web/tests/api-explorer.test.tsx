@@ -375,4 +375,148 @@ describe("the ApiExplorer block in the browser", () => {
 			expect(expanded()).toEqual(["500"]);
 		});
 	});
+
+	describe("the Types section", () => {
+		const typeRow = (name: string) =>
+			document.getElementById(`~api-types-type-${name}`) as HTMLElement | null;
+		const typeDetail = (name: string) => document.getElementById(`~api-types-type-${name}~detail`);
+		const operationDetail = (id: string) => document.getElementById(`~api-types-${id}~detail`);
+		const filterField = () =>
+			host.querySelector<HTMLInputElement>('input[aria-label="Filter operations and types"]')!;
+		async function filter(text: string) {
+			await act(async () => {
+				const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+				setValue.call(filterField(), text);
+				filterField().dispatchEvent(new Event("input", { bubbles: true }));
+			});
+		}
+		let scrolled: HTMLElement[];
+
+		beforeEach(() => {
+			scrolled = [];
+			Element.prototype.scrollIntoView = function scrollIntoView(this: HTMLElement) {
+				scrolled.push(this);
+			};
+		});
+
+		afterEach(() => {
+			delete (Element.prototype as Partial<Element>).scrollIntoView;
+		});
+
+		it("draws a Types group after the last operation, one row per declared type", async () => {
+			answers.set("types", photoResultAlone);
+			await show("types");
+			const heading = [...host.querySelectorAll('[role="heading"]')].find(
+				(element) => element.textContent === "Types",
+			);
+			expect(heading).toBeTruthy();
+			const lastOperation = button(/POST\s*\/albums\s*Create an album/)!;
+			expect(
+				lastOperation.compareDocumentPosition(heading!) & Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
+			expect(typeRow("Photo")?.textContent).toBe("Photo9 fields");
+			expect(typeRow("Thumbnail")).toBeNull();
+		});
+
+		it("opens a type to its description, its shape and the operations that use it", async () => {
+			answers.set("types", photoResultAlone);
+			await show("types");
+			await press(typeRow("Photo"));
+			const detail = typeDetail("Photo")!;
+			expect(detail.textContent).toContain("A stored photo, with a signed URL per variant.");
+			expect(detail.querySelector('[aria-label="Photo type, code"]')?.textContent).toContain(
+				"interface Photo {",
+			);
+			expect(detail.textContent).toContain("Used by");
+			expect(
+				[...detail.querySelectorAll('[role="link"]')].map((chip) =>
+					chip.getAttribute("aria-label"),
+				),
+			).toEqual([
+				"Open POST /uploads/{uploadId}/complete (200) in the API explorer",
+				"Open POST /photos (201) in the API explorer",
+				"Open GET /photos/{photoId} (200) in the API explorer",
+				"Open PATCH /photos/{photoId} (200) in the API explorer",
+			]);
+			// Its own name is no link; the types it uses are.
+			expect(button(/^Go to type Photo$/)).toBeUndefined();
+			expect(button(/^Go to type Variant$/)).toBeTruthy();
+		});
+
+		it("opens and scrolls to an operation from a Used by chip", async () => {
+			answers.set("types", photoResultAlone);
+			await show("types");
+			await press(typeRow("Photo"));
+			await press(host.querySelector('[aria-label="Open POST /photos (201) in the API explorer"]'));
+			expect(operationDetail("POST-photos")).toBeTruthy();
+			expect(scrolled.map((element) => element.id)).toEqual(["~api-types-POST-photos"]);
+		});
+
+		it("opens a type from its name in the Code view, clearing a filter that hides it", async () => {
+			answers.set("types", photoResultAlone);
+			await show("types");
+			// "albums" matches the path /albums, not the type Album.
+			await filter("albums");
+			expect(typeRow("Album")).toBeNull();
+			await press(button(/GET\s*\/albums\s*List albums/));
+			// A real button inside the line, so it takes focus and answers Enter and Space.
+			expect(button(/^Go to type Album$/)?.tagName).toBe("BUTTON");
+			await press(button(/^Go to type Album$/));
+			expect(filterField().value).toBe("");
+			expect(typeDetail("Album")).toBeTruthy();
+			expect(scrolled.map((element) => element.id)).toEqual(["~api-types-type-Album"]);
+			expect(document.activeElement).toBe(typeRow("Album"));
+		});
+
+		it("makes a type name a link in the Schema view, but not in the Example view", async () => {
+			answers.set("types", photoResultAlone);
+			await show("types");
+			await press(button(/GET\s*\/photos\s*List photos/));
+			await press(host.querySelector('[aria-label="Show as"]'));
+			await press(button(/^Schema$/));
+			expect(button(/^Go to type PhotoPage$/)).toBeUndefined();
+			// The response's fields: items is a Photo[].
+			expect(button(/^Go to type Photo$/)).toBeTruthy();
+			await press(host.querySelector('[aria-label="Show as"]'));
+			await press(button(/^Example$/));
+			expect(button(/^Go to type /)).toBeUndefined();
+			await press(host.querySelector('[aria-label="Show as"]'));
+			await press(button(/^Schema$/));
+			await press(button(/^Go to type Photo$/));
+			expect(typeDetail("Photo")).toBeTruthy();
+		});
+
+		it("filters the types by name and by Changed only, and turns Changed only off to show a type", async () => {
+			answers.set("types", photoResult);
+			await show("types");
+			// Changed only is on: an unchanged type is hidden, an added, removed or changed one shown.
+			expect(typeRow("Error")).toBeNull();
+			expect(typeRow("Photo")?.textContent).toContain("Changed");
+			expect(typeRow("Variant")?.textContent).toContain("Added");
+			expect(typeRow("Thumbnail")?.textContent).toContain("Removed");
+			await filter("page");
+			expect(typeRow("PhotoPage")).toBeTruthy();
+			expect(typeRow("Photo")).toBeNull();
+			await filter("");
+
+			await press(button(/POST\s*\/photos\s*Upload a photo in one request/));
+			await press(
+				[...host.querySelectorAll<HTMLElement>("button[aria-expanded]")].find((element) =>
+					element.getAttribute("aria-label")?.startsWith("413,"),
+				),
+			);
+			await press(button(/^Go to type Error$/));
+			expect(button(/^Changed only$/)?.getAttribute("aria-pressed")).toBe("false");
+			expect(typeDetail("Error")).toBeTruthy();
+		});
+
+		it("keeps counting operations alone in the header", async () => {
+			answers.set("types", photoResult);
+			await show("types");
+			expect(button(/^Differences from the before spec:/)?.getAttribute("aria-label")).toBe(
+				// The fixture's types differ too (two changed, four added, one removed): none is counted.
+				"Differences from the before spec: 5 operations added, 1 operation removed, 4 operations changed",
+			);
+		});
+	});
 });

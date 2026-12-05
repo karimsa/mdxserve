@@ -10,6 +10,7 @@ import {
 	tagChips,
 } from "@mdxserve/client/api-explorer/operations";
 import type { ApiExplorerSettings } from "@mdxserve/client/api-explorer/settings";
+import { filterTypes, typeRows } from "@mdxserve/client/api-explorer/types";
 import { useBlockState, useDocumentBlockScope } from "../block-state/useBlockState";
 import { Icon } from "../primitives/Icon";
 import { Pressable } from "../primitives/Pressable";
@@ -25,6 +26,7 @@ import { Description } from "./api-explorer/parts";
 import { ReleaseNotes } from "./api-explorer/ReleaseNotes";
 import { revealElement } from "./api-explorer/reveal";
 import { SearchField } from "./api-explorer/SearchField";
+import { TypesSection, typeRowId } from "./api-explorer/TypesSection";
 
 type ExplorerView = "explorer" | "notes" | "chart";
 
@@ -57,8 +59,9 @@ export interface ApiExplorerViewProps {
 	 */
 	portal?: (popover: ReactNode) => ReactNode;
 	/**
-	 * App only: scrolls the document to an operation's row, given its element, when a link from
-	 * Release notes or the Compatibility chart opens it (S53). The web scrolls to the row's DOM id.
+	 * App only: scrolls the document to an operation's or a type's row, given its element, when a
+	 * link opens it: from Release notes or the Compatibility chart (S53), a type's "Used by" chip
+	 * (TS26) or a type's name (TS28). The web scrolls to the row's DOM id.
 	 */
 	reveal?: (row: unknown) => void;
 	/**
@@ -109,7 +112,9 @@ export default function ApiExplorer({
 	const [text, setText] = useState("");
 	const [tags, setTags] = useState<readonly string[]>([]);
 	const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-	const [jumpTo, setJumpTo] = useState<string | null>(null);
+	const [openTypes, setOpenTypes] = useState<ReadonlySet<string>>(new Set());
+	/** The row to scroll to once it is drawn: its key in `registerRow` and its DOM id. */
+	const [jumpTo, setJumpTo] = useState<{ key: string; domId: string } | null>(null);
 	const [openResponses, setOpenResponses] = useState<ReadonlyMap<string, string | null>>(new Map());
 	const onOpenResponse = useCallback((operation: string, status: string | null) => {
 		setOpenResponses((previous) => new Map(previous).set(operation, status));
@@ -127,7 +132,36 @@ export default function ApiExplorer({
 		() => listOperations(spec, before, data.operations),
 		[spec, before, data.operations],
 	);
+	const types = useMemo(
+		() => typeRows(spec, before, data.differences ?? []),
+		[spec, before, data.differences],
+	);
 	const counts = useMemo(() => differenceCounts(data.operations ?? []), [data.operations]);
+
+	/**
+	 * Opens a type's row and scrolls to it, from its name in a Schema or Code view (TS28). A filter
+	 * text or "Changed only" that hides the row is cleared first.
+	 */
+	const openType = useCallback(
+		(name: string) => {
+			const row = types.find((candidate) => candidate.name === name);
+			if (!row) return;
+			setText((previous) =>
+				filterTypes([row], { text: previous, changedOnly: false }).length > 0 ? previous : "",
+			);
+			setState((previous) => ({
+				view: "explorer",
+				changedOnly: previous.changedOnly && row.mark !== "same",
+			}));
+			setOpenTypes((previous) => new Set(previous).add(name));
+			setJumpTo({ key: `type:${name}`, domId: typeRowId(id, name) });
+		},
+		[types, id, setState],
+	);
+	const typeLinks = useMemo(
+		() => ({ types: types.map((row) => row.name), onOpen: openType }),
+		[types, openType],
+	);
 	const explorer: ExplorerData = useMemo(
 		() => ({
 			spec,
@@ -139,6 +173,7 @@ export default function ApiExplorer({
 			registerRow,
 			openResponses,
 			onOpenResponse,
+			typeLinks,
 		}),
 		[
 			spec,
@@ -150,6 +185,7 @@ export default function ApiExplorer({
 			registerRow,
 			openResponses,
 			onOpenResponse,
+			typeLinks,
 		],
 	);
 
@@ -164,15 +200,17 @@ export default function ApiExplorer({
 		before,
 		filterOperations(rows, { text: "", tags: [], changedOnly: changedOnly && view !== "notes" }),
 	);
+	// Tags are an operation's: they leave the types alone (TS27).
+	const shownTypes = filterTypes(types, { text, changedOnly: changedOnly && view === "explorer" });
 	const unfiltered = filterOperations(rows, { text, tags, changedOnly: false });
 	const unchangedHidden = unfiltered.filter((row) => !differs(row)).length;
 
 	useEffect(() => {
 		if (!jumpTo) return;
-		if (reveal) reveal(rowElements.get(jumpTo));
-		else revealElement(operationRowId(id, jumpTo));
+		if (reveal) reveal(rowElements.get(jumpTo.key));
+		else revealElement(jumpTo.domId);
 		setJumpTo(null);
-	}, [jumpTo, id, reveal, rowElements]);
+	}, [jumpTo, reveal, rowElements]);
 
 	/** Opens an operation in the API explorer and scrolls to it (S53). */
 	function jump(operation: string) {
@@ -187,7 +225,16 @@ export default function ApiExplorer({
 			changedOnly: previous.changedOnly && differs(row),
 		}));
 		setOpen((previous) => new Set(previous).add(operation));
-		setJumpTo(operation);
+		setJumpTo({ key: operation, domId: operationRowId(id, operation) });
+	}
+
+	function toggleType(name: string) {
+		setOpenTypes((previous) => {
+			const next = new Set(previous);
+			if (next.has(name)) next.delete(name);
+			else next.add(name);
+			return next;
+		});
 	}
 
 	function toggleOperation(operation: string) {
@@ -200,8 +247,9 @@ export default function ApiExplorer({
 	}
 
 	const empty = (() => {
-		if (shown.length > 0 || view !== "explorer") return null;
-		if (text.trim()) return `No operation matches “${text.trim()}”.`;
+		if (shown.length > 0 || shownTypes.length > 0 || view !== "explorer") return null;
+		if (text.trim())
+			return `No operation${types.length > 0 ? " or type" : ""} matches “${text.trim()}”.`;
 		if (tags.length > 0)
 			return changedOnly
 				? "No operation with the chosen tags differs between the two specs."
@@ -264,8 +312,8 @@ export default function ApiExplorer({
 							<SearchField
 								value={text}
 								onChange={setText}
-								placeholder="Filter by path, method or summary"
-								label="Filter operations"
+								placeholder="Filter by path, method, summary or type"
+								label="Filter operations and types"
 							/>
 						</View>
 						<View className="flex-row flex-wrap items-center gap-x-3 gap-y-2">
@@ -331,7 +379,17 @@ export default function ApiExplorer({
 								{empty}
 							</Text>
 						) : (
-							<OperationList blockId={id} rows={shown} open={open} onToggle={toggleOperation} />
+							<>
+								<OperationList blockId={id} rows={shown} open={open} onToggle={toggleOperation} />
+								<TypesSection
+									blockId={id}
+									rows={shownTypes}
+									open={openTypes}
+									onToggle={toggleType}
+									operations={rows}
+									onJump={jump}
+								/>
+							</>
 						)}
 						{view === "explorer" && changedOnly && unchangedHidden > 0 && !text.trim() ? (
 							<Text className="border-t border-border-subtle px-[18px] py-2.5 font-sans text-[length:13px] text-text-subtle">
