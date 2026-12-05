@@ -8,7 +8,7 @@ import {
 	useSyncExternalStore,
 	type ReactNode,
 } from "react";
-import { Linking, Pressable, processColor } from "react-native";
+import { Linking, Pressable, processColor, type HostInstance } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type {
 	CellMenuAction,
@@ -23,6 +23,7 @@ import {
 import { useDocumentEnvironment } from "@mdxserve/ui/document/environment";
 import { contextMenuFormat, ContextMenuView, type MenuItemSpec } from "../../modules/context-menu";
 import { useActionSheet } from "../action-sheet/action-sheet";
+import { longPressTick } from "../haptics";
 import { DocumentSelectionContext } from "../selection/SelectableBlock";
 import { cellCommentAnchor } from "./cell-anchor";
 
@@ -99,7 +100,8 @@ function tinted(children: ReactNode, threads: { ids: readonly string[]; active: 
  * build, Android) a long press shows the same items in an action sheet (`useActionSheet`), a header's too (a tap still sorts
  * it), so a unit can be chosen there. A submenu (a header's Change unit) is the system's nested
  * menu on a build that reads menu format 2; a build that reads format 1 gets its items in its
- * place, and an action sheet opens a second sheet for it. VoiceOver gets every item that does
+ * place, and an action sheet opens a second sheet for it. On Android the long press ticks as the
+ * sheet opens, and the sheet picks the cell out on a dimmed screen (`ActionSheetHost`). VoiceOver gets every item that does
  * something as the cell's actions, a submenu's items among them.
  */
 export function CellMenu({ items, onAction, cell, header, children }: CellMenuProps) {
@@ -109,6 +111,8 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 	const [unreadable, setUnreadable] = useState(false);
 	const { openLink } = useDocumentEnvironment();
 	const showActionSheet = useActionSheet();
+	// The cell's own view, which an action sheet picks out where it can.
+	const cellRef = useRef<HostInstance>(null);
 
 	const blocks = selection?.blocks ?? null;
 	const startThread = selection?.startThread ?? null;
@@ -214,15 +218,25 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 				if (item?.children) sheet(item.children);
 				else if (item) run(item.action);
 			},
+			cellRef.current,
 		);
-	const showSheet = () => sheet(all);
+	const showSheet = () => {
+		longPressTick();
+		sheet(all);
+	};
 	// A header is its own sort button: its tap still sorts, and a long press on it opens the sheet.
 	if (header)
-		return isValidElement<{ onLongPress?: () => void }>(box)
-			? cloneElement(box, { onLongPress: showSheet, ...accessibility })
+		return isValidElement<{ onLongPress?: () => void; ref?: typeof cellRef }>(box)
+			? cloneElement(box, { onLongPress: showSheet, ref: cellRef, ...accessibility })
 			: box;
 	return (
-		<Pressable testID="cell-menu" onPress={showThreads} onLongPress={showSheet} {...accessibility}>
+		<Pressable
+			ref={cellRef}
+			testID="cell-menu"
+			onPress={showThreads}
+			onLongPress={showSheet}
+			{...accessibility}
+		>
 			{box}
 		</Pressable>
 	);

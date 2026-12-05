@@ -8,10 +8,23 @@ export type ActionSheetRequest = {
 	cancelButtonIndex: number;
 };
 
-/** Shows `request` and calls back with the index chosen; cancelling chooses `cancelButtonIndex`. */
+/**
+ * What a list of choices is about, which Android picks out on the dimmed screen while it shows
+ * (a table cell): a host view, read through React Native's element API. iOS ignores it.
+ */
+export interface SheetSubject {
+	getBoundingClientRect(): { x: number; y: number; width: number; height: number };
+	readonly parentElement: SheetSubject | null;
+}
+
+/**
+ * Shows `request` and calls back with the index chosen; cancelling chooses `cancelButtonIndex`.
+ * `subject` is the view the list is about, if any.
+ */
 export type ShowActionSheet = (
 	request: ActionSheetRequest,
 	onChoice: (index: number) => void,
+	subject?: SheetSubject | null,
 ) => void;
 
 /** iOS's own action sheet, looked up when it is shown so the app calls it exactly as before. */

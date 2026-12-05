@@ -129,7 +129,13 @@ scripts from the repository root, and `yarn mobile expo <args>` runs any Expo CL
 - A list of choices (a folder's sort, a diagram's layout, a table cell's menu) goes through
   `useActionSheet()` (`src/action-sheet/`): `ActionSheetIOS` on iOS, and on Android
   `ActionSheetHost.android.tsx`'s Material bottom sheet (`@expo/ui`), which has no Cancel row (a
-  swipe, a tap outside or back cancels). Never call `ActionSheetIOS` directly
+  swipe, a tap outside or back cancels). Never call `ActionSheetIOS` directly. A list about a
+  view passes it as the third argument (a table cell's menu does): on Android the sheet then
+  draws no scrim of its own and the host dims the screen around that view, measured with React
+  Native's element API (`getBoundingClientRect`, cut by each ancestor's box), in an accent ring,
+  under the sheet's window so it takes no touch. A cell's long press also gives Android's
+  long-press tick (`src/haptics.android.ts`, expo-haptics' `performAndroidHapticsAsync`, which
+  needs no `VIBRATE`; never use its vibrator-based calls, which do)
 - On Android a document's Comments and Contents are a floating menu at its bottom right
   (`DocumentActions.android.tsx`), not header buttons (`ACTIONS_IN_HEADER`); with one of them it
   is that action alone. It hides while a sheet, an action sheet, the diagram's full screen view
