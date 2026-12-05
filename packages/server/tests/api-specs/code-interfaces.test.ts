@@ -181,6 +181,50 @@ describe("reading agent-written code specs", () => {
 	});
 });
 
+describe("the skill's example (skills/mdxserve/CODE-INTERFACES.md)", () => {
+	const skill = fs.readFileSync(
+		path.join(import.meta.dirname, "../../skills/mdxserve/CODE-INTERFACES.md"),
+		"utf8",
+	);
+	const yaml = /```yaml\n([\s\S]*?)\n```/.exec(skill)?.[1];
+	if (yaml === undefined) throw new Error("CODE-INTERFACES.md has no yaml example");
+	const { model, convention } = parse(yaml);
+
+	it("follows the convention and uses no x- key", () => {
+		expect(convention && checkConvention(convention)).toEqual({ operations: [], tags: [] });
+		expect(yaml).not.toMatch(/\bx-/);
+	});
+
+	it("reads as the services, methods, static flag, kinds and errors the example shows", () => {
+		expect(model.tags.map((tag) => [tag.name, tag.kind, tag.description])).toEqual([
+			["Mailer", "trait", null],
+			["InviteService", "struct", null],
+		]);
+		expect(
+			model.operations.map((operation) => [
+				operation.service,
+				operation.name,
+				operation.isStatic,
+				operation.responses.map((response) => response.label ?? response.status),
+			]),
+		).toEqual([
+			["Mailer", "send", false, ["204", "MailError"]],
+			["InviteService", "invite", false, ["Invite", "InviteError"]],
+			["InviteService", "list", false, ["PageOfInvite"]],
+			["InviteService", "revoke", false, ["204", "InviteError"]],
+			["InviteService", "normalize_email", true, ["InviteServiceNormalizeEmailResult"]],
+		]);
+		expect(fieldNames(method(model, "InviteService.invite"))).toEqual(["team_id", "email", "role"]);
+		expect(model.types.map((type) => type.name)).toEqual([
+			"Invite",
+			"Role",
+			"InviteError",
+			"PageOfInvite",
+			"MailError",
+		]);
+	});
+});
+
 const OFF_CONVENTION = `
 openapi: 3.1.0
 info: { title: Odd, version: "1" }

@@ -256,8 +256,10 @@ shapes as tables or lists: they go stale against the file and say nothing about 
 <ApiExplorer id="photos-api" interfaceType="http" spec="./openapi.yaml" before={null} />
 ```
 
-- `interfaceType` is required: `"http"` for an HTTP API.
-
+- `interfaceType` is required: `"http"` for an HTTP API, `"code"` for a code interface.
+- When a document proposes or changes a code interface (a class, trait, protocol or service's
+  public methods), read [CODE-INTERFACES.md](CODE-INTERFACES.md) and show it with
+  `<ApiExplorer interfaceType="code">`, never as pasted signatures or tables.
 - `spec` is a path relative to the document, inside the same root, at most 5 MB. Swagger 2.0
   is not read: convert it to OpenAPI 3 first.
 - `before` is the spec the change replaces. Point it at the earlier file, or at a file in a git
@@ -401,7 +403,8 @@ type, the id errors `missing-id`, `invalid-id`, `duplicate-id`, `id-conflicts-wi
 the `DataTable` row key errors `missing-row-key`, `invalid-row-key` and `duplicate-row-key`, and
 the `ApiExplorer` spec errors `api-spec-missing`, `api-spec-too-large`, `api-spec-unparseable` and
 `api-spec-unsupported`), every `api-before-unavailable` warning (the before spec could not be read,
-so no differences are shown)
+so no differences are shown), every `api-spec-convention` warning (a code interface's spec breaks
+[CODE-INTERFACES.md](CODE-INTERFACES.md)'s convention)
 and any `unknown-prop` warning where a real prop was intended, then re-run until the first line is `OK` with only intended warnings. The
 exit code is 1 when any error was reported. A syntax error shows its whole `#`/`##` section as
 source instead of content, and the other errors silently drop what they name — invisible until
@@ -429,6 +432,6 @@ silently.
 - Every `Tabs`, `DataTable`, `Diff`, `FileTree`, `Chart`, `Screenshot`, `ApiExplorer` and
   `<details>` has a unique `id`, and no two sibling headings share their text.
 - Every API the document proposes or changes is a spec file shown with `<ApiExplorer>`, not a
-  pasted spec or a table of endpoints.
+  pasted spec or a table of endpoints; a code interface uses `interfaceType="code"`.
 - The file still reads well as plain text.
 - `mdxserve validate` printed `OK`.
