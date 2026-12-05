@@ -153,6 +153,21 @@ const config: KnipConfig = {
 			// `yarn app-store upload` runs the owner's fastlane, installed outside the repository.
 			ignoreBinaries: ["fastlane"],
 		},
+		"apps/play-store": {
+			// The Google Play frames (Storybook) and the scripts `yarn play-store capture` and `export`
+			// run are its product; `src/listing.ts` is the listing's reader. Its stories are production
+			// entries, as the App Store's are.
+			entry: [
+				"src/listing.ts!",
+				".storybook/*.ts!",
+				"src/**/*.stories.tsx!",
+				"scripts/{capture,export}.ts!",
+			],
+			storybook: false,
+			project: ["src/**/*.{ts,tsx,css}!", "scripts/**/*.ts!", ".storybook/*.ts!", "tests/**/*.ts"],
+			// `yarn play-store capture` starts the Android SDK's emulator, installed outside the repository.
+			ignoreBinaries: ["emulator"],
+		},
 		"apps/site": {
 			// The page Vite builds loads src/main.tsx; `yarn site capture` writes the screenshots
 			// the pages import and public/og-image.png.

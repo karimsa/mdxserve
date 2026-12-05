@@ -35,6 +35,12 @@ apps/app-store/fastlane-screenshots/
 # so they are never committed. AGENTS.md says where to get them.
 apps/app-store/bezels/
 
+# The Google Play listing's generated folders, as the App Store's above.
+apps/play-store/captures/
+apps/play-store/out/
+apps/play-store/storybook-static/
+apps/play-store/fastlane-metadata/
+
 # Design documents and mockups stay local
 docs/design/
 

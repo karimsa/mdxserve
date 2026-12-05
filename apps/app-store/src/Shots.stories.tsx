@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import listingSource from "../listing.md?raw";
 import { bezelUrl } from "./bezels";
 import { captureUrl } from "./captures";
-import { parseListing, screenshotCopy } from "./listing";
+import { parseListing } from "./listing";
+import { screenshotCopy } from "./listing-parser";
 import { shotById, type ShotId } from "./shots";
 import { StoreFrame } from "./StoreFrame";
 

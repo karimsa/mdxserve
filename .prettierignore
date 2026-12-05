@@ -13,3 +13,5 @@ apps/mobile/assets/generated
 # The App Store listing's values are copied byte for byte into App Store Connect; prettier
 # would add blank lines inside them.
 apps/app-store/listing.md
+# Likewise Google Play's: its values are sent to Google Play byte for byte.
+apps/play-store/listing.md

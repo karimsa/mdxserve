@@ -23,6 +23,7 @@
 | `apps/site/`       | `@mdxserve/site` (private)                  | the project website, deployed to Vercel, built from the reader's own components |
 | `apps/mobile/`     | `@mdxserve/mobile` (private)                | the Expo iOS app (`app/` routes, `src/`) and its tests                          |
 | `apps/app-store/`  | `@mdxserve/app-store` (private)             | the App Store listing: its copy (`listing.md`), screenshots, upload             |
+| `apps/play-store/` | `@mdxserve/play-store` (private)            | the Google Play listing: its copy (`listing.md`)                                |
 
 The root holds the shared tooling, `scripts/dev.ts` and `scripts/changelog.ts`.
 A workspace depends on another with a `workspace:*` range. The server's esbuild bundle inlines

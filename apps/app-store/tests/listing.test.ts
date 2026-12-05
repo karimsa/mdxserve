@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { deliverMetadata, parseListing, screenshotCopy } from "../src/listing";
+import { deliverMetadata, parseListing } from "../src/listing";
+import { screenshotCopy } from "../src/listing-parser";
 import { SHOTS } from "../src/shots";
 
 const listingFile = path.join(path.dirname(fileURLToPath(import.meta.url)), "../listing.md");
