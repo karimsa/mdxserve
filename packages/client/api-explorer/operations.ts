@@ -223,7 +223,7 @@ function shapesUsed(
  * Whether anything differs in one part of an operation: a difference at the part itself, or in
  * a named shape it uses on either side.
  */
-export function partDiffers(
+function partDiffers(
 	differences: readonly Difference[],
 	operation: string,
 	part: OperationPart,
@@ -257,7 +257,7 @@ const isSuccess = (status: string) => status.startsWith("2");
 /**
  * An operation's responses as the rows of its accordion (TS16): the spec's in its order, then
  * those only the before spec has, with every `2xx` response moved ahead of the rest. Each is
- * marked against the before spec when both specs have the operation (TS23).
+ * marked against the before spec when there is one (TS23).
  */
 export function responseRows(
 	operation: string,
@@ -265,7 +265,8 @@ export function responseRows(
 	previous: Operation | null,
 	compared: { differences: readonly Difference[]; spec: ApiModel; before: ApiModel | null },
 ): ResponseRow[] {
-	const comparing = Boolean(current && previous);
+	// With a before spec, a response of an operation only one spec has is added or removed too.
+	const comparing = compared.before !== null;
 	const now = current?.responses ?? [];
 	const then = previous?.responses ?? [];
 	const statuses = [

@@ -100,8 +100,18 @@ describe("responseRows", () => {
 		expect(responses.map((row) => row.mark)).toEqual(["changed", "same", "added", "removed"]);
 	});
 
-	it("marks nothing without a before operation", () => {
-		const alone = responseRows(readPhoto, find(spec, readPhoto), null, compared);
+	it("marks every response of an operation only one spec has", () => {
+		const added = responseRows(readPhoto, find(spec, readPhoto), null, compared);
+		expect(added.map((row) => row.mark)).toEqual(["added", "added", "added"]);
+		const removed = responseRows(readPhoto, null, find(spec, readPhoto), compared);
+		expect(removed.map((row) => row.mark)).toEqual(["removed", "removed", "removed"]);
+	});
+
+	it("marks nothing without a before spec", () => {
+		const alone = responseRows(readPhoto, find(spec, readPhoto), null, {
+			...compared,
+			before: null,
+		});
 		expect(alone.map((row) => row.mark)).toEqual(["same", "same", "same"]);
 	});
 
