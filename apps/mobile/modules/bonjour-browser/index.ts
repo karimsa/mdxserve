@@ -1,7 +1,9 @@
 import { requireOptionalNativeModule, type EventSubscription } from "expo";
-import { Platform } from "react-native";
 
-/** What the native module sends (ios/BonjourBrowserModule.swift). */
+/**
+ * What the native module sends (ios/BonjourBrowserModule.swift and
+ * android/…/BonjourBrowserModule.kt, the same contract).
+ */
 interface BonjourBrowserEvents {
 	/** The whole current list, as JSON: `[{ name, txt }]`. */
 	onServices(event: { services: string }): void;
@@ -18,10 +20,8 @@ export interface BonjourBrowserNative {
 }
 
 /**
- * The Bonjour browser, or null where its native code is absent: Expo Go, Android and the tests.
- * Only the development build has it.
+ * The Bonjour browser, or null where its native code is absent: Expo Go, a build from before
+ * the module and the tests. A build of the app has it on iOS and Android.
  */
 export const BonjourBrowser: BonjourBrowserNative | null =
-	Platform.OS === "ios"
-		? requireOptionalNativeModule<BonjourBrowserNative>("BonjourBrowser")
-		: null;
+	requireOptionalNativeModule<BonjourBrowserNative>("BonjourBrowser");

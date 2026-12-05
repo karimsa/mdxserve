@@ -2,6 +2,7 @@ import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { useUniwind } from "uniwind";
 import { Icon } from "@mdxserve/ui/primitives/Icon";
+import { usePlaceholderColour } from "../placeholder";
 
 /** The field's height: iOS's own search fields are this tall, and so is a touch target. */
 const FIELD_HEIGHT = 44;
@@ -15,10 +16,12 @@ const FIELD_HEIGHT = 44;
 export function SearchField(props: Omit<TextInputProps, "style" | "className">) {
 	const dark = useUniwind().theme === "dark";
 	const glass = isLiquidGlassAvailable();
+	const placeholderColour = usePlaceholderColour();
 	const field = (
 		<>
 			<Icon name="search" size="sm" className="text-text-muted" />
 			<TextInput
+				placeholderTextColor={placeholderColour}
 				{...props}
 				className="min-w-0 flex-1 font-sans text-text-body"
 				style={styles.input}

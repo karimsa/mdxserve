@@ -16,16 +16,17 @@ import {
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "./render-call";
 import { diagramRequestKey } from "./state";
 import { useDiagramTheme } from "./theme";
+import { toolbarIcon, useToolbarColours } from "../toolbar";
 
 type ViewerState = { kind: "loading" } | { kind: "drawn" } | { kind: "failed"; message: string };
 
-/** The SF Symbol for each layout: the arrow the inline layout control draws. */
-const DIRECTION_SYMBOL = {
-	TB: "arrow.down",
-	BT: "arrow.up",
-	LR: "arrow.right",
-	RL: "arrow.left",
-} as const satisfies Record<FlowDirection, string>;
+/** The icon for each layout: the arrow the inline layout control draws. */
+const DIRECTION_ICON = {
+	TB: toolbarIcon("arrow.down", "arrow-down"),
+	BT: toolbarIcon("arrow.up", "arrow-up"),
+	LR: toolbarIcon("arrow.right", "arrow-right"),
+	RL: toolbarIcon("arrow.left", "arrow-left"),
+} satisfies Record<FlowDirection, unknown>;
 
 function close() {
 	if (router.canGoBack()) router.back();
@@ -54,13 +55,18 @@ function SilentTitle({ children }: { children: string }) {
 export function DiagramScreen({ viewKey }: { viewKey: string }) {
 	const views = useDiagramViews();
 	const view = useDiagramView(viewKey);
+	const toolbarColours = useToolbarColours("bg-diagram-bg");
 	useEffect(() => () => views.close(viewKey), [views, viewKey]);
 	if (!view) {
 		return (
 			<View className="flex-1 items-center justify-center bg-diagram-bg p-8">
 				<Stack.Screen options={{ title: "Diagram" }} />
-				<Stack.Toolbar placement="right">
-					<Stack.Toolbar.Button icon="xmark" accessibilityLabel="Done" onPress={close} />
+				<Stack.Toolbar placement="right" {...toolbarColours}>
+					<Stack.Toolbar.Button
+						icon={toolbarIcon("xmark", "x")}
+						accessibilityLabel="Done"
+						onPress={close}
+					/>
 				</Stack.Toolbar>
 				<Text className="text-center font-sans text-[length:var(--size-sm)] text-text-muted">
 					This diagram is no longer open.
@@ -83,6 +89,7 @@ function OpenDiagram({ view }: { view: DiagramView }) {
 	const webviewRef = useRef<DiagramWebViewHandle>(null);
 	const drawn = state.kind === "drawn";
 	const barColour = useResolveClassNames("bg-diagram-bg").backgroundColor;
+	const toolbarColours = useToolbarColours("bg-diagram-bg");
 	const title = view.node.title ?? "Diagram";
 	const { authored, direction } = view;
 	const zoom = (factor: number | null) =>
@@ -115,21 +122,21 @@ function OpenDiagram({ view }: { view: DiagramView }) {
 					},
 				}}
 			/>
-			<Stack.Toolbar placement="right">
+			<Stack.Toolbar placement="right" {...toolbarColours}>
 				<Stack.Toolbar.Button
-					icon="plus"
+					icon={toolbarIcon("plus", "plus")}
 					accessibilityLabel="Zoom in"
 					disabled={!drawn || zoomState.scale >= MAX_ZOOM}
 					onPress={() => zoom(ZOOM_STEP)}
 				/>
 				<Stack.Toolbar.Button
-					icon="viewfinder"
+					icon={toolbarIcon("viewfinder", "scan")}
 					accessibilityLabel="Reset view"
 					disabled={!drawn || zoomState.fitted}
 					onPress={() => zoom(null)}
 				/>
 				<Stack.Toolbar.Button
-					icon="minus"
+					icon={toolbarIcon("minus", "minus")}
 					accessibilityLabel="Zoom out"
 					disabled={!drawn || zoomState.scale <= MIN_ZOOM}
 					onPress={() => zoom(1 / ZOOM_STEP)}
@@ -137,7 +144,7 @@ function OpenDiagram({ view }: { view: DiagramView }) {
 				{/* The toolbar takes its items as direct children: no fragments. */}
 				{layoutActions && direction !== null ? (
 					<Stack.Toolbar.Menu
-						icon={DIRECTION_SYMBOL[direction]}
+						icon={DIRECTION_ICON[direction]}
 						separateBackground={true}
 						accessibilityLabel={`Layout: ${DIRECTION_LABEL[direction]}`}
 						title="Layout"
@@ -146,7 +153,7 @@ function OpenDiagram({ view }: { view: DiagramView }) {
 					</Stack.Toolbar.Menu>
 				) : null}
 				<Stack.Toolbar.Button
-					icon="xmark"
+					icon={toolbarIcon("xmark", "x")}
 					accessibilityLabel="Done"
 					separateBackground={true}
 					onPress={close}

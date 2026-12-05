@@ -225,6 +225,22 @@ describe("the opening's lockup", () => {
 		expect(layer("opening-wordmark")).toEqual([lockup.wordmark.mdx, lockup.wordmark.serve]);
 	});
 
+	it("starts without the wordmark where the launch screen showed the tile alone (Android)", async () => {
+		const opacity = () =>
+			StyleSheet.flatten(screen.getByTestId("opening-wordmark", HIDDEN).props.style).opacity;
+		await render(<OpeningOverlay playing={false} reducedMotion={false} onDrawn={() => {}} />);
+		expect(opacity()).toBe(1);
+		await render(
+			<OpeningOverlay
+				playing={false}
+				reducedMotion={false}
+				onDrawn={() => {}}
+				withWordmark={false}
+			/>,
+		);
+		expect(opacity()).toBe(0);
+	});
+
 	it("keeps a whole white hash behind the arrow, so the hash is complete once it has flown", async () => {
 		await render(<OpeningOverlay playing={false} reducedMotion={false} onDrawn={() => {}} />);
 		const hash = paths(screen.getByTestId("opening-hash", HIDDEN));

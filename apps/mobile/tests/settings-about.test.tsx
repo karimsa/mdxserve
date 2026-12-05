@@ -266,6 +266,18 @@ describe("aboutSections", () => {
 		expect(valueOf("Model")).toBe("Simulator (iPhone Duo)");
 	});
 
+	it("calls an Android emulator an emulator", () => {
+		const fields = aboutSections({
+			...KNOWN,
+			systemName: "android",
+			modelName: "sdk_gphone64_arm64",
+			isDevice: false,
+		}).flatMap((section) => section.fields);
+		expect(fields.find((field) => field.label === "Model")?.value).toBe(
+			"Emulator (sdk_gphone64_arm64)",
+		);
+	});
+
 	it("says Unavailable for whatever the app cannot read, never a guess", () => {
 		const fields = aboutSections({
 			...KNOWN,

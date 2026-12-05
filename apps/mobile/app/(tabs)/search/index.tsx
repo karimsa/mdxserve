@@ -13,6 +13,7 @@ import { displayName, type SavedServer } from "../../../src/servers/store";
 import { deviceStorage } from "../../../src/servers/device-storage";
 import { useSearchServerFilter } from "../../../src/search/server-filter";
 import { useSideInsets } from "../../../src/side-insets";
+import { toolbarIcon, useToolbarColours } from "../../../src/toolbar";
 
 /** How long typing has to pause before the servers are asked. */
 const TYPING_PAUSE_MS = 250;
@@ -27,6 +28,7 @@ export default function Search() {
 	const router = useRouter();
 	const { loaded, servers } = useServers();
 	const filter = useSearchServerFilter(deviceStorage, servers);
+	const toolbarColours = useToolbarColours();
 	const serverQuery = useServerQueryOptions();
 	const sideInsets = useSideInsets();
 	const [typed, setTyped] = useState("");
@@ -82,9 +84,9 @@ export default function Search() {
 			{/* A native bar item with an icon, so iOS can move it into the vertical bar beside a folded
 			    display. The bare filter glyph, with no circle around it; the menu's checks and the
 			    item's label say when some server is left out. */}
-			<Stack.Toolbar placement="right">
+			<Stack.Toolbar placement="right" {...toolbarColours}>
 				<Stack.Toolbar.Menu
-					icon="line.3.horizontal.decrease"
+					icon={toolbarIcon("line.3.horizontal.decrease", "list-filter")}
 					accessibilityLabel={filter.active ? "Servers to search, filtered" : "Servers to search"}
 					title="Search these servers"
 				>

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -84,6 +84,13 @@ describe("the launch screen", () => {
 			"assets/mark.png",
 			"assets/opening-light.png",
 			"assets/opening-dark.png",
+			"assets/opening-mark.png",
+			...[
+				...["library", "search", "servers", "settings"].map((tab) => `assets/tabs/${tab}`),
+				...readdirSync(path.join(mobileRoot, "assets/toolbar"))
+					.filter((name) => !name.includes("@"))
+					.map((name) => `assets/toolbar/${name.replace(/\.png$/, "")}`),
+			].flatMap((base) => [`${base}.png`, `${base}@2x.png`, `${base}@3x.png`]),
 		]) {
 			const committed = await pixels(path.join(mobileRoot, file));
 			const fresh = await pixels(path.join(generated, file));
@@ -104,6 +111,32 @@ describe("the launch screen", () => {
 		for (const theme of ["light", "dark"]) {
 			const { info } = await pixels(path.join(mobileRoot, `assets/opening-${theme}.png`));
 			expect([info.width, info.height]).toEqual([lockup.box * 3, lockup.box * 3]);
+		}
+	});
+
+	it("gives Android, whose launch screen is a circle, the tile alone in the lockup's square", async () => {
+		const splash = config.plugins?.find(
+			(plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen",
+		) as [string, { android: { image: string; dark: { image: string } } }];
+		expect(splash[1].android).toEqual({
+			image: "./assets/opening-mark.png",
+			dark: { image: "./assets/opening-mark.png" },
+		});
+		const { data, info } = await pixels(path.join(mobileRoot, "assets/opening-mark.png"));
+		expect([info.width, info.height]).toEqual([lockup.box * 4, lockup.box * 4]);
+		const scale = info.width / lockup.box;
+		const at = (x: number, y: number) => {
+			const offset = (Math.round(y * scale) * info.width + Math.round(x * scale)) * 4;
+			return Array.from(data.subarray(offset, offset + 4));
+		};
+		const unit = lockup.tile.size / lockup.mark.grid;
+		expect(at(lockup.tile.x + 8 * unit, lockup.tile.y + 8 * unit)).toEqual([
+			...hex(lockup.mark.tile.color),
+			255,
+		]);
+		// No wordmark: the band below the tile is empty.
+		for (let x = 0; x < lockup.box; x += 4) {
+			expect(at(x, lockup.tile.y + lockup.tile.size + 30)[3]).toBe(0);
 		}
 	});
 

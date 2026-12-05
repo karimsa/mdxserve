@@ -392,6 +392,31 @@ describe("a selectable code block's events", () => {
 		});
 	});
 
+	it.each([
+		["ios", LINES * 20 * FONT_SCALE],
+		["android", LINES * 18],
+	] as const)(
+		"on %s, is %s tall once the native view reports a height below the computed one",
+		async (os, expected) => {
+			const { Platform } = require("react-native") as typeof import("react-native");
+			const before = Platform.OS;
+			Platform.OS = os;
+			try {
+				const tree = document();
+				await render(
+					providers(tree, {}, <CodeFrame node={(tree.children[0] as any).children[0]} />),
+				);
+				// Android scales a raised text size non-linearly: its native lines are shorter.
+				await act(async () =>
+					only().props.onTextSize({ nativeEvent: { width: 300, height: LINES * 18 } }),
+				);
+				expect(StyleSheet.flatten(only().props.style).height).toBeCloseTo(expected);
+			} finally {
+				Platform.OS = before;
+			}
+		},
+	);
+
 	it("draws the block with Text when the native view cannot read its runs", async () => {
 		await draw(document());
 		await act(async () => only().props.onRunsError({ nativeEvent: { message: "bad" } }));

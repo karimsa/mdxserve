@@ -1,6 +1,6 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { assert, double, property } from "fast-check";
-import { barBackgroundOpacity } from "../src/header";
+import { barBackgroundOpacity, WORDMARK_HEADER_ON_GLASS } from "../src/header";
 
 describe("the header background's opacity as the bar minimizes", () => {
 	it("is whole for the whole bar and gone for the minimized one (folded iPhone Duo: 82 to 24)", () => {
@@ -30,5 +30,22 @@ describe("the header background's opacity as the bar minimizes", () => {
 				},
 			),
 		);
+	});
+});
+
+describe("where the bar sits over the screen", () => {
+	it("is transparent on iOS, so scroll views inset themselves under it", () => {
+		expect(WORDMARK_HEADER_ON_GLASS.headerTransparent).toBe(true);
+	});
+
+	it("is opaque on Android, which has no automatic inset, so each screen starts below it", () => {
+		jest.isolateModules(() => {
+			const { Platform: isolatedPlatform } =
+				require("react-native") as typeof import("react-native");
+			isolatedPlatform.OS = "android";
+			const header = require("../src/header") as typeof import("../src/header");
+			expect(header.CONTENT_UNDER_BAR).toBe(false);
+			expect(header.WORDMARK_HEADER_ON_GLASS.headerTransparent).toBe(false);
+		});
 	});
 });

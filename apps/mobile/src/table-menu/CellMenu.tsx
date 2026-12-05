@@ -8,7 +8,7 @@ import {
 	useSyncExternalStore,
 	type ReactNode,
 } from "react";
-import { ActionSheetIOS, Linking, Platform, Pressable, processColor } from "react-native";
+import { Linking, Pressable, processColor, type HostInstance } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type {
 	CellMenuAction,
@@ -22,6 +22,8 @@ import {
 } from "@mdxserve/ui/document/comment-highlights";
 import { useDocumentEnvironment } from "@mdxserve/ui/document/environment";
 import { contextMenuFormat, ContextMenuView, type MenuItemSpec } from "../../modules/context-menu";
+import { SubjectScrollContext, useActionSheet } from "../action-sheet/action-sheet";
+import { longPressTick } from "../haptics";
 import { DocumentSelectionContext } from "../selection/SelectableBlock";
 import { cellCommentAnchor } from "./cell-anchor";
 
@@ -95,10 +97,12 @@ function tinted(children: ReactNode, threads: { ids: readonly string[]; active: 
  * open threads is drawn in the highlight's colour, and a tap on a body cell then opens its thread
  * (a header's tap still sorts). In the development build a
  * touch and hold lifts the cell into the system context menu; elsewhere (Expo Go, an older
- * build) a long press shows the same items in an action sheet, a header's too (a tap still sorts
+ * build, Android) a long press shows the same items in an action sheet (`useActionSheet`), a header's too (a tap still sorts
  * it), so a unit can be chosen there. A submenu (a header's Change unit) is the system's nested
  * menu on a build that reads menu format 2; a build that reads format 1 gets its items in its
- * place, and an action sheet opens a second sheet for it. VoiceOver gets every item that does
+ * place, and an action sheet opens a second sheet for it. On Android the long press ticks as the
+ * sheet opens, and the sheet picks the cell out on a dimmed screen (`ActionSheetHost`), first
+ * scrolling the document so the sheet does not cover it. VoiceOver gets every item that does
  * something as the cell's actions, a submenu's items among them.
  */
 export function CellMenu({ items, onAction, cell, header, children }: CellMenuProps) {
@@ -107,6 +111,11 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 	const background = useResolveClassNames("bg-surface-card");
 	const [unreadable, setUnreadable] = useState(false);
 	const { openLink } = useDocumentEnvironment();
+	const showActionSheet = useActionSheet();
+	// The cell's own view, which an action sheet picks out where it can.
+	const cellRef = useRef<HostInstance>(null);
+	// How the document moves the cell clear of that sheet, where there is one.
+	const keepAbove = useContext(SubjectScrollContext);
 
 	const blocks = selection?.blocks ?? null;
 	const startThread = selection?.startThread ?? null;
@@ -203,25 +212,34 @@ export function CellMenu({ items, onAction, cell, header, children }: CellMenuPr
 			</NativeMenu>
 		);
 	}
-	if (Platform.OS !== "ios") return box;
 	// A sheet of `items`; a submenu's item opens a second sheet of its own items.
 	const sheet = (choices: readonly CellMenuItem[]) =>
-		ActionSheetIOS.showActionSheetWithOptions(
+		showActionSheet(
 			{ options: [...choices.map(sheetOption), "Cancel"], cancelButtonIndex: choices.length },
 			(index) => {
 				const item = choices[index];
 				if (item?.children) sheet(item.children);
 				else if (item) run(item.action);
 			},
+			cellRef.current ? { view: cellRef.current, keepAbove } : null,
 		);
-	const showSheet = () => sheet(all);
+	const showSheet = () => {
+		longPressTick();
+		sheet(all);
+	};
 	// A header is its own sort button: its tap still sorts, and a long press on it opens the sheet.
 	if (header)
-		return isValidElement<{ onLongPress?: () => void }>(box)
-			? cloneElement(box, { onLongPress: showSheet, ...accessibility })
+		return isValidElement<{ onLongPress?: () => void; ref?: typeof cellRef }>(box)
+			? cloneElement(box, { onLongPress: showSheet, ref: cellRef, ...accessibility })
 			: box;
 	return (
-		<Pressable testID="cell-menu" onPress={showThreads} onLongPress={showSheet} {...accessibility}>
+		<Pressable
+			ref={cellRef}
+			testID="cell-menu"
+			onPress={showThreads}
+			onLongPress={showSheet}
+			{...accessibility}
+		>
 			{box}
 		</Pressable>
 	);

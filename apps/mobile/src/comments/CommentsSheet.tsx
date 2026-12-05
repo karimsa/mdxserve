@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Text } from "@mdxserve/ui/primitives/Text";
 import { useSheetGlass } from "../glass-sheet";
+import { SheetGrabber } from "../sheet-grabber";
 import { CommentsList, STATUS_WIDTH, StatusControl } from "./CommentsPanel";
 import { useCommentsView, useCommentsViews } from "./sheet";
 
@@ -63,6 +64,7 @@ export function CommentsSheet({ viewKey }: { viewKey: string }) {
 						This document is no longer open.
 					</Text>
 				)}
+				<SheetGrabber />
 			</View>
 		</SafeAreaProvider>
 	);

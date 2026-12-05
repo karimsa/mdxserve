@@ -114,6 +114,9 @@ const config: KnipConfig = {
 				// The sample server's generator, which run.js runs with tsx. Production: it writes the
 				// data the bundle ships, as apps/web's build-registry.ts writes the registry.
 				"scripts/sample-server/build.mts!",
+				// Metro picks a component's `Name.android.tsx` over its `Name.tsx` by extension, which
+				// knip does not follow.
+				"src/**/*.android.{ts,tsx}!",
 			],
 			// jest.config.js maps stylesheets to the one tests/stylesheet/global-setup.js compiles
 			// before the tests run; it does not exist until then.

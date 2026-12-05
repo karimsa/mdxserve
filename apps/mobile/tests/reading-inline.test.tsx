@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { Uniwind } from "uniwind";
 import "../src/global.css";
 import type { TreeNode } from "@mdxserve/client/document/tree-types";
@@ -167,6 +167,30 @@ describe.each(["light", "dark"] as const)("inline text in the app (%s)", (theme)
 			{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.headCell, 12) },
 		]);
 		expect(shift("cellChip")).toEqual([{ translateY: onBaseline(TEXTKIT_VIEW_BOTTOM.cell, 13) }]);
+	});
+
+	it("on Android, where an inline view's bottom is the baseline, sits a chip's code on it", async () => {
+		Uniwind.setTheme(theme);
+		const platform = Platform.OS;
+		Platform.OS = "android";
+		try {
+			await draw([
+				paragraph(text("Run "), code("npm"), text(" first.")),
+				{
+					type: "section",
+					id: "chip-android",
+					level: 1,
+					heading: [code("titleChip")],
+					children: [],
+				},
+			]);
+			const shift = (word: string) => flat(screen.getByText(word).parent as never).transform;
+			// The view's bottom is the baseline whatever the line's height: no TextKit offset.
+			expect(shift("npm")).toEqual([{ translateY: onBaseline(0, 16.5) }]);
+			expect(shift("titleChip")).toEqual([{ translateY: onBaseline(0, 32, (13 * 32) / 16.5) }]);
+		} finally {
+			Platform.OS = platform;
+		}
 	});
 
 	it("sizes inline code in a heading by the heading, and leaves it at 13 in prose and cells", async () => {

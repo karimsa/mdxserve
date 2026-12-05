@@ -1,5 +1,5 @@
 import { useRef, type ComponentProps } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { BlurView } from "expo-blur";
 import type { Stack } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
@@ -23,12 +23,14 @@ function SilentTitle({ children }: { children: string }) {
  * when there is one, drawn as a plain view (`hidesSharedBackground`, iOS 26 and later) so iOS
  * puts no glass bubble behind it, and no visible title. The back item has no title, so the
  * wordmark sits in the same place on every screen. Each screen still sets `title`, which the
- * back menu and VoiceOver read.
+ * back menu and VoiceOver read. Android draws no `unstable_headerLeftItems`, so there the
+ * wordmark is the `headerLeft`, which Android puts after the back arrow.
  */
 const WORDMARK_HEADER = {
 	unstable_headerLeftItems: () => [
 		{ type: "custom", element: <Wordmark />, hidesSharedBackground: true },
 	],
+	headerLeft: Platform.OS === "android" ? () => <Wordmark /> : undefined,
 	headerBackVisible: true,
 	headerTitle: SilentTitle,
 	headerBackButtonDisplayMode: "minimal",
@@ -123,17 +125,27 @@ function BarBackground() {
 }
 
 /**
+ * Whether screens run up under the bar. On iOS the bar is translucent and scroll views inset
+ * themselves under it (`contentInsetAdjustmentBehavior="automatic"`). Android has no such
+ * inset, so there the bar is opaque and each screen starts below it.
+ */
+export const CONTENT_UNDER_BAR = Platform.OS === "ios";
+
+/**
  * `WORDMARK_HEADER` on a translucent bar the app draws itself (`BarBackground`): the native
  * header stays fully transparent, because react-native-screens draws any header colour that is
  * not fully transparent as an opaque bar (`configureWithOpaqueBackground`). The header is
  * transparent on every iOS version, so content starts below the bar the same way everywhere:
  * scroll views inset themselves under it (`contentInsetAdjustmentBehavior="automatic"`). iOS 26's
  * own scroll edge effect at the top is off, since the background does its job and the two would
- * stack.
+ * stack. On Android (`CONTENT_UNDER_BAR` false) the bar is not transparent and its background is
+ * the plain page colour, which React Navigation lays out above the screen, not over it.
  */
 export const WORDMARK_HEADER_ON_GLASS = {
 	...WORDMARK_HEADER,
-	headerTransparent: true,
-	headerBackground: () => <BarBackground />,
+	headerTransparent: CONTENT_UNDER_BAR,
+	headerBackground: CONTENT_UNDER_BAR
+		? () => <BarBackground />
+		: () => <View style={StyleSheet.absoluteFill} className="bg-surface-page" />,
 	scrollEdgeEffects: { top: "hidden" },
 } satisfies StackOptions;

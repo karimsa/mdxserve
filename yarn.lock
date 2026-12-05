@@ -2091,6 +2091,29 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@expo/ui@npm:58.0.30":
+  version: 58.0.30
+  resolution: "@expo/ui@npm:58.0.30"
+  dependencies:
+    sf-symbols-typescript: "npm:^2.1.0"
+  peerDependencies:
+    "@babel/core": "*"
+    expo: "*"
+    react: "*"
+    react-dom: "*"
+    react-native: "*"
+    react-native-worklets: "*"
+  peerDependenciesMeta:
+    "@babel/core":
+      optional: true
+    react-dom:
+      optional: true
+    react-native-worklets:
+      optional: true
+  checksum: 10c0/f5438e362225c4be59a966eb53363223ba4a93630ad96f02d7d4dbad4e7b554ee22ac70e47eaa87dfd748b13819aa897f2fb845ba1ca963333080cfcdee878a5
+  languageName: node
+  linkType: hard
+
 "@expo/ws-tunnel@npm:^2.0.1":
   version: 2.1.0
   resolution: "@expo/ws-tunnel@npm:2.1.0"
@@ -3134,6 +3157,7 @@ __metadata:
   dependencies:
     "@expo-google-fonts/jetbrains-mono": "npm:0.4.1"
     "@expo-google-fonts/manrope": "npm:0.4.3"
+    "@expo/ui": "npm:58.0.30"
     "@jest/globals": "npm:30.5.2"
     "@karimsa/mdxserve": "workspace:*"
     "@mdxserve/client": "workspace:*"
@@ -3157,6 +3181,7 @@ __metadata:
     expo-doctor: "npm:1.21.8"
     expo-font: "npm:58.0.12"
     expo-glass-effect: "npm:58.0.5"
+    expo-haptics: "npm:58.0.8"
     expo-image: "npm:58.0.18"
     expo-linking: "npm:58.0.17"
     expo-network: "npm:58.0.5"
@@ -3169,6 +3194,7 @@ __metadata:
     jest: "npm:30.5.2"
     jest-expo: "npm:58.0.15"
     jsdom: "npm:27.4.0"
+    lucide-react: "npm:1.30.0"
     lucide-react-native: "npm:1.30.0"
     mermaid: "npm:10.9.8"
     react: "npm:19.3.0"
@@ -9364,6 +9390,15 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/a4fcf07afcb5d97561b60bf460fb59caa980eea1a1e69b0b19d0c094ba59cb1907d883e504ca73fd61e1f0f5d3549b01ee33d79fd2a1d0012b1e248b7690bc33
+  languageName: node
+  linkType: hard
+
+"expo-haptics@npm:58.0.8":
+  version: 58.0.8
+  resolution: "expo-haptics@npm:58.0.8"
+  peerDependencies:
+    expo: "*"
+  checksum: 10c0/42c0baa406282ac2e023c7ae286c5374028702ea362292f2f199b409f41c1b5c1879701dcf4eab3617dfe6092b64c391fa1a4c17295291bc66fd97fc71f938b6
   languageName: node
   linkType: hard
 

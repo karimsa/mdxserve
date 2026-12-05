@@ -1,8 +1,11 @@
 import { requireNativeView, requireOptionalNativeModule } from "expo";
 import { createElement, useMemo, type ComponentType } from "react";
-import { Platform, type NativeSyntheticEvent, type ViewProps } from "react-native";
+import type { NativeSyntheticEvent, ViewProps } from "react-native";
 
-/** One run of a block's text in one style, as the native view draws it (ios/SelectableTextModule.swift). */
+/**
+ * One run of a block's text in one style, as the native view draws it (ios/SelectableTextModule.swift,
+ * android/…/SelectableTextModule.kt).
+ */
 export interface NativeTextRun {
 	text: string;
 	fontFamily: string;
@@ -94,7 +97,7 @@ export function encodeRuns(runs: readonly NativeTextRun[]): string {
 	return JSON.stringify({ styles, runs: pairs });
 }
 
-/** What the native view takes: the runs and actions as JSON, which Swift decodes with its own types. */
+/** What the native view takes: the runs and actions as JSON, which Swift and Kotlin decode with their own types. */
 type NativeProps = Omit<SelectableTextProps, "runs" | "actions"> & {
 	runs: string;
 	actions: string;
@@ -110,14 +113,11 @@ function nativeView(): ComponentType<SelectableTextProps> {
 	};
 }
 
-const nativeModule =
-	Platform.OS === "ios"
-		? requireOptionalNativeModule<{ runsFormat?: unknown }>("SelectableText")
-		: null;
+const nativeModule = requireOptionalNativeModule<{ runsFormat?: unknown }>("SelectableText");
 
 /**
  * The `runs` format each side speaks, for the selection check to print: `native` is null where
- * the app has no module (Expo Go, Android, the tests) and undefined for a build from before the
+ * the app has no module (Expo Go, the tests) and undefined for a build from before the
  * format had a version.
  */
 export const runsFormats = {
@@ -127,7 +127,7 @@ export const runsFormats = {
 
 /**
  * The selectable text view, or null where its native code is absent or reads another `runs`
- * format: Expo Go, Android, the tests, and a development build older than this JavaScript. The
+ * format: Expo Go, the tests, and a build older than this JavaScript. The
  * module is looked up before the view, so an app without it never asks React Native for a view
  * it has not got.
  */

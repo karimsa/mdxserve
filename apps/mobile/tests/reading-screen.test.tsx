@@ -298,6 +298,19 @@ describe.each(["light", "dark"] as const)("a document (%s)", (theme) => {
 		expect(screen.getByTestId("header-server-name")).toHaveTextContent("Studio");
 	});
 
+	it("keeps Comments and Contents in the header on iOS, with no floating button", async () => {
+		mockDocuments.set(DOC, () => ({ document: guide(), version: "v1" }));
+		await renderRouter(APP_ROUTES, { initialUrl: DOC_URL });
+		await screen.findByRole("heading", { name: "Guide" });
+		const items = headerTitled("guide.md").props.headerRightBarButtonItems as Array<
+			Record<string, any>
+		>;
+		const labels = items.map((item) => item.accessibilityLabel);
+		expect(labels).toContain("Table of contents");
+		expect(labels).toContain("Comments, 0 open");
+		expect(screen.queryByTestId("document-actions")).toBeNull();
+	});
+
 	it("reveals the node a route names on open (a search result)", async () => {
 		mockDocuments.set(DOC, () => ({ document: guide(), version: "v1" }));
 		await renderRouter(APP_ROUTES, { initialUrl: `${DOC_URL}?node=os%3Elinux` });

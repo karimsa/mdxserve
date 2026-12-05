@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Alert, ScrollView, useWindowDimensions, View } from "react-native";
+import { Alert, Platform, ScrollView, useWindowDimensions, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 import type { CodeRun } from "@mdxserve/client/document/code-runs";
 import type { CodeNode } from "@mdxserve/client/document/tree-types";
@@ -117,7 +117,9 @@ interface SelectableCodeProps {
  *
  * Code never wraps and has a fixed line height, so its height is known before it is drawn
  * (lines × line height × the reader's text size) and the list row never moves. Its width comes
- * from the native view, which reports the longest line's.
+ * from the native view, which reports the longest line's. Android scales text non-linearly at a
+ * raised text size (large sizes less), which no JavaScript API gives, so there the computed height
+ * is a first guess and the native view's own height replaces it once reported.
  */
 function SelectableCode({ node, value, tokens, fallback }: SelectableCodeProps) {
 	const selection = useContext(DocumentSelectionContext);
@@ -162,13 +164,19 @@ function SelectableCode({ node, value, tokens, fallback }: SelectableCodeProps) 
 		<ScrollView
 			horizontal={true}
 			showsHorizontalScrollIndicator={false}
+			// Android scrolls a focused child into view, and a selection focuses the text view: the
+			// block would move by its padding when a selection starts.
+			scrollsChildToFocus={Platform.OS === "android" ? false : undefined}
 			onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
 		>
 			{/* The padding is inside the scrolled content, so a selection handle above the first line is not clipped by the frame. */}
 			<View style={{ padding: CODE_PADDING }} testID="selectable-code">
 				<NativeText
 					style={{
-						height: Math.max(computed, size?.height ?? 0),
+						height:
+							Platform.OS === "android" && size
+								? size.height
+								: Math.max(computed, size?.height ?? 0),
 						width: Math.max(viewport - CODE_PADDING * 2, size?.width ?? 0),
 					}}
 					runs={runs}

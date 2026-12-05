@@ -161,6 +161,9 @@ jobs:
       - name: Bundle the app for iOS
         run: yarn mobile expo export --platform ios --output-dir "$RUNNER_TEMP/mobile-export"
 
+      - name: Bundle the app for Android
+        run: yarn mobile expo export --platform android --output-dir "$RUNNER_TEMP/mobile-export-android"
+
       # The sample server's Developer checks are compiled out of a release bundle (S15). The
       # diagram check's title is the marker: the development bundle above must hold it, so the
       # search is known to find it in Hermes bytecode, and the release bundle must not.

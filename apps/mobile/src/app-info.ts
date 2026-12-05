@@ -57,7 +57,7 @@ interface AboutInputs {
 	systemVersion: string | undefined;
 	modelName: string | null | undefined;
 	modelId: string | null | undefined;
-	/** False on a simulator; undefined where expo-device's native module is absent. */
+	/** False on a simulator or an emulator; undefined where expo-device's native module is absent. */
 	isDevice: boolean | undefined;
 	window: { width: number; height: number; fontScale: number };
 	insets: EdgeInsets;
@@ -98,9 +98,11 @@ function hostWords(inputs: AboutInputs): string {
 	return UNAVAILABLE;
 }
 
+/** A model that is no device: Android's word for it is an emulator, iOS's a simulator. */
 function modelWords(inputs: AboutInputs): string {
 	const name = orUnavailable(inputs.modelName);
-	return inputs.isDevice === false ? `Simulator (${name})` : name;
+	if (inputs.isDevice !== false) return name;
+	return `${inputs.systemName === "android" ? "Emulator" : "Simulator"} (${name})`;
 }
 
 function points(value: number): string {

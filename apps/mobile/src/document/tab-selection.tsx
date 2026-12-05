@@ -36,7 +36,7 @@ export const TabSelectionContext = createContext<TabSelection | null>(null);
 
 /**
  * The tab a `Tabs` shows and how to change it: the screen's selection when there is one, else
- * a selection of this `Tabs` alone (the gallery's sample document).
+ * a selection of this `Tabs` alone (outside a document screen, which only the tests draw).
  */
 export function useSelectedTab(tabsId: string, initial: string): [string, (value: string) => void] {
 	const shared = use(TabSelectionContext);

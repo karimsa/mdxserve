@@ -44,6 +44,11 @@ export interface OpeningOverlayProps {
 	reducedMotion: boolean;
 	/** Called once the overlay has been laid out and a frame drawn, so it covers the screen. */
 	onDrawn: () => void;
+	/**
+	 * Whether it starts with the wordmark, as the launch screen it takes over from shows it: not
+	 * after Android's, which shows the tile alone (app.config.ts). Default true.
+	 */
+	withWordmark?: boolean;
 }
 
 /** One layer of the lockup: an SVG over the whole box, so the layers coincide. */
@@ -61,12 +66,17 @@ function Layer({ children }: { children: React.ReactNode }) {
  * the launch screen centres its image. Each moving part is its own layer: the tile with the white
  * hash (whole, its lower bar under the arrow), the arrow, and the wordmark. It never takes a touch and VoiceOver never reaches it.
  */
-export function OpeningOverlay({ playing, reducedMotion, onDrawn }: OpeningOverlayProps) {
+export function OpeningOverlay({
+	playing,
+	reducedMotion,
+	onDrawn,
+	withWordmark = true,
+}: OpeningOverlayProps) {
 	// The app's theme, which follows the system's appearance, as the launch screen does.
 	const theme = lockup.themes[useUniwind().theme === "dark" ? "dark" : "light"];
 	const { width } = useWindowDimensions();
 	const fade = useSharedValue(1);
-	const wordmarkOpacity = useSharedValue(1);
+	const wordmarkOpacity = useSharedValue(withWordmark ? 1 : 0);
 	const arrowX = useSharedValue(0);
 	const arrowScale = useSharedValue(1);
 	const hashX = useSharedValue(0);

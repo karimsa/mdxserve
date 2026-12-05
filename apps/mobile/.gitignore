@@ -6,6 +6,8 @@ expo-env.d.ts
 # Generated native projects (`expo prebuild`, `expo run:ios`)
 /ios
 /android
+# A local module's Gradle output (`expo run:android` builds modules/*/android)
+/modules/*/android/build/
 
 # The diagram page and the sample server's data, built by metro.config.js and the tests
 # (scripts/diagram-page/build.js, scripts/sample-server/run.js)
