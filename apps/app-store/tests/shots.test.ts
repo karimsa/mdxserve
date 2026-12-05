@@ -3,7 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { bezelGeometry, frameGeometry, shotById, SHOTS } from "../src/shots";
+import { frameGeometry } from "../src/frame-geometry";
+import { bezelGeometry, shotById, SHOTS } from "../src/shots";
 
 const bezelsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bezels");
 

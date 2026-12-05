@@ -13,18 +13,7 @@
  * 2064×2752, which fastlane deliver files as APP_IPAD_PRO_3GEN_129). `SHOTS` lists them in that
  * order, which is the order each set shows.
  */
-
-interface Size {
-	width: number;
-	height: number;
-}
-
-interface Rect {
-	x: number;
-	y: number;
-	width: number;
-	height: number;
-}
+import type { FrameLayout, Rect, Size } from "./frame-geometry";
 
 interface Corners {
 	topLeft: number;
@@ -108,16 +97,6 @@ const IPAD: Device = {
 		radii: { topLeft: 64, topRight: 64, bottomRight: 64, bottomLeft: 64 },
 	},
 };
-
-/**
- * Where the phone sits on the canvas: for a device with a bezel, `width` is the bezel's. Every
- * other length is the approved iPhone canvas's (1206×2622) times `scale`: the type, the text
- * block's top and gap, the drawn frame's padding and its radii.
- */
-interface FrameLayout {
-	scale: number;
-	phone: { x: number; y: number; width: number };
-}
 
 export interface Shot {
 	/** The story's export name, the capture's and the exported image's base name. */
@@ -220,59 +199,6 @@ export function shotById(id: ShotId): Shot {
 	const shot = SHOTS.find((candidate) => candidate.id === id);
 	if (!shot) throw new Error(`No shot called ${id}`);
 	return shot;
-}
-
-/** The approved canvas's lengths, in pixels, before `scale`. */
-const BASE = {
-	textTop: 170,
-	textGap: 36,
-	sideMargin: 78,
-	headline: 92,
-	headlineTracking: -2.5,
-	subtitle: 46,
-	padding: 22,
-	phoneRadius: 150,
-	screenRadius: 128,
-};
-
-/** Every box and size a frame draws, in canvas pixels. */
-export interface FrameGeometry {
-	text: { top: number; gap: number; sideMargin: number };
-	headline: { size: number; tracking: number };
-	subtitle: { size: number };
-	phone: Rect & { padding: number; radius: number };
-	screen: Rect & { radius: number };
-}
-
-export function frameGeometry(shot: Shot): FrameGeometry {
-	const { scale, phone } = shot.layout;
-	const padding = BASE.padding * scale;
-	const screenWidth = phone.width - 2 * padding;
-	const screenHeight = (screenWidth * shot.device.screen.height) / shot.device.screen.width;
-	return {
-		text: {
-			top: BASE.textTop * scale,
-			gap: BASE.textGap * scale,
-			sideMargin: BASE.sideMargin * scale,
-		},
-		headline: { size: BASE.headline * scale, tracking: BASE.headlineTracking * scale },
-		subtitle: { size: BASE.subtitle * scale },
-		phone: {
-			x: phone.x,
-			y: phone.y,
-			width: phone.width,
-			height: screenHeight + 2 * padding,
-			padding,
-			radius: BASE.phoneRadius * scale,
-		},
-		screen: {
-			x: phone.x + padding,
-			y: phone.y + padding,
-			width: screenWidth,
-			height: screenHeight,
-			radius: BASE.screenRadius * scale,
-		},
-	};
 }
 
 /** Where a bezelled device's bezel and capture sit on the canvas, in canvas pixels. */

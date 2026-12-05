@@ -2,6 +2,13 @@
 	"name": "@mdxserve/app-store",
 	"private": true,
 	"type": "module",
+	"exports": {
+		"./export-frames": "./src/export-frames.ts",
+		"./frame": "./src/frame.tsx",
+		"./frame-geometry": "./src/frame-geometry.ts",
+		"./listing-parser": "./src/listing-parser.ts",
+		"./store.css": "./src/store.css"
+	},
 	"scripts": {
 		"storybook": "storybook dev -p 6106 --no-open",
 		"build-storybook": "storybook build -o storybook-static --quiet",

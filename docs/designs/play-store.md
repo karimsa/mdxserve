@@ -257,7 +257,7 @@ PR 1 is independent. PR 3 builds on PR 2.
 
 - [ ] **T1. Website.** `/privacy` and `/support` cover Android (S28 to S31). Re-run
       `yarn site capture` only if a shot changes. Done when: U5, U6.
-- [ ] **T2. Shared code.** Split the generic parts of `apps/app-store` from Apple's and export
+- [x] **T2. Shared code.** Split the generic parts of `apps/app-store` from Apple's and export
       them. Done when: C1 (its tests pass unchanged and `yarn app-store metadata` writes the
       same files), C2.
 - [ ] **T3. Copy.** `apps/play-store/listing.md`, `src/listing.ts`, the limit tests. Draft the
@@ -299,3 +299,7 @@ PR 1 is independent. PR 3 builds on PR 2.
 
 - 2026-12-05: Plan written from Karim's four decisions, Google's current rules and a map of
   `apps/app-store`.
+- 2026-12-05: T2 done. The shared code stays in `@mdxserve/app-store` behind named `exports`
+  (`listing-parser`, `frame-geometry`, `frame`, `export-frames`, `store.css`); no separate
+  package was needed. `yarn app-store test` passes unchanged and `yarn app-store metadata`
+  writes byte-identical files.
