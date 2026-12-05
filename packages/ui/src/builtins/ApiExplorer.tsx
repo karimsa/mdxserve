@@ -110,6 +110,10 @@ export default function ApiExplorer({
 	const [tags, setTags] = useState<readonly string[]>([]);
 	const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 	const [jumpTo, setJumpTo] = useState<string | null>(null);
+	const [openResponses, setOpenResponses] = useState<ReadonlyMap<string, string | null>>(new Map());
+	const onOpenResponse = useCallback((operation: string, status: string | null) => {
+		setOpenResponses((previous) => new Map(previous).set(operation, status));
+	}, []);
 	const rowElements = useRef(new Map<string, unknown>()).current;
 	const registerRow = useCallback(
 		(operation: string, element: unknown) => {
@@ -133,8 +137,20 @@ export default function ApiExplorer({
 			onSettingsChange,
 			portal,
 			registerRow,
+			openResponses,
+			onOpenResponse,
 		}),
-		[spec, before, data.differences, settings, onSettingsChange, portal, registerRow],
+		[
+			spec,
+			before,
+			data.differences,
+			settings,
+			onSettingsChange,
+			portal,
+			registerRow,
+			openResponses,
+			onOpenResponse,
+		],
 	);
 
 	// "Changed only" leaves Release notes alone (S52) and the chart applies it itself.

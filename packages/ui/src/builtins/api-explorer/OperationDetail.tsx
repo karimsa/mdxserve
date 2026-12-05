@@ -1,31 +1,24 @@
-import { useId, useRef, useState } from "react";
-import { Text, View } from "react-native";
-import type { LineMark } from "@mdxserve/client/api-explorer/lines";
+import { View } from "react-native";
+import { plainText } from "@mdxserve/client/document/plain-text";
 import type { Operation, OperationPart, Shape } from "@mdxserve/client/api-explorer/model";
 import {
-	partDiffers,
+	hasBody,
+	openResponse,
+	responseRows,
 	versionsDiffer,
 	type ExplorerOperation,
 } from "@mdxserve/client/api-explorer/operations";
 import type { ShapeSide } from "@mdxserve/client/api-explorer/shape-lines";
-import { Pressable } from "../../primitives/Pressable";
-import { webProps } from "../../primitives/web-props";
 import { useExplorer } from "./context";
-import { Chip, Description, MARK_LABELS, MARK_SIGNS, MARK_TEXT, SectionTitle } from "./parts";
-import { ShapeViewer } from "./ShapeViewer";
+import { Chip, Description, SectionTitle } from "./parts";
+import { ResponseAccordion, type AccordionRow } from "./ResponseAccordion";
+import { ShapeViewer, type ShapeViewerProps } from "./ShapeViewer";
 
 const STATUS_DOTS: Readonly<Record<string, string>> = {
 	"2": "bg-status-ok-fg",
 	"3": "bg-status-info-fg",
 	"4": "bg-status-warn-fg",
 	"5": "bg-status-danger-fg",
-};
-
-const TAB_MARKS: Readonly<Record<LineMark, string>> = {
-	same: "",
-	added: "bg-status-ok-bg text-status-ok-fg",
-	removed: "bg-status-danger-bg text-status-danger-fg",
-	changed: "bg-status-warn-bg text-status-warn-fg",
 };
 
 interface Part {
@@ -54,12 +47,14 @@ function PartViewer({
 	operation,
 	part,
 	comparing,
+	header,
+	inFrame,
 }: {
 	operation: string;
 	part: Part;
 	/** Whether both specs have the operation, so a part only one has was added or removed. */
 	comparing: boolean;
-}) {
+} & Pick<ShapeViewerProps, "header" | "inFrame">) {
 	const explorer = useExplorer();
 	const sides = sidesOf(part, explorer.spec.shapes, explorer.before?.shapes ?? {});
 	return (
@@ -73,6 +68,8 @@ function PartViewer({
 			differences={explorer.differences}
 			settings={explorer.settings}
 			onSettingsChange={explorer.onSettingsChange}
+			header={header}
+			inFrame={inFrame}
 		/>
 	);
 }
@@ -87,133 +84,49 @@ function Responses({
 	previous: Operation | null;
 }) {
 	const explorer = useExplorer();
-	const statuses = [
-		...(current?.responses ?? []).map((response) => response.status),
-		...(previous?.responses ?? [])
-			.map((response) => response.status)
-			.filter((status) => !current?.responses.some((response) => response.status === status)),
-	];
-	const [selected, setSelected] = useState(statuses[0] ?? "");
-	const tabs = useRef(new Map<string, { focus(): void }>()).current;
-	const panelId = useId();
-	if (statuses.length === 0) return null;
-	const active = statuses.includes(selected) ? selected : statuses[0]!;
 	const comparing = Boolean(current && previous);
-
-	const markOf = (status: string): LineMark => {
-		const now = current?.responses.find((response) => response.status === status);
-		const then = previous?.responses.find((response) => response.status === status);
-		if (!comparing) return "same";
-		if (!then) return "added";
-		if (!now) return "removed";
-		const key = `response:${status}` as const;
-		return partDiffers(explorer.differences, row.key, key, [
-			now.body ? { node: now.body.shape.root, shapes: explorer.spec.shapes } : null,
-			then.body ? { node: then.body.shape.root, shapes: explorer.before?.shapes ?? {} } : null,
-		])
-			? "changed"
-			: "same";
-	};
-
-	const now = current?.responses.find((response) => response.status === active) ?? null;
-	const then = previous?.responses.find((response) => response.status === active) ?? null;
-	const shown = now ?? then;
-
+	const responses = responseRows(row.key, current, previous, explorer);
+	const rows: AccordionRow[] = responses.map((response) => {
+		const { status, current: now, previous: then } = response;
+		const body = now?.body ?? then?.body ?? null;
+		return {
+			key: status,
+			label: status,
+			detail: plainText((now ?? then)?.description ?? []) || null,
+			dot: STATUS_DOTS[status[0] ?? ""] ?? "bg-text-subtle",
+			mark: response.mark,
+			viewer: hasBody(response)
+				? (frame) => (
+						<PartViewer
+							{...frame}
+							operation={row.key}
+							comparing={comparing}
+							part={{
+								key: `response:${status}`,
+								label: "Body",
+								name: `${status} response body`,
+								mediaType: body?.mediaType ?? "",
+								before: comparing || !now ? (then?.body?.shape ?? null) : null,
+								after: now?.body?.shape ?? null,
+							}}
+						/>
+					)
+				: null,
+		};
+	});
 	return (
-		<View className="gap-2">
-			<SectionTitle>Response</SectionTitle>
-			<View
-				role="tablist"
-				aria-label="Responses"
-				className="flex-row flex-wrap gap-1.5"
-				{...webProps({
-					onKeyDown: (event: { key: string; preventDefault(): void }) => {
-						const index = statuses.indexOf(active);
-						const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-						if (!step) return;
-						event.preventDefault();
-						const next = statuses[(index + step + statuses.length) % statuses.length]!;
-						setSelected(next);
-						tabs.get(next)?.focus();
-					},
-				})}
-			>
-				{statuses.map((status) => {
-					const isActive = status === active;
-					const mark = markOf(status);
-					return (
-						<Pressable
-							key={status}
-							ref={
-								((element: { focus(): void } | null) => {
-									if (element) tabs.set(status, element);
-									else tabs.delete(status);
-								}) as never
-							}
-							role="tab"
-							aria-selected={isActive}
-							tabIndex={isActive ? 0 : -1}
-							onPress={() => setSelected(status)}
-							className={`h-[26px] flex-row items-center gap-1.5 rounded-md border px-2 ${
-								isActive
-									? "border-border-accent bg-surface-accent-soft"
-									: "border-border-default web:hover:border-border-strong"
-							}`}
-							{...webProps({ "aria-controls": panelId })}
-						>
-							<View
-								className={`h-[7px] w-[7px] rounded-full ${STATUS_DOTS[status[0] ?? ""] ?? "bg-text-subtle"}`}
-							/>
-							<Text
-								className={`font-mono font-semibold web:leading-none text-[length:12px] ${
-									isActive ? "text-text-heading" : "text-text-muted"
-								}`}
-							>
-								{status}
-							</Text>
-							{mark !== "same" ? (
-								<Text
-									aria-label={MARK_LABELS[mark]}
-									className={`h-[15px] w-[15px] rounded-full text-center font-mono font-bold leading-[15px] text-[length:11px] ${TAB_MARKS[mark]}`}
-								>
-									{MARK_SIGNS[mark]}
-								</Text>
-							) : null}
-						</Pressable>
-					);
-				})}
-			</View>
-			<View nativeID={panelId} role="tabpanel" className="gap-2">
-				{comparing && !now ? (
-					<Text className="font-sans text-[length:var(--size-sm)]">
-						<Text className={`font-mono font-medium ${MARK_TEXT.removed}`}>
-							No longer answered.{" "}
-						</Text>
-					</Text>
-				) : null}
-				<Description nodes={shown?.description ?? null} className="text-text-body" />
-				{now?.body || then?.body ? (
-					<PartViewer
-						operation={row.key}
-						comparing={comparing}
-						part={{
-							key: `response:${active}`,
-							label: "Body",
-							name: "Response body",
-							mediaType: (now?.body ?? then?.body)?.mediaType ?? "",
-							before: comparing || !now ? (then?.body?.shape ?? null) : null,
-							after: now?.body?.shape ?? null,
-						}}
-					/>
-				) : null}
-			</View>
-		</View>
+		<ResponseAccordion
+			title="Response"
+			rows={rows}
+			open={openResponse(responses, explorer.openResponses.get(row.key))}
+			onOpen={(status) => explorer.onOpenResponse(row.key, status)}
+		/>
 	);
 }
 
 /**
- * An opened operation: its description, then Request (Parameters and Body) and Response (one tab
- * per status), each drawn by the shape viewer.
+ * An opened operation: its description, then Request (Parameters and Body) and Response (an
+ * accordion of one row per status), each drawn by the shape viewer.
  */
 export function OperationDetail({ row, nativeID }: { row: ExplorerOperation; nativeID: string }) {
 	const explorer = useExplorer();

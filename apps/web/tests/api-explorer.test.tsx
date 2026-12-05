@@ -9,6 +9,7 @@ import {
 	object,
 	photoResult,
 	photoResultAlone,
+	photoResultResponses,
 	scalar,
 } from "../../../packages/client/tests/api-explorer/photo-api";
 
@@ -294,5 +295,84 @@ describe("the ApiExplorer block in the browser", () => {
 		await press(button(/GET\s*\/photos\s*List photos/));
 		expect(button(/^Language: TypeScript$/)).toBeTruthy();
 		expect(button(/^Copy$/)).toBeUndefined();
+	});
+
+	describe("an operation's responses, as an accordion", () => {
+		/** The response rows that open, as buttons named by status, description and mark. */
+		const responseRows = () =>
+			[...host.querySelectorAll<HTMLElement>("button[aria-expanded]")].filter((element) =>
+				/^\d/.test(element.getAttribute("aria-label") ?? ""),
+			);
+		const responseRow = (status: string) =>
+			responseRows().find((element) =>
+				element.getAttribute("aria-label")!.startsWith(`${status},`),
+			);
+		const expanded = () =>
+			responseRows()
+				.filter((element) => element.getAttribute("aria-expanded") === "true")
+				.map((element) => element.getAttribute("aria-label")!.split(",")[0]);
+		const viewer = (status: string) =>
+			host.querySelector(`[aria-label="${status} response body, code"]`);
+		const openReadPhoto = () => press(button(/GET\s*\/photos\/\{photoId\}\s*Read a photo/));
+
+		beforeEach(() => {
+			answers.set("responses", photoResultResponses);
+		});
+
+		it("lists the 2xx responses first, each with its description and what changed", async () => {
+			await show("responses");
+			await openReadPhoto();
+			expect(responseRows().map((element) => element.getAttribute("aria-label"))).toEqual([
+				"200, The photo., Changed",
+				"404, No photo has this id.",
+				"500, The store is down., Removed",
+			]);
+			expect(host.querySelector('[role="tablist"][aria-label="Responses"]')).toBeNull();
+			expect(byText("Added")).toBeTruthy();
+			expect(byText("Removed")).toBeTruthy();
+		});
+
+		it("draws a response with no body as a row that cannot open", async () => {
+			await show("responses");
+			await openReadPhoto();
+			const status = byText("410");
+			expect(status).toBeTruthy();
+			expect(status!.closest("button")).toBeNull();
+			expect(byText("The photo was deleted.")).toBeTruthy();
+			expect(responseRow("410")).toBeUndefined();
+		});
+
+		it("opens the first response with a body, and one at a time", async () => {
+			await show("responses");
+			await openReadPhoto();
+			expect(expanded()).toEqual(["200"]);
+			expect(viewer("200")).toBeTruthy();
+
+			await press(responseRow("404"));
+			expect(expanded()).toEqual(["404"]);
+			expect(viewer("200")).toBeNull();
+			expect(viewer("404")).toBeTruthy();
+			// The open row's bar holds the viewer's controls.
+			expect(
+				responseRow("404")!.parentElement?.querySelector('[aria-label="Show as"]'),
+			).toBeTruthy();
+		});
+
+		it("closes the open row, leaving none open, and keeps that while the operation closes and opens", async () => {
+			await show("responses");
+			await openReadPhoto();
+			await press(responseRow("200"));
+			expect(expanded()).toEqual([]);
+			expect(viewer("200")).toBeNull();
+
+			await openReadPhoto();
+			await openReadPhoto();
+			expect(expanded()).toEqual([]);
+			await press(responseRow("500"));
+			expect(expanded()).toEqual(["500"]);
+			await openReadPhoto();
+			await openReadPhoto();
+			expect(expanded()).toEqual(["500"]);
+		});
 	});
 });

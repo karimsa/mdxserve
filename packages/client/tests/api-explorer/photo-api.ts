@@ -681,3 +681,35 @@ export const photoResultAlone: ApiExplorerResult = {
 	differences: null,
 	operations: null,
 };
+
+const READ_PHOTO = "GET /photos/{photoId}";
+
+/** Replaces the responses of "GET /photos/{photoId}" in a model. */
+const withReadPhotoResponses = (model: ApiModel, responses: Operation["responses"]): ApiModel => ({
+	...model,
+	operations: model.operations.map((candidate) =>
+		candidate.key === READ_PHOTO ? { ...candidate, responses } : candidate,
+	),
+});
+
+/**
+ * `photoResult` with "GET /photos/{photoId}" answering, in the spec's order, a 404, the 200 and
+ * a 410 with no body that the spec added; the before spec answers the 200, the 404 and a 500 the
+ * spec removed.
+ */
+export const photoResultResponses: ApiExplorerResult = {
+	kind: "ok",
+	beforeLabel: "openapi-v1.yaml",
+	differences: photoDifferences,
+	operations: photoVerdicts,
+	spec: withReadPhotoResponses(photoSpec, [
+		errorResponse("404", "No photo has this id."),
+		{ status: "200", description: text("The photo."), body: json("Photo", named("Photo")) },
+		{ status: "410", description: text("The photo was deleted."), body: null },
+	]),
+	before: withReadPhotoResponses(photoBefore, [
+		{ status: "200", description: text("The photo."), body: json("Photo", named("Photo")) },
+		errorResponse("404", "No photo has this id."),
+		errorResponse("500", "The store is down."),
+	]),
+};
