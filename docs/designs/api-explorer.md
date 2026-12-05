@@ -560,6 +560,8 @@ with `<ApiExplorer>`; point `before` at the spec it replaces, or leave it out wh
 tracked in git and the change is uncommitted; never paste a spec as a code block or redraw its
 operations as tables. `ApiExplorer` joins the skill's lists of builtins and of builtins that keep
 state.
+A code interface is taught in `skills/mdxserve/CODE-INTERFACES.md`
+([`api-explorer-interface-types.md`](api-explorer-interface-types.md)).
 
 ### Pull requests
 

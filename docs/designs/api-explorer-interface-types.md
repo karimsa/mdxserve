@@ -4,8 +4,8 @@ Terms: **API explorer**, **Spec**, **Interface type**, **Before spec**, **Operat
 **Annotation**, **Shape**, **Type** and **Compatibility note** in [`GLOSSARY.md`](../../GLOSSARY.md).
 Decision record:
 [`0003-code-interfaces-are-written-as-openapi.md`](../adr/0003-code-interfaces-are-written-as-openapi.md).
-Status: pull requests 1 (the prop), 2 (the result accordion, for `http`), 3 (the Types section,
-for `http`) and 4 (code interfaces) implemented; 5 (the skill) not started.
+Status: implemented, all five pull requests: 1 (the prop), 2 (the result accordion, for `http`),
+3 (the Types section, for `http`), 4 (code interfaces) and 5 (the skill).
 
 This design changes the builtin described in [`api-explorer.md`](api-explorer.md). Everything that
 document says still holds unless this one says otherwise. Requirement ids here carry a `T` so they
@@ -333,7 +333,8 @@ No release is cut between 4 and 5.
 
 ### 5. The skill
 
-- [ ] `CODE-INTERFACES.md`; the pointer and rule in `SKILL.md`
+- [x] `CODE-INTERFACES.md`; the pointer and rule in `SKILL.md`
+- [x] A test that reads the skill's example as a code interface
 
 ## Changelog of design
 
@@ -417,6 +418,24 @@ No release is cut between 4 and 5.
   at run time the block is read as `http` and not drawn as an error block.
 
 ## Changelog of implementation
+
+- 2026-12-04: Pull request 5, the skill.
+  - `packages/server/skills/mdxserve/CODE-INTERFACES.md`: the eval's draft with the final
+    convention (no `x-` keys, `@static` and the kinds as description lines; `Mailer` is a
+    `@trait`, `InviteService` a `@struct`), then one-line rules: public items, names, declared
+    types, the method's path and `operationId`, `204`, the `default` `oneOf` errors,
+    constructors, generics (`PageOfInvite`), overloads, annotations, no `x-` keys, the embed,
+    committing the spec, a `before` file when none is committed, and `mdxserve validate` with a
+    server running (with none it does not read the spec).
+  - `SKILL.md`: `interfaceType="code"`, the pointer and the rule beside the `ApiExplorer` text,
+    `api-spec-convention` among the diagnostics to fix, and the checklist line.
+  - `tests/api-specs/code-interfaces.test.ts` reads the example's YAML out of
+    `CODE-INTERFACES.md` and checks it follows the convention, has no `x-` key, and reads as the
+    services, methods, static flag, kinds, errors and types it shows. Checked once by hand with a
+    built `mdxserve validate` against a running server in a scratch home: `OK`, and an
+    `api-spec-convention` warning once its methods were turned into `get`s.
+  - The skill folder ships whole (`files: ["skills"]`, installed by `npx skills add`), so the new
+    file needs no manifest.
 
 - 2026-12-04: Pull request 4, code interfaces.
   - Server: `api-specs/annotations.ts` (`takeAnnotations`), `api-specs/convention.ts`
